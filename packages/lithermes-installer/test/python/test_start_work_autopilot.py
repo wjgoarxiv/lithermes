@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -707,6 +708,28 @@ class RestartBinding(AutopilotCase):
         self.assertFalse(self.index().exists())
         self.assertIsNone(autopilot.guard("terminal", {"command": "git push origin x"}, "stranger"))
         self.assertEqual(autopilot.prompt_turn("stranger", "lit cancel"), (False, ""))
+
+    def test_r3_a_deleted_run_folder_is_not_recreated_after_a_restart(self):
+        self.start()
+        run_dir = self.run_dir()
+        shutil.rmtree(run_dir)
+        self.restart()
+        self.assertIsNone(autopilot.run_for_session(self.sid))
+        self.assertFalse(run_dir.exists())
+
+    def test_r3_an_unreadable_state_blocks_after_a_restart_until_the_cancel_word(self):
+        self.start()
+        run_dir = self.run_dir()
+        autopilot.state_file(run_dir).write_text("{not json", encoding="utf-8")
+        self.restart()
+        blocked = self.term("touch x.txt", workdir=self.ws)
+        self.assertIsNotNone(blocked)
+        self.assertIn("could not read its run state", blocked["message"])
+        self.assertFalse((self.ws / "x.txt").exists())
+        handled, _ = autopilot.prompt_turn(self.sid, "lit cancel")
+        self.assertTrue(handled)
+        self.assertNotIn(self.sid, self.index().read_text(encoding="utf-8"))
+        self.assertIsNone(self.term("touch x.txt", workdir=self.ws))
 
     def test_n_hm1_cancel_and_completion_drop_the_entry(self):
         self.start()

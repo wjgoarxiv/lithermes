@@ -480,10 +480,18 @@ def run_for_session(session_id: str) -> Path | None:
     if not recorded:
         return None
     run_dir = Path(recorded)
+    # Locking creates the folder, so a run whose state file is gone is not touched at all.
+    if not state_file(run_dir).is_file():
+        return None
     with _locked(run_dir):
         state = load(run_dir)
+        if state is None:
+            # This session's own entry names a state that will not load: the guard blocks its calls
+            # until the user's cancel word, the same as in the process that bound it.
+            _SESSIONS[sid] = run_dir
+            return run_dir
         # The session end hook clears the owner on the way out; only this session's own index entry restores it.
-        if state is None or state.get("status") != "active" or str(state.get("session_id") or "") not in {sid, ""}:
+        if state.get("status") != "active" or str(state.get("session_id") or "") not in {sid, ""}:
             return None
         if not state.get("session_id"):
             state["session_id"] = sid
