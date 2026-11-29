@@ -485,6 +485,8 @@ def _park(run_dir: Path, state: dict[str, Any], session_id: str, entry: dict[str
     shown = entry.get("command") or f"write under {entry.get('root')}"
     _TURN_PARKED.setdefault(str(state.get("session_id") or session_id), []).append(f"[{tier}] {shown}")
     hold = f" It is held, never replayed: {entry['held']}." if entry.get("held") else ""
+    if entry.get("why"):
+        hold += f" It needs your approval because {entry['why']}."
     return (
         f"LitHermes start-work parked this call as {entry['id']} [{tier if tier != 'boundary' else 'path'}]; "
         f"it did not run.{hold} The run keeps going: carry on with the next open row. Do not stop and do "
@@ -587,6 +589,8 @@ def _guard_terminal(run_dir: Path, state: dict[str, Any], root: Path, payload: d
     entry = {"command": command, "cwd": str(cwd), "cwd_real": str(sh._real(cwd)), "tier": "B" if verdict.kind == "B" else "X"}
     if verdict.kind == "held":
         entry["held"] = verdict.reason
+    elif verdict.reason:
+        entry["why"] = verdict.reason
     entry["outward"] = bool(verdict.outward)
     return _block(_park(run_dir, state, session_id, entry, entry["tier"]))
 

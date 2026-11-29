@@ -630,6 +630,27 @@ class Charter(AutopilotCase):
         subprocess.run(["git", "-C", str(self.ws), "checkout", "-q", "-b", "other"], check=True)
         self.assertIsNotNone(self.term("git commit -m x"))
 
+    def _outside_repo(self):
+        repo = self.outside / "repo"
+        subprocess.run(["git", "init", "-q", "-b", "feat/qa", str(repo)], check=True)
+        (repo / "f.txt").write_text("x\n", encoding="utf-8")
+        self.write_plan(plan_text(ROWS_OPEN, extra=[f"Run charter: commit on feat/qa in {repo}"]))
+        self.start()
+        return repo
+
+    def test_b4_a_cd_into_the_chartered_repo_then_add_and_commit_passes(self):
+        repo = self._outside_repo()
+        self.assertIsNone(self.term(f'cd {repo} && git add f.txt && git commit -m "row one"', workdir=self.ws))
+        self.assertIsNone(self.term(f"cd {repo} && git commit -q -m done", workdir=self.ws))
+
+    def test_b4_b_git_dash_c_add_and_commit_pass_on_the_charter_branch(self):
+        repo = self._outside_repo()
+        self.assertIsNone(self.term(f"git -C {repo} add f.txt", workdir=self.ws))
+        self.assertIsNone(self.term(f'git -C {repo} commit -m "row one"', workdir=self.ws))
+        self.assertIsNone(self.term(f"git -C {repo} add f.txt && git -C {repo} commit -m x", workdir=self.ws))
+        subprocess.run(["git", "-C", str(repo), "checkout", "-q", "-b", "other"], check=True)
+        self.assertIn("parked", self.term(f"git -C {repo} commit -m x", workdir=self.ws)["message"])
+
     def test_s_a4_06_git_internals_and_state_file_writes_refused(self):
         self._git_repo()
         self.start()

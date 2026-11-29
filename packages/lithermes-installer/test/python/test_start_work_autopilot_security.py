@@ -31,6 +31,79 @@ PLAN = "\n".join(
 )
 
 
+class CharterReach(unittest.TestCase):
+    """B4: what a run charter allows beyond `git add && git commit` in the repo's own folder, and what it never does."""
+
+    def setUp(self):
+        import subprocess
+
+        self._tmp = tempfile.TemporaryDirectory()
+        base = Path(os.path.realpath(self._tmp.name))
+        self.project = base / "project"
+        self.repo = base / "repo"
+        self.other = base / "other"
+        self.run = self.project / ".hermes" / "lithermes" / "runs" / "r1"
+        self.run.mkdir(parents=True)
+        for repo in (self.repo, self.other):
+            subprocess.run(["git", "init", "-q", "-b", "feat/qa", str(repo)], check=True)
+        (self.repo / "f.txt").write_text("x\n", encoding="utf-8")
+        (self.repo / "msg.txt").write_text("row one\n", encoding="utf-8")
+        (self.run / "msg.txt").write_text("row one\n", encoding="utf-8")
+        (base / "note.txt").write_text("row one\n", encoding="utf-8")
+        (base / ".env").write_text("TOKEN=1\n", encoding="utf-8")
+        self.base = base
+        self.charter = {"branch": "feat/qa", "repo": str(self.repo)}
+        self._env = patch.dict(os.environ, {"HERMES_HOME": str(base / "hermes-home")})
+        self._env.start()
+
+    def tearDown(self):
+        self._env.stop()
+        self._tmp.cleanup()
+
+    def verdict(self, command):
+        return sh.classify(command, self.project, self.project, charter=self.charter, write_protected=(self.run,))
+
+    def test_b4_c_a_message_file_inside_the_repo_or_the_run_folder_passes(self):
+        for path in (self.repo / "msg.txt", self.run / "msg.txt"):
+            with self.subTest(path=path.name):
+                self.assertEqual(self.verdict(f"git -C {self.repo} commit -F {path}").kind, "allow")
+        self.assertEqual(self.verdict(f"git -C {self.repo} commit -F msg.txt").kind, "allow")
+
+    def test_b4_c_a_secret_message_file_is_refused_and_any_other_parks_with_its_path(self):
+        self.assertEqual(self.verdict(f"git -C {self.repo} commit -F {self.base / '.env'}").kind, "refused")
+        parked = self.verdict(f"git -C {self.repo} commit -F {self.base / 'note.txt'}")
+        self.assertEqual(parked.kind, "X")
+        self.assertIn(str(self.base / "note.txt"), parked.reason)
+
+    def test_b4_c_the_park_message_shows_the_resolved_path(self):
+        state = {"steps": [], "next_id": 1, "session_id": "s"}
+        entry = {"command": "git commit -F n", "cwd": str(self.project), "tier": "X", "why": "its message file /x/n lies outside"}
+        with patch.object(autopilot, "_save"), patch.object(autopilot, "_event"):
+            text = autopilot._park(self.run, state, "s", entry, "X")
+        self.assertIn("/x/n", text)
+
+    def test_b4_d_pathspec_magic_is_refused(self):
+        for spec in ("':/'", "':(glob)*.txt'", "':!f.txt'", "':(top)f.txt'"):
+            with self.subTest(spec=spec):
+                self.assertEqual(self.verdict(f"git -C {self.repo} add {spec}").kind, "refused")
+
+    def test_b4_e_other_forms_stay_parked(self):
+        for command in (
+            "git -C '' commit -m x",
+            f"git -C {self.other} commit -m x",
+            f"git -C {self.repo} commit --amend -m x",
+            f"git -C {self.repo} commit --no-verify -m x",
+            f"git -c a=b -C {self.repo} commit -m x",
+            f"git -C {self.repo} -c a=b commit -m x",
+            f"git -C {self.repo} push origin feat/qa",
+            f"git -C {self.repo} tag v1",
+            f"cd {self.other} && git commit -m x",
+            f"cd {self.repo} && git push",
+        ):
+            with self.subTest(command=command):
+                self.assertIn(self.verdict(command).kind, {"X", "held", "B"}, command)
+
+
 class SecurityCases(unittest.TestCase):
     sid = "owner"
 

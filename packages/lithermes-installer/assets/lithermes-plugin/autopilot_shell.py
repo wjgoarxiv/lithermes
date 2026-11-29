@@ -824,49 +824,93 @@ _COMMIT_FLAGS = {"-a", "-q", "--all", "--quiet"}
 
 
 def charter_commit_allowed(command: str, cwd: Path, root: Path, charter: dict | None) -> bool:
-    """``git add <named files>`` then ``git commit -m ...`` on the charter branch and repo."""
+    verdict = charter_commit_verdict(command, cwd, root, charter)
+    return verdict is not None and verdict.kind == "allow"
+
+
+def _chartered_repo(here: Path, charter: dict) -> Path | None:
+    repo = _git_toplevel(here) if here.is_dir() else None
+    if repo is None or _fold(str(repo)) != _fold(str(_real(Path(charter["repo"])))):
+        return None
+    return repo if current_branch(repo) == charter["branch"] else None
+
+
+def charter_commit_verdict(
+    command: str, cwd: Path, root: Path, charter: dict | None, *, message_dirs: tuple[Path, ...] = ()
+) -> Verdict | None:
+    """The charter's answer for ``git add <named files>`` and ``git commit -m ...``; None when it grants nothing.
+
+    The steps may run in the repo's folder, after one leading ``cd <repo>``, or as
+    ``git -C <repo> add|commit``, always on the charter branch. Pathspec magic (``:/``)
+    is refused. A ``-F`` message file must lie in the repo or a run folder: a secret
+    file is refused and any other file parks the commit with its resolved path.
+    """
     if not charter or not charter.get("branch") or not charter.get("repo"):
-        return False
+        return None
     segments, problem = split_command(command)
     if problem or not segments or any(s.operator_before not in {"", "&&"} for s in segments):
-        return False
-    repo = _git_toplevel(cwd)
-    if repo is None or _fold(str(repo)) != _fold(str(_real(Path(charter["repo"])))):
-        return False
-    if current_branch(repo) != charter["branch"]:
-        return False
-    committed = False
-    for segment in segments:
+        return None
+    current = cwd
+    committed = staged = False
+    park = ""
+    for index, segment in enumerate(segments):
         if "$" in segment.text or "`" in segment.text or "\\" in segment.text:
-            return False
+            return None
         words = words_of(segment.text)
-        if not words or words[0] != "git" or len(words) < 2:
-            return False
-        if words[1] == "add":
-            ok, _ = _b_segment(words, cwd, repo)
-            if not ok:
-                return False
+        if not words:
+            return None
+        if words[0] == "cd" and index == 0 and len(words) == 2 and len(segments) > 1:
+            current = resolve_word(words[1], cwd)
+            if _chartered_repo(current, charter) is None:
+                return None
             continue
-        if words[1] != "commit" or committed:
-            return False
-        rest = words[2:]
+        if words[0] != "git" or len(words) < 2:
+            return None
+        rest, here = words[1:], current
+        if rest[0] == "-C":
+            if len(rest) < 3 or not rest[1].strip():
+                return None
+            here, rest = resolve_word(rest[1], current), rest[2:]
+        repo = _chartered_repo(here, charter)
+        if repo is None:
+            return None
+        if rest[0] == "add":
+            if any(item.startswith(":") for item in rest[1:]):
+                return Verdict("refused", "it stages through a git pathspec (`:/`, `:(glob)` and the like), which reaches past the named files")
+            ok, _ = _b_segment(["git", *rest], here, repo)
+            if not ok:
+                return None
+            staged = True
+            continue
+        if rest[0] != "commit" or committed:
+            return None
+        flags = rest[1:]
         i = 0
-        while i < len(rest):
-            item = rest[i]
+        while i < len(flags):
+            item = flags[i]
             if item in _COMMIT_FLAGS_WITH_VALUE:
-                if i + 1 >= len(rest):
-                    return False
+                if i + 1 >= len(flags):
+                    return None
+                if item in {"-F", "--file"}:
+                    message = _real(resolve_word(flags[i + 1], here))
+                    reason = protected_reason(message)
+                    if reason:
+                        return Verdict("refused", f"its commit message file is {reason}")
+                    if not (_inside(message, repo) or any(_inside(message, _real(folder)) for folder in message_dirs)):
+                        park = f"its commit message file {message} lies outside the repo and the run folder"
                 i += 2
                 continue
             if item in _COMMIT_FLAGS or re.fullmatch(r"-[aq]+", item):
                 i += 1
                 continue
-            if re.fullmatch(r"-[aq]*m", item) and i + 1 < len(rest):
+            if re.fullmatch(r"-[aq]*m", item) and i + 1 < len(flags):
                 i += 2
                 continue
-            return False
+            return None
         committed = True
-    return committed
+    if not (committed or staged):
+        return None
+    return Verdict("X", park, outward=False) if park else Verdict("allow")
 
 
 # --- split hint for shape-refused self-checks ----------------------------------------------------
@@ -965,6 +1009,9 @@ def classify(
     for path_word in _write_targets(text, cwd):
         if git_internal(path_word):
             return Verdict("refused", "it writes inside .git")
+    chartered = charter_commit_verdict(text, cwd, root, charter, message_dirs=write_protected)
+    if chartered is not None:
+        return chartered
     if direct_allowed(text, cwd, root, charter=charter):
         return Verdict("allow")
     hint = split_hint(text, cwd, root)
@@ -1056,10 +1103,18 @@ def _settings_write_refusal(command: str, cwd: Path, write_protected: tuple[Path
             for root in write_protected:
                 if _inside(root, target) or _inside(_real(root), _real(target)):
                     return "it moves, removes or overwrites a folder that holds the run's own state"
+        # A `git commit -F <file>` only reads its message file, so a message kept in the run folder is no write there.
+        message_files = (
+            {words[i + 1] for i in range(len(words) - 1) if words[i] in {"-F", "--file"}}
+            if words[0] == "git" and "commit" in words
+            else set()
+        )
         for value in [*redirects, *(v for word in words[1:] for v in _path_values(word))]:
             if not value or value.startswith(("http://", "https://")):
                 continue
             target = resolve_word(value, current)
+            if value in message_files and not git_internal(target) and not git_settings(target):
+                continue
             if git_settings(target):
                 return "it writes git hooks or git config"
             if git_internal(target):

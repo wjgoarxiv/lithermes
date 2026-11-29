@@ -446,10 +446,14 @@ reply, so do not repeat it. These words count only from the owner session's
 typed prompt; a scheduled cron prompt never answers a run.
 
 A plan line `Run charter: commit on <branch> in <repo>` outside code fences lets
-`git add <named files> && git commit -m "..."` run on that branch in that repo.
-The line is read once when `/start-work` is typed; editing it later grants
-nothing. Amend, `--no-verify`, `git -c`, `git -C`, aliases and every push, tag or
-reset stay parked.
+`git add <named files> && git commit -m "..."` run on that branch in that repo:
+from the repo's folder, after one leading `cd <repo> &&`, or as
+`git -C <repo> add <files>` and `git -C <repo> commit -m "..."`. A `-F` message
+file must lie in the repo or the run folder; a secret file is refused, and any
+other file parks the commit with its resolved path. Pathspec magic such as
+`git add ':/'` is refused. The line is read once when `/start-work` is typed;
+editing it later grants nothing. Amend, `--no-verify`, `git -c`, `git -C` to any
+other folder, aliases and every push, tag or reset stay parked.
 
 BLOCKED: Hermes gives plugins no API to arm its native `/goal`. A plan line
 `goal: native` makes the `/start-work` reply print a ready `/goal` line that ends
