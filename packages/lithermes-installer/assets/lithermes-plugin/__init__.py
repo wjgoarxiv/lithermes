@@ -1015,7 +1015,7 @@ def _post_tool_call(**kwargs: Any) -> None:
     core._skill_plan.note_load(kwargs.get("session_id"), kwargs.get("tool_name"), kwargs.get("args"))
     result = core.post_tool_call(**kwargs)
     _toast_gate_change(kwargs)
-    tui_card.observe(kwargs.get("session_id"))
+    tui_card.observe(kwargs.get("session_id"), kwargs.get("tool_name"), kwargs.get("args"))
     return result
 
 

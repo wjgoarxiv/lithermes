@@ -187,6 +187,7 @@ def _live(session_id: str, turn: dict[str, Any]) -> dict[str, Any]:
         "tool": turn["tool"] if turn["working"] else None,
         "skills": turn["skills"],
         "lanes": turn["lanes"],
+        "lane_count": turn.get("lane_count", 0) if turn["lanes"] else None,
     }
     return {key: value for key, value in facts.items() if value not in (None, "", [])}
 
@@ -226,7 +227,8 @@ def turn_started(workspace: Path | None, session_id: Any, platform: Any) -> None
         with _LOCK:
             before = _TURNS.get(session)
             # A child handed off in the last turn may still run in this one.
-            turn["lanes"] = [lane for lane in (before or {}).get("lanes", []) if lane["state"] == "running"]
+            turn["lanes"] = [lane for lane in (before or {}).get("lanes", []) if lane["state"] == "running" and not lane.get("background")]
+            turn["lane_count"] = len(turn["lanes"])
             if len(_TURNS) >= _MAX_TRACKED and session not in _TURNS:
                 _TURNS.pop(next(iter(_TURNS)))
             _TURNS[session] = turn
@@ -279,17 +281,31 @@ def note_usage(session_id: Any, usage: Any, context_length: Any) -> None:
         return
 
 
+def _room_for_a_lane(turn: dict[str, Any]) -> bool:
+    """Make room for one more running row: the oldest finished row leaves first; running rows never do."""
+    if len(turn["lanes"]) < _MAX_LANES:
+        return True
+    finished = next((lane for lane in turn["lanes"] if lane["state"] != "running"), None)
+    if finished is None:
+        return False
+    turn["lanes"].remove(finished)
+    return True
+
+
 def lane_started(parent_session_id: Any, child_session_id: Any, goal: Any) -> None:
     try:
         parent, child = str(parent_session_id or ""), str(child_session_id or "")
         name = " ".join(redaction.redact_text(str(goal or "")).split())[:40]
         with _LOCK:
             turn = _TURNS.get(parent)
-            if turn is None or not child or not name or len(turn["lanes"]) >= _MAX_LANES:
+            if turn is None or not child or not name:
                 return
-            lane = {"name": name, "state": "running", "since": time.time(), "calls": 0}
-            turn["lanes"].append(lane)
-            _CHILDREN[child] = (parent, lane)
+            # Every lane is counted; only the stored rows are capped.
+            turn["lane_count"] = turn.get("lane_count", len(turn["lanes"])) + 1
+            if _room_for_a_lane(turn):
+                lane = {"name": name, "state": "running", "since": time.time(), "calls": 0}
+                turn["lanes"].append(lane)
+                _CHILDREN[child] = (parent, lane)
         _publish_live(parent, turn)
     except Exception:  # noqa: BLE001
         return
@@ -309,12 +325,22 @@ def lane_stopped(child_session_id: Any, status: Any) -> None:
         return
 
 
-def observe(session_id: Any) -> None:
-    """After a tool call: rewrite the record when the goal's files moved, or once a minute."""
+def observe(session_id: Any, tool_name: Any = None, args: Any = None) -> None:
+    """After a tool call: rewrite the record when the goal's files moved, or once a minute.
+
+    A ``terminal`` call made with ``background`` true leaves its process running, so it adds one
+    running row that stays until the turn ends.
+    """
     try:
         session = str(session_id or "")
         with _LOCK:
             turn = _TURNS.get(session)
+            if turn is not None and turn["working"] and str(tool_name or "") == "terminal" and isinstance(args, dict) and args.get("background") is True:
+                command = " ".join(redaction.redact_text(str(args.get("command") or "")).split())
+                if command:
+                    turn["lane_count"] = turn.get("lane_count", len(turn["lanes"])) + 1
+                    if _room_for_a_lane(turn):
+                        turn["lanes"].append({"name": ("$ " + command)[:40], "state": "running", "since": time.time(), "calls": 0, "background": True})
         if turn is None or not turn["working"]:
             return
         turn["tool"] = None
@@ -335,6 +361,10 @@ def turn_ended(session_id: Any) -> None:
         if turn is None or not turn["working"]:
             return
         turn["working"] = False
+        with _LOCK:
+            background = [lane for lane in turn["lanes"] if lane.get("background")]
+            turn["lanes"] = [lane for lane in turn["lanes"] if not lane.get("background")]
+            turn["lane_count"] = max(0, turn.get("lane_count", 0) - len(background))
         _publish(session, turn)
     except Exception:  # noqa: BLE001
         return

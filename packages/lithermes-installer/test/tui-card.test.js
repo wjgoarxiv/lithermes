@@ -99,6 +99,24 @@ test("lanes take only the rows the window has over 24", async () => {
   assert.equal(card.cardRows(model, { width: 100, t: 1, now: NOW, rows: 30 }).length, 13);
 });
 
+test("running lanes stay in view, the header counts every lane, and an idle lane moves down", async () => {
+  const card = await load();
+  const lane = (name, state) => ({ name, state, since: NOW / 1000 - 60, ...(state === "running" ? {} : { ended: NOW / 1000 - 5 }) });
+  const lanes = [...Array.from({ length: 10 }, (_, i) => lane(`done ${i}`, "ok")), lane("late one", "running"), lane("late two", "running")];
+  const model = card.toModel(record({ ...FULL, lanes, lane_count: 13 }), NOW);
+  const shown = joined(card.cardRows(model, { width: 100, t: 1, now: NOW, rows: 30 }));
+  assert.match(shown, /┬ 13 lanes in parallel/u);
+  assert.match(shown, /late one/u);
+  assert.match(shown, /late two/u);
+  assert.match(shown, /11\/13 done/u);
+  assert.match(shown, /\+\d+ more/u);
+  const mixed = card.toModel(record({ ...FULL, lanes: [lane("first done", "ok"), lane("then stopped", "bad"), lane("still going", "running")] }), NOW);
+  const order = joined(card.cardRows(mixed, { width: 100, t: 1, now: NOW, rows: 30 })).split("\n").filter((row) => /[├└]─ [●✓✗]/u.test(row));
+  assert.deepEqual(order.map((row) => (row.match(/still going|then stopped|first done/u) || [""])[0]), ["still going", "then stopped", "first done"]);
+  const honest = card.toModel(record({ ...FULL, lanes: [lane("one", "running")], lane_count: "13" }), NOW);
+  assert.match(joined(card.cardRows(honest, { width: 100, t: 1, now: NOW, rows: 30 })), /┬ 1 lane /u, "a count that is not a number is ignored");
+});
+
 test("round is round everywhere and square is square everywhere", async () => {
   const card = await load();
   for (const [name, over] of Object.entries(STATES)) {
@@ -149,7 +167,7 @@ test("the card shows what the record holds and leaves out what it does not", asy
   const show = (over, t = 2) => joined(card.cardRows(card.toModel(record(over), NOW), { width: 100, t, now: NOW, caps: false }));
   const full = show(FULL);
   for (const part of [/🔥 LIT {2}· lit-loop/, /● 1 lane 0:17/, /terminal · 0:04/, /┬ 3 lanes in parallel +2\/3 done/, /├─ ● review the rounding/,
-    /├─ ✓ run the CLI on sample.*done 0:31 · 1 call/, /└─ ✗ 한국어 보고서 문장 확인.*stopped 0:37/, /skills +⚡ lit-loop +⚡ debugging/, /ctx 31% +· gate CLOSED · ⎇ fix\/totals/]) assert.match(full, part);
+    /└─ ✓ run the CLI on sample.*done 0:31 · 1 call/, /├─ ✗ 한국어 보고서 문장 확인.*stopped 0:37/, /skills +⚡ lit-loop +⚡ debugging/, /ctx 31% +· gate CLOSED · ⎇ fix\/totals/]) assert.match(full, part);
   assert.match(full, /━━━━━━ running 0:40 · 6 calls/, "a lane without a known end is a line, not a gauge");
   const bare = show({});
   assert.doesNotMatch(bare, /ctx|⎇|skills|lanes|terminal/);

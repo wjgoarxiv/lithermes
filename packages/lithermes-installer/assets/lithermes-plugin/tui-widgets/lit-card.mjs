@@ -295,20 +295,24 @@ const pair = (left, right, width) => {
 };
 
 const laneRows = (model, reach, room, t, now, caps) => {
-  const { lanes } = model;
+  // Running lanes first, then stopped, then done (a stable sort keeps each group in arrival order), so
+  // work still going never folds into `+N more`. The header counts every lane the recorder saw.
+  const order = { running: 0, bad: 1, ok: 2 };
+  const lanes = [...model.lanes].sort((a, b) => order[a.state] - order[b.state]);
   if (!lanes.length || room < 2) return [];
-  const ended = lanes.filter((lane) => lane.state !== "running").length;
-  const shown = lanes.length <= room - 1 ? lanes : lanes.slice(0, room - 2);
+  const total = Math.max(lanes.length, model.laneCount || 0);
+  const ended = total - lanes.filter((lane) => lane.state === "running").length;
+  const shown = lanes.length <= room - 1 && total === lanes.length ? lanes : lanes.slice(0, Math.min(lanes.length, room - 2));
   const barW = 6;
   const nameW = Math.max(8, Math.min(28, reach - 35));
   const out = [[
-    words("┬ ", DIM), words(String(lanes.length), WHITE, true), words(lanes.length === 1 ? " lane " : " lanes in parallel ", DIM),
-    ...gauge(ended / lanes.length, 8, caps, [TONES.ok, ACCENT]), words(" ", DIM), words(`${ended}/${lanes.length}`, WHITE, true), words(" done", DIM),
+    words("┬ ", DIM), words(String(total), WHITE, true), words(total === 1 ? " lane " : " lanes in parallel ", DIM),
+    ...gauge(ended / total, 8, caps, [TONES.ok, ACCENT]), words(" ", DIM), words(`${ended}/${total}`, WHITE, true), words(" done", DIM),
   ]];
   shown.forEach((lane, i) => {
     const running = lane.state === "running";
     const tone = running ? TONES.ok : lane.state === "ok" ? ACCENT : TONES.bad;
-    const last = i === shown.length - 1 && shown.length === lanes.length;
+    const last = i === shown.length - 1 && shown.length === total;
     const name = clip(lane.name, nameW);
     const time = running && t === null ? "" : ` ${clock((running ? now : lane.ended) - lane.since)}`;
     out.push([
@@ -319,7 +323,7 @@ const laneRows = (model, reach, room, t, now, caps) => {
       ...(lane.calls ? [words(" · ", DIM), words(String(lane.calls), WHITE), words(lane.calls === 1 ? " call" : " calls", DIM)] : []),
     ]);
   });
-  if (shown.length < lanes.length) out.push([words(`└─ +${lanes.length - shown.length} more`, DIM)]);
+  if (shown.length < total) out.push([words(`└─ +${total - shown.length} more`, DIM)]);
   return out;
 };
 
@@ -482,6 +486,7 @@ export const toModel = (record, now = Date.now(), isAlive = alive) => {
       if (!name || !state || !(since > 0)) return [];
       return [{ name, state, since, ended: Math.max(since, Number(lane.ended) * 1000 || since), calls: count(lane.calls) }];
     }),
+    laneCount: count(record.lane_count),
   };
 };
 

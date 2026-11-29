@@ -294,6 +294,33 @@ class LiveFacts(RecordsCase):
         self.card.lane_stopped("c-2", "failed")
         self.assertEqual(self.record()["lanes"][0]["state"], "bad")
 
+    def test_b10_b_every_lane_is_counted_and_a_new_running_lane_is_kept(self):
+        self.goal()
+        self.card.turn_started(self.ws, "s-1", "tui")
+        for i in range(12):
+            self.card.lane_started("s-1", f"c-{i}", f"lane {i}")
+        for i in range(11):
+            self.card.lane_stopped(f"c-{i}", "completed")
+        self.card.lane_started("s-1", "c-12", "the late one")
+        record = self.record()
+        self.assertEqual(record["lane_count"], 13)
+        self.assertEqual(len(record["lanes"]), 12)
+        self.assertEqual([lane["name"] for lane in record["lanes"] if lane["state"] == "running"], ["lane 11", "the late one"])
+        self.card.lane_stopped("c-12", "completed")
+        self.assertEqual(self.record()["lanes"][-1]["state"], "ok", "the kept row still follows its child")
+
+    def test_b10_c_a_background_terminal_call_shows_one_running_row_until_the_turn_ends(self):
+        self.goal()
+        self.card.turn_started(self.ws, "s-1", "tui")
+        self.card.observe("s-1", "terminal", {"command": "npm run dev -- --port 3000", "background": True})
+        self.card.observe("s-1", "terminal", {"command": "ls", "background": False})
+        self.card.observe("s-1", "read_file", {"path": "x", "background": True})
+        rows = [lane for lane in self.record()["lanes"] if lane.get("background")]
+        self.assertEqual([(lane["name"], lane["state"]) for lane in rows], [("$ npm run dev -- --port 3000", "running")])
+        self.card.turn_ended("s-1")
+        self.card.turn_started(self.ws, "s-1", "tui")
+        self.assertNotIn("lanes", self.record())
+
     def test_the_branch_is_read_from_the_workspace(self):
         self.goal()
         self.card.turn_started(self.ws, "s-1", "tui")
