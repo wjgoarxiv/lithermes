@@ -6,6 +6,8 @@ identity or source-provenance tokens in tracked files.
 
 ## [Unreleased]
 
+## [1.0.52] - 2026-11-30
+
 - Lit-plan's approval question now reads `(yes / yes goal / edit / no)`. `yes` starts the work without a goal; `yes goal` starts it and sets the goal, giving you the `/goal` lines to paste.
 - A plan that hands rows to someone else must say who runs each row: a dependency matrix and an orchestration section, or the line `Orchestration: single lane`. The plan check and plan review both look for it.
 - `review-plan` is a route of its own: `/review-plan <plan file>`, `lit plan review` and `lit 계획 리뷰` open a read-only plan review.
