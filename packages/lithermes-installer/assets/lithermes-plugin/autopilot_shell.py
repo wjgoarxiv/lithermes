@@ -303,6 +303,17 @@ def _unquoted(text: str) -> str:
 
 
 _SAFE_REDIRECTS = re.compile(r"\s+2>&1\b|\s+2>/dev/null\b")
+# `grep -rn x src --include=*.mjs`: a glob in a search filter's value can only expand to another
+# filter of the same search, so on grep and rg it is read as typed. Braces, subshells and the rest
+# still make the step uncheckable.
+_READER_GLOB_VALUE = re.compile(r"(?:^|(?<=\s))--(?:include|exclude|exclude-dir|glob|iglob)=[^\s{}()<>~]*(?=\s|$)")
+
+
+def _reader_glob_values_removed(bare: str) -> str:
+    first = bare.split(maxsplit=1)[:1]
+    if first and os.path.basename(first[0]) in {"grep", "rg"}:
+        return _READER_GLOB_VALUE.sub(" ", bare)
+    return bare
 
 
 def uncheckable(segment: str) -> str:
@@ -317,7 +328,7 @@ def uncheckable(segment: str) -> str:
     bare = _unquoted(_SAFE_REDIRECTS.sub("", raw))
     if re.search(r"[<>]", bare):
         return "it redirects input or output"
-    if re.search(r"[*?\[\]]", bare):
+    if re.search(r"[*?\[\]]", _reader_glob_values_removed(bare)):
         return "it uses a glob"
     if re.search(r"[{}]", bare):
         return "it uses brace expansion"
@@ -719,12 +730,103 @@ def _pattern_files_local(words: list[str]) -> bool:
     return all(f and not f.startswith(("/", "~")) and ".." not in Path(f).parts for f in files)
 
 
+_GIT_GREP_FLAGS = frozenset({"-n", "-i", "-w", "-v", "-E", "-F", "-l", "-c", "--cached"})
+
+
+def git_grep_allowed(args: list[str]) -> bool:
+    """`git grep` as a plain search: listed flags, the pattern before the first `--`, then paths or revisions."""
+    pattern = paths = dashdash = False
+    i = 0
+    while i < len(args):
+        item = args[i]
+        if item == "--" and not dashdash:
+            if not pattern:
+                return False
+            dashdash = paths = True
+            i += 1
+            continue
+        if paths:
+            if item.startswith("-"):
+                return False
+            i += 1
+            continue
+        if item == "-e":
+            if i + 1 >= len(args):
+                return False
+            pattern = True
+            i += 2
+            continue
+        if item in {"-A", "-B", "-C"}:
+            if i + 1 >= len(args) or not args[i + 1].isdigit():
+                return False
+            i += 2
+            continue
+        if item in _GIT_GREP_FLAGS or re.fullmatch(r"-[ABC]\d+|-[niwvEFlc]+", item):
+            i += 1
+            continue
+        if item.startswith("-"):
+            return False
+        if pattern:
+            paths = True
+        pattern = True
+        i += 1
+    return pattern
+
+
+_GH_READ_VERBS = frozenset({("pr", "list"), ("pr", "view"), ("run", "view")})
+
+
+def gh_reader_allowed(words: list[str]) -> bool:
+    """`gh api <path>` as a GET, `gh pr list`, `gh pr view` and `gh run view`, with --json, --jq and -R only."""
+    if len(words) < 2 or os.path.basename(words[0]) != "gh":
+        return False
+    api = words[1] == "api"
+    if not api and tuple(words[1:3]) not in _GH_READ_VERBS:
+        return False
+    args = words[2:] if api else words[3:]
+    positional = 0
+    i = 0
+    while i < len(args):
+        item = args[i]
+        name, eq, attached = item.partition("=") if item.startswith("--") else (item, "", "")
+        if name in {"--json", "--jq", "-R", "--repo"} or (api and name in {"-X", "--method"}):
+            value = attached if eq else (args[i + 1] if i + 1 < len(args) else None)
+            if value is None or (name in {"-X", "--method"} and value.upper() != "GET"):
+                return False
+            if name == "--jq" and _JQ_ENV.search(value):
+                return False
+            i += 1 if eq else 2
+            continue
+        if item.startswith("-"):
+            return False
+        positional += 1
+        i += 1
+    return positional == 1 if api else positional <= (0 if words[2] == "list" else 1)
+
+
+def git_globals(words: list[str], cwd: Path) -> tuple[Path | None, list[str], bool]:
+    """Leading `git -C <dir>` and `--no-pager`: the folder git reads (None for the current one), the
+    command without them, and False when a `-C` names no folder."""
+    i, target = 1, None
+    while i < len(words) and words[i] in {"-C", "--no-pager"}:
+        if words[i] == "-C":
+            if i + 1 >= len(words) or not words[i + 1].strip():
+                return target, ["git", *words[i + 2 :]], False
+            target = resolve_word(words[i + 1], target or cwd)
+            i += 2
+        else:
+            i += 1
+    return target, ["git", *words[i:]], True
+
+
 def reader_allowed(words: list[str]) -> bool:
     """A command that only reads: no flag in it can write a file or start a program."""
     if not words:
         return False
     verb = os.path.basename(words[0])
     if verb == "git":
+        if len(words) >= 2 and words[1] == "grep":
+            return git_grep_allowed(words[2:])
         if len(words) < 2 or words[1] not in GIT_READERS:
             return False
         if any(w == flag or w.startswith(flag + "=") or (flag == "--output" and w.startswith(flag)) for w in words for flag in _GIT_REFUSED_FLAGS):
@@ -760,12 +862,32 @@ def reader_allowed(words: list[str]) -> bool:
     return True
 
 
-def direct_allowed(command: str, cwd: Path, root: Path, *, charter: dict | None = None) -> bool:
+def _inside_any(path: Path, roots: tuple[Path, ...]) -> bool:
+    real = _real(path)
+    return any(_inside(real, _real(root)) for root in roots)
+
+
+def direct_allowed(
+    command: str,
+    cwd: Path,
+    root: Path,
+    *,
+    charter: dict | None = None,
+    read_roots: tuple[Path, ...] = (),
+    owner: bool = True,
+) -> bool:
+    """Reads and the repo's own checks that run at once.
+
+    A folder a read moves to (`cd <dir> &&`, `git -C <dir>`) lies in the project or in
+    ``read_roots`` (the charter repo and the folders granted to the run). GitHub reads run
+    only for the session that owns the run.
+    """
     segments, problem = split_command(command)
     if problem or not segments:
         return False
     if charter_commit_allowed(command, cwd, root, charter):
         return True
+    roots = (root, *read_roots)
     current = cwd
     for index, segment in enumerate(segments):
         if uncheckable(segment.text):
@@ -781,13 +903,81 @@ def direct_allowed(command: str, cwd: Path, root: Path, *, charter: dict | None 
             return False
         if words[0] == "cd" and len(words) == 2:
             target = resolve_word(words[1], current)
-            if not target.is_dir() or not _inside(_real(target), _real(root)):
+            if not target.is_dir() or not _inside_any(target, roots):
                 return False
             current = target
+            continue
+        if words[0] == "git":
+            target, inner, named = git_globals(words, current)
+            if not named or (target is not None and (not target.is_dir() or not _inside_any(target, roots))):
+                return False
+            if inner != words:
+                if not reader_allowed(inner):
+                    return False
+                continue
+        if gh_reader_allowed(words):
+            if not owner:
+                return False
             continue
         if not (reader_allowed(words) or runner_allowed(words, current, root)):
             return False
     return True
+
+
+_OUTSIDE_READ = (
+    "it reads a folder outside the project, the charter repo and the folders granted to this run. "
+    "If a row needs that folder, add a `BLOCKED: <reason>` line under it and continue with the next row; do not stop to ask"
+)
+
+
+def read_refusal(
+    command: str, cwd: Path, root: Path, *, read_roots: tuple[Path, ...] = (), owner: bool = True
+) -> str:
+    """Why a read the guard will not run is refused, or "" when the command is not a read.
+
+    A stored read would run later in the user's shell, where its output never reaches the
+    model, so a read is refused with its reason and never parked. Anything that is not a
+    plain read (a write, a push, `gh api -X POST`) gets "" and parks as before.
+    """
+    segments, problem = split_command(command)
+    if problem or not segments or any(s.operator_before not in {"", "&&", "|"} for s in segments):
+        return ""
+    roots = (root, *read_roots)
+    current = cwd
+    reason = ""
+    for index, segment in enumerate(segments):
+        words = words_of(segment.text)
+        if uncheckable(segment.text) or not words:
+            return ""
+        if words[0] == "cd" and len(words) == 2 and index == 0 and len(segments) > 1 and words[1] != "-":
+            current = resolve_word(words[1], current)
+            if not current.is_dir() or not _inside_any(current, roots):
+                reason = reason or _OUTSIDE_READ
+            continue
+        if words[0] == "git":
+            target, inner, named = git_globals(words, current)
+            sub = inner[1] if len(inner) > 1 else ""
+            if sub != "grep" and sub not in GIT_READERS:
+                return ""
+            if sub != "grep" and not reader_allowed(inner):
+                return ""
+            if not named:
+                reason = reason or "its `git -C` names no folder"
+            elif target is not None and (not target.is_dir() or not _inside_any(target, roots)):
+                reason = reason or _OUTSIDE_READ
+            elif sub == "grep" and not git_grep_allowed(inner[2:]):
+                reason = reason or (
+                    "its `git grep` is not a plain search: use only -n -i -w -v -E -F -l -c, -A/-B/-C <n>, "
+                    "-e <pattern> and --cached, with the pattern before the first `--`"
+                )
+            continue
+        if gh_reader_allowed(words):
+            if not owner:
+                reason = reason or "a GitHub read runs only in the session that owns this run, never in a delegated child"
+            continue
+        if not reader_allowed(words):
+            return ""
+    return reason
 
 
 # --- charter commit ----------------------------------------------------------------------------
@@ -998,6 +1188,8 @@ def classify(
     charter: dict | None = None,
     extra_protected: tuple[Path, ...] = (),
     write_protected: tuple[Path, ...] = (),
+    read_roots: tuple[Path, ...] = (),
+    owner: bool = True,
 ) -> Verdict:
     """The guard's whole decision for one ``terminal`` command."""
     text = str(command or "")
@@ -1012,8 +1204,13 @@ def classify(
     chartered = charter_commit_verdict(text, cwd, root, charter, message_dirs=write_protected)
     if chartered is not None:
         return chartered
-    if direct_allowed(text, cwd, root, charter=charter):
+    if charter and charter.get("repo"):
+        read_roots = (*read_roots, Path(charter["repo"]))
+    if direct_allowed(text, cwd, root, charter=charter, read_roots=read_roots, owner=owner):
         return Verdict("allow")
+    not_run = read_refusal(text, cwd, root, read_roots=read_roots, owner=owner)
+    if not_run:
+        return Verdict("refused", not_run)
     hint = split_hint(text, cwd, root)
     if hint:
         return Verdict("hint", "a self-check refused only for its shape", hint_parts=hint)

@@ -660,6 +660,62 @@ class Charter(AutopilotCase):
         self.assertEqual(self.state()["steps"], [])
 
 
+class PlainReads(AutopilotCase):
+    """B7: plain reads run during a run; a read the guard will not run is refused and never parked."""
+
+    def test_b7_a_plain_git_grep_runs(self):
+        self.start()
+        for command in (
+            "git grep -n x", "git grep -n -e a -e b HEAD -- src", "git grep -C 2 x src/a.mjs",
+            "git grep -nE '^(a|b)' -- src", "git grep -c x -- src | head -3", "git grep --cached -l x",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(self.term(command), command)
+        self.assertEqual(self.state()["steps"], [])
+
+    def test_b7_b_git_dash_c_reader_runs_inside_the_project_or_the_charter_repo(self):
+        repo = self.outside / "repo"
+        subprocess.run(["git", "init", "-q", "-b", "feat/qa", str(repo)], check=True)
+        self.write_plan(plan_text(ROWS_OPEN, extra=[f"Run charter: commit on feat/qa in {repo}"]))
+        self.start()
+        for command in (f"git -C {self.ws} status", f"git -C {self.ws / 'src'} log -1", f"git -C {repo} log -1", f"git -C {self.ws} grep -n x"):
+            with self.subTest(command=command):
+                self.assertIsNone(self.term(command), command)
+
+    def test_b7_c_github_reads_run_in_the_owner_session(self):
+        self.start()
+        for command in (
+            "gh pr list", "gh pr view 12 --json state", "gh api repos/o/r/commits/main --jq .sha",
+            "gh run view 5 -R o/r", "gh api -X GET repos/o/r/pulls",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(self.term(command), command)
+
+    def test_b7_d_an_unquoted_include_glob_on_a_reader_runs_and_is_not_held(self):
+        self.start()
+        self.assertIsNone(self.term("grep -rn x src --include=*.mjs"))
+        self.assertIsNone(self.term("rg -n x src --glob=*.mjs"))
+        self.assertEqual(self.state()["steps"], [])
+
+    def test_b7_e_a_read_outside_the_grants_is_refused_with_a_hint_and_not_parked(self):
+        (self.outside / "log.txt").write_text("x\n", encoding="utf-8")
+        self.start()
+        for command in (f"cd {self.outside} && cat log.txt", f"git -C {self.outside} log -1"):
+            with self.subTest(command=command):
+                message = self.term(command)["message"]
+                self.assertIn("refused", message)
+                self.assertIn("BLOCKED: <reason>", message)
+        self.assertEqual(self.state()["steps"], [])
+
+    def test_b7_f_a_delegate_childs_refused_read_is_refused_not_parked(self):
+        self.start()
+        for command in ("git grep x -O vim", "gh pr list"):
+            with self.subTest(command=command):
+                message = self.term(command, session="lane-child")["message"]
+                self.assertIn("refused", message)
+        self.assertEqual(self.state()["steps"], [])
+
+
 class NativeGoal(AutopilotCase):
     def test_s_a5_01_no_goal_line_no_goal_text(self):
         result = self.start()

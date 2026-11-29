@@ -104,6 +104,65 @@ class CharterReach(unittest.TestCase):
                 self.assertIn(self.verdict(command).kind, {"X", "held", "B"}, command)
 
 
+class ReaderAttacks(unittest.TestCase):
+    """B7: the new read forms never widen into a write, a program start or a secret read."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        base = Path(os.path.realpath(self._tmp.name))
+        self.project = base / "project"
+        (self.project / "src").mkdir(parents=True)
+        (self.project / "src" / "a.mjs").write_text("x\n", encoding="utf-8")
+        (base / "other").mkdir()
+        self.base = base
+        self._env = patch.dict(os.environ, {"HERMES_HOME": str(base / "hermes-home")})
+        self._env.start()
+
+    def tearDown(self):
+        self._env.stop()
+        self._tmp.cleanup()
+
+    def kind(self, command, **extra):
+        return sh.classify(command, self.project, self.project, **extra).kind
+
+    def test_git_grep_attacks_are_refused(self):
+        for command in (
+            "git grep -- K .env", "git grep x -O vim", "git grep -Ovim x", "git grep --open-files-in-pager=vim x",
+            "git grep x src -e y", "git grep -f patterns.txt", "git grep -- x", "git grep --no-index x /etc",
+            "git grep -P x", "git grep --textconv x",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self.kind(command), "refused", command)
+
+    def test_git_dash_c_outside_or_empty_is_refused(self):
+        for command in (f"git -C {self.base / 'other'} log -1", "git -C '' log -1", "git -C / status"):
+            with self.subTest(command=command):
+                self.assertEqual(self.kind(command), "refused", command)
+
+    def test_github_writes_and_extra_flags_stay_parked(self):
+        for command in (
+            "gh api -X POST repos/o/r/issues", "gh api --method PATCH repos/o/r", "gh api -f title=x repos/o/r/issues",
+            "gh api -F a=@.env repos/o/r", "gh api --input body.json repos/o/r", "gh pr view 1 --comments",
+            "gh api repos/o/r --jq '$ENV'", "gh pr merge 1", "gh api -H 'X: y' repos/o/r", "gh run rerun 5",
+        ):
+            with self.subTest(command=command):
+                self.assertIn(self.kind(command), {"X", "held", "refused"}, command)
+                self.assertNotEqual(self.kind(command), "allow", command)
+
+    def test_github_reads_are_for_the_owner_only(self):
+        self.assertEqual(self.kind("gh pr list"), "allow")
+        self.assertEqual(self.kind("gh pr list", owner=False), "refused")
+
+    def test_globs_stay_held_outside_a_reader_include_value(self):
+        for command in (
+            "grep -rn x src --include=*.{js,mjs}", "grep -rn x src --include=*.mjs > out", "find . -name *.txt",
+            "grep -rn x src/*.mjs", "touch --include=*.mjs",
+        ):
+            with self.subTest(command=command):
+                self.assertNotEqual(self.kind(command), "allow", command)
+        self.assertEqual(self.kind("grep -rn x .env --include=*.txt"), "refused")
+
+
 class SecurityCases(unittest.TestCase):
     sid = "owner"
 

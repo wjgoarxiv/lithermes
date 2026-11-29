@@ -574,7 +574,11 @@ def _guard_terminal(run_dir: Path, state: dict[str, Any], root: Path, payload: d
     cwd = Path(os.path.normpath(Path(str(workdir)).expanduser())) if workdir else Path.cwd()
     if f"{command}\x00{cwd}" in state.get("denied", []):
         return _block(_refused_message("the user denied this exact command for this run"))
-    verdict = sh.classify(command, cwd, root, charter=state.get("charter"), extra_protected=(state_file(run_dir),), write_protected=(run_dir,))
+    verdict = sh.classify(
+        command, cwd, root, charter=state.get("charter"), extra_protected=(state_file(run_dir),), write_protected=(run_dir,),
+        read_roots=tuple(Path(grant) for grant in state.get("grants", [])),
+        owner=str(state.get("session_id") or "") == str(session_id or ""),
+    )
     if verdict.kind == "allow":
         return None
     if verdict.kind == "refused":
