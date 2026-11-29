@@ -255,6 +255,26 @@ class SecurityCases(unittest.TestCase):
         self.assertIsNone(self.guard(f"cd {self.ws} && ls"))
         self.assertIsNone(self.guard("node ok.mjs"))
 
+    def test_r2_a_workdir_call_moves_the_folder_the_next_call_is_judged_in(self):
+        self._grant_outside()
+        self.assertIsNone(autopilot.guard("terminal", {"command": "ls", "workdir": str(self.out)}, self.sid))
+        self.assertIsNotNone(self.guard("node ok.mjs"))
+        steps = autopilot.load(autopilot.run_for_session(self.sid))["steps"]
+        self.assertEqual([(s["command"], s["cwd"]) for s in steps], [("node ok.mjs", str(self.out))])
+
+    def test_r2_a_cd_inside_a_workdir_call_is_resolved_from_that_workdir(self):
+        self._grant_outside()
+        (self.out / "sub").mkdir()
+        self.assertIsNone(autopilot.guard("terminal", {"command": "cd sub && ls", "workdir": str(self.out)}, self.sid))
+        self.assertIsNotNone(self.guard("node ok.mjs"))
+        steps = autopilot.load(autopilot.run_for_session(self.sid))["steps"]
+        self.assertEqual([s["cwd"] for s in steps], [str(self.out / "sub")])
+
+    def test_r2_the_skill_names_the_unprobed_shell_cases(self):
+        text = (Path(_ASSET_DIR) / "skills" / "start-work" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("host probe owed", text)
+        self.assertIn("before the run was bound", text)
+
     def test_sec_01_03_dangling_links_are_x_and_write_nothing_outside(self):
         os.symlink(self.out / "target", self.ws / "notes.txt")
         os.symlink(self.out / "touched", self.ws / "dangling.txt")

@@ -463,10 +463,14 @@ same session id is guarded again; no other session is. No tool may write that
 index. If it cannot be parsed, every call is blocked until the user ends the
 run. Ending or closing a run drops its entry.
 
-The guard remembers the folder of the last `cd <dir>` it let through in your
-session. A later `terminal` call without `workdir` is judged both there and in
-the process folder, and runs only when both allow it; otherwise the stricter
-verdict parks or refuses it. Pass `workdir` when you mean a folder.
+The guard remembers where your session's shell may stand: the folder of the last
+`cd <dir>` it let through, or the `workdir` of the last call that passed one. A
+later `terminal` call without `workdir` is judged both there and in the process
+folder, and runs only when both allow it; otherwise the stricter verdict parks or
+refuses it. Pass `workdir` when you mean a folder. Two limits, host probe owed: a
+`cd` made before the run was bound is not seen, and whether Hermes leaves the
+shell in a call's `workdir` has not been checked on a live host, so the guard
+assumes it may.
 
 A plan line `Run charter: commit on <branch> in <repo>` outside code fences lets
 `git add <named files> && git commit -m "..."` run on that branch in that repo:

@@ -689,12 +689,21 @@ _SHELL_DIRS: dict[str, Path] = {}
 _VERDICT_RANK = {"allow": 0, "hint": 1, "B": 2, "X": 3, "held": 4, "refused": 5}
 
 
-def _note_shell_dir(session_id: str, command: str, base: Path) -> None:
-    """Remember the folder of the last plain `cd <dir>` in a call the guard let through."""
+def _note_shell_dir(session_id: str, command: str, base: Path, *, workdir: bool = False) -> None:
+    """Remember where the shell may stand after a call the guard let through.
+
+    That is the folder of its last plain `cd <dir>`, or its `workdir` when it passed one:
+    whether Hermes leaves the shell in that workdir is not probed, so the next call
+    without one is judged there too.
+    """
     segments, problem = sh.split_command(command)
-    if problem or not session_id:
+    if not session_id:
         return
-    current, moved = base, False
+    if problem:
+        if workdir and base.is_dir():
+            _SHELL_DIRS[session_id] = Path(os.path.normpath(base))
+        return
+    current, moved = base, workdir
     for segment in segments:
         words = sh.words_of(segment.text)
         if len(words) == 2 and words[0] == "cd" and words[1] != "-":
@@ -719,7 +728,7 @@ def _guard_terminal(run_dir: Path, state: dict[str, Any], root: Path, payload: d
         )
 
     verdict = judge(cwd)
-    # Hermes keeps one shell per session, so after an allowed `cd <dir>` a call without a workdir
+    # Hermes keeps one shell per session, so after an allowed `cd <dir>` or workdir a call without one
     # may run there instead of in the process folder. It runs only when both folders allow it.
     shell_dir = None if workdir else _SHELL_DIRS.get(str(session_id or ""))
     if shell_dir is not None and str(shell_dir) != str(cwd):
@@ -729,7 +738,7 @@ def _guard_terminal(run_dir: Path, state: dict[str, Any], root: Path, payload: d
     if f"{command}\x00{cwd}" in state.get("denied", []):
         return _block(_refused_message("the user denied this exact command for this run"))
     if verdict.kind == "allow":
-        _note_shell_dir(str(session_id or ""), command, shell_dir or cwd)
+        _note_shell_dir(str(session_id or ""), command, shell_dir or cwd, workdir=bool(workdir))
         return None
     if verdict.kind == "refused":
         return _block(_refused_message(verdict.reason))
