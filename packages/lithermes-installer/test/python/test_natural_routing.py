@@ -170,6 +170,32 @@ _DELEGATING_PLAN = (
 )
 
 
+class LitworkBaseRoute(NaturalRoutingCase):
+    """A3: the hook's plan for a bare `lit` deliverable keeps litwork as the base; workflow routes lead."""
+
+    def _context(self, message):
+        result = self._hook(message)
+        self.assertIsInstance(result, dict, message)
+        return str(result.get("context") or "")
+
+    def test_a_deck_and_a_figure_join_litwork_in_the_hook_context(self):
+        korean = "어 나는 이 데이터를 예쁜 그래프와 피피티로 표현하고 싶어~ lit"
+        self.assertEqual(self.core.detect_lit_mode(korean).mode, "litwork")
+        self.assertIn(
+            "Skill plan: 1 litwork (primary) → 2 lit-pptx → 3 lit-scientific-visualization",
+            self.core.skill_plan_block(korean).replace(" (not installed)", ""),
+        )
+        context = self._context("lit make a slide deck with a chart of the survey results")
+        self.assertIn("Skill plan: 1 litwork (primary) → 2 lit-pptx → 3 lit-scientific-visualization", context)
+
+    def test_a_single_deck_gets_litwork_as_its_base(self):
+        self.assertIn("Skill plan: 1 litwork (primary) → 2 lit-pptx", self._context("lit make a 10-slide deck about the launch"))
+
+    def test_start_work_and_plan_keep_their_lead(self):
+        self.assertEqual(self.core.detect_lit_mode("lit plan a slide deck for the launch").mode, "lit-plan")
+        self.assertNotIn("1 litwork (primary)", self._context("lit plan a slide deck for the launch"))
+
+
 class ReviewPlanRoute(NaturalRoutingCase):
     """review-plan opens review-work with plan mode forced, in every spelling the user types."""
 

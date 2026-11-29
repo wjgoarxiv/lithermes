@@ -1,8 +1,8 @@
 """`lit <prompt>` names a skill plan when more than one skill fits (S1).
 
-The cascade still picks one primary route; the plan adds the other matched content routes as
-companions, capped at three skills, plus lit-crucible for a risky design ask. `lit +x +y` forces
-the plan. Read-only primaries gain no write-capable companion. Code spans and fences are inert.
+A bare `lit` plan has litwork as its base, and every matched content skill joins it (up to 8
+companions), plus lit-crucible for a risky design ask. Workflow routes keep their lead. `lit +x +y`
+forces the plan. Read-only primaries gain no write-capable companion. Code spans and fences are inert.
 """
 
 from __future__ import annotations
@@ -32,16 +32,16 @@ class SkillPlan(NaturalRoutingCase):
         context = self._context("lit make a 10-slide deck. Then draw a flowchart of the release steps.")
         self.assertIn("<lithermes-skill-plan>", context)
         # The route already fills most of the budget, so the hook sends the short form; the install line names both.
-        self.assertEqual(_plan_line(context), "Skill plan: 1 lit-pptx (primary) → 2 lit-diagram-drawer")
+        self.assertEqual(_plan_line(context), "Skill plan: 1 litwork (primary) → 2 lit-pptx → 3 lit-diagram-drawer")
         self.assertEqual(
             _plan_line(self._full_block("lit make a 10-slide deck. Then draw a flowchart of the release steps.")),
-            "Skill plan: 1 lit-pptx (primary) (not installed) → 2 lit-diagram-drawer (not installed)",
+            "Skill plan: 1 litwork (primary) → 2 lit-pptx (not installed) → 3 lit-diagram-drawer (not installed)",
         )
 
     def test_korean_prompt_names_deck_and_report(self):
         line = _plan_line(self._context("lit 발표자료 만들고 보고서도 작성해줘"))
-        self.assertTrue(line.startswith("Skill plan: 1 lit-pptx (primary)"), line)
-        self.assertIn("2 lit-docx", line)
+        self.assertTrue(line.startswith("Skill plan: 1 litwork (primary) → 2 lit-pptx"), line)
+        self.assertIn("3 lit-docx", line)
 
     def test_plain_prompt_keeps_one_route_and_no_plan(self):
         for message in ("lit fix the typo in README.md", "lit README.md 오타를 고쳐줘", "lit adhd"):
@@ -50,7 +50,7 @@ class SkillPlan(NaturalRoutingCase):
 
     def test_risky_design_adds_crucible_first(self):
         line = _plan_line(self._full_block("lit redesign the dashboard layout"))
-        self.assertEqual(line, "Skill plan: 1 frontend-ui-ux (primary) (not installed) → 2 lit-crucible")
+        self.assertEqual(line, "Skill plan: 1 litwork (primary) → 2 lit-crucible → 3 frontend-ui-ux (not installed)")
         self.assertIn("lit-crucible", _plan_line(self._context("lit redesign the dashboard layout")))
         line = _plan_line(self._context("lit 결제 모듈 아키텍처 설계해줘"))
         self.assertIn("lit-crucible", line)
@@ -64,14 +64,16 @@ class SkillPlan(NaturalRoutingCase):
         hatch = self.core._skill_plan.parse_skill_hatch(visible, message)
         return self.core.skill_plan_block(hatch.rest if hatch else message, hatch)
 
-    def test_cap_is_three_skills(self):
+    def test_every_fitting_skill_joins_without_a_cap_of_three(self):
         context = self._full_block(
             "lit redesign the settings page. Make a slide deck about it. Write a report too. Draw a flowchart of it."
         )
-        line = _plan_line(context)
-        self.assertEqual(line.count(" → "), 2, line)
-        self.assertIn("Left out:", context)
-        self.assertIn("(over the cap)", context)
+        line = _plan_line(context).replace(" (not installed)", "")
+        self.assertEqual(
+            line,
+            "Skill plan: 1 litwork (primary) → 2 frontend-ui-ux → 3 lit-pptx → 4 lit-docx → 5 lit-diagram-drawer",
+        )
+        self.assertNotIn("over the cap", context)
 
     def test_installed_extension_is_offered_without_install_line(self):
         home = Path(self.isolated_root.name) / "home"
@@ -79,17 +81,21 @@ class SkillPlan(NaturalRoutingCase):
             (home / "skills" / skill).mkdir(parents=True)
             (home / "skills" / skill / "SKILL.md").write_text(f"---\nname: {skill}\n---\n", encoding="utf-8")
         context = self._context("lit make a 10-slide deck. Then draw a flowchart of the release steps.")
-        self.assertEqual(_plan_line(context), "Skill plan: 1 lit-pptx (primary) → 2 lit-diagram-drawer")
+        self.assertEqual(_plan_line(context), "Skill plan: 1 litwork (primary) → 2 lit-pptx → 3 lit-diagram-drawer")
         self.assertNotIn("Not installed on this profile", context)
         self.assertIn("lit-pptx", context)
 
     def test_missing_extension_gets_one_install_line(self):
         message = "lit make a 10-slide deck. Then draw a flowchart of the release steps."
-        for context in (self._context(message), self._full_block(message)):
-            install = [line for line in context.splitlines() if line.startswith("Not installed on this profile")]
-            self.assertEqual(len(install), 1)
-            self.assertIn("lit-pptx, lit-diagram-drawer", install[0])
-            self.assertIn("extensions install <id> --yes", install[0])
+        full = self._full_block(message)
+        install = [line for line in full.splitlines() if line.startswith("Not installed on this profile")]
+        self.assertEqual(len(install), 1)
+        self.assertIn("lit-pptx, lit-diagram-drawer", install[0])
+        self.assertIn("extensions install <id> --yes", install[0])
+        # A full turn sheds the plan to its line alone; the line still names the plan, and no install line is doubled.
+        hooked = self._context(message)
+        self.assertLessEqual(sum(line.startswith("Not installed on this profile") for line in hooked.splitlines()), 1)
+        self.assertIn("lit-pptx → 3 lit-diagram-drawer", _plan_line(hooked))
         # A moved skill that is not installed never appears in the catalog.
         catalog = next(line for line in self._full_block(message).splitlines() if line.startswith("Catalog: "))
         self.assertNotIn("lit-docx", catalog)
@@ -135,6 +141,104 @@ class SkillPlan(NaturalRoutingCase):
             user_message="lit make a 10-slide deck. Then draw a flowchart.", session_id="child", platform="subagent"
         )
         self.assertNotIn("<lithermes-skill-plan>", str((result or {}).get("context") or ""))
+
+
+class LitworkBase(NaturalRoutingCase):
+    """A3: litwork is the base of a bare `lit` plan and every fitting skill joins it."""
+
+    def _plan(self, message: str) -> str:
+        return SkillPlan._full_block(self, message)
+
+    def test_a_deck_plus_a_figure_plans_litwork_pptx_and_visualization(self):
+        for message in (
+            "어 나는 이 데이터를 예쁜 그래프와 피피티로 표현하고 싶어~ lit",
+            "lit make a slide deck with a chart of the survey results",
+        ):
+            with self.subTest(message=message):
+                line = _plan_line(self._plan(message)).replace(" (not installed)", "")
+                self.assertEqual(
+                    line, "Skill plan: 1 litwork (primary) → 2 lit-pptx → 3 lit-scientific-visualization"
+                )
+
+    def test_one_deliverable_joins_litwork_and_does_not_replace_it(self):
+        line = _plan_line(self._plan("lit make a 10-slide deck about the launch")).replace(" (not installed)", "")
+        self.assertEqual(line, "Skill plan: 1 litwork (primary) → 2 lit-pptx")
+
+    def test_workflow_routes_keep_their_own_lead(self):
+        for message, lead in (
+            ("lit plan a slide deck for the launch", "lit-plan"),
+            ("lit review this branch and make a deck about it", "review-work"),
+        ):
+            with self.subTest(message=message):
+                line = _plan_line(self._plan(message))
+                if line:
+                    self.assertTrue(line.startswith(f"Skill plan: 1 {lead} (primary)"), line)
+                self.assertNotIn("litwork", line)
+        self.assertEqual(self.core.detect_lit_mode("lit plan a slide deck for the launch").mode, "lit-plan")
+
+    def test_schematic_wins_over_the_diagram_drawer(self):
+        context = self._plan("lit draw a P&ID of the reactor loop. Then draw a flowchart of the startup steps.")
+        line = _plan_line(context)
+        self.assertIn("lit-schematic", line)
+        self.assertNotIn("lit-diagram-drawer", line)
+        self.assertIn("Left out: lit-diagram-drawer (lit-schematic covers it).", context)
+
+    def test_refused_made_asked_and_quoted_deliverables_are_left_out(self):
+        for message, kept, gone in (
+            ("lit PPT 말고 보고서로 정리해줘", "lit-docx", "lit-pptx"),
+            ("lit write a report, not a slide deck", "lit-docx", "lit-pptx"),
+            ("lit 이미 만든 발표자료를 바탕으로 보고서 작성해줘", "lit-docx", "lit-pptx"),
+            ("lit 보고서 작성해줘. 피피티도 만들 수 있어?", "lit-docx", "lit-pptx"),
+            ('lit write a report on why the team called it "make a slide deck" day', "lit-docx", "lit-pptx"),
+            ("lit write a report and plot the dependency graph of the modules", "lit-docx", "lit-scientific-visualization"),
+        ):
+            with self.subTest(message=message):
+                line = _plan_line(self._plan(message))
+                self.assertIn(kept, line)
+                self.assertNotIn(gone, line)
+
+    def test_every_fitting_skill_joins_until_more_than_eight_companions(self):
+        from skill_plan import build_skill_plan, skill_plan_context
+
+        many = ["lit-pptx", "lit-docx", "frontend-ui-ux", "lit-scientific-visualization", "lit-schematic",
+                "lit-typographic-motion", "readme-studio", "debugging", "refactor", "lit-humanizer"]
+        plan = build_skill_plan("litwork", many, text="")
+        ids = [entry.id for entry in plan.entries]
+        # Three deliverables or more also bring lit-crucible in first, so it takes one of the 8 places.
+        self.assertEqual(ids, ["litwork", "lit-crucible", *many[:7]])
+        self.assertEqual(
+            plan.dropped, tuple((skill, "more than 8 companions") for skill in ("debugging", "refactor", "lit-humanizer"))
+        )
+        context = skill_plan_context(plan)
+        self.assertIn("Left out: refactor (more than 8 companions).", context)
+
+    def test_a_block_over_3000_bytes_is_cut_and_each_cut_is_named(self):
+        import skill_plan
+
+        plan = skill_plan.build_skill_plan("litwork", ["lit-pptx", "lit-docx", "debugging"], text="")
+        original = skill_plan.PLAN_BLOCK_BYTES
+        skill_plan.PLAN_BLOCK_BYTES = len(skill_plan.skill_plan_context(plan).encode("utf-8")) - 1
+        try:
+            context = skill_plan.skill_plan_context(plan)
+        finally:
+            skill_plan.PLAN_BLOCK_BYTES = original
+        self.assertIn("Left out: debugging (plan block over", context)
+        self.assertNotIn("3 debugging", _plan_line(context))
+        self.assertLessEqual(original, 3000)
+
+    def test_hatch_keeps_the_exact_plan(self):
+        context = self._plan("lit +viz +qa +deck +doc build the results page")
+        line = _plan_line(context).replace(" (not installed)", "")
+        for skill in ("lit-scientific-visualization", "visual-qa", "lit-pptx", "lit-docx"):
+            self.assertIn(skill, line)
+        self.assertEqual(line.count(" → "), 4, line)
+        self.assertNotIn("Left out:", context)
+        self.assertIn("keep it exactly", context)
+
+    def test_context_asks_for_load_or_skip(self):
+        context = self._plan("lit make a 10-slide deck. Then draw a flowchart of the release steps.")
+        self.assertIn("Load each planned skill when its part starts, or write `SKIP <skill>: <reason>`", context)
+        self.assertNotIn("confirm or drop", context)
 
 
 class SkillPlanBudget(NaturalRoutingCase):

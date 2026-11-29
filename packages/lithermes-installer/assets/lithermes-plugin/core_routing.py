@@ -6,9 +6,11 @@ from dataclasses import dataclass
 try:
     from .core_contract import KOREAN_PROSE_NATURAL_PHRASES, UI_SURFACE_NOUNS
     from .core_runtime import _clamp_task
+    from .suggestions import RULES as _SUGGESTION_RULES, fired as _rule_fired
 except (ImportError, ModuleNotFoundError):
     from core_contract import KOREAN_PROSE_NATURAL_PHRASES, UI_SURFACE_NOUNS
     from core_runtime import _clamp_task
+    from suggestions import RULES as _SUGGESTION_RULES, fired as _rule_fired
 
 # Fire on a standalone `lit`/`litwork` token delimited by whitespace, string
 # edge, or punctuation — but NOT inside a larger word ("split", "literally"),
@@ -740,11 +742,53 @@ def bare_lit_modes(objective: str) -> list[str]:
     return found
 
 
+_SLIDE_NOUN = r"발표자료|발표|슬라이드|피피티|(?:^|[^A-Za-z])(?:slides?|deck|presentation|pptx?)(?![A-Za-z])"
+_DOCUMENT_NOUN = r"보고서|리포트|기획서|제안서|문서|워드|(?:^|[^A-Za-z])(?:report|docx?|word)(?![A-Za-z])"
+# "~하고 싶어", "~면 좋겠어" and "피피티로 표현" ask for a deliverable without a making verb.
+_REQUEST_CUE = r"싶어|싶다|싶습니다|좋겠|표현|(?:^|[^A-Za-z])(?:want|need|would\s+like|i'd\s+like)(?![A-Za-z])"
+_QUOTED = re.compile(r"\"[^\"\n]*\"|“[^”\n]*”|「[^」\n]*」|『[^』\n]*』")
+# A deliverable the user asks about ("만들 수 있어?") is a question, not a request.
+_ASKED = re.compile(
+    r"(?:수\s*있(?:어|어요|나|나요|을까|을까요|습니까|니)?|가능(?:해|할까|한가|하나요)?)\s*$"
+    r"|\b(?:is\s+it\s+possible|are\s+you\s+able|do\s+you\s+support)\b",
+    re.IGNORECASE,
+)
+# Refused ("not a deck", "PPT 말고") or already made ("이미 만든 발표자료"): the noun is context, not the ask.
+_LEFT_BEFORE = re.compile(
+    r"(?:이미\s*(?:만든|만들어\s*둔|작성한|있는)|만들어\s*둔|기존|"
+    r"(?:^|[^A-Za-z])(?:no|not|without|instead\s+of|rather\s+than|already\s+(?:made|built|have|has|written)|existing))"
+    r"(?:\s+(?:a|an|the|any|my|our))?(?:\s+[A-Za-z]+)?\s*$",
+    re.IGNORECASE,
+)
+_LEFT_AFTER = re.compile(r"^\s*(?:은|는|이|가|을|를|도)?\s*(?:말고|빼고|없이|필요\s*없|제외)")
+
+
+def _wanted(pattern: str, text: str) -> re.Match[str] | None:
+    """The first match of a deliverable noun that is not refused or already made."""
+    for match in re.finditer(pattern, text, re.IGNORECASE):
+        before = text[max(0, match.start() - 32):match.start() + (1 if match.group(0)[:1].isspace() else 0)]
+        if _LEFT_BEFORE.search(before) or _LEFT_AFTER.match(text[match.end():match.end() + 12]):
+            continue
+        return match
+    return None
+
+
+def _deliverable_nouns(text: str) -> tuple[str, re.Match[str] | None, re.Match[str] | None]:
+    """The sentence without quoted spans, and its wanted slide and document nouns (none for a question)."""
+    plain = _QUOTED.sub(" ", text)
+    if _ASKED.search(plain):
+        return plain, None, None
+    return plain, _wanted(_SLIDE_NOUN, plain), _wanted(_DOCUMENT_NOUN, plain)
+
+
 def _content_modes(first: str) -> list[str]:
     found: list[str] = []
-    slide = re.search(r"발표자료|발표|슬라이드|피피티|(?:^|[^A-Za-z])(?:slides?|deck|presentation|pptx?)(?![A-Za-z])", first, re.IGNORECASE)
-    document = re.search(r"보고서|리포트|기획서|제안서|문서|워드|(?:^|[^A-Za-z])(?:report|docx?|word)(?![A-Za-z])", first, re.IGNORECASE)
-    authoring = re.search(r"만들|작성|써\s*줘|써줘|제작|생성|정리|(?:^|[^A-Za-z])(?:make|create|write|draft|prepare|build|produce|generate)(?![A-Za-z])", first, re.IGNORECASE)
+    first, slide, document = _deliverable_nouns(first)
+    authoring = re.search(
+        r"만들|작성|써\s*줘|써줘|제작|생성|정리|(?:^|[^A-Za-z])(?:make|create|write|draft|prepare|build|produce|generate)(?![A-Za-z])|"
+        + _REQUEST_CUE,
+        first, re.IGNORECASE,
+    )
     if detect_schematic_intent(first):
         found.append(SCHEMATIC_MODE)
     motion = motion_route(first)
@@ -770,14 +814,14 @@ def _content_modes(first: str) -> list[str]:
         found.append("lit-diagram-drawer")
     if detect_ui_mode(first) is not None:
         found.append("frontend-ui-ux")
+    if _rule_fired(first, _SUGGESTION_RULES[:1]):
+        found.append("lit-scientific-visualization")
     return list(dict.fromkeys(found))
 
 
 def _bare_lit_mode(objective: str) -> str:
     prose = re.sub(r"(?m)^\s*#{1,6}\s+.*$", "", objective).strip()
-    first = _first_sentence(prose)
-    slide = re.search(r"발표자료|발표|슬라이드|피피티|(?:^|[^A-Za-z])(?:slides?|deck|presentation|pptx?)(?![A-Za-z])", first, re.IGNORECASE)
-    document = re.search(r"보고서|리포트|기획서|제안서|문서|워드|(?:^|[^A-Za-z])(?:report|docx?|word)(?![A-Za-z])", first, re.IGNORECASE)
+    first, slide, document = _deliverable_nouns(_first_sentence(prose))
     authoring = re.search(r"만들|작성|써\s*줘|써줘|제작|생성|정리|(?:^|[^A-Za-z])(?:make|create|write|draft|prepare|build|produce|generate)(?![A-Za-z])", first, re.IGNORECASE)
     # A drawing of real equipment is decided before motion and office, with the
     # owner exclusions inside detect_schematic_intent, so "P&ID 그려줘" is a

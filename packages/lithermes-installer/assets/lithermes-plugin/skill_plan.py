@@ -1,11 +1,14 @@
 """The skill plan of a `lit <prompt>` turn.
 
-The routing cascade in core_routing still picks ONE primary mode, first match wins. This module
-adds the companions: the other content routes the same prompt matched, in the cascade's order,
-without duplicates and capped at three skills in all, plus lit-crucible when the ask is a large or
-risky design. The model confirms or drops each companion against a short catalog of the skills
-this profile really has, says the final plan once, and loads each skill with skill_view when its
-part starts. `lit +viz +ui <task>` names the plan outright and nothing is added or dropped.
+The routing cascade in core_routing still picks ONE route. When that route is a content route
+(a deck, a report, a figure, a diagram, an interface) or plain litwork, the plan's base is
+litwork and every content skill the prompt asks for joins it, in the cascade's order, without
+duplicates; workflow routes (lit-plan, review-work, start-work and the like) keep their own lead.
+lit-crucible joins first when the ask is a large or risky design, and lit-schematic wins over
+lit-diagram-drawer. Only a plan of more than 8 companions or a block over 3000 bytes is cut, and
+each cut is named with its reason. The model loads each planned skill with skill_view when its
+part starts, or writes `SKIP <skill>: <reason>`. `lit +viz +ui <task>` names the plan outright
+and nothing is added or dropped.
 
 A moved extension skill (MOVED_SKILL_FAMILIES) is offered only when the Hermes profile holds it
 under skills/<id>/SKILL.md; otherwise the plan names it once with its install command. Read-only
@@ -17,7 +20,7 @@ from __future__ import annotations
 
 import os
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 try:
@@ -25,7 +28,8 @@ try:
 except (ImportError, ModuleNotFoundError):
     from core_contract import MOVED_SKILL_FAMILIES, extension_command_line
 
-PLAN_CAP = 3
+MAX_COMPANIONS = 8
+PLAN_BLOCK_BYTES = 3000
 
 # `lit +<alias>`: short words a user can type without looking anything up.
 SKILL_ALIASES = {
@@ -158,7 +162,7 @@ def parse_skill_hatch(visible: str, message: str | None = None) -> SkillHatch | 
             skills.append(skill)
     source = message if message is not None else visible
     rest = source[: match.start(1)] + source[match.end(1):]
-    return SkillHatch(tuple(skills[:PLAN_CAP]), tuple(unknown), rest)
+    return SkillHatch(tuple(skills), tuple(unknown), rest)
 
 
 def wants_crucible(text: str, ids: list[str]) -> bool:
@@ -202,7 +206,16 @@ def build_skill_plan(
     if forced is not None:
         picked = [skill for skill in forced.skills if skill != primary]
     else:
-        picked = [skill_for_mode(mode) for mode in companions if skill_for_mode(mode) != primary]
+        if primary in _DELIVERABLES or primary == "litwork":
+            # A content route joins litwork instead of replacing it.
+            picked = [skill_for_mode(mode) for mode in (primary, *companions)]
+            primary = "litwork"
+        else:
+            picked = [skill_for_mode(mode) for mode in companions]
+        picked = [skill for skill in dict.fromkeys(picked) if skill != primary]
+        if "lit-schematic" in picked and "lit-diagram-drawer" in picked:
+            picked.remove("lit-diagram-drawer")
+            dropped.append(("lit-diagram-drawer", "lit-schematic covers it"))
         if (
             not read_only
             and primary != "lit-crucible"
@@ -216,9 +229,8 @@ def build_skill_plan(
             dropped.append((skill, f"{primary} is read-only"))
         else:
             kept.append(skill)
-    cap = PLAN_CAP if forced is not None else PLAN_CAP - 1
-    dropped.extend((skill, "over the cap") for skill in kept[cap:])
-    kept = kept[:cap]
+    dropped.extend((skill, f"more than {MAX_COMPANIONS} companions") for skill in kept[MAX_COMPANIONS:])
+    kept = kept[:MAX_COMPANIONS]
     if not kept and forced is None:
         return None
     entries = tuple(
@@ -279,9 +291,21 @@ def skill_plan_context(plan: SkillPlan, *, compact: int = 0) -> str:
     ``compact`` (0-5) sheds parts, least important first, for a turn whose route already fills
     most of the host's context budget: 1 drops the catalog, 2 the confirm and load guidance,
     3 shortens the install and `lit +…` lines, 4 drops the left-out notes, 5 keeps the plan alone.
+    A block over PLAN_BLOCK_BYTES loses skills from the end of the plan, each named as left out.
     """
+    block = _render(plan, compact)
+    while compact < 5 and len(block.encode("utf-8")) > PLAN_BLOCK_BYTES and len(plan.entries) > 1:
+        last = plan.entries[-1].id
+        plan = replace(
+            plan, entries=plan.entries[:-1], dropped=(*plan.dropped, (last, f"plan block over {PLAN_BLOCK_BYTES} bytes"))
+        )
+        block = _render(plan, compact)
+    return block
+
+
+def _render(plan: SkillPlan, compact: int) -> str:
     if compact >= 5:
-        return "<lithermes-skill-plan>\n" + plan_line(plan) + "\n</lithermes-skill-plan>"
+        return "<lithermes-skill-plan>\n" + plan_line(plan, marks=False) + "\n</lithermes-skill-plan>"
     short = compact >= 3
     lines = [plan_line(plan, marks=not short)]
     if plan.forced:
@@ -294,15 +318,17 @@ def skill_plan_context(plan: SkillPlan, *, compact: int = 0) -> str:
             lines.append("Ignored unknown plan names: " + " ".join(f"+{name}" for name in plan.unknown) + ".")
     elif compact < 2:
         lines.append(
-            "The companions after the primary are candidates the hook matched, not orders: confirm or drop each "
-            "one for this request, and add at most one skill from the catalog below when the work clearly needs it."
+            "Load each planned skill when its part starts, or write `SKIP <skill>: <reason>` for one that does not fit "
+            "this request; add at most one skill from the catalog below when the work clearly needs it."
         )
+    elif compact < 5:
+        lines.append("Load each planned skill when its part starts, or write `SKIP <skill>: <reason>`.")
     if compact < 4:
         lines.extend(f"Left out: {skill} ({why})." for skill, why in plan.dropped)
     if compact < 2:
         lines.append(
-            "Say the final plan right after the probe line in the same `Skill plan:` form. Load each companion when its "
-            'part starts, never all up front: skill_view("lithermes:<id>"), or skill_view("<id>") for an extension. '
+            "Say the final plan right after the probe line in the same `Skill plan:` form. Never load all up front: "
+            'skill_view("lithermes:<id>"), or skill_view("<id>") for an extension. '
             "A skill not installed is not loaded: give its install line once and go on without it."
         )
     missing = install_line(plan, short=short)

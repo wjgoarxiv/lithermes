@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-11-29T05:54:44.856Z",
+  "syncedAt": "2026-11-29T06:11:40.812Z",
   "source": "bundled-payload",
-  "sourceHash": "792e27c420c9b9e8b0ce93afa314e05ac43638fabc47480771f59eccbef3b80a",
+  "sourceHash": "3d011936278393accdb159ff9fd2aead6b4d1ded31fe340e1a65e9d035a87425",
   "files": [
     {
       "path": "NOTICE.md",
@@ -81,7 +81,7 @@
     },
     {
       "path": "core_routing.py",
-      "sha256": "65aaa10f25012cfacf2d3cd6fd2ca48c13115384d918bbc52d4c910ec28a0e47"
+      "sha256": "ec5c72ef96d3248588fafc2c5b1f75250ab043eae7b3f2024f94c08e85919693"
     },
     {
       "path": "core_runs.py",
@@ -325,7 +325,7 @@
     },
     {
       "path": "skill_plan.py",
-      "sha256": "a4325a8e7363d7bd9e106128cb42b1f7d19ca5377793f081f0ec8be7bddd0cfc"
+      "sha256": "43bc137208a0ae82cad29b78bb6d5a375e13df1ec5edd8198a6a00298d8e62cc"
     },
     {
       "path": "skills/autoconference/LICENSE",
