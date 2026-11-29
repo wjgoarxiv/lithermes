@@ -677,6 +677,12 @@ def strip_markdown_code(text: str, *, preserve_offsets: bool = False) -> str:
     return _INLINE_CODE_RE.sub(" ", without_indented)
 
 
+_PLAN_REVIEW_LEAD = re.compile(
+    r"^\s*(?:plan[ \t]+review|review-plan)(?![\w-])(?P<rest>.*)$|^\s*계획서?[을를]?[ \t]*리뷰\S*(?P<ko>.*)$",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
 def _after_mode_word(text: str, word: str) -> str | None:
     m = re.match(rf"^\s*{re.escape(word)}(?![\w-])(?P<rest>.*)$", text, re.IGNORECASE | re.DOTALL)
     if not m:
@@ -824,12 +830,15 @@ def detect_lit_mode(message: str) -> NaturalLitRoute | None:
         return renamed
     for word, mode in (
         ("lit-plan", "lit-plan"),
+        ("review-plan", "review-work"),
         ("review-work", "review-work"),
         ("litgoal", "litgoal"),
         ("lit-loop", "litwork"),
     ):
         rest = _after_mode_word(visible, word)
         if rest is not None:
+            if word == "review-plan":
+                rest = f"plan {rest}"
             return NaturalLitRoute(mode=mode, objective=_clamp_task(rest), visible_message=visible)
     start_rest = _after_mode_word(visible, "start-work")
     if start_rest is not None:
@@ -933,6 +942,11 @@ def detect_lit_mode(message: str) -> NaturalLitRoute | None:
             rest = _after_mode_word(after, word)
             if rest is not None:
                 return NaturalLitRoute(mode="lit-adhd", objective=_clamp_task(rest), visible_message=visible)
+        # "lit plan review <plan>" reviews the plan; without `review` right after it, `plan` plans.
+        plan_review = _PLAN_REVIEW_LEAD.match(after)
+        if plan_review is not None:
+            rest = (plan_review.group("rest") or plan_review.group("ko") or "").strip()
+            return NaturalLitRoute(mode="review-work", objective=_clamp_task(f"plan {rest}"), visible_message=visible)
         for word, mode in (
             ("plan", "lit-plan"),
             ("review", "review-work"),

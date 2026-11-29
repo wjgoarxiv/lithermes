@@ -163,5 +163,64 @@ class SlashHandlerSafety(unittest.TestCase):
         self.assertFalse((Path(tmp) / ".hermes" / "lithermes" / "runs").exists())
 
 
+_DELEGATING_PLAN = (
+    "# Plan\n\n## Todos\n\n"
+    "- [ ] 1. Survey the callers\n  Parallelization: a delegate_task child | Blocked by: none\n\n"
+    "## Final verification\n- [ ] F1. Check it\n"
+)
+
+
+class ReviewPlanRoute(NaturalRoutingCase):
+    """review-plan opens review-work with plan mode forced, in every spelling the user types."""
+
+    FORMS = ("lit plan review plans/p.md", "lit 계획 리뷰 plans/p.md", "lit 계획 리뷰해줘 plans/p.md")
+
+    def _forced_plan(self, message):
+        route = self.core.detect_lit_mode(message)
+        self.assertIsNotNone(route, message)
+        self.assertEqual(route.mode, "review-work", message)
+        self.assertEqual(self.core.review_mode_line(route.objective), "Review mode: plan (forced by the user)", message)
+        self.assertEqual(self.core.review_target(route.objective), "plans/p.md", message)
+
+    def test_lit_review_plan_still_forces_plan_mode(self):
+        self._forced_plan("lit review plan plans/p.md")
+
+    def test_lit_plan_review_and_the_korean_form_force_plan_mode(self):
+        for message in self.FORMS:
+            with self.subTest(message=message):
+                self._forced_plan(message)
+
+    def test_plan_alone_or_a_longer_word_still_plans(self):
+        for message in ("lit plan the review flow", "lit plan reviews for the team page", "lit plan a release"):
+            with self.subTest(message=message):
+                self.assertEqual(self.core.detect_lit_mode(message).mode, "lit-plan", message)
+
+    def test_the_route_runs_the_orchestration_check_on_the_named_plan_and_reads_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "plans").mkdir()
+            plan = Path(tmp) / "plans" / "p.md"
+            plan.write_text(_DELEGATING_PLAN, encoding="utf-8")
+            previous = os.getcwd()
+            os.chdir(tmp)
+            try:
+                for index, message in enumerate(("lit review plan plans/p.md", *self.FORMS)):
+                    with self.subTest(message=message):
+                        context = self._hook(message, session=f"review-plan-{index}", isolated=False)["context"]
+                        self.assertIn("Review mode: plan (forced by the user)", context)
+                        self.assertIn("plan_orchestration_issues", context)
+                        self.assertIn("## Orchestration section", context)
+                        self.assertIn("PASS", context)
+                        self.assertIn("ITERATE", context)
+                        self.assertIn("NEEDS-CONTEXT", context)
+            finally:
+                os.chdir(previous)
+            self.assertEqual(plan.read_text(encoding="utf-8"), _DELEGATING_PLAN)
+            self.assertFalse((Path(tmp) / ".hermes" / "lithermes" / "runs").exists())
+
+    def test_lit_plan_points_at_review_plan_before_yes(self):
+        body = (Path(self.pkg.__file__).parent / "skills" / "lit-plan" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("review it with `/review-plan` before `yes`", body)
+
+
 if __name__ == "__main__":
     unittest.main()

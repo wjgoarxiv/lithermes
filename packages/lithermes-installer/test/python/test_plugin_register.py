@@ -129,6 +129,33 @@ class RegisterWiring(unittest.TestCase):
             self.assertIn(cmd, self.ctx.commands)
             self.assertEqual(self.ctx.commands.count(cmd), 1)
 
+    def test_review_plan_is_a_slash_command_with_plan_mode_forced(self):
+        import argparse
+        import tempfile
+        from pathlib import Path
+
+        self.assertEqual(self.ctx.commands.count("review-plan"), 1)
+        self.assertIn("review-plan", self.pkg._NATIVE_COMMANDS)
+        parser = argparse.ArgumentParser()
+        self.pkg._setup_lithermes_cli(parser)
+        self.assertIn("/review-plan", parser.epilog)
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "plans").mkdir()
+            plan = Path(tmp) / "plans" / "p.md"
+            text = (
+                "# Plan\n\n## Todos\n\n- [ ] 1. Survey\n  Parallelization: lit-team | Blocked by: none\n\n"
+                "## Final verification\n- [ ] F1. Check\n"
+            )
+            plan.write_text(text, encoding="utf-8")
+            message = self.pkg.core.command_review_plan(f'plans/p.md --worktree "{tmp}"')["agent_message"]
+            self.assertEqual(plan.read_text(encoding="utf-8"), text)
+        self.assertIn("Review mode: plan (forced by the user)", message)
+        self.assertIn("plan under review: plans/p.md", message)
+        self.assertIn("lane[orchestration]", message)
+        self.assertIn("plan_orchestration_issues", message)
+        self.assertIn("## Orchestration section", message)
+        self.assertNotIn("Dispatch ALL FIVE lanes", message)
+
     def test_all_skills_registered(self):
         names = {n for n, _ in self.ctx.skills}
         for skill in [

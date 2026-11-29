@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-11-29T05:42:24.592Z",
+  "syncedAt": "2026-11-29T05:54:44.856Z",
   "source": "bundled-payload",
-  "sourceHash": "a9a75ee0b99a50a82768140082c022ce75a89c632b6f4548e16aac6831fa5ec9",
+  "sourceHash": "792e27c420c9b9e8b0ce93afa314e05ac43638fabc47480771f59eccbef3b80a",
   "files": [
     {
       "path": "NOTICE.md",
@@ -13,7 +13,7 @@
     },
     {
       "path": "__init__.py",
-      "sha256": "3fe9f7d13a2b5251a5b139259ab28b09ca4288361472cb85cc92b7dcda203e68"
+      "sha256": "28df2d2402da79f94dec6641a1ddb19792117de85731ac7998a486c6d6a01645"
     },
     {
       "path": "adhd_stack.py",
@@ -53,7 +53,7 @@
     },
     {
       "path": "core_contexts.py",
-      "sha256": "b335b6161054445b04e25ed7631c416113c8a1bcf5bde731024f5e60ee35ec86"
+      "sha256": "0da23fce9bab674d056c920dd1e5cce589f911bd9f860c15e8d7c8ef860faa7b"
     },
     {
       "path": "core_contract.py",
@@ -77,11 +77,11 @@
     },
     {
       "path": "core_review.py",
-      "sha256": "b5ca070ee00b37ea8f1371ce11f9c8577d6a0a5fadac7c167cae2f838eda14bf"
+      "sha256": "9775b71e732d67e829715a848957896241e1b09be217ecd58663cdc3e05febd9"
     },
     {
       "path": "core_routing.py",
-      "sha256": "41846c8d382ead3aad57e742fa1c253a00b44826db7098e9b457de226e54cc34"
+      "sha256": "65aaa10f25012cfacf2d3cd6fd2ca48c13115384d918bbc52d4c910ec28a0e47"
     },
     {
       "path": "core_runs.py",
@@ -1389,7 +1389,7 @@
     },
     {
       "path": "skills/lit-plan/SKILL.md",
-      "sha256": "be495420cd03c25920d3937116896599853f7083ce95e47ffa000fd497e75e5c"
+      "sha256": "19d6a3b25859927cdc7fe4aa1c41633c9b1025786772105848904dadb7d47992"
     },
     {
       "path": "skills/lit-pptx/SKILL.md",

@@ -670,7 +670,9 @@ disk. If the user wants to read it, they can open `plans/<slug>.md`.
 ### The approval question
 
 After the plan is saved, run `hermes lithermes goal propose plans/<slug>.md` once from the
-workspace and put its output at the end of the handoff, the question line unchanged. That command reads
+workspace and put its output at the end of the handoff, the question line unchanged. Just above
+the question, add one line in the user's language that says they can review it with `/review-plan` before `yes`
+(`/review-plan plans/<slug>.md` runs a read-only plan review, orchestration included). That command reads
 the `## Done when` block, builds the condition
 `Every row in plans/<slug>.md is ticked and \`<check>\` exits 0 [lit:<id>]` (at most 500
 characters), lints it, and runs the check once, time-boxed, to prove the condition is false right

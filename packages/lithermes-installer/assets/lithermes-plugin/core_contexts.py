@@ -7,14 +7,16 @@ try:
     from .child_env import scrubbed_env
     from .core_commands import adhd_language, build_korean_prose_cleanup_agent_message, build_lit_humanizer_agent_message
     from .core_contract import LIT_CONTEXT, LITGOAL_MEANING, _skill_body_block, contract_route_block, skill_view_reference, installed_web_probe_command, moved_skill_lines, MOVED_SKILL_FAMILIES, route_look_block
-    from .core_review import review_mode_line, review_target
+    from .core_review import plan_orchestration_note, review_mode_line, review_target
     from .core_routing import NaturalLitRoute, detect_ui_mode
+    from .workspace import resolve as resolve_workspace
 except (ImportError, ModuleNotFoundError):
     from child_env import scrubbed_env
     from core_commands import adhd_language, build_korean_prose_cleanup_agent_message, build_lit_humanizer_agent_message
     from core_contract import LIT_CONTEXT, LITGOAL_MEANING, _skill_body_block, contract_route_block, skill_view_reference, installed_web_probe_command, moved_skill_lines, MOVED_SKILL_FAMILIES, route_look_block
-    from core_review import review_mode_line, review_target
+    from core_review import plan_orchestration_note, review_mode_line, review_target
     from core_routing import NaturalLitRoute, detect_ui_mode
+    from workspace import resolve as resolve_workspace
 
 # `lit adhd 자세히`, `lit adhd detail`, `--detail`: the per-session brief under the board.
 _ADHD_DETAIL = re.compile(r"(?:^|\s)(?:--detail|details?|자세히|자세하게)(?=\s|$)", re.IGNORECASE)
@@ -516,6 +518,16 @@ def _build_natural_mode_context(
         # routes. The discipline block folds in YOUR TURN and ✦ done.
         review_look = route_look_block(route.mode)
         review_look_lines = [review_look] if review_look else []
+        plan_lines = []
+        if review_mode_line(route.objective).startswith("Review mode: plan"):
+            try:
+                note = plan_orchestration_note(resolve_workspace(session_id=session_id), review_target(route.objective))
+            except Exception:  # noqa: BLE001 - the check is advisory; the review still runs without it
+                note = ""
+            plan_lines = [
+                "Plan review reads only and returns PLAN REVIEW PASS, ITERATE or NEEDS-CONTEXT.",
+                *([note] if note else []),
+            ]
         return "\n".join(
             [
                 "<lithermes-natural-route mode=\"review-work\">",
@@ -523,6 +535,7 @@ def _build_natural_mode_context(
                 "Natural routing: standalone lit review -> lithermes:review-work.",
                 review_mode_line(route.objective),
                 f"Review target: {review_target(route.objective) or objective}",
+                *plan_lines,
                 "Mode Contract: verify only. Plan review audits a draft plan before start-work; work review runs the 5-lane review: goal/constraints, real-surface QA, code quality, security/safety, and context/docs/package readiness.",
                 "Name the picked mode on the first line of the report. All work-review lanes must pass; timeout, missing evidence, inconclusive output, or cleanup gaps block approval.",
                 skill_view_reference("review-work", "for the plan review lanes, the five work-review lane prompts, and the verdict contracts"),

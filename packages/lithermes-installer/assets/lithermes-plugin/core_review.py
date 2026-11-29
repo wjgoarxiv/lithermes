@@ -14,6 +14,7 @@ try:
     from .child_env import scrubbed_env
     from .core_reader_args import parse_reader_facing_command_args
     from .core_runtime import parse_args, plan_dir, record_delegate_batch_intent, workspace_from_option
+    from .core_plans import plan_orchestration_issues
 except (ImportError, ModuleNotFoundError):
     from core_contract import (
         _skill_body_block,
@@ -24,6 +25,7 @@ except (ImportError, ModuleNotFoundError):
     from child_env import scrubbed_env
     from core_reader_args import parse_reader_facing_command_args
     from core_runtime import parse_args, plan_dir, record_delegate_batch_intent, workspace_from_option
+    from core_plans import plan_orchestration_issues
 
 def _run_git(workspace: Path, args: list[str]) -> str:
     import subprocess
@@ -111,6 +113,7 @@ PLAN_REVIEW_LANES = [
     ("atomic-checklist", "Atomic checklist — every item has one action, one output, one verification, references, dependencies, and a binary acceptance result. Verdict PASS/ITERATE/NEEDS-CONTEXT."),
     ("acceptance-evidence", "Acceptance and evidence — success criteria map to exact artifacts and commands; negative and boundary evidence fits the risk. Verdict PASS/ITERATE/NEEDS-CONTEXT."),
     ("failure-decision-cleanup", "Failure, decision and cleanup — alternative outcomes do not assume the preferred path; stop, rollback, cleanup and DoneClaim conditions are explicit. Verdict PASS/ITERATE/NEEDS-CONTEXT."),
+    ("orchestration", "Orchestration — who runs each row: `Orchestration: single lane`, or the Dependency matrix plus the seven ## Orchestration parts, a fallback per delegated row, Hermes executors only; start from the plan_orchestration_issues line. A missing part is ITERATE. Verdict PASS/ITERATE/NEEDS-CONTEXT."),
 ]
 
 # `lit review plan ...` / `/review-work plan ...` force plan review; `work` forces work review.
@@ -139,6 +142,35 @@ def review_mode_line(objective: str) -> str:
 
 def review_target(objective: str) -> str:
     return forced_review_mode(objective)[1]
+
+
+def plan_orchestration_note(workspace: Path | None, target: str) -> str:
+    """One line: the orchestration check over the plan a plan review names; "" when no plan file resolves.
+
+    Only a Markdown file inside the workspace is read, and nothing is written.
+    """
+    words = str(target or "").split()
+    if workspace is None or not words:
+        return ""
+    root = Path(workspace).resolve()
+    name = words[0]
+    for candidate in (root / name, plan_dir(root) / name, plan_dir(root) / f"{name}.md"):
+        path = candidate.resolve()
+        if path.suffix == ".md" and path.is_file() and root in path.parents:
+            break
+    else:
+        return ""
+    try:
+        issues = plan_orchestration_issues(path.read_text(encoding="utf-8")[:400_000])
+    except (OSError, UnicodeDecodeError):
+        return ""
+    where = path.relative_to(root).as_posix()
+    if not issues:
+        return f"Orchestration check (plan_orchestration_issues) on {where}: no finding."
+    return (
+        f"Orchestration check (plan_orchestration_issues) on {where}: " + "; ".join(issues[:8])
+        + ". Each finding makes the orchestration lane ITERATE."
+    )
 
 
 def _plan_rows(workspace: Path) -> list[tuple[int, int]]:
@@ -212,6 +244,8 @@ def _plan_or_ask_review(mode, mode_line, target, workspace, reader_args) -> dict
         authority="explicit_parent_to_child_return_mode",
         boundary="subagent_to_parent_return",
     )
+    count = len(PLAN_REVIEW_LANES)
+    orchestration = plan_orchestration_note(workspace, target)
     lines = [
         "Run the LitHermes plan review on the draft plan.",
         "",
@@ -221,9 +255,10 @@ def _plan_or_ask_review(mode, mode_line, target, workspace, reader_args) -> dict
         mode_line,
         f"plan under review: {target or '(newest file under plans/)'}",
         f"delegate batch evidence: {batch_event.get('artifact_dir', '')}",
+        *([orchestration] if orchestration else []),
         "",
-        "Plan review is read-only: audit the draft, never implement. Dispatch the five audit lanes in ONE",
-        "delegate_task call (a `tasks` array of 5 entries, each {goal: <lane brief>, context: <plan text>});",
+        f"Plan review is read-only: audit the draft, never implement. Dispatch the {count} audit lanes in ONE",
+        f"delegate_task call (a `tasks` array of {count} entries, each {{goal: <lane brief>, context: <plan text>}});",
         "per-child re-entry receipts arrive as separate messages and there is no combined wait:",
         *(f"- lane[{key}]: {brief}" for key, brief in PLAN_REVIEW_LANES),
         "",
@@ -236,9 +271,14 @@ def _plan_or_ask_review(mode, mode_line, target, workspace, reader_args) -> dict
         parent_synthesis_contract,
     ]
     return {
-        "display": "LitHermes review-work: plan review, 5 audit lanes. Dispatching parallel review now.",
+        "display": f"LitHermes review-work: plan review, {count} audit lanes. Dispatching parallel review now.",
         "agent_message": "\n".join(lines),
     }
+
+
+def command_review_plan(raw_args: str) -> dict[str, str]:
+    """`/review-plan <plan>`: plan review with the mode forced, exactly `/review-work plan <plan>`."""
+    return command_review_work(f"plan {raw_args or ''}".strip())
 
 
 def command_review_work(raw_args: str) -> dict[str, str]:

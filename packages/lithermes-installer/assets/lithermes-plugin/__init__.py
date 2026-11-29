@@ -46,6 +46,7 @@ _NATIVE_COMMANDS = frozenset(
         "litwork-loop",
         "litgoal",
         "review-work",
+        "review-plan",
         "start-work",
         "deep-interview",
         "lit-recap",
@@ -672,7 +673,7 @@ def _setup_lithermes_cli(parser) -> None:
         "with lithermes_llm_contract/v1 route contracts."
     )
     parser.epilog = (
-        "slash commands: /lit /lit-loop /lit-plan /litgoal /review-work /start-work /deep-interview "
+        "slash commands: /lit /lit-loop /lit-plan /litgoal /review-work /review-plan /start-work /deep-interview "
         "/lit-humanizer (legacy aliases: /lit-korean /text-naturalization /text-neutralization "
         "/korean-ai-slop-remover) /lit-recap (alias of /lit-adhd recap) "
         "/lit-handoff /lit-accept-tests /lit-scientific-visualization /lit-diagram-drawer /lit-schematic /lit-pptx /lit-docx /lit-hijack /lit-adhd /ultra-brainstorm /lit-team /lit-typographic-motion\n"
@@ -1150,6 +1151,12 @@ def register(ctx) -> None:
         _command_handler(ctx, core.command_review_work, "review-work"),
         description="Run the LitHermes 5-lane review orchestrator on the current diff",
         args_hint="[--base REF]",
+    )
+    ctx.register_command(
+        "review-plan",
+        _command_handler(ctx, core.command_review_plan, "review-work"),
+        description="Review a plan before you approve it: read-only plan review, PASS, ITERATE or NEEDS-CONTEXT",
+        args_hint="plans/<slug>.md [--worktree PATH]",
     )
     ctx.register_command(
         "start-work",
