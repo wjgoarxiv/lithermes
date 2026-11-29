@@ -234,6 +234,159 @@ class ScopeRoots(PlanMechanicsTestCase):
         self.assertTrue("advisory" in body, "lit-plan must say the check is advisory on Hermes")
 
 
+_DELEGATING_ROWS = (
+    "# Plan\n\n## Todos\n\n"
+    "- [ ] 1. Write the parser\n  Parallelization: main session | Blocked by: none\n"
+    "- [ ] 2. Survey the callers\n  Parallelization: a delegate_task child | Blocked by: 1\n"
+    "- [ ] 3. Pick the banner size\n  Parallelization: the user | Blocked by: 2\n"
+    "- [ ] 4. Port the two adapters\n  Parallelization: lit-team | Blocked by: 1\n\n"
+    "## Final verification\n- [ ] F1. Check it\n"
+)
+_ONE_LANE_ROWS = (
+    "# Plan\n\n## Todos\n\n"
+    "- [ ] 1. Write the parser\n  Parallelization: main session | Blocked by: none\n"
+    "- [ ] 2. Pick the banner size\n  Parallelization: the user | Blocked by: 1\n\n"
+    "## Final verification\n- [ ] F1. Check it\n"
+)
+_MATRIX = (
+    "\n## Dependency matrix\n"
+    "| Row | Needs first | Same lane as | Runs with | Who must act besides the session |\n"
+    "|---|---|---|---|---|\n"
+    "| 1 | none | checkout (parser.py) | none | none |\n"
+    "| 2 | 1 | none (read-only) | 4 | none |\n"
+    "| 3 | 2 | none | none | the user picks S or M |\n"
+    "| 4 | 1 | own worktree | 2 | none |\n"
+)
+_PARTS = {
+    "Executors": (
+        "| Row | Executor | Why | Fallback |\n|---|---|---|---|\n"
+        "| 1 | main session | one checkout | none |\n"
+        "| 2 | a delegate_task child | a read-only survey | main session |\n"
+        "| 3 | the user | only the user can pick | none: the plan waits |\n"
+        "| 4 | lit-team | two independent slices | main session |\n"
+    ),
+    "Isolation": "Row 2 writes nothing; row 4 works in its own worktree.\n",
+    "Concurrency": "One writer in the checkout; rows 2 and 4 may run together.\n",
+    "Hand-back": "Each lane writes evidence/<row>/report.md; a chat reply alone does not count.\n",
+    "Watchdog": "Ten silent minutes, one nudge, then the main session takes the row over.\n",
+    "Courier rows": "none\n",
+    "Guard notes": "Lanes never commit; the main session commits after review.\n",
+}
+
+
+def _orchestration(parts=_PARTS, skip=()):
+    body = "".join(f"### {name}\n{text}" for name, text in parts.items() if name not in skip)
+    return f"\n## Orchestration\n{body}"
+
+
+class PlanOrchestration(PlanMechanicsTestCase):
+    """A plan that hands rows to someone else says who, in what order, and what happens on silence."""
+
+    def _issues(self, markdown):
+        return self.core.plan_orchestration_issues(markdown)
+
+    def test_a_delegating_plan_without_the_matrix_or_the_section_names_what_is_missing(self):
+        both = "\n".join(self._issues(_DELEGATING_ROWS))
+        self.assertIn("Dependency matrix", both)
+        self.assertIn("## Orchestration", both)
+        no_section = "\n".join(self._issues(_DELEGATING_ROWS + _MATRIX))
+        self.assertNotIn("Dependency matrix", no_section)
+        self.assertIn("## Orchestration", no_section)
+        no_matrix = "\n".join(self._issues(_DELEGATING_ROWS + _orchestration()))
+        self.assertIn("Dependency matrix", no_matrix)
+        self.assertNotIn("## Orchestration section", no_matrix)
+
+    def test_a_delegating_plan_with_both_passes(self):
+        self.assertEqual(self._issues(_DELEGATING_ROWS + _MATRIX + _orchestration()), [])
+        self.core.assert_plan_structure(_DELEGATING_ROWS + _MATRIX + _orchestration())
+
+    def test_the_single_lane_line_is_enough_for_a_plan_that_does_not_delegate(self):
+        self.assertEqual(self._issues(_ONE_LANE_ROWS + "\nOrchestration: single lane\n"), [])
+        self.assertEqual(self._issues(_ONE_LANE_ROWS), [], "a person answering a row is not delegation")
+        claimed = "\n".join(self._issues(_DELEGATING_ROWS + _MATRIX + "\nOrchestration: single lane\n"))
+        self.assertIn("single lane", claimed)
+
+    def test_each_of_the_seven_parts_is_required_and_named(self):
+        for name in _PARTS:
+            with self.subTest(part=name):
+                issues = "\n".join(self._issues(_DELEGATING_ROWS + _MATRIX + _orchestration(skip=(name,))))
+                self.assertIn(name, issues)
+
+    def test_two_rows_in_one_lane_cannot_run_together(self):
+        same_key = _MATRIX.replace("| 4 | 1 | own worktree | 2 | none |", "| 4 | 1 | checkout (adapters) | 1 | none |")
+        issues = "\n".join(self._issues(_DELEGATING_ROWS + same_key + _orchestration()))
+        self.assertRegex(issues, r"rows 1 and 4 share a lane")
+        by_reference = _MATRIX.replace("| 4 | 1 | own worktree | 2 | none |", "| 4 | 1 | 2 | 2 | none |")
+        issues = "\n".join(self._issues(_DELEGATING_ROWS + by_reference + _orchestration()))
+        self.assertRegex(issues, r"rows 2 and 4 share a lane")
+
+    def test_a_delegated_row_needs_a_fallback(self):
+        for empty in ("none", "-", " ", "none: it waits"):
+            with self.subTest(fallback=empty):
+                parts = dict(_PARTS)
+                parts["Executors"] = _PARTS["Executors"].replace(
+                    "| 2 | a delegate_task child | a read-only survey | main session |",
+                    f"| 2 | a delegate_task child | a read-only survey | {empty} |",
+                )
+                issues = "\n".join(self._issues(_DELEGATING_ROWS + _MATRIX + _orchestration(parts)))
+                self.assertRegex(issues, r"row 2 .*fallback")
+
+    def test_a_courier_row_needs_its_question_answer_file_and_fallback(self):
+        good = (
+            "| Row | Question | Ask where | Answer file | Continues meanwhile | Fallback |\n"
+            "|---|---|---|---|---|---|\n"
+            "| 3 | S or M? | the maintainer's chat | evidence/3/answer.md | 4 | keep S |\n"
+        )
+        parts = dict(_PARTS, **{"Courier rows": good})
+        self.assertEqual(self._issues(_DELEGATING_ROWS + _MATRIX + _orchestration(parts)), [])
+        for broken in (
+            good.replace("| Answer file ", "| Where "),
+            good.replace("| keep S |", "|  |"),
+            good.replace("| S or M? |", "| none |"),
+            "Ask the maintainer about the banner.\n",
+        ):
+            with self.subTest(courier=broken):
+                parts = dict(_PARTS, **{"Courier rows": broken})
+                issues = "\n".join(self._issues(_DELEGATING_ROWS + _MATRIX + _orchestration(parts)))
+                self.assertIn("Courier rows", issues)
+
+    def test_an_executor_hermes_lacks_is_refused(self):
+        for executor in ("a herdr pane", "Workflow fan-out", "a subagent on a cheaper model"):
+            with self.subTest(executor=executor):
+                parts = dict(_PARTS)
+                parts["Executors"] = _PARTS["Executors"].replace("| 4 | lit-team |", f"| 4 | {executor} |")
+                issues = "\n".join(self._issues(_DELEGATING_ROWS + _MATRIX + _orchestration(parts)))
+                self.assertRegex(issues, r"row 4 .*executor Hermes does not have")
+                self.assertNotIn(executor, issues, "diagnostics name the row, not the cell")
+        for executor in ("the maintainer", "a cron job (report-only follow-up)", "main session"):
+            with self.subTest(executor=executor):
+                parts = dict(_PARTS)
+                parts["Executors"] = _PARTS["Executors"].replace("| 4 | lit-team |", f"| 4 | {executor} |")
+                self.assertEqual(self._issues(_DELEGATING_ROWS + _MATRIX + _orchestration(parts)), [])
+
+    def test_a_delegating_plan_without_the_section_still_starts(self):
+        self.assertEqual(self.core.plan_structure_issues(_DELEGATING_ROWS), [])
+        plans = self.ws / "plans"
+        plans.mkdir()
+        (plans / "delegating.md").write_text(_DELEGATING_ROWS, encoding="utf-8")
+        preview = self.core.command_start_work(f'delegating --worktree "{self.ws}" --dry-run')
+        self.assertNotIn("BLOCKED", preview)
+
+    def test_the_handoff_self_check_runs_the_orchestration_check(self):
+        with self.assertRaises(ValueError) as caught:
+            self.core.assert_plan_structure(_DELEGATING_ROWS)
+        self.assertIn("## Orchestration", str(caught.exception))
+
+    def test_the_scaffold_writes_the_new_matrix_and_the_single_lane_line(self):
+        body = self.core.create_plan("ship the parser", self.ws).read_text(encoding="utf-8")
+        self.assertIn("| Row | Needs first | Same lane as | Runs with | Who must act besides the session |", body)
+        self.assertNotIn("| Task | Depends on | Blocks | Parallel with |", body)
+        matrix_at = body.index("| Row | Needs first |")
+        self.assertGreater(body.index("\nOrchestration: single lane\n"), matrix_at)
+        self.assertEqual(self._issues(body), [])
+        self.core.assert_plan_structure(body)
+
+
 class HighAccuracyReviewGate(PlanMechanicsTestCase):
     def test_review_modifiers_are_detected_in_any_phrasing(self):
         for text in [

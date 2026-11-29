@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-11-29T05:05:12.236Z",
+  "syncedAt": "2026-11-29T05:14:30.452Z",
   "source": "bundled-payload",
-  "sourceHash": "0f6a8723bcdcfabe5816f2d4787c1c687b11cedc76207c4e3e0c821cf77f5ec6",
+  "sourceHash": "99decf8d3088fab8d6c02a4a43df8bb77a2091af4ab89e492753c329dd3d6d19",
   "files": [
     {
       "path": "NOTICE.md",
@@ -61,7 +61,7 @@
     },
     {
       "path": "core_plans.py",
-      "sha256": "48adc5c46de280600107bdb998e6ebd79bece71911af56157d6d9b551dbe6f47"
+      "sha256": "1a67495266e71419b7747fd36e8eb7dd2a236f101779210b26adb24fe4ac71d1"
     },
     {
       "path": "core_reader_args.py",

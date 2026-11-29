@@ -109,9 +109,11 @@ def create_plan(brief: str, workspace: Path | None = None) -> Path:
             "- Wave 2 (after Wave 1): ...",
             "",
             "### Dependency matrix",
-            "| Task | Depends on | Blocks | Parallel with |",
-            "|------|------------|--------|---------------|",
-            "| 1    | none       | 2      | -             |",
+            "| Row | Needs first | Same lane as | Runs with | Who must act besides the session |",
+            "|-----|-------------|--------------|-----------|----------------------------------|",
+            "| 1   | none        | -            | none      | none                             |",
+            "",
+            "Orchestration: single lane",
             "",
             "## Todos",
             "> Each retained todo carries Action + Output + Verification. Add References, QA, and Commit only when they materially support execution.",
@@ -490,9 +492,215 @@ def scope_root_issues(markdown: str, workspace: Path | str) -> list[str]:
     return issues
 
 
+# Who runs each row. Only a delegate_task child, lit-team and a cron job (report-only follow-ups)
+# take a row away from the session; the user or the maintainer answering a row is not delegation.
+_DELEGATE_EXECUTOR = re.compile(r"delegate_task|\blit-team\b|\bcron(?:job)?\b", re.IGNORECASE)
+_HERMES_EXECUTOR = re.compile(
+    r"\bmain session\b|delegate_task|\blit-team\b|\bcron(?:job)?\b|\buser\b|\bmaintainer\b", re.IGNORECASE
+)
+_EXECUTOR_LINE = re.compile(r"^\s*(?:[-*]\s+)?(?:Parallelization|Executor)\s*:(.*)$", re.IGNORECASE)
+_SINGLE_LANE_LINE = re.compile(r"^Orchestration:\s*single lane\.?\s*$", re.IGNORECASE)
+_MATRIX_HEADING = re.compile(r"^#{2,4}\s+Dependency matrix\b", re.IGNORECASE)
+_ORCHESTRATION_HEADING = re.compile(r"^##\s+Orchestration\s*$", re.IGNORECASE)
+ORCHESTRATION_PARTS = ("Executors", "Isolation", "Concurrency", "Hand-back", "Watchdog", "Courier rows", "Guard notes")
+_MATRIX_COLUMNS = ("Row", "Needs first", "Same lane as", "Runs with", "Who must act")
+_EXECUTOR_COLUMNS = ("Row", "Executor", "Why", "Fallback")
+_COURIER_COLUMNS = ("Question", "Answer file", "Fallback")
+_EMPTY_CELL = re.compile(r"^(?:|-|n/a|none\b.*)$", re.IGNORECASE)
+
+
+def _part_key(name: str) -> str:
+    return re.sub(r"[\s-]+", "", name).lower()
+
+
+def _table(lines: list[str]) -> tuple[list[str], list[list[str]]] | None:
+    """The first Markdown table in `lines`: (header cells, data rows), or None."""
+    block = []
+    for raw in lines:
+        if raw.lstrip().startswith("|"):
+            block.append(raw.strip())
+        elif block:
+            break
+    if len(block) < 2:
+        return None
+    cells = lambda row: [cell.strip() for cell in row.strip("|").split("|")]  # noqa: E731
+    rows = [cells(row) for row in block[1:] if not re.fullmatch(r"\|?[\s:|-]+\|?", row)]
+    return cells(block[0]), rows
+
+
+def _columns(header: list[str], wanted: tuple[str, ...]) -> dict[str, int]:
+    found = {}
+    for name in wanted:
+        for index, cell in enumerate(header):
+            if cell.lower().startswith(name.lower()):
+                found[name] = index
+                break
+    return found
+
+
+def _label(cell: str) -> str:
+    return " ".join(cell.split())[:24] or "?"
+
+
+def _plan_sections(markdown: str) -> dict[str, list[str]]:
+    """Lines outside fences, grouped: the Todos rows, the matrix block, the Orchestration section."""
+    groups: dict[str, list[str]] = {"todos": [], "matrix": [], "orchestration": [], "single_lane": []}
+    section = ""
+    in_matrix = False
+    for _, raw in _outside_fence_lines(markdown):
+        if _SINGLE_LANE_LINE.match(raw):
+            groups["single_lane"].append(raw)
+        if raw.startswith("#"):
+            in_matrix = bool(_MATRIX_HEADING.match(raw))
+            if raw.startswith("## "):
+                section = "orchestration" if _ORCHESTRATION_HEADING.match(raw) else raw.strip()
+                if section == "orchestration":
+                    continue
+            if in_matrix:
+                continue
+        if in_matrix:
+            groups["matrix"].append(raw)
+        if section == _TODOS_HEADING:
+            groups["todos"].append(raw)
+        elif section == "orchestration":
+            groups["orchestration"].append(raw)
+    return groups
+
+
+def _orchestration_parts(lines: list[str]) -> dict[str, list[str]]:
+    parts: dict[str, list[str]] = {}
+    current = None
+    for raw in lines:
+        heading = re.match(r"^###\s+(.+?)\s*$", raw)
+        if heading:
+            current = _part_key(heading.group(1))
+            parts.setdefault(current, [])
+        elif current is not None:
+            parts[current].append(raw)
+    return parts
+
+
+def _matrix_issues(lines: list[str], delegates: bool) -> list[str]:
+    table = _table(lines)
+    if table is None:
+        return ["the plan delegates rows but has no Dependency matrix table"] if delegates else []
+    header, rows = table
+    columns = _columns(header, _MATRIX_COLUMNS)
+    missing = [name for name in _MATRIX_COLUMNS if name not in columns]
+    if missing:
+        if not delegates:
+            return []
+        return ["the Dependency matrix table lacks the columns: " + ", ".join(missing)]
+    ids = [_label(row[columns["Row"]]) for row in rows if len(row) > columns["Row"]]
+    lanes: dict[str, tuple[str, set[str]]] = {}
+    runs_with: dict[str, set[str]] = {}
+    for row in rows:
+        if len(row) <= max(columns.values()):
+            continue
+        ident = _label(row[columns["Row"]])
+        lane_cell = row[columns["Same lane as"]]
+        refs = {token for token in re.findall(r"\bF?\d+\b", lane_cell) if token in ids and token != ident}
+        key = "" if refs else re.sub(r"\([^)]*\)", "", lane_cell).strip().lower()
+        lanes[ident] = ("" if _EMPTY_CELL.match(key) else key, refs)
+        runs_with[ident] = {token for token in re.findall(r"\bF?\d+\b", row[columns["Runs with"]]) if token in ids and token != ident}
+    issues, seen = [], set()
+    for ident, partners in runs_with.items():
+        for other in sorted(partners):
+            pair = tuple(sorted((ident, other), key=lambda value: (len(value), value)))
+            if pair in seen or other not in lanes:
+                continue
+            (key_a, refs_a), (key_b, refs_b) = lanes[ident], lanes[other]
+            if other in refs_a or ident in refs_b or (key_a and key_a == key_b):
+                seen.add(pair)
+                issues.append(
+                    "Dependency matrix: rows {0} and {1} share a lane (one checkout or host) but are marked "
+                    "to run together".format(*pair)
+                )
+    return issues
+
+
+def _executor_issues(lines: list[str]) -> list[str]:
+    table = _table(lines)
+    columns = _columns(table[0], _EXECUTOR_COLUMNS) if table else {}
+    if len(columns) < len(_EXECUTOR_COLUMNS):
+        return ["Orchestration: Executors needs a table with Row, Executor, Why and Fallback columns"]
+    issues = []
+    for row in table[1]:
+        if len(row) <= max(columns.values()):
+            continue
+        label, executor = _label(row[columns["Row"]]), row[columns["Executor"]]
+        if not _HERMES_EXECUTOR.search(executor):
+            issues.append(
+                f"Orchestration: row {label} names an executor Hermes does not have; use the main session, "
+                "a delegate_task child, lit-team, a cron job (report-only follow-ups) or the user"
+            )
+        elif _DELEGATE_EXECUTOR.search(executor) and _EMPTY_CELL.match(row[columns["Fallback"]].strip()):
+            issues.append(f"Orchestration: row {label} is delegated but names no fallback executor")
+    return issues
+
+
+def _courier_issues(lines: list[str]) -> list[str]:
+    body = [raw.strip() for raw in lines if raw.strip()]
+    if body and re.match(r"^none\b", body[0], re.IGNORECASE):
+        return []
+    table = _table(lines)
+    columns = _columns(table[0], _COURIER_COLUMNS) if table else {}
+    if len(columns) < len(_COURIER_COLUMNS):
+        return ["Orchestration: Courier rows is `none` or a table with Question, Answer file and Fallback columns"]
+    issues = []
+    for number, row in enumerate(table[1], 1):
+        empty = [name for name, index in columns.items() if index >= len(row) or _EMPTY_CELL.match(row[index])]
+        if empty:
+            issues.append(f"Orchestration: Courier rows entry {number} has no " + ", ".join(empty))
+    return issues
+
+
+def plan_orchestration_issues(markdown: str) -> list[str]:
+    """Who runs each row, checked before handoff. Empty list means nothing is missing.
+
+    A plan that hands a row to a delegate_task child, lit-team or a cron job needs a Dependency
+    matrix and an `## Orchestration` section with its seven parts. A plan that keeps every row in
+    the session needs neither; it may say so with the line `Orchestration: single lane`. A plan
+    written before this check, with no delegation, passes unchanged. `/start-work` does not run
+    this check, so such a plan still starts.
+    """
+    groups = _plan_sections(markdown)
+    parts = _orchestration_parts(groups["orchestration"])
+    executor_cells = []
+    executors = parts.get(_part_key("Executors"))
+    table = _table(executors) if executors else None
+    if table:
+        index = _columns(table[0], ("Executor",)).get("Executor")
+        if index is not None:
+            executor_cells = [row[index] for row in table[1] if len(row) > index]
+    delegates = any(
+        (match := _EXECUTOR_LINE.match(raw)) and _DELEGATE_EXECUTOR.search(match.group(1)) for raw in groups["todos"]
+    ) or any(_DELEGATE_EXECUTOR.search(cell) for cell in executor_cells)
+    has_section = bool(groups["orchestration"]) or any(_ORCHESTRATION_HEADING.match(raw) for _, raw in _outside_fence_lines(markdown))
+    issues = _matrix_issues(groups["matrix"], delegates)
+    if delegates and groups["single_lane"]:
+        issues.append("the plan says `Orchestration: single lane` but delegates rows; write the ## Orchestration section instead")
+    if not has_section:
+        if delegates:
+            issues.append(
+                "the plan delegates rows but has no ## Orchestration section; write it, or keep every row "
+                "in the session and write `Orchestration: single lane`"
+            )
+        return issues
+    for name in ORCHESTRATION_PARTS:
+        if _part_key(name) not in parts:
+            issues.append(f"Orchestration: the {name} part is missing")
+    if executors is not None:
+        issues += _executor_issues(executors)
+    courier = parts.get(_part_key("Courier rows"))
+    if courier is not None:
+        issues += _courier_issues(courier)
+    return issues
+
+
 def assert_plan_structure(markdown: str) -> None:
-    """Raise unless the plan satisfies the row grammar. Use before handoff."""
-    issues = plan_structure_issues(markdown)
+    """Raise unless the plan satisfies the row grammar and says who runs each row. Use before handoff."""
+    issues = plan_structure_issues(markdown) + plan_orchestration_issues(markdown)
     if issues:
         raise ValueError(
             "plan structure self-check failed; repair the plan before handoff:\n- "
