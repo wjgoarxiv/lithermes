@@ -7,7 +7,8 @@
 // plugin writes at the start and end of a turn and when the goal's own files change (tui_card.py).
 //
 // While a turn runs the scene moves on one 250 ms timer (the host's floor for widgets). At rest there
-// is no timer and the same picture stands still. Two file watches, not polling, bring new state in.
+// is no frame timer and the same picture stands still. File watches bring new state in, and a look at
+// the files every ten seconds catches a change whose watch event was dropped.
 // The scene is drawn on a truecolor terminal with a dark background only; elsewhere the card is plain
 // text in a plain frame. `lithermes hud card still` holds it still, `lithermes hud card off` removes it.
 
@@ -22,6 +23,7 @@ export const MIN_ROWS = 20;
 export const MAX_WIDTH = 100;
 export const SUN_W = 18;
 const IDLE_AFTER_MS = 10 * 60 * 1000; // At rest this long, the card says so.
+const LOOK_MS = 10 * 1000; // How often the card checks its files in case a watch dropped an event.
 const IDLE_HIDE_MS = 30 * 60 * 1000; // A card nobody came back to leaves the dock.
 const WORK_STALE_MS = 30 * 60 * 1000; // A turn that stopped reporting no longer counts as working.
 const MAX_BYTES = 16 * 1024;
@@ -571,7 +573,7 @@ export default function register(sdk) {
   // A hot reload runs this again: the earlier copy's watches and timers end here.
   globalThis[KEY]?.close();
   const reopened = Boolean(globalThis[KEY]);
-  const held = { watchers: [], settle: null, expire: null, catchUp: null };
+  const held = { watchers: [], settle: null, expire: null, catchUp: null, look: null };
 
   // The font folders are read at most once in this process.
   let font = null;
@@ -622,8 +624,10 @@ export default function register(sdk) {
     },
   });
 
+  let shown = null;
   function refresh() {
     const next = load();
+    shown = JSON.stringify(next);
     clearTimeout(held.expire);
     if (next.model && !next.model.working) {
       const rest = Date.now() - next.model.seen;
@@ -632,6 +636,14 @@ export default function register(sdk) {
     }
     updateWidget(app, () => next);
   }
+  // A macOS folder watch can drop a write outright on a busy machine (measured: no event in 30 s),
+  // and a card at rest runs no frame timer. So every ten seconds the card reads its three small
+  // files and redraws only when what it would show changed.
+  const look = () => {
+    if (JSON.stringify(load()) !== shown) refresh();
+    held.look = setTimeout(look, LOOK_MS);
+    held.look.unref?.();
+  };
   const settle = () => {
     clearTimeout(held.settle);
     held.settle = setTimeout(refresh, 100);
@@ -652,6 +664,7 @@ export default function register(sdk) {
       clearTimeout(held.settle);
       clearTimeout(held.expire);
       clearTimeout(held.catchUp);
+      clearTimeout(held.look);
     },
   };
 
@@ -673,4 +686,6 @@ export default function register(sdk) {
   // macOS starts a watch late: a record written in the first moments raises no event.
   held.catchUp = setTimeout(refresh, 1000);
   held.catchUp.unref?.();
+  held.look = setTimeout(look, LOOK_MS);
+  held.look.unref?.();
 }

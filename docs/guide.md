@@ -319,7 +319,8 @@ from `.git/HEAD`. A fact Hermes does not report is left out.
 
 The picture tells you one thing at a glance: it moves while a turn runs, and it
 stands still when the turn is over and the frame turns amber and says `YOUR TURN`. Standing
-still costs nothing, because the card then runs no timer. When the goal is done
+still costs almost nothing: the card then runs no frame timer and only reads its three small
+files every ten seconds, because a file watch can miss a change on a busy machine. When the goal is done
 the frame says `DONE ✓`, and the card leaves with your next message. A goal with no
 proof and no run yet says `READY`. A failed last run says `RUN FAILED`, a run older than the code says `STALE RUN`, and after ten
 quiet minutes the card says `IDLE`. A session

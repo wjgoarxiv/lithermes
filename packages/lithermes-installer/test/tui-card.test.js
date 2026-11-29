@@ -320,9 +320,12 @@ function makeHost(t, { mode = null, value = record({ at: Date.now() / 1000, sinc
     if (value) await host.write(value);
     (await load()).default(sdk);
   };
-  host.until = async (check) => {
-    for (let i = 0; i < 100 && !check(); i += 1) await new Promise((done) => setTimeout(done, 50));
-    assert.ok(check(), "state arrived");
+  // A macOS folder watch delivers a write up to about five seconds late on a busy machine (measured),
+  // so the wait is on the card's state with a generous limit, not on a count of short sleeps.
+  host.until = async (check, limitMs = 30000) => {
+    const deadline = Date.now() + limitMs;
+    while (!check() && Date.now() < deadline) await new Promise((done) => setTimeout(done, 50));
+    assert.ok(check(), `state arrived within ${limitMs} ms`);
   };
   t.after(() => {
     globalThis[Symbol.for("lithermes.tui-card")]?.close();
@@ -405,6 +408,19 @@ test("a lost file event does not leave the card at work", async (t) => {
   assert.equal(host.state.model.working, false, "the ten-second look found the end of the turn");
   await host.write(record({ at: Date.now() / 1000, title: "later" }));
   await host.until(() => host.state.model?.title === "later");
+});
+
+test("a lost file event does not leave the card at rest showing old state", async (t) => {
+  t.mock.method(fs, "watch", () => ({ on() {}, close() {} })); // no event ever reaches the card
+  const host = makeHost(t);
+  await host.start();
+  await host.write(record({ at: Date.now() / 1000, working: false }));
+  await host.until(() => host.state.model?.working === false); // the start-up catch-up read
+  host.render();
+  assert.equal(host.timers.size, 0, "at rest the card still runs no frame timer");
+  await new Promise((done) => setTimeout(done, 1500)); // past the start-up catch-up
+  fs.writeFileSync(path.join(host.home, "lithermes", "tui-card.json"), JSON.stringify({ mode: "off" }));
+  await host.until(() => host.state.model === null, 25000);
 });
 
 test("still keeps the picture and drops the timer; no record means zero rows", async (t) => {

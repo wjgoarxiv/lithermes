@@ -19,7 +19,7 @@ identity or source-provenance tokens in tracked files.
 - Start-work: search filters that name a secret file and `git grep` over git history are refused.
 - Start-work: when the session index is damaged, `lit cancel` says so if it could not set the file aside, and states that the run's own state is kept.
 - The `hermes lithermes --help` text now gives both park-ping defaults: start-work pings each parked step unless `LITHERMES_PARK_PING=0`, and the `/lit-loop` ping stays off until `/lit-loop ping on` or `LITHERMES_PARK_PING=1`.
-- The `hermes --tui` card: the context gauge moves at every percent, running helpers and background work stay on the card until they finish, helpers are counted once, and secrets on a background command line are masked.
+- The `hermes --tui` card: the context gauge moves at every percent, running helpers and background work stay on the card until they finish, helpers are counted once, and secrets on a background command line are masked. A card at rest now reads its files every ten seconds, so a change whose file-watch event macOS dropped (for example `lithermes hud card off`) still reaches it.
 - The Ignition skin and the named themes draw the small sunset mark in the Hermes welcome banner, with a `LitHermes v<version>` line; skin files an earlier LitHermes wrote and you left unedited are redrawn, and edited ones are kept.
 
 ## [1.0.51] - 2026-11-27
