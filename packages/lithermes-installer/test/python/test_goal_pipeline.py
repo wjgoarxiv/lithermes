@@ -81,7 +81,7 @@ class GoalPipeline(unittest.TestCase):
         run, calls = _ran(1)
         out = gp.propose(self.ws, "plans/p.md", run=run)
         condition = gp.compile_condition("plans/p.md", "npm test")["condition"]
-        self.assertEqual(out["line"], f"Approve plan, start work and set goal: /goal {condition}? (yes / edit / no)")
+        self.assertEqual(out["line"], f"Approve plan and start work? (yes / yes goal / edit / no)\nGoal: /goal {condition}")
         self.assertEqual(calls[0][0], ["npm", "test"])
         self.assertIs(calls[0][1]["shell"], False)
         self.assertEqual(calls[0][1]["stdin"], subprocess.DEVNULL)
@@ -127,14 +127,25 @@ class GoalPipeline(unittest.TestCase):
 
         return start, calls
 
-    def test_only_an_exact_yes_to_a_live_question_starts_and_accepts(self):
+    def test_yes_starts_the_work_and_sets_no_goal(self):
+        run, _ = _ran(1)
+        self._ask(run, now=1000.0)
+        start, started = self._starter()
+        answer = gp.answer_consent(self.ws, "YES", session_id="s1", now=1001.0, start=start)
+        self.assertEqual(started, [(self.ws, "plans/p.md")])
+        self.assertEqual(answer, {"line": "Work started from plans/p.md. No goal set.", "context": "<run context>"})
+        self.assertFalse((gp.goal_dir(self.ws) / "intent.json").exists())
+        self.assertEqual(gp.answer_consent(self.ws, "yes goal", session_id="s1", now=1002.0, start=start), {})
+        self.assertEqual(len(started), 1)
+
+    def test_only_an_exact_yes_goal_to_a_live_question_starts_and_accepts(self):
         run, _ = _ran(1)
         consent = self._ask(run, now=1000.0)["consent"]
         start, started = self._starter()
-        for other in ("yes please", "ok", "Y", "네", "go"):
-            self.assertEqual(gp.answer_consent(self.ws, other, session_id="s1", now=1001.0, start=start), {})
+        for other in ("yes please", "ok", "Y", "네", "go", "yes goal please", "goal", "goal yes", "yes, goal", "yes /goal"):
+            self.assertEqual(gp.answer_consent(self.ws, other, session_id="s1", now=1001.0, start=start), {}, other)
         self.assertEqual(started, [])
-        answer = gp.answer_consent(self.ws, "YES", session_id="s1", now=1001.0, start=start)
+        answer = gp.answer_consent(self.ws, " Yes GOAL ", session_id="s1", now=1001.0, start=start)
         self.assertEqual(started, [(self.ws, "plans/p.md")])
         self.assertEqual(
             answer["line"],
@@ -145,6 +156,29 @@ class GoalPipeline(unittest.TestCase):
         self.assertTrue((gp.goal_dir(self.ws) / "intent.json").is_file())
         self.assertEqual(gp.answer_consent(self.ws, "yes", session_id="s1", now=1002.0, start=start), {})
         self.assertEqual(len(started), 1)
+
+    def test_yes_goal_is_no_answer_to_a_start_only_question(self):
+        run, _ = _ran(1)
+        self.plan.write_text(PLAN.replace("npm test", "it looks good"), encoding="utf-8")
+        self._ask(run)
+        start, started = self._starter()
+        for words in ("yes goal", "YES GOAL"):
+            self.assertEqual(gp.answer_consent(self.ws, words, session_id="s1", now=1.0, start=start), {}, words)
+            self.assertEqual(gp.answer_consent(self.ws, words, session_id="s2", now=1.0, start=start), {}, words)
+        self.assertEqual(started, [])
+        self.assertTrue((gp.goal_dir(self.ws) / "consent.json").is_file(), "the question is still open")
+        self.assertEqual(gp.answer_consent(self.ws, "yes", session_id="s1", now=1.0, start=start)["line"], "Work started from plans/p.md. No goal set.")
+
+    def test_yes_goal_from_another_session_starts_nothing(self):
+        run, _ = _ran(1)
+        self._ask(run)
+        start, started = self._starter()
+        refused = {"line": "Approval not recorded for this session. Run: /start-work plans/p.md"}
+        for other in ("s2", ""):
+            self.assertEqual(gp.answer_consent(self.ws, "yes goal", session_id=other, now=1.0, start=start), refused, other)
+        self.assertEqual(started, [])
+        self.assertFalse((gp.goal_dir(self.ws) / "intent.json").exists())
+        self.assertTrue((gp.goal_dir(self.ws) / "consent.json").is_file())
 
     def test_refused_start_sets_no_goal(self):
         run, _ = _ran(1)
@@ -215,7 +249,7 @@ class GoalPipeline(unittest.TestCase):
     def test_turn_end_check_runs_only_when_every_row_is_ticked(self):
         run, calls = _ran(1)
         self._ask(run)
-        gp.answer_consent(self.ws, "yes", session_id="s1", now=1.0, start=self._starter()[0])
+        gp.answer_consent(self.ws, "yes goal", session_id="s1", now=1.0, start=self._starter()[0])
         calls.clear()
         self.assertIsNone(gp.turn_end_check(self.ws, run=run))
         self.assertEqual(calls, [])
@@ -230,7 +264,7 @@ class GoalPipeline(unittest.TestCase):
 
 
 class GoalHook(NaturalRoutingCase):
-    def test_yes_is_answered_by_the_hook_and_never_arms_native_goal(self):
+    def test_yes_goal_is_answered_by_the_hook_and_never_arms_native_goal(self):
         with tempfile.TemporaryDirectory() as tmp:
             ws = Path(tmp)
             (ws / "plans").mkdir()
@@ -243,9 +277,9 @@ class GoalHook(NaturalRoutingCase):
                 self.pkg._pre_llm_call(user_message="plan the thing", session_id="g1", platform="cli")
                 condition = gp.propose(ws, "plans/p.md", run=run)["consent"]["condition"]
                 self.pkg._post_llm_call(session_id="g1", platform="cli", user_message="plan the thing", assistant_response="")
-                other = self.pkg._pre_llm_call(user_message="yes", session_id="g2", platform="cli")
-                result = self.pkg._pre_llm_call(user_message="yes", session_id="g1", platform="cli")
-                again = self.pkg._pre_llm_call(user_message="yes", session_id="g1", platform="cli")
+                other = self.pkg._pre_llm_call(user_message="yes goal", session_id="g2", platform="cli")
+                result = self.pkg._pre_llm_call(user_message="yes goal", session_id="g1", platform="cli")
+                again = self.pkg._pre_llm_call(user_message="yes goal", session_id="g1", platform="cli")
             finally:
                 os.chdir(prev)
             runs = [json.loads(f.read_text()) for f in (ws / ".hermes" / "lithermes" / "runs").glob("*/state.json")]
@@ -290,8 +324,10 @@ class GoalSurfaces(unittest.TestCase):
             self.assertNotRegex(text, r"get_goal|create_goal|update_goal", rel)
         plan_skill = (Path(_ASSET_DIR) / "skills" / "lit-plan" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("## Done when", plan_skill)
-        self.assertIn("Approve plan, start work and set goal: /goal <condition>? (yes / edit / no)", plan_skill)
+        self.assertIn("Approve plan and start work? (yes / yes goal / edit / no)\nGoal: /goal <condition>", plan_skill)
         self.assertIn("Approve plan and start work? (yes / no)", plan_skill)
+        self.assertNotIn("start work and set goal", plan_skill)
+        self.assertIn("`yes goal`", plan_skill)
 
     def test_read_only_skills_never_propose_a_plan_start(self):
         skills = Path(_ASSET_DIR) / "skills"

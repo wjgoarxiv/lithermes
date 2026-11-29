@@ -46,7 +46,7 @@ def _dry(*args, **kwargs):
 
 
 def _rows(guide: str) -> list[str]:
-    return re.findall(r"^> \| \*\*`(\w+)`\*\* \|", guide, re.MULTILINE)
+    return re.findall(r"^> \| \*\*`(\w+(?: \w+)?)`\*\* \|", guide, re.MULTILINE)
 
 
 class AnswerGuideText(unittest.TestCase):
@@ -56,12 +56,19 @@ class AnswerGuideText(unittest.TestCase):
             self.assertIn("(" + " / ".join(words) + ")", gp.STATUS[kind], kind)
             self.assertEqual(_rows(gp.answer_guide(kind, "c")), words, kind)
             plain = gp.answer_guide(kind, "c", plain=True)
-            self.assertEqual(re.findall(r"^  (\w+) +→ ", plain, re.MULTILINE), words, kind)
+            self.assertEqual(re.findall(r"^  (\w+(?: \w+)?) +→ ", plain, re.MULTILINE), words, kind)
+
+    def test_the_goal_question_offers_the_goal_as_its_own_answer(self):
+        self.assertEqual([word for word, _ in gp.ANSWERS["asked"]], ["yes", "yes goal", "edit", "no"])
+        what = dict(gp.ANSWERS["asked"])
+        self.assertIn("no goal", what["yes"])
+        self.assertIn("/goal lines to paste", what["yes goal"])
+        self.assertEqual([word for word, _ in gp.ANSWERS["asked_start"]], ["yes", "no"])
 
     def test_the_markdown_guide_names_the_goal_and_ends_with_type_the_word_alone(self):
         condition = "Every row in plans/p.md is ticked and `npm test` exits 0 [lit:abcd1234]"
         guide = gp.answer_guide("asked", condition)
-        self.assertTrue(guide.startswith("> **▶ Answer: approve plan · start work · set goal**\n>\n"), guide)
+        self.assertTrue(guide.startswith("> **▶ Answer: approve plan · start work · goal optional**\n>\n"), guide)
         self.assertIn(f"> Goal: `` /goal {condition} ``\n", guide)
         self.assertIn("> | Type | What happens |\n> |---|---|\n", guide)
         self.assertTrue(guide.endswith(">\n> Type the word alone."), guide)
@@ -102,8 +109,8 @@ class AnswerGuideSurfaces(unittest.TestCase):
         with patch.object(gp, "falsify", _dry), patch.object(gp, "falsify_loop", _dry), contextlib.redirect_stdout(out):
             self.assertEqual(cli.main(["--workspace", str(self.ws), "propose", "plans/p.md"]), 0)
         line, guide = out.getvalue().rstrip("\n").split("\n\n", 1)
-        self.assertTrue(line.startswith("Approve plan, start work and set goal: /goal "), line)
-        self.assertEqual(_rows(guide), ["yes", "edit", "no"])
+        self.assertTrue(line.startswith("Approve plan and start work? (yes / yes goal / edit / no)\nGoal: /goal "), line)
+        self.assertEqual(_rows(guide), ["yes", "yes goal", "edit", "no"])
 
     def test_the_loop_cli_prints_the_two_row_guide(self):
         from litgoal import cli

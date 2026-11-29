@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-11-27T06:36:00.482Z",
+  "syncedAt": "2026-11-29T05:05:12.236Z",
   "source": "bundled-payload",
-  "sourceHash": "2782fbf12f99f5c6acac85d51b711a9fd1155388bbcac7ceaa9c4caeecefef2c",
+  "sourceHash": "0f6a8723bcdcfabe5816f2d4787c1c687b11cedc76207c4e3e0c821cf77f5ec6",
   "files": [
     {
       "path": "NOTICE.md",
@@ -125,7 +125,7 @@
     },
     {
       "path": "goal_pipeline.py",
-      "sha256": "eab47287579b1435bf25bfeb441b04051c214ebc4335ed60269361e4f0848752"
+      "sha256": "b6c8998a5a737e71d77472a2023cd7c7c279e5cb35bf3cc6e9cd60e0e6acb971"
     },
     {
       "path": "goal_stages.py",
@@ -1389,7 +1389,7 @@
     },
     {
       "path": "skills/lit-plan/SKILL.md",
-      "sha256": "c5a96f2bece3b54c048e108190bb92cad0e5619130198c6957f0a02aa5a484bf"
+      "sha256": "f95e263c63fc89bc94050ada67f397c9b0e13ffc754789102f988055174fd02c"
     },
     {
       "path": "skills/lit-pptx/SKILL.md",

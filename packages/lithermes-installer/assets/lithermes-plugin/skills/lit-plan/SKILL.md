@@ -597,11 +597,15 @@ workspace and put its output at the end of the handoff, the question line unchan
 the `## Done when` block, builds the condition
 `Every row in plans/<slug>.md is ticked and \`<check>\` exits 0 [lit:<id>]` (at most 500
 characters), lints it, and runs the check once, time-boxed, to prove the condition is false right
-now. When everything holds it prints the question
+now. When everything holds it prints the question and, on the next line, the goal it offers:
 
 ```
-Approve plan, start work and set goal: /goal <condition>? (yes / edit / no)
+Approve plan and start work? (yes / yes goal / edit / no)
+Goal: /goal <condition>
 ```
+
+The goal is its own answer. `yes` starts the work with no goal; `yes goal` starts the work and
+accepts the goal.
 
 When the condition was refused, it asks to start the work alone and names why there is no goal:
 
@@ -610,31 +614,34 @@ Approve plan and start work? (yes / no)
 No goal set: <reason>.
 ```
 
-Show the output as it is and do not argue with the reason.
+Show the output as it is and do not argue with the reason. There is no goal to take here, so
+`yes goal` is no answer to this question.
 
 Under the question the command also prints an answer guide, so a first-time user can see what to
 type and what each answer does: a blockquote headed `▶ Answer:`, the goal as `/goal <condition>`, a
-table with one row per answer word (`yes`, `edit`, `no` for the goal question; `yes`, `no` when
-only the work is offered) and the closing line `Type the word alone.` Keep the guide right under the
-question line. Write its prose in the user's language, but keep the question line, the
-`/goal <condition>` text and the answer words `yes`, `edit` and `no` exactly as printed; the hook
-reads only those English words.
+table with one row per answer (`yes`, `yes goal`, `edit`, `no` for the question that offers a goal;
+`yes`, `no` when only the work is offered) and the closing line `Type the word alone.` Keep the
+guide right under the question lines. Write its prose in the user's language, but keep the question
+lines, the `/goal <condition>` text and the answers `yes`, `yes goal`, `edit` and `no` exactly as
+printed; the hook reads only those English words.
 
-Only a reply that is exactly `yes`, typed in this same session, to the plan that was asked about,
-accepts. The hook ties the question to this session when the turn that asked it ends; a `yes` typed
-in any other session starts nothing and gets the line
-`Approval not recorded for this session. Run: /start-work <plan>`. Never read or write the approval
+Only a reply that is exactly one of those answers, the whole prompt, typed in this same session, to
+the plan that was asked about, counts. The hook ties the question to this session when the turn
+that asked it ends; a `yes` or `yes goal` typed in any other session starts nothing and gets the
+line `Approval not recorded for this session. Run: /start-work <plan>`. Never read or write the approval
 or goal records (`consent.json`, `intent.json`, `result.json` under `$HERMES_HOME/lithermes/goal/`);
 only the hook handles approval.
 The hook answers it, not you: it starts the plan through the same code path as typing
-`/start-work plans/<slug>.md` (same run record, same grants), and only after that start succeeded does
-it accept the goal. You then get a fixed status line to say verbatim, followed by the start-work run
+`/start-work plans/<slug>.md` (same run record, same grants). On `yes` the line says
+`Work started from <plan>. No goal set.`; on `yes goal` it accepts the goal only after that start
+succeeded. You then get a fixed status line to say verbatim, followed by the start-work run
 context, and you begin with the first open row. If the start was refused, the line says
 `Plan not started and no goal set: <reason>.` and nothing else happens. Hermes' native `/goal` stays
 user-managed, so LitHermes never sets it: an accepted goal comes back as the two lines to paste,
 `/goal <condition>` and `/goal gate add <check>`, and Hermes' own gate runs the check from then on.
 `edit` sends you back to the plan or its `## Done when` block; `no` or any other reply starts nothing
-and leaves no goal. Never start the plan, set, clear or replace a `/goal` yourself on a `yes`, and
+and leaves no goal. Never start the plan, set, clear or replace a `/goal` yourself on a `yes` or a
+`yes goal`, and
 never claim a goal is set. When every row is ticked, the
 turn-end hook runs the check once as an advisory and the next turn opens with `Goal condition met`
 or `Goal condition not met yet`; a goal LitHermes did not propose is never touched.

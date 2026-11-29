@@ -6,19 +6,19 @@ turns it into one condition of at most 500 characters,
     Every row in plans/<f>.md is ticked and `<command>` exits 0 [lit:<id>]
 
 lints it (no judgment words, no push/publish-only success, an allowlisted test command), and runs
-the command once, read-only and time-boxed, to prove the condition is false now. The consent line
-goes into the plan approval question; only a whole-prompt `yes`, typed in the session that was
-asked, counts.
+the command once, read-only and time-boxed, to prove the condition is false now. The condition goes
+under the plan approval question as its own answer: only a whole prompt typed in the session that
+was asked counts, and `yes` starts the work alone while `yes goal` starts it and takes the goal.
 
 Hermes has a native `/goal` (with deterministic `/goal gate add <cmd>` gates), but LitHermes keeps
-it user-managed: the plugin never calls GoalManager. So an exact `yes` records the intent and hands
-the user the two lines to paste, and the same check runs at turn end as an advisory once every row
-is ticked. The records live in the plugin's own state, outside the project, so the model never
+it user-managed: the plugin never calls GoalManager. So an exact `yes goal` records the intent and
+hands the user the two lines to paste, and the same check runs at turn end as an advisory once every
+row is ticked. The records live in the plugin's own state, outside the project, so the model never
 finds them while it works in the workspace: `$HERMES_HOME/lithermes/goal/<workspace key>/`.
 
     consent.json  the question asked: condition, its hash, plan, check, time, and
                   the asking session once its turn ended                        (asked)
-    intent.json   the user's exact `yes` to that question                           (accepted)
+    intent.json   the user's exact `yes goal` to that question                      (accepted)
     result.json   the turn-end advisory run of the check, read on the next turn      (checked)
 
 A `lit` / `lit-loop` run with no plan gets one question of its own, `kind: "loop"`: the condition is
@@ -90,7 +90,7 @@ _UNSAFE_COMMANDS = tuple(
 )
 
 STATUS = {
-    "asked": "Approve plan, start work and set goal: /goal {condition}? (yes / edit / no)",
+    "asked": "Approve plan and start work? (yes / yes goal / edit / no)\nGoal: /goal {condition}",
     "asked_start": "Approve plan and start work? (yes / no)",
     "loop_asked": "Set goal for this lit-loop: /goal {condition}? (yes / no)",
     "loop_accepted": (
@@ -116,7 +116,8 @@ STATUS = {
 # What each question offers and what each answer does: the one list the answer guide is built from.
 ANSWERS = {
     "asked": (
-        ("yes", "Starts the work now and accepts this goal; you get its /goal lines to paste"),
+        ("yes", "Starts the work now, with no goal"),
+        ("yes goal", "Starts the work now and accepts this goal; you get its /goal lines to paste"),
         ("edit", "Change the plan or its check first, then I ask again"),
         ("no", "Nothing starts"),
     ),
@@ -127,7 +128,7 @@ ANSWERS = {
     ),
 }
 _GUIDE_TITLE = {
-    "asked": "approve plan · start work · set goal",
+    "asked": "approve plan · start work · goal optional",
     "asked_start": "approve plan · start work",
     "loop_asked": "set goal for this lit-loop",
 }
@@ -466,9 +467,9 @@ def consent_hash(consent: dict[str, Any]) -> str:
 
 
 def consent_answer(prompt: str) -> str | None:
-    """`yes` (exactly, any case) accepts; `edit` and `no` answer too; anything else is no answer."""
-    text = str(prompt or "").strip().lower()
-    return text if text in {"yes", "edit", "no"} else None
+    """`yes`, `yes goal`, `edit` or `no` as the whole prompt (any case); anything else is no answer."""
+    text = " ".join(str(prompt or "").split()).lower()
+    return text if text in {"yes", "yes goal", "edit", "no"} else None
 
 
 def consent_is_intact(consent: dict[str, Any] | None) -> bool:
@@ -501,12 +502,13 @@ def answer_consent(
     workspace: Path, prompt: str, *, session_id: str = "", now: float | None = None, start=None
 ) -> dict[str, str]:
     """{line, context} for a whole-prompt answer to the question this session was asked; {} when
-    there is no question or no answer. A `yes` from any other session, or to a question no session
-    owns yet, starts nothing and says how to start the plan by hand.
+    there is no question or no answer. A `yes` or `yes goal` from any other session, or to a question
+    no session owns yet, starts nothing and says how to start the plan by hand.
 
     `yes` starts the plan through ``start(workspace, plan) -> (ok, context_or_reason)`` (the same
-    code path as typing `/start-work <plan>`), and only after the start succeeded records the goal.
-    A refused start records nothing and says why.
+    code path as typing `/start-work <plan>`) and sets no goal. `yes goal` starts it the same way
+    and only after the start succeeded records the goal. A question that offered no goal takes no
+    `yes goal`. A refused start records nothing and says why.
     """
     answer = consent_answer(prompt)
     folder = goal_dir(workspace)
@@ -518,8 +520,10 @@ def answer_consent(
         return {}
     if consent.get("kind") == "loop":
         return _answer_loop(folder, consent, answer, session_id, now)
+    if answer == "yes goal" and not consent.get("condition"):
+        return {}
     if not session_id or consent.get("session") != session_id:
-        return {"line": STATUS["other_session"].format(plan=consent["plan"])} if answer == "yes" else {}
+        return {"line": STATUS["other_session"].format(plan=consent["plan"])} if answer in {"yes", "yes goal"} else {}
     (folder / "consent.json").unlink(missing_ok=True)
     if answer == "edit":
         return {"line": STATUS["edit"]}
@@ -533,7 +537,7 @@ def answer_consent(
         ok, detail = False, str(exc) or exc.__class__.__name__
     if not ok:
         return {"line": STATUS["start_failed"].format(reason=_one_line(detail))}
-    if not consent.get("condition"):
+    if answer == "yes" or not consent.get("condition"):
         return {"line": STATUS["started"].format(plan=consent["plan"]), "context": detail}
     _write_json(folder / "intent.json", {**consent, "acceptedAt": now})
     return {
