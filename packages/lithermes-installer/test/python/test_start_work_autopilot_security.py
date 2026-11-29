@@ -255,6 +255,39 @@ class SecurityCases(unittest.TestCase):
         self.assertIsNone(self.guard(f"cd {self.ws} && ls"))
         self.assertIsNone(self.guard("node ok.mjs"))
 
+    def test_r7_a_search_filter_that_names_a_secret_is_refused(self):
+        for command in (
+            "grep -rn . --include=.env* .",
+            "grep -rn . --include=*.pem .",
+            "grep -rn x --include=.env.* src",
+            "rg x --glob=id_rsa*",
+            "rg x -g '*.key'",
+            "rg x --iglob '.env*'",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self.kind(command), "refused", command)
+        for command in ("grep -rn x --include=*.mjs src", "rg x --glob=*.mjs", "rg x -g '*.mjs'"):
+            with self.subTest(command=command):
+                self.assertEqual(self.kind(command), "allow", command)
+
+    def test_r7_git_grep_never_searches_history_or_a_secret_pathspec(self):
+        for command in (
+            "git grep needle HEAD~5",
+            "git grep -n needle HEAD",
+            "git grep -n -e needle main -- src",
+            f"git -C {self.ws} grep needle HEAD~1",
+            "git grep -n needle -- '.env*'",
+            "git grep -n needle -- '*.pem'",
+            "git grep -n needle src '.env*'",
+        ):
+            with self.subTest(command=command):
+                verdict = self.verdict(command)
+                self.assertEqual(verdict.kind, "refused", command)
+        self.assertIn("history", self.verdict("git grep needle HEAD~5").reason)
+        for command in ("git grep -n needle", "git grep -n needle src", "git grep -n needle -- src", "git grep -n needle -- '*.mjs'", "git grep --cached needle src"):
+            with self.subTest(command=command):
+                self.assertEqual(self.kind(command), "allow", command)
+
     def test_r2_a_workdir_call_moves_the_folder_the_next_call_is_judged_in(self):
         self._grant_outside()
         self.assertIsNone(autopilot.guard("terminal", {"command": "ls", "workdir": str(self.out)}, self.sid))

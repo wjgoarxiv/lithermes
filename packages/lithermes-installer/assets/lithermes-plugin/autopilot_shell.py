@@ -467,12 +467,23 @@ def refusal_for(command: str, cwd: Path, *, extra_protected: tuple[Path, ...] = 
         reading = bool(words) and reader_allowed(words)
         if reading and _recursive_home_scan(words, current):
             return "it searches a home folder (or a folder above one) recursively"
+        if words and words[0] == "git":
+            target, inner, _ = git_globals(words, current)
+            history = git_grep_revisions(inner[2:], target or current) if inner[1:2] == ["grep"] else []
+            if history:
+                return (
+                    f"its `git grep` searches git history (`{history[0]}`), which can hold secrets the files no longer do; "
+                    "search the working tree instead"
+                )
         for word in words:
             if word.startswith("~") and not (word == "~" or word.startswith("~/")):
                 return "`~user` names another account's home"
             if word.startswith("-") and "=" not in word and not re.fullmatch(r"-[A-Za-z][~/.].*", word):
                 continue
             values = _path_values(word)
+            # A search filter or pathspec such as `--include=.env*` or `'*.pem'` matches a secret's
+            # name once its glob is set aside, so that name is checked too.
+            values.extend(re.sub(r"[*?\[\]]", "", value) for value in list(values) if re.search(r"[*?\[\]]", value))
             if words[0] == "git" and ":" in word and not word.startswith("-"):
                 # `git show REV:path` and `git cat-file -p REV:path` print a tracked file.
                 values.append(word.split(":", 1)[1])
@@ -771,6 +782,33 @@ def git_grep_allowed(args: list[str]) -> bool:
         pattern = True
         i += 1
     return pattern
+
+
+def git_grep_revisions(args: list[str], folder: Path) -> list[str]:
+    """The operands of a `git grep` that name a revision rather than a path in ``folder``.
+
+    After the pattern and before `--`, git reads a word as a revision when no such path
+    exists; a revision searches history, which can still hold a secret the files no longer do.
+    """
+    revisions: list[str] = []
+    pattern = False
+    i = 0
+    while i < len(args):
+        item = args[i]
+        if item == "--":
+            break
+        if item == "-e" or item in {"-A", "-B", "-C"}:
+            pattern = pattern or item == "-e"
+            i += 2
+            continue
+        if item.startswith("-"):
+            i += 1
+            continue
+        if pattern and not os.path.lexists(resolve_word(item, folder)):
+            revisions.append(item)
+        pattern = True
+        i += 1
+    return revisions
 
 
 _GH_READ_VERBS = frozenset({("pr", "list"), ("pr", "view"), ("run", "view")})

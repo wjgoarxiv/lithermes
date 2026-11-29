@@ -927,7 +927,7 @@ class PlainReads(AutopilotCase):
     def test_b7_a_plain_git_grep_runs(self):
         self.start()
         for command in (
-            "git grep -n x", "git grep -n -e a -e b HEAD -- src", "git grep -C 2 x src/a.mjs",
+            "git grep -n x", "git grep -n -e a -e b -- src", "git grep -C 2 x src/a.mjs",
             "git grep -nE '^(a|b)' -- src", "git grep -c x -- src | head -3", "git grep --cached -l x",
         ):
             with self.subTest(command=command):
