@@ -662,6 +662,64 @@ class Charter(AutopilotCase):
         self.assertEqual(self.state()["steps"], [])
 
 
+class RestartBinding(AutopilotCase):
+    """N-HM1: a bound run is still guarded when Hermes starts a fresh process for the same session."""
+
+    def restart(self):
+        autopilot.forget_all()
+        os.chdir(self.outside)
+
+    def index(self):
+        return Path(os.environ["HERMES_HOME"]) / "lithermes" / autopilot.SESSION_INDEX_NAME
+
+    def test_n_hm1_a_a_fresh_process_still_guards_the_bound_session(self):
+        self.start()
+        self.restart()
+        blocked = self.term("git push origin feat/x", workdir=self.ws)
+        self.assertIsNotNone(blocked)
+        self.assertIn("parked", blocked["message"])
+        self.assertEqual(autopilot.run_for_session(self.sid), self.run_dir())
+        self.assertIsNone(autopilot.guard("terminal", {"command": "git push origin feat/x", "workdir": str(self.ws)}, "another-session"))
+
+    def test_n_hm1_b_the_index_cannot_be_written_by_a_tool(self):
+        self.start()
+        index = self.index()
+        self.assertTrue(index.is_file())
+        for command in (f"rm {index}", f"cp src/a.mjs {index}", f"touch {index}"):
+            with self.subTest(command=command):
+                self.assertIn("refused", self.term(command)["message"])
+        refused = autopilot.guard("write_file", {"path": str(index), "content": "{}"}, self.sid)
+        self.assertIn("refused", refused["message"])
+        self.assertIn(self.sid, index.read_text(encoding="utf-8"))
+
+    def test_n_hm1_c_a_damaged_index_blocks_and_names_lit_cancel(self):
+        self.start()
+        self.index().write_text("{not json", encoding="utf-8")
+        self.restart()
+        blocked = self.term("touch x.txt", workdir=self.ws)
+        self.assertIn("lit cancel", blocked["message"])
+        handled, _ = autopilot.prompt_turn(self.sid, "lit cancel")
+        self.assertTrue(handled)
+        self.assertFalse(self.index().exists())
+        self.assertIsNone(self.term("touch x.txt", workdir=self.ws))
+
+    def test_n_hm1_d_no_index_leaves_an_unbound_session_alone(self):
+        self.assertFalse(self.index().exists())
+        self.assertIsNone(autopilot.guard("terminal", {"command": "git push origin x"}, "stranger"))
+        self.assertEqual(autopilot.prompt_turn("stranger", "lit cancel"), (False, ""))
+
+    def test_n_hm1_cancel_and_completion_drop_the_entry(self):
+        self.start()
+        self.prompt("lit cancel")
+        self.assertNotIn(self.sid, self.index().read_text(encoding="utf-8"))
+        self.start()
+        self.write_plan(plan_text(ROWS_DONE))
+        self.assertIn("is complete", self.end())
+        self.assertNotIn(self.sid, self.index().read_text(encoding="utf-8"))
+        self.restart()
+        self.assertIsNone(self.term("git push origin feat/x", workdir=self.ws))
+
+
 class ListedInbox(AutopilotCase):
     """B6, B9 and N-HM4: the inbox lists what an answer can run, and an answer says what it ran."""
 

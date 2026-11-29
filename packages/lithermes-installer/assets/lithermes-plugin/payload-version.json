@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-11-29T06:53:57.971Z",
+  "syncedAt": "2026-11-29T07:04:24.673Z",
   "source": "bundled-payload",
-  "sourceHash": "b70316e9940ffc46332c4530e628f2e72ea98861ee9adf1a77930f63240d5623",
+  "sourceHash": "91c2b3838b1e029bf7a7c6d5b5e1450e8bd77b43fae6f3ad472ecb0579f4d7b8",
   "files": [
     {
       "path": "NOTICE.md",
@@ -25,7 +25,7 @@
     },
     {
       "path": "autopilot.py",
-      "sha256": "72b3068e940fb0e7f68435286b27555b8e6205b714c668452f4fbfab9e81c963"
+      "sha256": "05ea32ad12936b8ecf850e9f8e8fee1a1d73e25a0ef81867901b98dab855565f"
     },
     {
       "path": "autopilot_shell.py",
@@ -1557,7 +1557,7 @@
     },
     {
       "path": "skills/start-work/SKILL.md",
-      "sha256": "af67ac09e478cfa535c052abeaf1f783f7ccadd1a6492f4bb2946ba9f33b1fbc"
+      "sha256": "fbe6d2aad6ed0a14eb4fd03b6059b51461dff4af6dc8532e414aed664e348f2e"
     },
     {
       "path": "skills/structural-search/SKILL.md",

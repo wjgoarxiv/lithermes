@@ -46,12 +46,12 @@ try:
     from . import autopilot_shell as sh
     from .child_env import scrubbed_env
     from .core_plans import FINAL_VERIFIER_ROW, IMPLEMENTATION_ROW, _outside_fence_lines
-    from .core_runtime import record_event, utc_now
+    from .core_runtime import get_hermes_home, record_event, utc_now
 except (ImportError, ModuleNotFoundError):
     import autopilot_shell as sh
     from child_env import scrubbed_env
     from core_plans import FINAL_VERIFIER_ROW, IMPLEMENTATION_ROW, _outside_fence_lines
-    from core_runtime import record_event, utc_now
+    from core_runtime import get_hermes_home, record_event, utc_now
 
 SCHEMA = 1
 STATE_NAME = "autopilot.json"
@@ -349,6 +349,7 @@ def bind(message: str, session_id: str) -> str | None:
         _save(run_dir, state)
     _SESSIONS[session_id] = run_dir
     _ACTIVE[str(run_dir)] = Path(state["worktree"])
+    _index_set(session_id, run_dir)
     return start_context(state)
 
 
@@ -395,8 +396,102 @@ def native_goal_command(state: dict[str, Any]) -> str:
     )
 
 
+SESSION_INDEX_NAME = "autopilot-sessions.json"
+
+
+class IndexUnreadable(Exception):
+    """The session index exists but cannot be parsed."""
+
+
+def session_index_path() -> Path:
+    """Where bound sessions are remembered across a Hermes restart (the guard refuses tools that touch it)."""
+    return Path(get_hermes_home()) / "lithermes" / SESSION_INDEX_NAME
+
+
+def _index_read() -> dict[str, str]:
+    path = session_index_path()
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return {}
+    except OSError as exc:
+        raise IndexUnreadable(str(path)) from exc
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise IndexUnreadable(str(path)) from exc
+    sessions = data.get("sessions") if isinstance(data, dict) else None
+    if not isinstance(sessions, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in sessions.items()):
+        raise IndexUnreadable(str(path))
+    return dict(sessions)
+
+
+def _index_write(sessions: dict[str, str]) -> None:
+    path = session_index_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary = tempfile.mkstemp(prefix=".autopilot-sessions.", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump({"schema": SCHEMA, "sessions": sessions}, handle, indent=2, sort_keys=True)
+            handle.write("\n")
+        os.replace(temporary, path)
+    finally:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+
+
+def _index_set(session_id: str, run_dir: Path | None) -> None:
+    """Record or drop one binding. A damaged index is left for `lit cancel`; this never raises."""
+    if not session_id:
+        return
+    try:
+        sessions = _index_read()
+        if run_dir is None:
+            if session_id not in sessions:
+                return
+            sessions.pop(session_id)
+        else:
+            sessions[session_id] = str(run_dir)
+        _index_write(sessions)
+    except (IndexUnreadable, OSError):
+        pass
+
+
+def _index_damaged() -> bool:
+    try:
+        _index_read()
+    except IndexUnreadable:
+        return True
+    return False
+
+
 def run_for_session(session_id: str) -> Path | None:
-    return _SESSIONS.get(str(session_id or ""))
+    """The run bound to this session, from memory or, after a restart, from the session index."""
+    sid = str(session_id or "")
+    bound = _SESSIONS.get(sid)
+    if bound is not None or not sid:
+        return bound
+    try:
+        recorded = _index_read().get(sid)
+    except IndexUnreadable:
+        return None
+    if not recorded:
+        return None
+    run_dir = Path(recorded)
+    with _locked(run_dir):
+        state = load(run_dir)
+        # The session end hook clears the owner on the way out; only this session's own index entry restores it.
+        if state is None or state.get("status") != "active" or str(state.get("session_id") or "") not in {sid, ""}:
+            return None
+        if not state.get("session_id"):
+            state["session_id"] = sid
+            _event(state, "rebound")
+            _save(run_dir, state)
+    _SESSIONS[sid] = run_dir
+    _ACTIVE[str(run_dir)] = Path(state["worktree"])
+    return run_dir
 
 
 def active_runs_exist() -> bool:
@@ -514,17 +609,24 @@ def _granted(state: dict[str, Any], target: Path) -> bool:
 
 
 def guard(tool_name: Any, args: Any, session_id: Any) -> dict[str, str] | None:
-    run_dir = _run_for_tool(str(session_id or ""))
-    if run_dir is None:
-        return None
     name = str(tool_name or "")
     payload = args if isinstance(args, dict) else {}
     if name not in {"terminal", "execute_code", *_WRITE_TOOLS, *_READ_TOOLS}:
         return None
+    run_dir = _run_for_tool(str(session_id or ""))
+    if run_dir is None:
+        if str(session_id or "") not in _SESSIONS and _index_damaged():
+            # A session bound before a restart cannot be told apart from any other while the index
+            # is unreadable, so no call runs until the user's `lit cancel` clears it.
+            return _block(
+                f"LitHermes start-work could not read its session index at {code_span(str(session_index_path()))}, "
+                "so this call did not run. The user ends the run and clears the index by typing `lit cancel`."
+            )
+        return None
     with _locked(run_dir):
         state = load(run_dir)
         if state is None:
-            if not state_file(run_dir).exists() and run_for_session(str(session_id or "")) is None:
+            if not state_file(run_dir).exists() and _SESSIONS.get(str(session_id or "")) is None:
                 return None
             # A state file that cannot be read, or that went missing under a bound session,
             # never lets a call through; `lit cancel` ends the run.
@@ -552,6 +654,8 @@ def guard(tool_name: Any, args: Any, session_id: Any) -> dict[str, str] | None:
                     return _block(_refused_message(f"it reads {reason}"))
                 continue
             reason = sh.write_refusal(path, root, state_file=own_state)
+            if not reason and sh._real(path) == sh._real(session_index_path()):
+                reason = "it writes the start-work session index, which only LitHermes keeps"
             if reason:
                 return _block(_refused_message(reason))
             if not sh._dangling_on_path(path, root) and sh._inside(sh._real(path), sh._real(root)):
@@ -590,7 +694,8 @@ def _guard_terminal(run_dir: Path, state: dict[str, Any], root: Path, payload: d
     if f"{command}\x00{cwd}" in state.get("denied", []):
         return _block(_refused_message("the user denied this exact command for this run"))
     verdict = sh.classify(
-        command, cwd, root, charter=state.get("charter"), extra_protected=(state_file(run_dir),), write_protected=(run_dir,),
+        command, cwd, root, charter=state.get("charter"), extra_protected=(state_file(run_dir), session_index_path()),
+        write_protected=(run_dir,),
         read_roots=tuple(Path(grant) for grant in state.get("grants", [])),
         owner=str(state.get("session_id") or "") == str(session_id or ""),
     )
@@ -836,6 +941,7 @@ class Decision:
 
 def _complete(state: dict[str, Any], info: PlanInfo, check: dict[str, Any]) -> str:
     state["status"] = "completed"
+    _index_set(str(state.get("session_id") or ""), None)
     set_aside = list(state.get("steps", []))
     state["set_aside"] = set_aside
     state["steps"] = []
@@ -1036,6 +1142,15 @@ def _prompt_turn(session_id: Any, user_message: Any) -> tuple[bool, str]:
         return False, bound
     run_dir = run_for_session(sid)
     if run_dir is None:
+        if sid not in _SESSIONS and _WORD_CANCEL.match(raw.strip()) and _index_damaged():
+            # The guard refuses every call while the index is unreadable; the user's own `lit cancel`
+            # sets it aside, unread, and no run is bound to any session after that.
+            try:
+                os.replace(session_index_path(), session_index_path().with_suffix(".unreadable"))
+            except OSError:
+                pass
+            message = "The start-work session index could not be read, so it was set aside and no run is guarded now; nothing parked was run."
+            return True, _relay(message + " Do not continue its plan.")
         return False, ""
     with _locked(run_dir):
         state = load(run_dir)
@@ -1049,6 +1164,7 @@ def _prompt_turn(session_id: Any, user_message: Any) -> tuple[bool, str]:
                     pass
             _SESSIONS.pop(sid, None)
             _ACTIVE.pop(str(run_dir), None)
+            _index_set(sid, None)
             message = "The start-work run's state could not be read, so the run has ended; nothing parked was run."
             return True, _relay(message + " Do not continue its plan.")
         if state is None or state.get("status") != "active":
@@ -1062,6 +1178,7 @@ def _prompt_turn(session_id: Any, user_message: Any) -> tuple[bool, str]:
             if state.get("status") == "cancelled":
                 _SESSIONS.pop(sid, None)
                 _ACTIVE.pop(str(run_dir), None)
+                _index_set(sid, None)
             return True, context
         if state.get("paused"):
             _save(run_dir, state)

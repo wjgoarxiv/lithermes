@@ -457,6 +457,12 @@ user was shown, within 20 seconds, and LitHermes prints the result under your
 reply, so do not repeat it. These words count only from the owner session's
 typed prompt; a scheduled cron prompt never answers a run.
 
+A bound run survives a Hermes restart. Binding records the session id and run
+folder in a session index under the Hermes home, and a fresh process with the
+same session id is guarded again; no other session is. No tool may write that
+index. If it cannot be parsed, every call is blocked until the user ends the
+run. Ending or closing a run drops its entry.
+
 A plan line `Run charter: commit on <branch> in <repo>` outside code fences lets
 `git add <named files> && git commit -m "..."` run on that branch in that repo:
 from the repo's folder, after one leading `cd <repo> &&`, or as
