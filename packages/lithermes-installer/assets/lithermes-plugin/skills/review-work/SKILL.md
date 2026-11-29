@@ -199,6 +199,19 @@ wait. Decide batch completion only when every dispatched lane is accounted for.
 5. **Failure / decision / cleanup** — alternative outcomes do not assume the
    preferred path succeeds; stop, rollback, cleanup, and DoneClaim conditions are
    explicit where relevant.
+6. **Orchestration** — the plan says who runs each row. A plan that keeps
+   every row in the session carries the line `Orchestration: single lane`. A
+   plan that hands any row to a `delegate_task` child, lit-team or a cron job
+   carries the Dependency matrix (`Row | Needs first | Same lane as | Runs with
+   | Who must act besides the session`) and an `## Orchestration` section with
+   all seven parts: Executors, Isolation, Concurrency, Hand-back, Watchdog,
+   Courier rows and Guard notes. Each delegated row names a fallback, two rows
+   in one lane never run together, every courier row has its question, where
+   to ask, answer file, what continues meanwhile and a fallback, and no
+   executor is named that Hermes does not have. Run `plan_orchestration_issues`
+   over the plan text as the mechanical half of this lane. A missing part or
+   any finding of that check returns `ITERATE`, with the missing part as the
+   bounded revision.
 
 Each lane returns `PASS`, `ITERATE`, or `NEEDS-CONTEXT`, confidence, findings tied
 to a plan section, and the smallest correction. Any `NEEDS-CONTEXT` controls the
@@ -210,7 +223,7 @@ aggregate. Otherwise any `ITERATE` controls it; all lanes must pass for `PASS`.
 Review mode: plan (<forced by the user | auto-picked: reason>)
 PLAN REVIEW PASS|ITERATE|NEEDS-CONTEXT
 Objective achievable: yes|no|unknown
-Lane verdicts: scope-objective=<...>; dependencies-gates=<...>; atomic-checklist=<...>; acceptance-evidence=<...>; failure-decision-cleanup=<...>
+Lane verdicts: scope-objective=<...>; dependencies-gates=<...>; atomic-checklist=<...>; acceptance-evidence=<...>; failure-decision-cleanup=<...>; orchestration=<...>
 Findings: <ordered, section-specific, and actionable>
 Revision: <none for PASS/NEEDS-CONTEXT; bounded replacement plan text for ITERATE only>
 Next step: <approval, one context request, or re-review>
@@ -270,6 +283,12 @@ Checks:
   or payload sync artifact.
 - Deleted files are stale execution artifacts or explicitly approved removals.
 - Version fields are unchanged unless the user approved a coordinated bump.
+- When the work ran from a plan with an `## Orchestration` section, the run
+  followed it: each lane's hand-back file exists and is cited in the row it
+  closed; no lane committed (only the main session's commits are on the branch);
+  every courier row is answered, or carried forward with a date and its
+  fallback; and a row the main session took over from a silent lane says so in
+  the row.
 
 Required output:
 

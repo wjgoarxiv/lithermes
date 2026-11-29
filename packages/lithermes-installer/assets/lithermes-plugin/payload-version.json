@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-11-29T05:14:30.452Z",
+  "syncedAt": "2026-11-29T05:42:24.592Z",
   "source": "bundled-payload",
-  "sourceHash": "99decf8d3088fab8d6c02a4a43df8bb77a2091af4ab89e492753c329dd3d6d19",
+  "sourceHash": "a9a75ee0b99a50a82768140082c022ce75a89c632b6f4548e16aac6831fa5ec9",
   "files": [
     {
       "path": "NOTICE.md",
@@ -1077,7 +1077,7 @@
     },
     {
       "path": "skills/lit-crucible/SKILL.md",
-      "sha256": "c813712bc91ca2de44323155838e59f4c0e1b3448ab11273d5d95331b053e934"
+      "sha256": "759e9f44b997d2af3916bbfdc8d5f630cef91249a1e3a1fcc296f4c28b587ec1"
     },
     {
       "path": "skills/lit-diagram-drawer/SKILL.md",
@@ -1389,7 +1389,7 @@
     },
     {
       "path": "skills/lit-plan/SKILL.md",
-      "sha256": "f95e263c63fc89bc94050ada67f397c9b0e13ffc754789102f988055174fd02c"
+      "sha256": "be495420cd03c25920d3937116896599853f7083ce95e47ffa000fd497e75e5c"
     },
     {
       "path": "skills/lit-pptx/SKILL.md",
@@ -1549,7 +1549,7 @@
     },
     {
       "path": "skills/review-work/SKILL.md",
-      "sha256": "c8a8564f25eb4bbda6d74577db8e842630129aefe4ce8d90dbf157ecbc8e17e4"
+      "sha256": "4dfef9dcf017ee035d32d63f00cc29c99557330a5719048b17f8fccb6b69beb5"
     },
     {
       "path": "skills/rules/SKILL.md",

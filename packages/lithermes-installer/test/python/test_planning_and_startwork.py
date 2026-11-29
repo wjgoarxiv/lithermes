@@ -43,6 +43,65 @@ class PlanningHandoff(unittest.TestCase):
         self.assertNotIn("Execute this LitHermes plan now", msg)
 
 
+def _section(body: str, heading: str) -> str:
+    start = body.index(heading)
+    level = len(heading) - len(heading.lstrip("#"))
+    ends = [body.find("\n" + "#" * depth + " ", start + len(heading)) for depth in range(1, level + 1)]
+    ends = [end for end in ends if end != -1]
+    return body[start:min(ends)] if ends else body[start:]
+
+
+class PlanOrchestrationText(unittest.TestCase):
+    """lit-plan writes who runs each row; lit-crucible hands it over; review-work audits it."""
+
+    def setUp(self):
+        self.plan = _section(_skill_body("lit-plan"), "### Dependency Matrix And Orchestration")
+
+    def test_lit_plan_requires_the_matrix_and_the_seven_parts_above_one_lane(self):
+        for text in (
+            "| Row | Needs first | Same lane as | Runs with | Who must act besides the session |",
+            "Orchestration: single lane",
+            "| Row | Executor | Why | Fallback |",
+            "plan_orchestration_issues",
+        ):
+            self.assertIn(text, self.plan)
+        for part in core.ORCHESTRATION_PARTS:
+            self.assertIn(f"`### {part}`", self.plan, part)
+
+    def test_the_skill_and_the_scaffold_write_the_same_matrix(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            scaffold = core.create_plan("ship the parser", Path(tmp)).read_text(encoding="utf-8")
+        header = next(line for line in scaffold.splitlines() if line.startswith("| Row | Needs first"))
+        self.assertIn(header, self.plan)
+
+    def test_lit_plan_names_only_executors_hermes_has(self):
+        for executor in ("`delegate_task`", "lit-team", "cron job", "the user"):
+            self.assertIn(executor, self.plan, executor)
+        self.assertIn("never name an executor Hermes does not have", self.plan)
+        for foreign in ("herdr", "Workflow", "subagent", "spawn_agent"):
+            self.assertNotIn(foreign, self.plan, foreign)
+
+    def test_a_courier_row_names_its_five_facts(self):
+        self.assertIn("| Row | Question | Ask where | Answer file | Continues meanwhile | Fallback |", self.plan)
+
+    def test_lit_crucible_hands_over_dependencies_and_who_could_run_what(self):
+        bundle = _section(_skill_body("lit-crucible"), "### 6. Surviving insight bundle")
+        self.assertIn("Dependencies:", bundle)
+        self.assertIn("Who could run what:", bundle)
+
+    def test_plan_review_audits_orchestration_and_iterates_on_a_missing_part(self):
+        body = _skill_body("review-work")
+        lanes = _section(body, "### Plan Audit Lanes")
+        self.assertIn("6. **Orchestration**", lanes)
+        self.assertIn("returns `ITERATE`", lanes)
+        self.assertIn("orchestration=<...>", _section(body, "### Plan Verdict Contract"))
+
+    def test_work_review_checks_the_run_followed_its_plan(self):
+        lane = _section(_skill_body("review-work"), "## Lane 1 - Scope And Diff")
+        for text in ("hand-back", "no lane committed", "carried forward with a date", "took over"):
+            self.assertIn(text, lane, text)
+
+
 class StartWorkContract(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()

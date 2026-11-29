@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } = require("node:fs");
+const { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
@@ -40,6 +40,18 @@ test("optional family freshness probe resolves the Hermes skill closures", { ski
   assert.match(result.stdout, /PAYLOAD_PARITY_FRESHNESS_PASS/);
   assert.match(result.stdout, /PAYLOAD_PARITY_ROW skill=autoresearch median=30 closures=.*p28:30/);
   assert.match(result.stdout, /PAYLOAD_PARITY_ROW skill=lit-handoff median=7 closures=.*p28:8/);
+});
+
+test("the planning skills carry the orchestration contract the plan checker enforces", () => {
+  const skill = (name) => readFileSync(path.join(PACKAGE_ROOT, "assets", "lithermes-plugin", "skills", name, "SKILL.md"), "utf8");
+  const plan = skill("lit-plan");
+  assert.match(plan, /^### Dependency Matrix And Orchestration$/m);
+  assert.match(plan, /^Orchestration: single lane$/m);
+  for (const part of ["Executors", "Isolation", "Concurrency", "Hand-back", "Watchdog", "Courier rows", "Guard notes"]) {
+    assert.ok(plan.includes(`\`### ${part}\``), part);
+  }
+  assert.match(skill("lit-crucible"), /Who could run what:/);
+  assert.match(skill("review-work"), /orchestration=<\.\.\.>/);
 });
 
 test("payload substance gate names an unallowlisted hollow skill", () => {

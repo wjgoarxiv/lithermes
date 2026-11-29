@@ -281,11 +281,21 @@ Surviving insights for /lit-plan
    - smallest complete approach
    - tests and real-surface probe
    - cleanup receipt requirements
-4. Rejected approaches:
+4. Dependencies:
+   - which steps must finish before others, and which cannot run at the
+     same time (one checkout, one host, one signed-in account)
+5. Who could run what:
+   - per step: the main session, a delegate_task child, lit-team, a cron job
+     (report-only follow-ups) or the user, with the fallback if a lane goes quiet
+6. Rejected approaches:
    - ... because ...
-5. Approval questions for the user:
+7. Approval questions for the user:
    - ...
 ```
+
+Items 4 and 5 become the plan's Dependency matrix and `## Orchestration`
+section in `/lit-plan`. Name only executors Hermes has; when every step stays in
+this session, say so in one line, and the plan writes `Orchestration: single lane`.
 
 Name rejected approaches explicitly. Common rejects: editing before dirty-state
 review, treating tests alone as done, bypassing payload sync after asset edits,

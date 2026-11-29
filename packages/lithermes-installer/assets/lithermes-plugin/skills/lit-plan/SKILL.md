@@ -428,6 +428,82 @@ into separate todos.
 dependency explicitly. Anything without a dependency goes in Wave 1 and runs in
 parallel.
 
+### Dependency Matrix And Orchestration
+
+A plan says who runs each row before work starts, so parallel rows cannot
+collide and nothing waits on a helper that went quiet. How much you write
+depends on whether any row leaves this session.
+
+**One lane.** When this session runs every row itself (rows the user answers
+count as this session's rows), keep the matrix and write one column-zero line
+under it, and nothing more:
+
+```
+Orchestration: single lane
+```
+
+**More than one lane.** When any row goes to a `delegate_task` child, to
+lit-team, or to a cron job, the plan needs the full matrix and an
+`## Orchestration` section. Mark such a row on its `Parallelization:` line (for
+example `Parallelization: a delegate_task child | Blocked by: 2`), so the check
+can see it.
+
+The matrix is one table, one line per row:
+
+```
+| Row | Needs first | Same lane as | Runs with | Who must act besides the session |
+|-----|-------------|--------------|-----------|----------------------------------|
+| 1   | none        | checkout     | none      | none                             |
+| 2   | 1           | none         | 3         | none                             |
+| 3   | 1           | own worktree | 2         | the user answers S or M          |
+```
+
+`Needs first` names the rows that must finish before this one. `Same lane as`
+names what the row cannot share with a row running at the same time: one
+checkout, one real host, one signed-in account, or another row's number. Two
+rows in the same lane are never listed in each other's `Runs with`; the check
+refuses that. `Who must act besides the session` names a person's step, such
+as an approval or a pick.
+
+The `## Orchestration` section has seven parts, each a `###` heading in this
+order:
+
+1. `### Executors` — a table `| Row | Executor | Why | Fallback |`. One line
+   per row or group of rows, with a one-line reason. Name executors in Hermes
+   words only: the main session; a `delegate_task` child (say what it may touch;
+   its capability comes from spawn depth and the Hermes profile, not from fields
+   in the task); lit-team, when the rows split into owned slices; a cron job,
+   only for a report-only follow-up; or the user. Every row that goes to a
+   `delegate_task` child, lit-team or a cron job names a fallback, usually the
+   main session. A row the user answers needs no fallback but says what the plan
+   does while it waits. Those are the only executors, so
+   never name an executor Hermes does not have: a runtime, agent registry or
+   pane tool this host lacks makes the plan fail its check.
+2. `### Isolation` — whether each lane shares the checkout or works in its own
+   worktree, and its own scratch folder.
+3. `### Concurrency` — how many lanes run at once and what they queue on (the
+   repository, a host, an account).
+4. `### Hand-back` — the file each lane writes its result to. A child's reply
+   alone does not count; the main session saves it to that file.
+5. `### Watchdog` — how long a lane may stay silent, the one nudge it gets, and
+   that the main session then takes the row over and says so in the row.
+6. `### Courier rows` — work no lane can reach (another app, another machine, a
+   signed-in screen) becomes a courier row. Write `none`, or a table
+   `| Row | Question | Ask where | Answer file | Continues meanwhile | Fallback |`:
+   the exact question, where to ask it, the file the answer goes to, the rows
+   that go on meanwhile, and the default when no answer comes.
+7. `### Guard notes` — what an active start-work run forbids lanes (lanes never
+   commit; the main session commits after it re-checks their work) and which
+   rows need the user's yes.
+
+Before handoff, the self-check `assert_plan_structure` runs
+`plan_orchestration_issues` on the saved plan: a plan that hands rows away
+without the matrix, the section or one of its parts fails and names what is
+missing, and so does a delegated row with no fallback, a courier row without
+its question, answer file or fallback, or an executor Hermes does not have.
+Fix the plan and run it again. `/start-work` does not repeat this check, so a
+plan written before it existed still starts.
+
 ### Per-Todo Contract
 
 Every checklist item must be atomic enough to finish or fail independently and
@@ -438,7 +514,8 @@ must carry an **action / output / verification** contract:
 3. **Verification**: a command or assertion with a binary expected result.
 4. **References**: `file:line` — the exact pattern or contract this todo must
    follow. Not a description; a pointer.
-5. **Dependencies**: prerequisite todo IDs, or `none`; include any unknown gate.
+5. **Dependencies**: prerequisite todo IDs, or `none`; include any unknown gate,
+   and who runs the row (see the matrix and `## Orchestration` above).
 6. **QA scenario, when applicable**: `tool=<tmux|curl|playwright|...>
    steps=<...> expected=<binary pass/fail> evidence=<path>`. Every user-facing
    behavior must name a channel; declarative work may state `n/a` with a reason.
