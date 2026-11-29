@@ -101,7 +101,14 @@ def _digest(value: Any) -> str:
 @contextmanager
 def _locked(run_dir: Path) -> Iterator[None]:
     run_dir.mkdir(parents=True, exist_ok=True)
-    with (run_dir / ".autopilot.lock").open("a+", encoding="utf-8") as handle:
+    with _flocked(run_dir / ".autopilot.lock"):
+        yield
+
+
+@contextmanager
+def _flocked(lock_file: Path) -> Iterator[None]:
+    """Hold an exclusive lock on ``lock_file`` (other Hermes processes wait for it)."""
+    with lock_file.open("a+", encoding="utf-8") as handle:
         try:
             import fcntl
 
@@ -443,18 +450,27 @@ def _index_write(sessions: dict[str, str]) -> None:
 
 
 def _index_set(session_id: str, run_dir: Path | None) -> None:
-    """Record or drop one binding. A damaged index is left for `lit cancel`; this never raises."""
+    """Record or drop one binding. A damaged index is left for `lit cancel`; this never raises.
+
+    Recording a run drops every other session bound to it, so a session that lost the run
+    cannot take it back after a restart. The read and the write happen under one lock
+    shared by every Hermes process.
+    """
     if not session_id:
         return
     try:
-        sessions = _index_read()
-        if run_dir is None:
-            if session_id not in sessions:
-                return
-            sessions.pop(session_id)
-        else:
-            sessions[session_id] = str(run_dir)
-        _index_write(sessions)
+        path = session_index_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with _flocked(path.with_name(path.name + ".lock")):
+            sessions = _index_read()
+            if run_dir is None:
+                if session_id not in sessions:
+                    return
+                sessions.pop(session_id)
+            else:
+                sessions = {sid: recorded for sid, recorded in sessions.items() if recorded != str(run_dir)}
+                sessions[session_id] = str(run_dir)
+            _index_write(sessions)
     except (IndexUnreadable, OSError):
         pass
 

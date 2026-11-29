@@ -709,6 +709,38 @@ class RestartBinding(AutopilotCase):
         self.assertIsNone(autopilot.guard("terminal", {"command": "git push origin x"}, "stranger"))
         self.assertEqual(autopilot.prompt_turn("stranger", "lit cancel"), (False, ""))
 
+    def test_r4_binding_a_run_drops_every_other_session_on_that_run(self):
+        message = core.command_start_work(f"p --worktree {self.ws}")["agent_message"]
+        run_dir = autopilot._envelope_payload(message)["run"]
+        index = self.index()
+        index.parent.mkdir(parents=True, exist_ok=True)
+        index.write_text(json.dumps({"schema": autopilot.SCHEMA, "sessions": {"earlier-session": run_dir, "unrelated": str(self.outside)}}), encoding="utf-8")
+        autopilot.prompt_turn(self.sid, message)
+        sessions = json.loads(index.read_text(encoding="utf-8"))["sessions"]
+        self.assertEqual([sid for sid, path in sessions.items() if path == run_dir], [self.sid])
+        self.assertEqual(sessions.get("unrelated"), str(self.outside))
+
+    def test_r4_the_index_write_holds_a_cross_process_lock(self):
+        import fcntl
+
+        seen = []
+        real_write = autopilot._index_write
+
+        def probe(sessions):
+            lock = self.index().with_name(self.index().name + ".lock")
+            with lock.open("a+", encoding="utf-8") as other:
+                try:
+                    fcntl.flock(other.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    seen.append("free")
+                    fcntl.flock(other.fileno(), fcntl.LOCK_UN)
+                except BlockingIOError:
+                    seen.append("held")
+            real_write(sessions)
+
+        with patch.object(autopilot, "_index_write", probe):
+            self.start()
+        self.assertEqual(seen, ["held"])
+
     def test_r3_a_deleted_run_folder_is_not_recreated_after_a_restart(self):
         self.start()
         run_dir = self.run_dir()
