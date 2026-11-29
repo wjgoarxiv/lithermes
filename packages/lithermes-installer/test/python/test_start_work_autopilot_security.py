@@ -82,6 +82,29 @@ class CharterReach(unittest.TestCase):
             text = autopilot._park(self.run, state, "s", entry, "X")
         self.assertIn("/x/n", text)
 
+    def test_r1_a_redirect_glued_to_the_message_value_is_never_allowed(self):
+        target = self.base / "out.txt"
+        for command in (
+            f"git -C {self.repo} commit -m x>~/f",
+            f"git -C {self.repo} commit -m x>{target}",
+            f"git -C {self.repo} commit -F msg.txt>{target}",
+            f"git -C {self.repo} commit -F m<{target}",
+            f"cd {self.repo} && git commit -m x>{target}",
+            f"git -C {self.repo} commit -m x*",
+            f"git -C {self.repo} commit -m ~x",
+        ):
+            with self.subTest(command=command):
+                self.assertNotEqual(self.verdict(command).kind, "allow", command)
+
+    def test_r1_a_quoted_message_with_a_redirect_sign_still_commits(self):
+        for command in (
+            f"git -C {self.repo} commit -m 'a > b'",
+            f'git -C {self.repo} commit -m "keep x>y and ~ as text"',
+            f"cd {self.repo} && git commit -m 'a < b'",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self.verdict(command).kind, "allow", command)
+
     def test_b4_d_pathspec_magic_is_refused(self):
         for spec in ("':/'", "':(glob)*.txt'", "':!f.txt'", "':(top)f.txt'"):
             with self.subTest(spec=spec):

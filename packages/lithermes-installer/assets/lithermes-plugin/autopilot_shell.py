@@ -1044,7 +1044,9 @@ def charter_commit_verdict(
     committed = staged = False
     park = ""
     for index, segment in enumerate(segments):
-        if "$" in segment.text or "`" in segment.text or "\\" in segment.text:
+        # shlex keeps `-m x>f` as one word, but the shell reads the `>` as a redirect: an unquoted
+        # redirect, glob, brace or `~` anywhere in the step means the charter grants nothing.
+        if "$" in segment.text or "`" in segment.text or "\\" in segment.text or uncheckable(segment.text):
             return None
         words = words_of(segment.text)
         if not words:
