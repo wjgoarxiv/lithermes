@@ -452,6 +452,90 @@ def _recursive_home_scan(words: list[str], cwd: Path) -> bool:
     return False
 
 
+_FILTER_OPTIONS = frozenset({"--include", "--exclude", "--exclude-dir", "--glob", "--iglob"})
+
+
+def _glob_filter_indices(words: list[str], cwd: Path) -> set[int]:
+    """The words whose glob names files: a grep or rg search filter, and `git grep` pathspecs.
+
+    A search pattern such as `'api.*key'` is a regex, not a file name, so it is never glob-stripped.
+    """
+    found: set[int] = set()
+    if not words:
+        return found
+    verb = os.path.basename(words[0])
+    if verb in {"grep", "egrep", "fgrep", "rg"}:
+        for i, word in enumerate(words):
+            option = word.split("=", 1)[0]
+            if option in _FILTER_OPTIONS:
+                found.add(i if "=" in word else i + 1)
+            elif verb == "rg" and word == "-g":
+                found.add(i + 1)
+        return found
+    if verb == "git":
+        _, inner, _ = git_globals(words, cwd)
+        if inner[1:2] != ["grep"]:
+            return found
+        offset = len(words) - len(inner)
+        pattern = False
+        k = 2
+        while k < len(inner):
+            item = inner[k]
+            if item == "--":
+                found.update(offset + rest for rest in range(k + 1, len(inner)))
+                break
+            if item == "-e" or item in {"-A", "-B", "-C"}:
+                pattern = pattern or item == "-e"
+                k += 2
+                continue
+            if not item.startswith("-"):
+                if pattern:
+                    found.add(offset + k)
+                pattern = True
+            k += 1
+    return found
+
+
+_SEARCH_VALUE_OPTIONS = frozenset({
+    "-m", "-A", "-B", "-C", "-d", "-D", "-g", "-t", "-T", "-j", "-M", "-E", "-r",
+    "--include", "--exclude", "--exclude-dir", "--glob", "--iglob", "--type", "--type-not",
+    "--max-count", "--max-depth", "--context", "--after-context", "--before-context",
+})
+
+
+def _search_pattern_index(words: list[str], cwd: Path) -> int | None:
+    """Where the regex sits in a grep, rg or `git grep` with no `-e` or `-f`, else None."""
+    if not words:
+        return None
+    verb = os.path.basename(words[0])
+    if verb == "git":
+        _, inner, _ = git_globals(words, cwd)
+        if inner[1:2] != ["grep"]:
+            return None
+        start, offset = 2, len(words) - len(inner)
+        args = inner
+    elif verb in {"grep", "egrep", "fgrep", "rg"}:
+        start, offset, args = 1, 0, words
+    else:
+        return None
+    if any(re.match(r"(-[ef]|--regexp|--file)(=|$)", w) or re.fullmatch(r"-[A-Za-z]*[ef].*", w) for w in args[start:] if w.startswith("-")):
+        return None
+    k = start
+    while k < len(args):
+        item = args[k]
+        if item == "--":
+            # grep and rg read the pattern after `--`; `git grep` reads pathspecs there.
+            return offset + k + 1 if verb != "git" and k + 1 < len(args) else None
+        if item in _SEARCH_VALUE_OPTIONS:
+            k += 2
+            continue
+        if item.startswith("-"):
+            k += 1
+            continue
+        return offset + k
+    return None
+
+
 def refusal_for(command: str, cwd: Path, *, extra_protected: tuple[Path, ...] = ()) -> str:
     """A refusal reason when the command names a protected path (cd followed)."""
     segments, problem = split_command(command)
@@ -472,18 +556,26 @@ def refusal_for(command: str, cwd: Path, *, extra_protected: tuple[Path, ...] = 
             history = git_grep_revisions(inner[2:], target or current) if inner[1:2] == ["grep"] else []
             if history:
                 return (
-                    f"its `git grep` searches git history (`{history[0]}`), which can hold secrets the files no longer do; "
+                    f"its `git grep` names `{history[0]}`, which is no file or folder here, so git would read it as a "
+                    "revision and search git history, which can hold secrets the files no longer do; "
                     "search the working tree instead"
                 )
-        for word in words:
+        filters = _glob_filter_indices(words, current)
+        pattern_at = _search_pattern_index(words, current) if reading else None
+        for index, word in enumerate(words):
+            if index == pattern_at and not os.path.lexists(resolve_word(word, current)):
+                # A search regex such as `'.env.*'` names no file; a real file there is still checked.
+                continue
             if word.startswith("~") and not (word == "~" or word.startswith("~/")):
                 return "`~user` names another account's home"
             if word.startswith("-") and "=" not in word and not re.fullmatch(r"-[A-Za-z][~/.].*", word):
                 continue
             values = _path_values(word)
             # A search filter or pathspec such as `--include=.env*` or `'*.pem'` matches a secret's
-            # name once its glob is set aside, so that name is checked too.
-            values.extend(re.sub(r"[*?\[\]]", "", value) for value in list(values) if re.search(r"[*?\[\]]", value))
+            # name once its glob is set aside, so that name is checked too. Only filter values and
+            # `git grep` pathspecs: a search pattern like `'api.*key'` is a regex, not a name.
+            if index in filters:
+                values.extend(re.sub(r"[*?\[\]]", "", value) for value in list(values) if re.search(r"[*?\[\]]", value))
             if words[0] == "git" and ":" in word and not word.startswith("-"):
                 # `git show REV:path` and `git cat-file -p REV:path` print a tracked file.
                 values.append(word.split(":", 1)[1])

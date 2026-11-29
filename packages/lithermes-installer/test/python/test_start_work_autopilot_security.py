@@ -270,6 +270,29 @@ class SecurityCases(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(self.kind(command), "allow", command)
 
+    def test_r10_a_regex_search_pattern_is_not_read_as_a_file_name(self):
+        for command in (
+            "rg -n 'api.*key' src",
+            "grep -rn 'ssh.*pem' src",
+            "git grep -n 'private.*key'",
+            "grep -rn '.env.*' src",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self.kind(command), "allow", command)
+        for command in ("grep -rn x src --include '.env*'", "grep -n TOKEN .env", "rg x .env", "grep -rn x -f .env src"):
+            with self.subTest(command=command):
+                self.assertEqual(self.kind(command), "refused", command)
+        (self.ws / ".env").write_text("x", encoding="utf-8")
+        for command in ("grep .env src", "rg -- .env src", "git grep -n -- .env"):
+            with self.subTest(command=command):
+                self.assertEqual(self.kind(command), "refused", f"{command}: a real secret file is still checked")
+
+    def test_r10_a_missing_git_grep_operand_is_not_called_history(self):
+        verdict = self.verdict("git grep -n needle nosuchdir")
+        self.assertEqual(verdict.kind, "refused")
+        self.assertIn("no file or folder here", verdict.reason)
+        self.assertIn("revision", verdict.reason)
+
     def test_r7_git_grep_never_searches_history_or_a_secret_pathspec(self):
         for command in (
             "git grep needle HEAD~5",

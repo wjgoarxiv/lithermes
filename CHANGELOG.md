@@ -16,7 +16,8 @@ identity or source-provenance tokens in tracked files.
 - Start-work: plain reads such as `cat` and `grep` run and are never parked; the wrap-up list shows only steps an answer can run, one answer per line.
 - Start-work: a run stays guarded after Hermes restarts. The session index is written under a lock, a run belongs to one session, a restart never brings back a deleted run, an unreadable state keeps the run blocked, and a call with no session id owns no run.
 - Start-work: a call without a folder is judged in the stricter of the folders the shell may be in, and a `workdir` moves the folder the next call is judged in.
-- Start-work: search filters that name a secret file and `git grep` over git history are refused.
+- Start-work: search filters that name a secret file and `git grep` over git history are refused. A search pattern such as `rg -n 'api.*key' src` is a regex, not a file name, so it still runs.
+- Start-work: a run whose state cannot be read tells the model to ask you for `lit cancel`, and a session index that cannot be set aside names the file to move by hand.
 - Start-work: when the session index is damaged, `lit cancel` says so if it could not set the file aside, and states that the run's own state is kept.
 - The `hermes lithermes --help` text now gives both park-ping defaults: start-work pings each parked step unless `LITHERMES_PARK_PING=0`, and the `/lit-loop` ping stays off until `/lit-loop ping on` or `LITHERMES_PARK_PING=1`.
 - The `hermes --tui` card: the context gauge moves at every percent, running helpers and background work stay on the card until they finish, helpers are counted once, and secrets on a background command line are masked. A card at rest now reads its files every ten seconds, so a change whose file-watch event macOS dropped (for example `lithermes hud card off`) still reaches it.

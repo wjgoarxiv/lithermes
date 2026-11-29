@@ -655,8 +655,9 @@ def guard(tool_name: Any, args: Any, session_id: Any) -> dict[str, str] | None:
             # A state file that cannot be read, or that went missing under a bound session,
             # never lets a call through; `lit cancel` ends the run.
             return _block(
-                "LitHermes start-work could not read its run state, so this call did not run. "
-                "Carry on with the next open row."
+                "LitHermes start-work could not read its run state, so this call did not run, and no other call "
+                "will run while the run is in this state. Ask the user to type `lit cancel`, which ends the run "
+                "and keeps the broken state file beside it."
             )
         if state.get("status") != "active":
             return None
@@ -1214,7 +1215,8 @@ def _prompt_turn(session_id: Any, user_message: Any) -> tuple[bool, str]:
             except OSError as exc:
                 message = (
                     f"The start-work session index could not be read, and it could not be set aside either ({exc.__class__.__name__}), "
-                    "so every call stays blocked; nothing parked was run. Tell the user."
+                    "so every call stays blocked; nothing parked was run. To clear it, move or delete "
+                    f"{code_span(str(session_index_path()))} by hand, then type `lit cancel` again."
                 )
                 return True, _relay(message)
             message = (
