@@ -235,6 +235,22 @@ const gauge = (part, cells, caps, stops) => {
   const lit = part <= 0 ? 0 : Math.max(1, Math.round(Math.min(1, part) * cells));
   return bar(cells, caps, (i) => (i < lit ? ramp(stops, i / (cells - 1)) : null));
 };
+// The context gauge moves at every percent: full cells as `gauge` draws them, the cell being filled
+// brightens from the track towards its own colour, and in the round form a cell between the caps also
+// fills in eighths. Its colour is mixed exactly, because `mix` keeps eight steps and two percents would meet.
+const EIGHTHS = "▏▎▍▌▋▊▉";
+const fineGauge = (part, cells, caps, stops) => {
+  const filled = Math.max(0, Math.min(1, part)) * cells;
+  const whole = Math.floor(filled);
+  const k = filled - whole;
+  return Array.from({ length: cells }, (_, i) => {
+    const cap = caps && (i === 0 || i === cells - 1) ? (i === 0 ? "" : "") : null;
+    const hue = i < whole ? ramp(stops, i / (cells - 1)) : i > whole || k === 0 ? TRACK : lerp(TRACK, ramp(stops, i / (cells - 1)), k);
+    if (cap) return { text: cap, fg: hue };
+    const eighth = Math.floor(k * 8);
+    return caps && i === whole && eighth ? { text: EIGHTHS[eighth - 1], fg: hue, bg: TRACK } : { text: " ", bg: hue };
+  });
+};
 // Work without a known end is a thin line, not a gauge: two lit cells walk along it while the card
 // moves. The glyph never changes, only its colour.
 const walk = (cells, t) => Array.from({ length: cells }, (_, i) => ({
@@ -385,7 +401,7 @@ const richRows = (model, { width, t, now, caps, rows }) => {
   const route = model.route || "goal";
   const heat = model.context === null ? null : model.context >= 85 ? TONES.bad : model.context >= 65 ? TONES.warn : ACCENT;
   const parts = [
-    ...(heat ? [[words("ctx ", DIM), words(`${model.context}% `, heat, true), ...gauge(model.context / 100, 8, caps, heat === ACCENT ? [VIOLET, ACCENT] : [heat, heat])]] : []),
+    ...(heat ? [[words("ctx ", DIM), words(`${model.context}% `, heat, true), ...fineGauge(model.context / 100, 8, caps, heat === ACCENT ? [VIOLET, ACCENT] : [heat, heat])]] : []),
     [words("gate ", DIM), words(model.gate ? "OPEN ✓" : "CLOSED", model.gate ? TONES.ok : TONES.bad, true)],
     ...(model.branch ? [[words("⎇ ", DIM), words(clip(model.branch, 28), ACCENT)]] : []),
   ];

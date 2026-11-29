@@ -61,6 +61,33 @@ test("every row is exactly the card's width, at every size, in every state and w
   }
 });
 
+test("the context gauge moves at every percent, round and square, at the same width", async () => {
+  const card = await load();
+  const gaugeOf = (context, caps) => {
+    const model = card.toModel(record({ context }), NOW);
+    const foot = card.cardRows(model, { width: 100, t: null, now: NOW, caps }).at(-1);
+    const from = foot.findIndex((span) => /^\d+% $/u.test(span.text));
+    // Neighbouring spans of one colour merge, so the gauge is read as its eight cells.
+    return foot.slice(from + 1).flatMap((span) => [...span.text].map((ch) => ({ text: ch, fg: span.fg, bg: span.bg }))).slice(0, 8);
+  };
+  for (const caps of [false, true]) {
+    let before = JSON.stringify(gaugeOf(0, caps));
+    for (let p = 1; p <= 100; p += 1) {
+      const cells = gaugeOf(p, caps);
+      assert.equal(card.textWidth(text(cells)), 8, `${p}% ${caps}`);
+      assert.ok(!caps || (cells[0].text === "" && cells[7].text === ""), `${p}% keeps its caps`);
+      const now = JSON.stringify(cells);
+      assert.notEqual(now, before, `ctx ${p}% looks like ${p - 1}% (${caps ? "round" : "square"})`);
+      before = now;
+    }
+    const full = gaugeOf(100, caps);
+    assert.ok(full.every((cell, i) => cell.text === (caps && i === 0 ? "" : caps && i === 7 ? "" : " ")), "full cells keep their glyphs");
+  }
+  const round = text(gaugeOf(30, true));
+  assert.match(round, /[▏▎▍▌▋▊▉]/u, "round cells between the caps fill in eighths");
+  assert.doesNotMatch(text(gaugeOf(30, false)), /[▏▎▍▌▋▊▉]/u, "square cells only brighten");
+});
+
 test("lanes take only the rows the window has over 24", async () => {
   const card = await load();
   const model = card.toModel(record({ ...FULL, lanes: Array(9).fill(LANES[0]) }), NOW);
@@ -81,7 +108,8 @@ test("round is round everywhere and square is square everywhere", async () => {
       const square = card.cardRows(model, { width, t: null, now: NOW, caps: false });
       assert.doesNotMatch(joined(square), CAP, name);
       assert.doesNotMatch(joined(round) + joined(square), /[▯▮▰▱░▒▓]|\[[#█ -]/u, name);
-      assert.equal(joined(round).replace(/[]/gu, " "), joined(square), "caps take the padding cells and move nothing");
+      // The context gauge's eighth blocks exist only in the round form; they read as the square form's blank.
+      assert.equal(joined(round).replace(/[▏▎▍▌▋▊▉]/gu, " ").replace(/[]/gu, " "), joined(square), "caps take the padding cells and move nothing");
       // Every filled run of the round card starts after a left cap and ends before a right one.
       for (const row of round) {
         const cells = row.flatMap((span) => [...span.text].map((ch) => ({ ch, filled: Boolean(span.bg) && span.bg !== "#1a1030" })));
