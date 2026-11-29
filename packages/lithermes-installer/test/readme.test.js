@@ -119,7 +119,7 @@ test("npm READMEs use current-version package URLs for media and local file link
     const media = [...text.matchAll(/(?:src|srcset)=[\"']([^\"']+)[\"']/g)].map((match) => match[1]);
     assert.ok(media.length > 0, name + " should contain packaged media");
     for (const url of media) assert.ok(url.startsWith(packageUrl), name + " media must use the current package CDN URL: " + url);
-    assert.ok(text.includes('href="' + packageUrl + "readme-assets/ignition-film.mp4" + '"'), name + " must link to its packaged ignition film");
+    assert.doesNotMatch(text, /ignition-film\.mp4|Ignition film|Ignition 영상/, name + " must not link the retired Ignition brand film");
     assert.ok(text.includes("](" + packageUrl + translated + ")"), name + " language link must resolve from the package");
 
     const packageUrls = [...text.matchAll(/(?:src|srcset|href)=["'](https:\/\/cdn\.jsdelivr\.net\/npm\/@litfamily\/lithermes@[^"']+)["']|\]\((https:\/\/cdn\.jsdelivr\.net\/npm\/@litfamily\/lithermes@[^)]+)\)/g)]
@@ -337,11 +337,11 @@ test("repository README links retain local approved artwork, motion and licensed
     const text = fs.readFileSync(path.join(repoRoot, name), "utf8");
     for (const [target, icon] of [
       [`./docs/${guide}`, "book-open"],
-      ["./docs/assets/readme/ignition-film.mp4", "play"],
       ["./LICENSE", "shield-check"],
     ]) {
       assert.ok(text.includes(`<a href="${target}"><img src="./docs/assets/readme/lucide-${icon}.svg" width="16" alt="" />`), `${name} must use ${icon} in a meaningful link`);
     }
+    assert.doesNotMatch(text, /ignition-film\.mp4|Ignition film|Ignition 영상/, `${name} must not link the retired Ignition brand film`);
     assert.ok(text.includes(`href="#${install}"`), `${name} must link to its install section`);
     for (const badge of ["npm/v/", "npm/dm/", "github/license/", "github/stars/"]) {
       assert.ok(text.includes(`<img src="https://img.shields.io/${badge}`), `${name} needs the ${badge} badge`);

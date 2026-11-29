@@ -19,7 +19,7 @@ Hermes에게 기능 하나를 맡기면 코드를 쓰고 끝났다고 말합니�
 - **내일을 위한 메모.** 목표가 있던 세션이 닫히면 `.hermes/lithermes/handoff/`에 핸드오프 카드가 만들어집니다. 같은 프로젝트의 다음 세션이 끝나지 않은 목표를 알려 주고, `lit`만 입력하면 그 목표를 이어받습니다.
 - **Hermes Desktop의 패널.** 목표와 게이트가 열렸는지, 여섯 단계 타임라인이 오른쪽 패널에 나타납니다. 기본값은 꺼짐입니다. Hermes Desktop 0.23 이상에서 Capabilities > Plugins로 가서 LitHermes를 켜세요.<br /><br /><img src="./docs/assets/desktop-pane.webp" width="360" alt="Hermes Desktop의 LitHermes 패널. 목표는 Month-end export CI green입니다. 타임라인: Plan은 기준 3개, Runs는 R003, R004, R005가 모두 stale, Review는 막힘 없음, Gate는 이유 9개로 CLOSED, Handoff는 아직 없음, Resume은 새 세션입니다. 기준 세 개는 pending이고, 실행 R005를 인용한 증거 세 줄은 stale로 표시되며, 첫 이유는 실행 뒤에 tally/export.py가 바뀌어 C001 증거 R005가 stale이라고 말합니다." />
 
-<p align="center"><a href="#설치">설치</a> &nbsp; <a href="#빠른-시작">빠른 시작</a> &nbsp; <a href="#만들-수-있는-것">결과물</a> &nbsp; <a href="./docs/guide.ko.md"><img src="./docs/assets/readme/lucide-book-open.svg" width="16" alt="" /> 사용 안내</a> &nbsp; <a href="./docs/skills.ko.md">스킬</a> &nbsp; <a href="./docs/assets/readme/ignition-film.mp4"><img src="./docs/assets/readme/lucide-play.svg" width="16" alt="" /> 영상</a> &nbsp; <a href="./docs/guide.ko.md#안전-모델">안전</a> &nbsp; <a href="./README.md">English</a> &nbsp; <a href="https://www.npmjs.com/package/@litfamily/lithermes">npm</a></p>
+<p align="center"><a href="#설치">설치</a> &nbsp; <a href="#빠른-시작">빠른 시작</a> &nbsp; <a href="#만들-수-있는-것">결과물</a> &nbsp; <a href="./docs/guide.ko.md"><img src="./docs/assets/readme/lucide-book-open.svg" width="16" alt="" /> 사용 안내</a> &nbsp; <a href="./docs/skills.ko.md">스킬</a> &nbsp; <a href="./docs/guide.ko.md#안전-모델">안전</a> &nbsp; <a href="./README.md">English</a> &nbsp; <a href="https://www.npmjs.com/package/@litfamily/lithermes">npm</a></p>
 
 <p align="center"><img src="./docs/assets/demo-ko.webp" width="960" alt="LitHermes를 쓰는 Hermes TUI 세션의 무음 반복 영상입니다. 프롬프트 &quot;lit add a --shout flag that prints the greeting in capitals, with a test&quot;에 &quot;Set goal for this lit-loop: /goal ...? (yes / no)&quot; 질문과 답변 안내가 나오고, yes 뒤에 goal_set이 목표 카드를 프롬프트 아래 독에 올립니다. 실패한 실행 R001 ✗ exit 1과 통과한 실행 R002 ✓가 카드에 남고 증명이 1/1이 되어 게이트가 OPEN ✓, 이어서 DONE ✓가 됩니다. 카드는 다음 메시지와 함께 떠납니다." /><br /><sub>요청 하나가 끝나기까지의 한 판입니다. 목표 질문, 독에 뜨는 목표 카드, 서명된 실패와 통과 실행, 열린 게이트, DONE. 카드는 LitHermes의 카드 코드가 직접 그린 출력이고, 그 주변의 Hermes 화면은 다시 그린 것입니다.</sub></p> <!-- demo-gif -->
 
@@ -91,7 +91,7 @@ npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes --no-
 
 **설치 전에 살펴보기.** `install --dry-run`은 바뀔 내용을 모두 보여 주고 아무것도 쓰지 않습니다. 평소 환경을 건드리지 않으려면 설치 전에 `HERMES_HOME`을 비어 있는 새 디렉터리로 지정하고 Hermes를 시작할 때도 같은 값을 쓰세요. 이때 모델 경로가 unavailable로 나올 수 있는데, 플러그인이 제대로 들어갔는지는 `lithermes doctor --offline`이 알려 줍니다. [옵션 하나하나, 시험용 프로필, 검토한 `.tgz`로 설치하기](./docs/install.ko.md).
 
-**코딩 에이전트에게 맡기기.** [이 프롬프트](./docs/install.ko.md#코딩-에이전트에게-설치-맡기기)를 주면 에이전트가 환경을 확인하고, 승인을 기다렸다가 공식 패키지를 설치하고, 오프라인 점검 결과를 알려 준 뒤 재시작은 사용자에게 남겨 둡니다.
+**코딩 에이전트에게 맡기기.** [이 프롬프트](./docs/install.ko.md#코딩-에이전트에게-설치-맡기기)를 주면 에이전트가 환경을 확인하고, 승인을 기다렸다가 공식 패키지를 설치하고, 오프라인 점검 결과를 알려 준 뒤 재시작은 사용자에게 남겨 둡니다. 설치 프로그램에서 같은 순서를 바로 읽게 할 수도 있습니다. `lithermes install --agent`는 그 순서를 출력만 하고 아무것도 쓰지 않습니다.
 
 ## 확장
 
@@ -104,7 +104,7 @@ LitHermes의 코어는 그 자체로 완성되어 있고, 혼자서도 제대로
 | 디자인 | `frontend-ui-ux`, `visual-qa` |
 | 영상 커버 | `lit-typographic-motion`, `readme-studio` |
 
-패키지 안에는 `litwork`, `lit-plan`부터 `review-work`, `lit-handoff`, `lit-humanizer`까지 코어 스킬 31개가 들어 있고, `lit`으로 여는 모든 경로가 이 스킬들 위에서 돕니다. 확장 아홉 개는 패키지에 같은 이름의 스텁만 남겼습니다. 아래 그림에는 이 두 부분과 선반의 다섯 패밀리, 그리고 `lithermes extensions install`이 확장 하나를 프로필에 들이는 네 단계(확인, 옮겨 두기, 복사, 영수증)가 함께 있습니다.
+패키지 안에는 `litwork`, `lit-plan`부터 `review-work`, `lit-handoff`, `lit-humanizer`까지 코어 스킬 32개가 들어 있고, `lit`으로 여는 모든 경로가 이 스킬들 위에서 돕니다. 확장 아홉 개는 패키지에 같은 이름의 스텁만 남겼습니다. 아래 그림에는 이 두 부분과 선반의 다섯 패밀리, 그리고 `lithermes extensions install`이 확장 하나를 프로필에 들이는 네 단계(확인, 옮겨 두기, 복사, 영수증)가 함께 있습니다.
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/diagrams/core-extensions.ko.dark.png" /><img src="./docs/assets/readme/diagrams/core-extensions.ko.light.png" width="960" alt="LitHermes 패키지에는 다섯 묶음(일 굴리기, 검토하기, 생각하고 조사하기, 이어 가기, 문장과 코드 도구)으로 나눈 코어 스킬 32개와 확장 스텁 9개가 들어 있다. 스텁은 wjgoarxiv-skills 선반의 variants/lithermes/&lt;id&gt;를 가리키고, 선반에는 decks, documents, figures, design, video-covers 다섯 패밀리에 아홉 스킬이 있다. lithermes extensions install &lt;id&gt; --yes는 네 단계로 하나를 들인다. Hermes가 스킬을 읽는 폴더에 같은 이름의 스킬이 있는지 보고 겹치면 멈추고, 예전 skills/&lt;id&gt;를 extension-backups/로 통째로 옮기고, 비워진 자리에 Hermes판을 복사하고, 영수증 .litfamily-extension.json을 남긴다. 나머지 동사는 list, check, update, remove, prune-backups다." /></picture></p>
 
@@ -214,7 +214,7 @@ LitHermes는 프로젝트에 저장된 계획, 실행 기록, litgoal 기준을 
 
 ## 할 수 있는 일
 
-LitHermes는 스킬 41개와 그 슬래시 명령, `goal_*` 작업 도구를 설치합니다. 평소에는 그중 몇 가지만 쓰게 되고 하나하나 한두 단어로 시작하며, 경로마다 자세한 설명은 [자주 쓰는 경로](./docs/skills.ko.md#자주-쓰는-경로)에 있습니다.
+LitHermes는 스킬 41개(코어 스킬 32개와 확장 스텁 9개)와 그 슬래시 명령, `goal_*` 작업 도구를 설치합니다. 평소에는 그중 몇 가지만 쓰게 되고 하나하나 한두 단어로 시작하며, 경로마다 자세한 설명은 [자주 쓰는 경로](./docs/skills.ko.md#자주-쓰는-경로)에 있습니다. `lit` 없이 한 요청에는 거의 손대지 않습니다. 다만 데이터로 그래프를 그려 달라거나 다이어그램을 만들어 달라는 요청이면, LitHermes가 `lit-scientific-visualization`이나 `lit-diagram-drawer`를 권하는 짧은 메모를 붙이고, 쓸지 말지는 모델이 정합니다. 저절로 불러오는 스킬은 없습니다. 두 스킬 모두 확장이라, 설치하기 전에는 스텁이 설치 줄을 알려 줍니다.
 
 | 이렇게 시작하면 | 얻는 것 |
 | --- | --- |
@@ -290,7 +290,7 @@ npx --package @litfamily/lithermes -- lithermes uninstall --yes
 
 ## LitFamily
 
-LitHermes는 같은 `lit` 작업 방식을 코딩 에이전트 일곱 곳에 옮긴 [LitFamily](https://github.com/wjgoarxiv/litfamily)의 하나입니다. 커버는 LITFAMILY 글자 아래에 노을빛으로 그린 LitHermes의 목표 카드를 보여 주고, 일곱 제품은 각자 자기 호스트에서 따로 돌아가니 쓰는 것 하나만 설치하면 됩니다. 커버는 브랜드 모션이고 <a href="./docs/assets/readme/ignition-film.mp4"><img src="./docs/assets/readme/lucide-play.svg" width="16" alt="" /> Ignition 영상</a>도 같은 결의 짧은 브랜드 영상이며, 이 페이지 위쪽의 데모는 다시 그린 Hermes 화면에 LitHermes의 카드 출력을 담아 보여 줍니다.
+LitHermes는 같은 `lit` 작업 방식을 코딩 에이전트 일곱 곳에 옮긴 [LitFamily](https://github.com/wjgoarxiv/litfamily)의 하나입니다. 커버는 LITFAMILY 글자 아래에 노을빛으로 그린 LitHermes의 목표 카드를 보여 주고, 일곱 제품은 각자 자기 호스트에서 따로 돌아가니 쓰는 것 하나만 설치하면 됩니다. 커버는 브랜드 모션이고, 이 페이지 위쪽의 데모는 다시 그린 Hermes 화면에 LitHermes의 카드 출력을 담아 보여 줍니다.
 
 새 세션에 프로젝트를 처음부터 다시 설명하는 수고를 LitHermes가 덜어 주었다면, 스타를 하나 눌러 주세요. 다른 Hermes 사용자가 이 저장소를 찾는 데 도움이 됩니다.
 

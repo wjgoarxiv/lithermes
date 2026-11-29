@@ -7,7 +7,6 @@
 
 <p align="center">
 <a href="https://github.com/wjgoarxiv/lithermes/blob/main/docs/guide.md"><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.0.52/readme-assets/lucide-book-open.svg" width="16" alt="" /> Guide</a> &nbsp;
-<a href="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.0.52/readme-assets/ignition-film.mp4"><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.0.52/readme-assets/lucide-play.svg" width="16" alt="" /> Ignition film</a> &nbsp;
 <a href="https://github.com/wjgoarxiv/lithermes/blob/main/LICENSE"><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.0.52/readme-assets/lucide-shield-check.svg" width="16" alt="" /> MIT</a>
 </p>
 
@@ -84,7 +83,7 @@ Both start from the one install line under [Install](#install).
 | `/lit-adhd [recap [session]] [--here] [--since 7d] [--max 12] [--detail] [--en]` | `lit-adhd` | A six-line card across sessions: what changed, the one thing to do and what to type; `--detail` shows the KPI board, `recap` recaps one session (`/lit-recap` still works). Read-only |
 | `/lit-typographic-motion <brief>` | `lit-typographic-motion` | A LitFamily extension on `wjgoarxiv-skills`: names the folder and the copy line |
 
-On a Telegram gateway, use `/lit_loop` and `/lit_plan`. Every skill also loads by name as `lithermes:<name>`, for example `lithermes:review-work` or `lithermes:lit-humanizer`. [Skills and commands](https://github.com/wjgoarxiv/lithermes/blob/main/docs/skills.md) lists all 40; nine are stubs for the LitFamily extensions on `wjgoarxiv-skills`.
+On a Telegram gateway, use `/lit_loop` and `/lit_plan`. Every skill also loads by name as `lithermes:<name>`, for example `lithermes:review-work` or `lithermes:lit-humanizer`. [Skills and commands](https://github.com/wjgoarxiv/lithermes/blob/main/docs/skills.md) lists all 41; nine are stubs for the LitFamily extensions on `wjgoarxiv-skills`.
 
 ## Extensions
 

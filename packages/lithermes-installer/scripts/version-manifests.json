@@ -41,14 +41,14 @@
     {
       "path": "packages/lithermes-installer/README.md",
       "kind": "pinned",
-      "occurrences": 10,
-      "why": "The npm card pins its package artwork (motion cover, reduced-motion still, two badges, three link icons), the version badge alt text, the ignition film link and the translated-README link."
+      "occurrences": 8,
+      "why": "The npm card pins its package artwork (motion cover, reduced-motion still, two badges, two link icons), the version badge alt text and the translated-README link."
     },
     {
       "path": "packages/lithermes-installer/README_Ko-KR.md",
       "kind": "pinned",
-      "occurrences": 10,
-      "why": "The npm card pins its package artwork (motion cover, reduced-motion still, two badges, three link icons), the version badge alt text, the ignition film link and the translated-README link."
+      "occurrences": 8,
+      "why": "The npm card pins its package artwork (motion cover, reduced-motion still, two badges, two link icons), the version badge alt text and the translated-README link."
     },
     {
       "path": "packages/lithermes-installer/readme-assets/badge-version.svg",

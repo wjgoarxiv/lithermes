@@ -19,7 +19,7 @@ You ask Hermes for a feature. It writes the code and says it is finished, and a 
 - **A note for tomorrow.** When a session that held a goal closes, a handoff card is written under `.hermes/lithermes/handoff/`. The next session in that project offers the unfinished goal, and a bare `lit` picks it up.
 - **A pane in Hermes Desktop.** The goal, whether its gate is open and a six-step timeline sit in a right-hand pane. It is Off by default: in Hermes Desktop 0.23 or later, switch LitHermes on under Capabilities > Plugins.<br /><br /><img src="./docs/assets/desktop-pane.webp" width="360" alt="The LitHermes pane in Hermes Desktop for the goal Month-end export CI green. Timeline: Plan, 3 criteria; Runs, R003, R004 and R005 each marked stale; Review, no blockers; Gate, CLOSED with 9 reasons; Handoff, not written yet; Resume, fresh session. Three criteria are pending, the three evidence rows citing run R005 read stale, and the first reason says C001 evidence R005 is stale because tally/export.py changed after the run." />
 
-<p align="center"><a href="#install">Install</a> &nbsp; <a href="#quick-start">Quick start</a> &nbsp; <a href="#what-you-can-make">Showcase</a> &nbsp; <a href="./docs/guide.md"><img src="./docs/assets/readme/lucide-book-open.svg" width="16" alt="" /> Guide</a> &nbsp; <a href="./docs/skills.md">Skills</a> &nbsp; <a href="./docs/assets/readme/ignition-film.mp4"><img src="./docs/assets/readme/lucide-play.svg" width="16" alt="" /> Film</a> &nbsp; <a href="./docs/guide.md#safety">Safety</a> &nbsp; <a href="./README_Ko-KR.md">한국어</a> &nbsp; <a href="https://www.npmjs.com/package/@litfamily/lithermes">npm</a></p>
+<p align="center"><a href="#install">Install</a> &nbsp; <a href="#quick-start">Quick start</a> &nbsp; <a href="#what-you-can-make">Showcase</a> &nbsp; <a href="./docs/guide.md"><img src="./docs/assets/readme/lucide-book-open.svg" width="16" alt="" /> Guide</a> &nbsp; <a href="./docs/skills.md">Skills</a> &nbsp; <a href="./docs/guide.md#safety">Safety</a> &nbsp; <a href="./README_Ko-KR.md">한국어</a> &nbsp; <a href="https://www.npmjs.com/package/@litfamily/lithermes">npm</a></p>
 
 <p align="center"><img src="./docs/assets/demo.webp" width="960" alt="A silent loop of a Hermes TUI session with LitHermes. The prompt &quot;lit add a --shout flag that prints the greeting in capitals, with a test&quot; gets the question &quot;Set goal for this lit-loop: /goal ...? (yes / no)&quot; with its answer guide; after yes, goal_set puts the goal card in the dock under the prompt. A red run R001 ✗ exit 1 and a green run R002 ✓ land on the card, proof reaches 1/1 and the gate shows OPEN ✓, then DONE ✓. The card leaves with the next message." /><br /><sub>One request from start to finish: the goal question, the goal card in the dock, a red and a green signed run, the open gate and DONE. The card is LitHermes' own output, drawn by its own card code; the Hermes screen around it is redrawn.</sub></p> <!-- demo-gif -->
 
@@ -91,7 +91,7 @@ Then restart the Hermes CLI and any running gateway, because Hermes loads a new 
 
 **Look before you install.** `install --dry-run` prints every change and writes nothing. To keep your everyday setup untouched, point `HERMES_HOME` at a new, empty directory before you install and start Hermes with the same value; model routes may then show as unavailable, and `lithermes doctor --offline` is the check that tells you the plugin is in place. [Every flag, the trial profile and installing from a reviewed `.tgz`](./docs/install.md).
 
-**Hand it to a coding agent.** With [this prompt](./docs/install.md#hand-the-install-to-a-coding-agent), the agent checks your setup, waits for your yes, installs the official package, runs the offline check and leaves the restart to you.
+**Hand it to a coding agent.** With [this prompt](./docs/install.md#hand-the-install-to-a-coding-agent), the agent checks your setup, waits for your yes, installs the official package, runs the offline check and leaves the restart to you. An agent can also read the same steps from the installer itself: `lithermes install --agent` prints them and writes nothing.
 
 ## Extensions
 
@@ -104,7 +104,7 @@ LitHermes's core is complete and works on its own: planning, loops, goals, revie
 | Design | `frontend-ui-ux`, `visual-qa` |
 | Video covers | `lit-typographic-motion`, `readme-studio` |
 
-Inside the package are 31 core skills, from `litwork` and `lit-plan` to `review-work`, `lit-handoff` and `lit-humanizer`, and every `lit` route runs on them; each of the nine extensions left only a stub with its name. The picture shows both parts, the five families on the shelf, and the four steps `lithermes extensions install` takes to bring one extension into your profile: check, move aside, copy, receipt.
+Inside the package are 32 core skills, from `litwork` and `lit-plan` to `review-work`, `lit-handoff` and `lit-humanizer`, and every `lit` route runs on them; each of the nine extensions left only a stub with its name. The picture shows both parts, the five families on the shelf, and the four steps `lithermes extensions install` takes to bring one extension into your profile: check, move aside, copy, receipt.
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/diagrams/core-extensions.en.dark.png" /><img src="./docs/assets/readme/diagrams/core-extensions.en.light.png" width="960" alt="The LitHermes package holds 32 core skills in five groups (run the work, check it, think and research, carry it on, prose and code tools) and nine extension stubs. The stubs point to variants/lithermes/&lt;id&gt; on the wjgoarxiv-skills shelf, where the nine skills sit in five families: decks, documents, figures, design and video-covers. lithermes extensions install &lt;id&gt; --yes brings one in with four steps: check for a same-name skill in the folders Hermes reads (and stop if one competes), move an old skills/&lt;id&gt; whole into extension-backups/, copy the Hermes edition into the empty folder, write the receipt .litfamily-extension.json. The other verbs are list, check, update, remove and prune-backups." /></picture></p>
 
@@ -214,7 +214,7 @@ A `/start-work` run names each parked step in one line under the reply; that is 
 
 ## What you get
 
-LitHermes installs 41 skills, their slash commands and the `goal_*` work tools. Most days you will use a handful, each started with a word or two; [Everyday routes](./docs/skills.md#everyday-routes) walks through each one.
+LitHermes installs 41 skills (32 core skills and the nine extension stubs), their slash commands and the `goal_*` work tools. Most days you will use a handful, each started with a word or two; [Everyday routes](./docs/skills.md#everyday-routes) walks through each one. A request without `lit` gets a light touch: when it asks for a plot of your data or for a diagram, LitHermes adds a short note offering `lit-scientific-visualization` or `lit-diagram-drawer`, or neither, and the model decides. Nothing loads by itself, and both are extensions, so until you add one its stub gives you the install line.
 
 | Start with | What you get |
 | --- | --- |
@@ -290,7 +290,7 @@ In an offline doctor run, `loaded plugin` reads PARTIAL, because offline it cann
 
 ## LitFamily
 
-LitHermes belongs to [LitFamily](https://github.com/wjgoarxiv/litfamily), the same `lit` way of working ported to seven coding agents. The cover shows LitHermes's goal card in the sunset look under the LITFAMILY wordmark; each of the seven products runs on its own in its own host, so install only the one you use. The cover is brand motion and the <a href="./docs/assets/readme/ignition-film.mp4"><img src="./docs/assets/readme/lucide-play.svg" width="16" alt="" /> Ignition film</a> a short brand film in the same spirit, while the demo near the top of this page shows LitHermes's own card output inside a redrawn Hermes screen.
+LitHermes belongs to [LitFamily](https://github.com/wjgoarxiv/litfamily), the same `lit` way of working ported to seven coding agents. The cover shows LitHermes's goal card in the sunset look under the LITFAMILY wordmark; each of the seven products runs on its own in its own host, so install only the one you use. The cover is brand motion, while the demo near the top of this page shows LitHermes's own card output inside a redrawn Hermes screen.
 
 If LitHermes has saved you from explaining a project all over again to a fresh session, a star helps other Hermes users find it.
 
