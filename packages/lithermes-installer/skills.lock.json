@@ -630,12 +630,12 @@
     },
     "start-work": {
       "skillMd": {
-        "bytes": 35562,
-        "sha256": "fbe6d2aad6ed0a14eb4fd03b6059b51461dff4af6dc8532e414aed664e348f2e"
+        "bytes": 35864,
+        "sha256": "668f7a45a118f6aca5792e27e98dbb315ab8eeb6a61b4604601470a16efacd33"
       },
       "files": 1,
-      "bytes": 35562,
-      "sha256": "815616328d8855f903bd92e4cdfd650109b962fd88b6240916a0a00366c6d7f3"
+      "bytes": 35864,
+      "sha256": "fb1c917622256688850a39bc6c1079f7625c1f9f5aada0ee518c86bb25746255"
     },
     "structural-search": {
       "skillMd": {

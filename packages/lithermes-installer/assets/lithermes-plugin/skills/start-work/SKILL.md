@@ -463,6 +463,11 @@ same session id is guarded again; no other session is. No tool may write that
 index. If it cannot be parsed, every call is blocked until the user ends the
 run. Ending or closing a run drops its entry.
 
+The guard remembers the folder of the last `cd <dir>` it let through in your
+session. A later `terminal` call without `workdir` is judged both there and in
+the process folder, and runs only when both allow it; otherwise the stricter
+verdict parks or refuses it. Pass `workdir` when you mean a folder.
+
 A plan line `Run charter: commit on <branch> in <repo>` outside code fences lets
 `git add <named files> && git commit -m "..."` run on that branch in that repo:
 from the repo's folder, after one leading `cd <repo> &&`, or as

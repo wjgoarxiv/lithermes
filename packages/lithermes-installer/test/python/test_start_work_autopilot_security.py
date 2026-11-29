@@ -209,6 +209,29 @@ class SecurityCases(unittest.TestCase):
         autopilot.prompt_turn(self.sid, "lit approve x")
         autopilot.turn_end(self.sid)
 
+    def _grant_outside(self):
+        run_dir = autopilot.run_for_session(self.sid)
+        state = autopilot.load(run_dir)
+        state["grants"] = [str(self.out)]
+        autopilot.state_file(run_dir).write_text(json.dumps(state), encoding="utf-8")
+
+    def test_n_hm2_a_call_without_workdir_is_judged_where_the_shell_may_be(self):
+        self._grant_outside()
+        self.assertIsNone(self.guard(f"cd {self.out} && ls"))
+        self.assertIsNotNone(self.guard("touch new.txt"))
+        self.assertIsNotNone(self.guard("node ok.mjs"))
+        steps = autopilot.load(autopilot.run_for_session(self.sid))["steps"]
+        self.assertEqual([(s["command"], s["tier"], s["cwd"]) for s in steps], [("touch new.txt", "X", str(self.out)), ("node ok.mjs", "X", str(self.out))])
+        self.assertFalse((self.out / "new.txt").exists())
+
+    def test_n_hm2_a_workdir_or_no_recorded_folder_keeps_todays_verdict(self):
+        self.assertIsNone(self.guard("node ok.mjs"))
+        self._grant_outside()
+        self.guard(f"cd {self.out} && ls")
+        self.assertIsNone(autopilot.guard("terminal", {"command": "node ok.mjs", "workdir": str(self.ws)}, self.sid))
+        self.assertIsNone(self.guard(f"cd {self.ws} && ls"))
+        self.assertIsNone(self.guard("node ok.mjs"))
+
     def test_sec_01_03_dangling_links_are_x_and_write_nothing_outside(self):
         os.symlink(self.out / "target", self.ws / "notes.txt")
         os.symlink(self.out / "touched", self.ws / "dangling.txt")

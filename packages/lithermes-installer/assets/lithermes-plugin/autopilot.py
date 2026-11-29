@@ -685,21 +685,51 @@ def _tool_paths(name: str, payload: dict[str, Any]) -> list[Path]:
     return paths
 
 
+_SHELL_DIRS: dict[str, Path] = {}
+_VERDICT_RANK = {"allow": 0, "hint": 1, "B": 2, "X": 3, "held": 4, "refused": 5}
+
+
+def _note_shell_dir(session_id: str, command: str, base: Path) -> None:
+    """Remember the folder of the last plain `cd <dir>` in a call the guard let through."""
+    segments, problem = sh.split_command(command)
+    if problem or not session_id:
+        return
+    current, moved = base, False
+    for segment in segments:
+        words = sh.words_of(segment.text)
+        if len(words) == 2 and words[0] == "cd" and words[1] != "-":
+            current, moved = sh.resolve_word(words[1], current), True
+    if moved and current.is_dir():
+        _SHELL_DIRS[session_id] = Path(os.path.normpath(current))
+
+
 def _guard_terminal(run_dir: Path, state: dict[str, Any], root: Path, payload: dict[str, Any], session_id: str):
     command = str(payload.get("command") or "")
     if len(command.encode("utf-8", "replace")) > MAX_COMMAND_BYTES:
         return _block(_refused_message(f"the command is longer than {MAX_COMMAND_BYTES} bytes; split it into shorter calls"))
     workdir = payload.get("workdir")
     cwd = Path(os.path.normpath(Path(str(workdir)).expanduser())) if workdir else Path.cwd()
+
+    def judge(folder: Path) -> Any:
+        return sh.classify(
+            command, folder, root, charter=state.get("charter"), extra_protected=(state_file(run_dir), session_index_path()),
+            write_protected=(run_dir,),
+            read_roots=tuple(Path(grant) for grant in state.get("grants", [])),
+            owner=str(state.get("session_id") or "") == str(session_id or ""),
+        )
+
+    verdict = judge(cwd)
+    # Hermes keeps one shell per session, so after an allowed `cd <dir>` a call without a workdir
+    # may run there instead of in the process folder. It runs only when both folders allow it.
+    shell_dir = None if workdir else _SHELL_DIRS.get(str(session_id or ""))
+    if shell_dir is not None and str(shell_dir) != str(cwd):
+        there = judge(shell_dir)
+        if _VERDICT_RANK.get(there.kind, 0) > _VERDICT_RANK.get(verdict.kind, 0):
+            verdict, cwd = there, shell_dir
     if f"{command}\x00{cwd}" in state.get("denied", []):
         return _block(_refused_message("the user denied this exact command for this run"))
-    verdict = sh.classify(
-        command, cwd, root, charter=state.get("charter"), extra_protected=(state_file(run_dir), session_index_path()),
-        write_protected=(run_dir,),
-        read_roots=tuple(Path(grant) for grant in state.get("grants", [])),
-        owner=str(state.get("session_id") or "") == str(session_id or ""),
-    )
     if verdict.kind == "allow":
+        _note_shell_dir(str(session_id or ""), command, shell_dir or cwd)
         return None
     if verdict.kind == "refused":
         return _block(_refused_message(verdict.reason))
@@ -1536,6 +1566,7 @@ def _approve(run_dir: Path, state: dict[str, Any], tier: str) -> tuple[str, str]
 def session_finalize(session_id: Any) -> None:
     sid = str(session_id or "")
     run_dir = _SESSIONS.pop(sid, None)
+    _SHELL_DIRS.pop(sid, None)
     _PENDING_DISPLAY.pop(sid, None)
     _TURN_PARKED.pop(sid, None)
     if run_dir is None:
@@ -1555,5 +1586,6 @@ def forget_all() -> None:
     """Test helper: drop every in-process binding."""
     _SESSIONS.clear()
     _ACTIVE.clear()
+    _SHELL_DIRS.clear()
     _PENDING_DISPLAY.clear()
     _TURN_PARKED.clear()
