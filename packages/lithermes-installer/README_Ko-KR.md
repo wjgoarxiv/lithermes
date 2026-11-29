@@ -55,7 +55,7 @@ src/dates.py의 날짜 파싱 버그 고쳐줘 lit
 | --- | --- | --- |
 | 1. 넓게 보기 | `lit brainstorm <질문>` | 선택지를 넓게 펼친 뒤 장단점과 함께 몇 개로 추립니다 |
 | 2. 구체화 | `/deep-interview <아이디어>` | 만들 수 있을 만큼 목표가 분명해질 때까지 Hermes가 묻습니다 |
-| 3. 계획 | `lit-crucible <접근법>` 또는 `lit plan <작업>` | crucible은 접근법의 약점부터 찌르고 살아남은 것을 계획으로 넘깁니다. `lit plan`은 코드는 건드리지 않고 계획 파일을 씁니다 |
+| 3. 계획 | `lit-crucible <접근법>` 또는 `lit plan <작업>`, 그다음 `/review-plan <계획 파일>` | crucible은 접근법의 약점부터 찌르고 살아남은 것을 계획으로 넘깁니다. `lit plan`은 코드는 건드리지 않고 계획 파일을 씁니다. `/review-plan`은 만들기 전에 그 계획을 검토합니다 |
 | 4. 실행 | `/start-work <계획 파일>` 또는 `/lit-loop <작업>` | 테스트와 확인을 거치며 작업합니다 |
 | 5. 검토 | `/review-work` | 검토자 다섯이 변경을 따로 읽고, 찾은 문제부터 말합니다 |
 | 6. 넘겨주기 | `/lit-handoff` | 결과와 다음 할 일을 프로젝트의 `HANDOFF.md`에 남깁니다 |
@@ -70,6 +70,7 @@ src/dates.py의 날짜 파싱 버그 고쳐줘 lit
 | `lit-plan` 또는 `/lit-plan` | `lit-plan` | 아무것도 고치기 전에 계획부터 |
 | `/start-work <승인된 계획>` | `start-work` | 승인한 계획 실행 |
 | `lit review [plan\|work] <대상>` 또는 `/review-work` | `review-work` | `start-work` 전의 계획 검토, 또는 끝난 작업 검토 |
+| `/review-plan <계획 파일>` 또는 `lit 계획 리뷰 <계획 파일>` | `review-work` | 읽기만 하는 계획 검토. 각 행을 누가 맡는지까지 보고 `PASS`, `ITERATE`, `NEEDS-CONTEXT` 중 하나로 끝납니다 |
 | `lit brainstorm <요청>` | `lit-brainstorm` | 열린 요청에 대한 여러 선택지와, 고를 수 있는 짧은 목록 |
 | `ultra-brainstorm <요청>` 또는 `/ultra-brainstorm` | `ultra-brainstorm` | 아이디어 자식을 몇 개 띄울지 비용과 함께 한 번 묻고, 판정한 상위 목록을 줍니다. 읽기 전용입니다 |
 | `lit team <작업>` 또는 `/lit-team` | `lit-team` | 이 세션이 팀장이 되어 조각을 나누고, 결과를 합쳐 다시 확인하고, 한 번 보고합니다. 팀원은 커밋하지 않습니다 |

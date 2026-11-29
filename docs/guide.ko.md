@@ -177,15 +177,17 @@ flowchart LR
 
 ### 자연어 routing
 
-Natural routing은 standalone lit 또는 litwork, 그리고 정확한 `lit`, `lit plan`, `lit review`, `lit research`, `lit goal`, `lit workflow`, `lit kanban`, `lit team` 의도를 대응 mode로 보냅니다. code span, fenced code, substring, compound token, path, 실제 slash-command mention은 일반 task text로 둡니다. `lit start work`는 `BLOCKED`이며 `/start-work <approved-plan>`을 직접 호출해야 합니다.
+Natural routing은 standalone lit 또는 litwork, 그리고 정확한 `lit`, `lit plan`, `lit review`, `lit research`, `lit goal`, `lit workflow`, `lit kanban`, `lit team` 의도를 대응 mode로 보냅니다. `lit review plan <file>`, `lit plan review <file>`, `lit 계획 리뷰 <file>`, 슬래시 명령 `/review-plan <file>`은 모두 review-work를 계획 모드로 엽니다. 읽기만 하고, 계획의 orchestration 부분을 확인한 뒤 `PASS`, `ITERATE`, `NEEDS-CONTEXT` 중 하나로 답합니다. 다른 에이전트나 호스트가 프롬프트에 옮겨 넣은 글(팀원 메시지, 다른 세션의 메시지, 작업 알림, 호스트 안내)은 길을 고르지도, 계획을 세우지도, 스킬을 권하지도 않습니다. 내가 직접 쓴 말만 그렇게 합니다. code span, fenced code, substring, compound token, path, 실제 slash-command mention은 일반 task text로 둡니다. `lit start work`는 `BLOCKED`이며 `/start-work <approved-plan>`을 직접 호출해야 합니다.
 
 `lit-plan`이 `plans/` 아래에 계획을 저장한 뒤, 같은 세션에서 30분 안에 `go`만 입력하면 그 계획의 `/start-work` 명령을 보여 주고, 실행은 사용자가 그 명령으로 시작합니다. todo가 프로젝트 밖 폴더를 가리키는 계획에는 `Scope roots: <path> (<actions>)` 줄을 넣습니다. `/start-work`는 이 줄이 덮지 못한 폴더를 참고 목록으로 보여 주고 실행은 그대로 진행합니다. bounded work의 권한은 자기 worktree 안에서만 유효하므로 이 확인은 참고용입니다.
 
-`lit` 요청이 여러 스킬에 맞으면(예: 발표자료와 흐름도), 길은 여전히 하나가 이끌고 작업 순서대로 최대 세 개짜리 짧은 스킬 계획이 붙습니다. 옮겨 간 스킬은 이 프로필에 설치돼 있을 때만 들어가고, 아니면 계획 끝에 설치하는 줄 하나가 붙습니다. 마이그레이션, 아키텍처, 보안처럼 위험한 설계 요청에는 `lit-crucible`이 함께 붙고, 검토처럼 읽기만 하는 길에는 쓰는 스킬이 붙지 않습니다. 스킬을 직접 고르려면 `lit` 뒤에 적습니다: `lit +viz +review build the results page`.
+`lit` 요청이 여러 스킬에 맞으면(예: 발표자료와 흐름도), 맞는 스킬이 모두 작업 순서대로 스킬 계획에 들어갑니다. 발표자료나 그림 같은 결과물 경로는 `litwork`를 바탕으로 두고 그 위에 붙으며, `litwork`를 밀어내지 않습니다. `lit plan`, `lit review`, start-work 같은 작업 흐름 경로는 자기 경로가 이끕니다. 함께 붙는 스킬이 여덟 개를 넘거나 계획 블록이 3000바이트를 넘을 때만 잘라 내고, 빠진 스킬마다 이름과 이유를 적습니다. `lit-schematic`과 `lit-diagram-drawer`가 둘 다 맞으면 `lit-schematic`이 남습니다. 옮겨 간 스킬은 이 프로필에 설치돼 있을 때만 들어가고, 아니면 계획 끝에 설치하는 줄 하나가 붙습니다. 턴이 끝나기 전에 계획에 든 스킬은 저마다 `skill_view`로 불러오거나, 답 안에 `SKIP <skill>: <reason>` 줄로 이름을 적어야 합니다. 코드를 고친 턴은 빠진 이름을 들어 한 번 붙잡고, 다른 턴은 다음 프롬프트에 그 이름을 적은 줄 하나를 붙입니다. 이 확인은 계획마다 한 번만 돌고, 질문으로 끝나는 답은 통과합니다. 마이그레이션, 아키텍처, 보안처럼 위험한 설계 요청에는 `lit-crucible`이 함께 붙고, 검토처럼 읽기만 하는 길에는 쓰는 스킬이 붙지 않습니다. 스킬을 직접 고르려면 `lit` 뒤에 적습니다: `lit +viz +review build the results page`.
 
 `lit team <작업>`이면 이 세션이 팀장이 됩니다. 나눈 내용을 `.hermes/lithermes/team/<slug>/team.md`에 적고, 조각을 `delegate_task` 묶음 하나로 넘깁니다. `HERDR_ENV=1`이고 herdr가 있으면 herdr 창을, 두 조각이 같은 파일을 고치면 따로 만든 `git worktree` 폴더를, 보드를 원하면 Kanban을 씁니다. 팀원마다 자기 작업 폴더와 커밋 금지 규칙을 줍니다. 결과가 돌아올 때마다 파일에 표시하고, 합치고, 합친 상태에서 모든 확인을 다시 돌린 뒤 한 번 보고합니다.
 
-`lit-plan`이 만든 계획 끝에는 `check:` 명령 하나를 적은 `## Done when` 블록이 붙습니다. 저장한 뒤 lit-plan은 `hermes lithermes goal propose plans/<f>.md`를 돌립니다. 이 명령은 `Every row in plans/<f>.md is ticked and \`<check>\` exits 0 [lit:<id>]` 조건을 만들고, 판단하는 말이나 push·publish 단계는 거절하고, 확인 명령을 한 번 돌려 지금은 실패한다는 것을 보입니다. 그다음 `Approve plan, start work and set goal: /goal <condition>? (yes / edit / no)`라고 묻습니다. 조건이 거절되었으면 `Approve plan and start work? (yes / no)`라고 묻고 이유를 한 줄로 붙입니다. 질문 바로 아래에는 어떤 낱말을 치면 무엇이 일어나는지 보여 주는 짧은 안내 표가 붙고, `Type the word alone.`으로 끝납니다. 질문을 받은 바로 그 세션에서 정확히 `yes`라고 답하면 `/start-work <plan>`을 친 것과 같은 길로 계획을 시작하고, 시작이 된 뒤에야 목표를 받아들입니다. 다른 세션에서 친 `yes`는 아무것도 시작하지 않고 `/start-work <plan>`을 직접 치라고 알려 줍니다. Hermes의 `/goal`은 계속 사용자가 다루므로, 받아들인 목표는 붙여 넣을 두 줄 `/goal <condition>`과 `/goal gate add <check>`로 돌아옵니다. 시작이 거절되면 아무것도 시작하지 않고 목표도 받지 않습니다. 모든 줄에 표시가 되면 턴이 끝날 때 훅이 확인을 한 번 돌리고, 다음 턴 첫머리에 조건이 맞았는지 알려 줍니다.
+행의 일을 다른 실행자(`delegate_task` 자식, lit-team, 사용자)에게 넘기는 계획은 누가 어느 행을 맡는지도 계획합니다. `Dependency matrix` 표와, 일곱 부분(Executors, Isolation, Concurrency, Hand-back, Watchdog, Courier rows, Guard notes)을 갖춘 `## Orchestration` 절을 쓰거나, `Orchestration: single lane` 한 줄을 씁니다. 계획 검사는 부분이 빠졌거나, 한 체크아웃에서 두 행을 동시에 돌리거나, 대안 없이 행을 넘기거나, Hermes에 없는 실행자를 적은 계획을 떨어뜨리고, 계획 검토도 같은 절을 살핍니다.
+
+`lit-plan`이 만든 계획 끝에는 `check:` 명령 하나를 적은 `## Done when` 블록이 붙습니다. 저장한 뒤 lit-plan은 `hermes lithermes goal propose plans/<f>.md`를 돌립니다. 이 명령은 `Every row in plans/<f>.md is ticked and \`<check>\` exits 0 [lit:<id>]` 조건을 만들고, 판단하는 말이나 push·publish 단계는 거절하고, 확인 명령을 한 번 돌려 지금은 실패한다는 것을 보입니다. 그다음 `Approve plan and start work? (yes / yes goal / edit / no)`라고 묻고, 그 아래에 `Goal: /goal <condition>` 줄을 붙입니다. 조건이 거절되었으면 `Approve plan and start work? (yes / no)`라고 묻고 이유를 한 줄로 붙이며, 이때 `yes goal`은 답이 되지 않습니다. 질문 바로 아래에는 어떤 낱말을 치면 무엇이 일어나는지 보여 주는 짧은 안내 표가 붙고, `Type the word alone.`으로 끝납니다. 질문을 받은 바로 그 세션에서 정확히 `yes`라고 답하면 `/start-work <plan>`을 친 것과 같은 길로 계획을 시작하고 목표는 정하지 않습니다. 정확히 `yes goal`(두 낱말만, 대소문자 무관)이라고 답하면 같은 길로 시작하고, 시작이 된 뒤에야 목표를 받아들입니다. 다른 세션에서 친 답은 둘 다 아무것도 시작하지 않고 `/start-work <plan>`을 직접 치라고 알려 줍니다. Hermes의 `/goal`은 계속 사용자가 다루므로, 받아들인 목표는 붙여 넣을 두 줄 `/goal <condition>`과 `/goal gate add <check>`로 돌아옵니다. 시작이 거절되면 아무것도 시작하지 않고 목표도 받지 않습니다. 모든 줄에 표시가 되면 턴이 끝날 때 훅이 확인을 한 번 돌리고, 다음 턴 첫머리에 조건이 맞았는지 알려 줍니다.
 
 `lit research`에는 Public retrieval hardening이 적용됩니다. public endpoint/feed 우선, structured Attempt/Verdict trace, route taxonomy, HTTP 200 이상의 검증, login/paywall/CAPTCHA 및 private/loopback 거부, bounded retry, untried safe routes / `not_exhausted`, actionable diagnostics, A/B check, claim/source/confidence/uncertainty graph를 사용합니다. no bundled standalone crawler/browser engine 원칙을 지킵니다.
 
@@ -233,7 +235,9 @@ lit deny       (또는 lit 거절. 선택)
 | `lit pause` / `lit resume` | 자동 진행을 멈추거나 다시 켭니다. guard는 그대로 켜져 있습니다. |
 | `lit cancel` (또는 `lit 취소`) | start-work 실행을 끝내고 보류된 단계를 실행하지 않은 채 버립니다. |
 
-승인은 내게 보여 준 목록만, 단계마다 적어 둔 폴더에서, 20초 안에 다시 실행합니다. Hermes가 프롬프트 훅을 30초 뒤에 그냥 통과시키기 때문입니다. 다시 실행할 때는 플러그인의 최소 환경만 넘기므로 provider 키와 SSH agent 소켓이 빠집니다. 그런 것이 필요한 단계는 실패한 채 보류 목록에 남고, 직접 실행하면 됩니다. Done-when 검사도 같은 20초 제한을 받고, 셸 없이, 프로젝트 안의 인자 없는 `node <file>`, `node --test ...`, pytest 명령일 때만 실행합니다. 계획에 `Run charter: commit on <branch> in <repo>` 줄이 있으면 그 브랜치에서 이름을 적은 파일만 로컬 커밋할 수 있습니다. 이 줄은 `/start-work`를 입력할 때 한 번 읽히며, push, tag, publish, reset은 절대 허용하지 않습니다.
+승인은 내게 보여 준 목록만, 단계마다 적어 둔 폴더에서, 20초 안에 다시 실행합니다. Hermes가 프롬프트 훅을 30초 뒤에 그냥 통과시키기 때문입니다. 다시 실행할 때는 플러그인의 최소 환경만 넘기므로 provider 키와 SSH agent 소켓이 빠집니다. 그런 것이 필요한 단계는 실패한 채 보류 목록에 남고, 직접 실행하면 됩니다. Done-when 검사도 같은 20초 제한을 받고, 셸 없이, 프로젝트 안의 인자 없는 `node <file>`, `node --test ...`, pytest 명령일 때만 실행합니다. 계획에 `Run charter: commit on <branch> in <repo>` 줄이 있으면 그 브랜치에서 이름을 적은 파일만 로컬 커밋할 수 있습니다. `cd <repo> && git add <files> && git commit -m <message>`처럼 쓰거나 `git -C <repo>`로 써도 됩니다. `-F` 메시지 파일은 저장소나 실행 폴더 안에 있어야 하고, `git add ':/'` 같은 pathspec magic, amend, `--no-verify`, `git -c`, 다른 저장소, 커밋 메시지에 붙은 리다이렉트는 그대로 보류되거나 거절됩니다. 이 줄은 `/start-work`를 입력할 때 한 번 읽히며, push, tag, publish, reset은 절대 허용하지 않습니다.
+
+guard를 정직하게 지키는 규칙이 몇 가지 더 있습니다. `cat`, `head`, `grep` 같은 단순 읽기는 그대로 돌고 보류되지 않습니다. 단순 읽기는 보호되지 않은 절대 경로를 읽을 수 있고, 폴더 규칙은 `cd <dir> &&`와 `git -C <dir>`에 적용됩니다. 폴더를 밝히지 않은 호출은 셸이 실제로 있을 수 있는 두 폴더 가운데 더 엄격한 쪽에서 판단하고, 호출에 붙은 `workdir`는 다음 호출을 판단할 폴더를 옮깁니다. 비밀 파일 이름을 담은 검색 필터와 리비전을 준 `git grep`(git 기록 검색)은 거절됩니다. Hermes를 다시 시작해도 실행은 계속 guard 아래에 있습니다. 세션 색인은 잠금을 걸고 쓰고, 실행 하나는 세션 하나에 속하며, 다시 시작한 세션은 지운 실행을 되살리지 않고, 읽을 수 없는 상태 파일이면 막힌 채로 둡니다. 마무리 목록에는 답으로 실행할 수 있는 단계만 한 줄에 답 하나씩 나옵니다. 색인이 망가졌을 때 `lit cancel`은 색인을 비우고 실행 상태는 그대로 두며, 망가진 파일을 옆으로 치우지 못했으면 그렇다고 알려 줍니다.
 
 답장 아래의 한 줄 알림(park ping)이 그 턴에 보류된 단계를 알려 줍니다. start-work 실행에서는 기본으로 켜져 있고 아무것도 승인하지 않습니다. 끄려면 `LITHERMES_PARK_PING=0`을 설정하세요. `/lit-loop ping on`으로 켜는 게이트웨이 메시지는 bounded work용 별도 스위치이며, 직접 켜기 전에는 꺼져 있습니다.
 
@@ -319,7 +323,7 @@ Astra가 다른 곳에 있다는 이유만으로 이를 재귀적으로 필터�
 `lithermes hud off`로 Hermes 기본값으로 돌아갑니다. 세션 안에서는
 `/skin lithermes-<accent>`가 즉시 적용되고, CLI에서 변경하면 Hermes를 다시 시작합니다.
 스킨은 LitHermes 이름, `LIT ready` 환영 문구, `stay lit` 종료 문구,
-`🔥 ›` 프롬프트, LIT 로고, LIT 스피너, CLI 팔레트와 TUI의 밝은/어두운 팔레트를 포함합니다.
+`🔥 ›` 프롬프트, LIT 로고(Ignition과 이름 붙은 테마는 이 자리에 작은 노을 마크와 그 아래 `LitHermes v<version>` 줄을 그립니다), LIT 스피너, CLI 팔레트와 TUI의 밝은/어두운 팔레트를 포함합니다.
 대화형 설치는 확인 뒤 이 스킨들을 카드로 보여 줍니다.
 
 Ignition은 `lithermes hud ignition`으로 선택합니다. `lithermes hud`의 번호 1~10은
@@ -355,7 +359,10 @@ Hermes가 일하는 동안 스피너는 `lit-looping`, `planning`, `verifying` �
 작업이 도는 동안에는 Hermes가 알려 주는 것을 더합니다. 지금 도는 도구와 걸린 시간, 마지막
 모델 호출 때 컨텍스트가 찬 정도, 이번 작업이 불러온 스킬, 도우미 에이전트마다 한 줄씩
 시간과 도구 호출 수입니다. 도우미가 언제 끝날지는 알 수 없으므로 채워지는 막대가 아니라
-움직이는 선으로 보여 줍니다. 도우미 줄은 창이 24줄보다 높을 때 나옵니다. 브랜치는
+움직이는 선으로 보여 줍니다. 도우미 줄은 창이 24줄보다 높을 때 나옵니다. 컨텍스트
+막대는 1퍼센트마다 움직입니다. 아직 도는 도우미와 백그라운드 터미널 작업은 끝날 때까지
+카드에 남고, 도우미는 한 번씩만 셉니다. 백그라운드 명령은 명령줄에 든 비밀 값을 가린 채
+보여 줍니다. 브랜치는
 `.git/HEAD`에서 읽습니다. Hermes가 알려 주지 않는 것은 빼 둡니다.
 
 그림은 한 가지를 바로 알려 줍니다. 작업이 도는 동안에는 움직이고, 작업이 끝나 테두리가

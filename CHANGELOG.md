@@ -6,6 +6,22 @@ identity or source-provenance tokens in tracked files.
 
 ## [Unreleased]
 
+- Lit-plan's approval question now reads `(yes / yes goal / edit / no)`. `yes` starts the work without a goal; `yes goal` starts it and sets the goal, giving you the `/goal` lines to paste.
+- A plan that hands rows to someone else must say who runs each row: a dependency matrix and an orchestration section, or the line `Orchestration: single lane`. The plan check and plan review both look for it.
+- `review-plan` is a route of its own: `/review-plan <plan file>`, `lit plan review` and `lit 계획 리뷰` open a read-only plan review.
+- A `lit` prompt keeps `litwork` as its base and plans every skill that fits; the old limit of three is gone. A plan is cut only past eight companions or 3000 bytes, and each cut names its reason.
+- Each planned skill must be loaded or skipped with a reason before the turn ends; LitHermes reminds the model once when one is missing. A skill cut from the plan block is no longer owed.
+- Text relayed from other agents or the host (teammate messages, task notifications, host notices) no longer routes, plans or suggests skills.
+- Start-work: a run charter covers `cd <repo> && git add … && git commit` and `git -C <repo>`; a redirect glued to the commit message is never allowed.
+- Start-work: plain reads such as `cat` and `grep` run and are never parked; the wrap-up list shows only steps an answer can run, one answer per line.
+- Start-work: a run stays guarded after Hermes restarts. The session index is written under a lock, a run belongs to one session, a restart never brings back a deleted run, an unreadable state keeps the run blocked, and a call with no session id owns no run.
+- Start-work: a call without a folder is judged in the stricter of the folders the shell may be in, and a `workdir` moves the folder the next call is judged in.
+- Start-work: search filters that name a secret file and `git grep` over git history are refused.
+- Start-work: when the session index is damaged, `lit cancel` says so if it could not set the file aside, and states that the run's own state is kept.
+- The `hermes lithermes --help` text now gives both park-ping defaults: start-work pings each parked step unless `LITHERMES_PARK_PING=0`, and the `/lit-loop` ping stays off until `/lit-loop ping on` or `LITHERMES_PARK_PING=1`.
+- The `hermes --tui` card: the context gauge moves at every percent, running helpers and background work stay on the card until they finish, helpers are counted once, and secrets on a background command line are masked.
+- The Ignition skin and the named themes draw the small sunset mark in the Hermes welcome banner, with a `LitHermes v<version>` line; skin files an earlier LitHermes wrote and you left unedited are redrawn, and edited ones are kept.
+
 ## [1.0.51] - 2026-11-27
 
 - Start-work autopilot: `/start-work` runs drive themselves. Steps that need you are parked with their exact command and answered once from one wrap-up list (`lit approve`, or the exact prompt `lit approve x` for `[X]` steps); the run closes itself when every row is ticked and its `## Done when` check passes. A turn that edited code keeps going through `pre_verify`; BLOCKED: Hermes has no turn-end hook that can continue a turn without a code edit, and plugins cannot arm the native `/goal`. The park ping under the reply is on by default (`LITHERMES_PARK_PING=0` turns it off). See the guide.

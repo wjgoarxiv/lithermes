@@ -20,7 +20,7 @@ Here is what LitHermes puts on your screen, from the install to your first task.
 
 *Captured from the real doctor command in the same scratch home. The picture keeps the payload checks, the host limits and two dispatch checks. The banner and the other lines are cut ("…"); they cover the bytecode cache, the skill shadow and status-bar checks, the model routes, updates and the film tools.*
 
-**Start and stop.** With the Ignition skin selected, Hermes greets you with the small LIT mark and the words LIT ready, and says stay lit when you leave. It is a quick way to see that the skin is on.
+**Start and stop.** With the Ignition skin selected, Hermes greets you with the small sunset mark, a `LitHermes v<version>` line and the words LIT ready, and says stay lit when you leave. It is a quick way to see that the skin is on. The picture below was taken before the sunset mark and still shows the older small LIT mark.
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/screens/welcome-dark.webp" /><img src="./assets/screens/welcome-light.webp" width="960" alt="Terminal card titled demo — hermes. After ~/demo $ hermes and a line of dots for the cut Hermes banner, the small LIT mark in orange, ivory and lime, then the lines &quot;LitHermes&quot; and &quot;LIT ready&quot;, and another line of dots. Below, the typed &quot;/exit&quot; is followed by &quot;Shutting down… (finalizing session)&quot; and then &quot;stay lit&quot;." /></picture></p>
 
@@ -50,7 +50,7 @@ A short film walks through one full round: one word starts a task, the work is c
 
 ## The Ignition skin
 
-LitHermes also gives the Hermes CLI a new look. Type `/skin` in the CLI to see which skin is active and which ones you can pick. Choose `/skin lithermes-ignition` and restart Hermes, and the startup banner appears in orange, lime, ivory and navy. In the compact layout the welcome still shows the five-row MICRO mark, although the host may leave out the full `banner_logo` there. The ten numbered accent presets are all still there too.
+LitHermes also gives the Hermes CLI a new look. Type `/skin` in the CLI to see which skin is active and which ones you can pick. Choose `/skin lithermes-ignition` and restart Hermes, and the startup banner appears in orange, lime, ivory and navy, with the small sunset mark drawn down to its horizon beside the Hermes art. In the compact layout the welcome still shows the five-row MICRO mark, although the host may leave out the full `banner_logo` there. The ten numbered accent presets are all still there too.
 
 Choose it on the HUD accent card of an interactive install, with `install --hud ignition`, or later with `lithermes hud ignition`. An install with `--yes` leaves `display.skin` as it is, and skin files you already have stay too.
 

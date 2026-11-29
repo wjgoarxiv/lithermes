@@ -37,7 +37,7 @@ fix the date parsing bug in src/dates.py lit
 | --- | --- | --- |
 | 1. Explore | `lit brainstorm <question>` | Many options, then a short list with trade-offs |
 | 2. Clarify | `/deep-interview <idea>` | Hermes asks questions until the goal is clear enough to build |
-| 3. Plan | `lit-crucible <approach>` or `lit plan <task>` | Crucible attacks the approach first and hands what survives to a plan; `lit plan` writes the plan file and changes no code |
+| 3. Plan | `lit-crucible <approach>` or `lit plan <task>`, then `/review-plan <plan file>` | Crucible attacks the approach first and hands what survives to a plan; `lit plan` writes the plan file and changes no code; `/review-plan` checks it before you build |
 | 4. Build | `/start-work <plan file>` or `/lit-loop <task>` | Hermes does the work, with tests and checks along the way |
 | 5. Review | `/review-work` | Five reviewers read the change separately and lead with what they found |
 | 6. Hand off | `/lit-handoff` | The result and the next step go into `HANDOFF.md` in the project |
@@ -166,7 +166,7 @@ In the terminal a Hermes plugin cannot add a panel or a status bar segment of it
 
 LitHermes builds the row from the plan, the run and the litgoal criteria saved in your project, so it keeps up without the model reporting each step. A stage with nothing saved is left out, and file names and commands never appear.
 
-**The Ignition skin.** The Hermes CLI gets a look of its own: the skin greets you with the small LIT mark and `LIT ready`, says `stay lit` when you leave, and draws the banner in orange, lime, ivory and navy.
+**The Ignition skin.** The Hermes CLI gets a look of its own: the skin greets you with the small sunset mark, the `LitHermes` version and `LIT ready`, says `stay lit` when you leave, and draws the banner in orange, lime, ivory and navy.
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/screens/welcome-dark.webp" /><img src="./docs/assets/screens/welcome-light.webp" width="960" alt="Terminal card titled demo — hermes. After ~/demo $ hermes and a line of dots for the cut Hermes banner, the small LIT mark in orange, ivory and lime, then the lines &quot;LitHermes&quot; and &quot;LIT ready&quot;, and another line of dots. Below, the typed &quot;/exit&quot; is followed by &quot;Shutting down… (finalizing session)&quot; and then &quot;stay lit&quot;." /></picture></p>
 
@@ -207,7 +207,7 @@ To have it on in every session, set `LITHERMES_AUTO_HANDOFF=1` and `LITHERMES_AU
 
 ### While you are away
 
-Two helpers tell you when a long run needs you. Both stay off until you turn them on.
+A `/start-work` run names each parked step in one line under the reply; that is on by default, and `LITHERMES_PARK_PING=0` turns it off. Two more helpers tell you when a long run needs you. Both stay off until you turn them on.
 
 - **A message when a step parks.** Type `/lit-loop ping on` (or set `LITHERMES_PARK_PING=1`). When a bounded run parks a step, Hermes posts one line: the run, the step, and that `lit approve` allows it and `lit deny` refuses it. On a messaging gateway it lands in the chat; in the TUI or Desktop it is a notification. Approving stays with you. `/lit-loop ping off` turns it off.
 - **A follow-up report.** `hermes lithermes followup --every "every 2h"` prints a job for Hermes' cron scheduler and creates nothing itself; add it with the `hermes cron create` line it shows. Each time the job fires, LitHermes reads the plan rows, bounded runs and parked steps, and sends one report only when something changed. That cron session can only read.
@@ -219,8 +219,8 @@ LitHermes installs 41 skills, their slash commands and the `goal_*` work tools. 
 | Start with | What you get |
 | --- | --- |
 | `lit fix the failing login test` | Each criterion taken from a failing test to a passing one and a check of the running result, then a list of what was verified |
-| `lit plan add CSV export to the reports page` | A plan file and no code change, ending in one test command that decides when it is done; answer `yes` and you get the `/goal` lines to paste. `/start-work <the plan file it wrote>` then runs it row by row and closes itself when the check passes. A step that needs you, such as a push, waits in one list you answer once: `lit approve` runs the local, undoable steps and only `lit approve x` runs the rest ([autopilot](./docs/guide.md#start-work-autopilot); BLOCKED: Hermes has no turn-end hook that can continue a turn without a code edit, so an open run goes on with your next message) |
-| `lit review the changes on this branch` | A plan review, or five reviewers who read the finished change separately and lead with what they found |
+| `lit plan add CSV export to the reports page` | A plan file and no code change, ending in one test command that decides when it is done; answer `yes` to start the work, or `yes goal` to start it and get the `/goal` lines to paste. Typing `/start-work <the plan file it wrote>` starts the same run. It goes row by row and closes itself when the check passes. A step that needs you, such as a push, waits in one list you answer once: `lit approve` runs the local, undoable steps and only `lit approve x` runs the rest ([autopilot](./docs/guide.md#start-work-autopilot); BLOCKED: Hermes has no turn-end hook that can continue a turn without a code edit, so an open run goes on with your next message) |
+| `lit review the changes on this branch` | A plan review, or five reviewers who read the finished change separately and lead with what they found; `/review-plan plans/<file>.md` asks for the read-only plan review, which ends in `PASS`, `ITERATE` or `NEEDS-CONTEXT` |
 | `lit research how do popular CLIs migrate old config files?` | An answer whose every claim carries its source; it stops at logins and paywalls |
 | `humanizer 이 문단을 자연스러운 한국어로 다듬어줘: …` | Stiff Korean or English prose rewritten with facts, hedges and register kept, and your files left alone |
 | `lit brainstorm <ask>` | Many options, then a short list with trade-offs; your pick goes to an interview or to `lit plan` |

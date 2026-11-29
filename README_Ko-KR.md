@@ -37,7 +37,7 @@ src/dates.py의 날짜 파싱 버그 고쳐줘 lit
 | --- | --- | --- |
 | 1. 넓게 보기 | `lit brainstorm <질문>` | 선택지를 넓게 펼친 뒤 장단점과 함께 몇 개로 추립니다 |
 | 2. 구체화 | `/deep-interview <아이디어>` | 만들 수 있을 만큼 목표가 분명해질 때까지 Hermes가 묻습니다 |
-| 3. 계획 | `lit-crucible <접근법>` 또는 `lit plan <작업>` | crucible은 접근법의 약점부터 찌르고 살아남은 것을 계획으로 넘깁니다. `lit plan`은 코드는 건드리지 않고 계획 파일을 씁니다 |
+| 3. 계획 | `lit-crucible <접근법>` 또는 `lit plan <작업>`, 그다음 `/review-plan <계획 파일>` | crucible은 접근법의 약점부터 찌르고 살아남은 것을 계획으로 넘깁니다. `lit plan`은 코드는 건드리지 않고 계획 파일을 씁니다. `/review-plan`은 만들기 전에 그 계획을 검토합니다 |
 | 4. 실행 | `/start-work <계획 파일>` 또는 `/lit-loop <작업>` | 테스트와 확인을 거치며 작업합니다 |
 | 5. 검토 | `/review-work` | 검토자 다섯이 변경을 따로 읽고, 찾은 문제부터 말합니다 |
 | 6. 넘겨주기 | `/lit-handoff` | 결과와 다음 할 일을 프로젝트의 `HANDOFF.md`에 남깁니다 |
@@ -166,7 +166,7 @@ lit 외부 의존성 없이 HTML 파일 하나로 할 일 목록을 만들어줘
 
 LitHermes는 프로젝트에 저장된 계획, 실행 기록, litgoal 기준을 읽어 이 줄을 만들기 때문에, 모델이 단계마다 보고하지 않아도 따라옵니다. 저장된 것이 없는 단계는 빼고, 파일 이름이나 명령은 넣지 않습니다.
 
-**Ignition 스킨.** Hermes CLI의 겉모습도 달라집니다. 이 스킨은 시작할 때 작은 LIT 마크와 `LIT ready`로 맞이하고, 끝낼 때 `stay lit`이라고 인사하며, 배너를 주황·라임·아이보리·남색으로 그립니다.
+**Ignition 스킨.** Hermes CLI의 겉모습도 달라집니다. 이 스킨은 시작할 때 작은 노을 마크와 `LitHermes` 버전, `LIT ready`로 맞이하고, 끝낼 때 `stay lit`이라고 인사하며, 배너를 주황·라임·아이보리·남색으로 그립니다.
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/screens/welcome-dark.webp" /><img src="./docs/assets/screens/welcome-light.webp" width="960" alt="demo — hermes라는 제목의 터미널 카드. ~/demo $ hermes와 잘라 낸 Hermes 배너를 뜻하는 점 줄 다음에 주황·아이보리·라임색 작은 LIT 마크, &quot;LitHermes&quot;와 &quot;LIT ready&quot; 줄, 다시 점 줄이 나옵니다. 그 아래에서 &quot;/exit&quot;를 입력하면 &quot;Shutting down… (finalizing session)&quot;에 이어 &quot;stay lit&quot;이 나옵니다." /></picture></p>
 
@@ -207,7 +207,7 @@ LitHermes는 프로젝트에 저장된 계획, 실행 기록, litgoal 기준을 
 
 ### 자리를 비울 때
 
-긴 작업이 나를 기다릴 때 알려 주는 기능이 두 가지 있습니다. 둘 다 직접 켜야 동작합니다.
+`/start-work` 실행은 보류된 단계마다 답 아래에 한 줄로 알려 줍니다. 이 알림은 기본으로 켜져 있고, `LITHERMES_PARK_PING=0`으로 끕니다. 긴 작업이 나를 기다릴 때 알려 주는 기능이 두 가지 더 있습니다. 둘 다 직접 켜야 동작합니다.
 
 - **단계가 멈추면 메시지.** `/lit-loop ping on`을 입력하거나 `LITHERMES_PARK_PING=1`을 설정하세요. bounded run이 단계를 세워 두면 Hermes가 한 줄을 보냅니다. 어떤 실행의 어떤 단계인지, `lit approve`로 허용하고 `lit deny`로 거절한다는 내용입니다. 메시징 게이트웨이에서는 채팅으로, TUI나 Desktop에서는 알림으로 옵니다. 승인은 언제나 내가 직접 합니다. 끄려면 `/lit-loop ping off`를 입력하세요.
 - **나중에 다시 보고.** `hermes lithermes followup --every "every 2h"`는 Hermes cron 작업을 출력만 합니다. 화면에 나온 `hermes cron create` 줄로 직접 추가하세요. 작업이 돌 때마다 LitHermes가 계획 행, bounded run, 멈춘 단계를 읽고, 바뀐 것이 있을 때만 보고를 한 번 보냅니다. 이 cron 세션은 읽기만 할 수 있습니다.
@@ -219,8 +219,8 @@ LitHermes는 스킬 41개와 그 슬래시 명령, `goal_*` 작업 도구를 설
 | 이렇게 시작하면 | 얻는 것 |
 | --- | --- |
 | `lit 실패하는 로그인 테스트를 고쳐줘` | 기준마다 실패하는 테스트에서 통과, 실행 결과 확인까지 거친 변경과 확인한 내용 목록 |
-| `lit plan 보고서 페이지에 CSV 내보내기 추가` | 코드는 그대로 둔 계획 파일. 끝에 완료를 판정할 테스트 명령 하나가 붙고, `yes`라고 답하면 붙여 넣을 `/goal` 줄을 줍니다. 그다음 `/start-work <방금 쓴 계획 파일>`이 한 줄씩 실행하고, 검사가 통과하면 스스로 닫힙니다. push처럼 내가 정할 단계는 목록 하나에 모여 한 번만 답하면 됩니다. `lit approve`는 되돌릴 수 있는 로컬 단계를, `lit approve x`만 나머지를 실행합니다([자동 진행](./docs/guide.ko.md#start-work-자동-진행). BLOCKED: Hermes에는 코드 수정이 없는 턴을 이어 가게 하는 턴 종료 훅이 없어서, 열린 실행은 다음 메시지에서 이어 갑니다) |
-| `lit review 이 브랜치의 변경 사항` | 계획 검토, 또는 리뷰어 다섯이 끝난 변경을 각자 읽고 찾은 문제부터 알려 주는 작업 검토 |
+| `lit plan 보고서 페이지에 CSV 내보내기 추가` | 코드는 그대로 둔 계획 파일. 끝에 완료를 판정할 테스트 명령 하나가 붙고, `yes`라고 답하면 작업을 시작하고, `yes goal`이라고 답하면 작업을 시작하면서 붙여 넣을 `/goal` 줄도 줍니다. `/start-work <방금 쓴 계획 파일>`을 직접 입력해도 같은 실행이 시작됩니다. 실행은 한 줄씩 나아가고, 검사가 통과하면 스스로 닫힙니다. push처럼 내가 정할 단계는 목록 하나에 모여 한 번만 답하면 됩니다. `lit approve`는 되돌릴 수 있는 로컬 단계를, `lit approve x`만 나머지를 실행합니다([자동 진행](./docs/guide.ko.md#start-work-자동-진행). BLOCKED: Hermes에는 코드 수정이 없는 턴을 이어 가게 하는 턴 종료 훅이 없어서, 열린 실행은 다음 메시지에서 이어 갑니다) |
+| `lit review 이 브랜치의 변경 사항` | 계획 검토, 또는 리뷰어 다섯이 끝난 변경을 각자 읽고 찾은 문제부터 알려 주는 작업 검토. `/review-plan plans/<file>.md`는 읽기만 하는 계획 검토를 열고 `PASS`, `ITERATE`, `NEEDS-CONTEXT` 중 하나로 끝납니다 |
 | `lit research 널리 쓰이는 CLI들은 오래된 설정 파일을 어떻게 옮길까?` | 주장마다 출처가 붙은 답. 로그인과 유료 벽 앞에서는 멈춥니다 |
 | `humanizer 이 문단을 자연스러운 한국어로 다듬어줘: …` | 사실과 단서, 존댓말과 말투를 지키며 다듬은 한국어나 영어 문장. 파일은 그대로 둡니다 |
 | `lit brainstorm <질문>` | 넓게 펼친 선택지와 장단점을 붙인 짧은 목록. 고른 것은 인터뷰나 `lit plan`으로 넘어갑니다 |

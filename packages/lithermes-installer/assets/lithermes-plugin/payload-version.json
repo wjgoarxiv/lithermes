@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-11-29T09:27:09.824Z",
+  "syncedAt": "2026-11-29T11:39:31.132Z",
   "source": "bundled-payload",
-  "sourceHash": "f3e04e756125e7c21faf0442b7beda2f6aac40e1cba3acad2e2e12caf368fced",
+  "sourceHash": "76d3dcc63142e248d19b4cb4668f6b37365a10f77cc4ae0a4787e6a0360b6518",
   "files": [
     {
       "path": "NOTICE.md",
@@ -9,11 +9,11 @@
     },
     {
       "path": "README.md",
-      "sha256": "c6465870a185723f509a8b4aeb78550b4315dc363980f2de628070cdf8408b61"
+      "sha256": "8c5753161055d908dae4befbae326006640638bb18d46607d08fd39fd468d21b"
     },
     {
       "path": "__init__.py",
-      "sha256": "4d24a515cee2ac7fa02c51d5026a615a3c5ce84ca6c5a939c57b3b98048b0947"
+      "sha256": "c2a9c8257779648b5b84352922272600fc98905004cac0a89ee1728f708c5444"
     },
     {
       "path": "adhd_stack.py",

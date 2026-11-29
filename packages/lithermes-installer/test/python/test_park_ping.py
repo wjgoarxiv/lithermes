@@ -183,6 +183,16 @@ class ParkPing(_AutopilotCase):
         )
         self.assertEqual(len(self.ctx.posted), 1, "a replay posts nothing")
 
+    def test_the_help_epilog_names_both_defaults(self):
+        import argparse
+
+        parser = argparse.ArgumentParser()
+        self.pkg._setup_lithermes_cli(parser)
+        epilog = " ".join(parser.epilog.split())
+        self.assertNotIn("(off by default)", epilog)
+        self.assertIn("start-work pings each parked step unless LITHERMES_PARK_PING=0", epilog)
+        self.assertIn("the /lit-loop ping is off unless /lit-loop ping on or LITHERMES_PARK_PING=1", epilog)
+
     def test_the_message_is_one_plain_bounded_line(self):
         text = self.pkg.park_ping.message("w1", "write", "/x/" + "y" * 400 + "\x1b[31m")
         self.assertNotIn("\x1b", text)

@@ -20,7 +20,7 @@ LitHermes가 일하는 화면, 짧은 영상, Hermes CLI용 Ignition 스킨, LIT
 
 *같은 스크래치 홈에서 실제 doctor 명령으로 얻은 출력입니다. 페이로드 점검, 호스트 한도, 디스패치 점검 두 줄을 남기고 배너와 나머지 줄은 잘랐습니다("…"). 자른 줄은 바이트코드 캐시, 스킬 가림·상태 표시줄 점검, 모델 경로, 업데이트, 영상 도구에 관한 내용입니다.*
 
-**시작과 종료.** Ignition 스킨을 고르면 Hermes가 시작할 때 작은 LIT 마크와 LIT ready를 보여 주고, 끝낼 때 stay lit이라고 인사합니다. 스킨이 켜졌는지 바로 알 수 있습니다.
+**시작과 종료.** Ignition 스킨을 고르면 Hermes가 시작할 때 작은 노을 마크와 `LitHermes v<version>` 줄, LIT ready를 보여 주고, 끝낼 때 stay lit이라고 인사합니다. 스킨이 켜졌는지 바로 알 수 있습니다. 아래 그림은 노을 마크 이전에 찍어서 예전의 작은 LIT 마크가 보입니다.
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/screens/welcome-dark.webp" /><img src="./assets/screens/welcome-light.webp" width="960" alt="demo — hermes라는 제목의 터미널 카드. ~/demo $ hermes와 잘라 낸 Hermes 배너를 뜻하는 점 줄 다음에 주황·아이보리·라임색 작은 LIT 마크, &quot;LitHermes&quot;와 &quot;LIT ready&quot; 줄, 다시 점 줄이 나옵니다. 그 아래에서 &quot;/exit&quot;를 입력하면 &quot;Shutting down… (finalizing session)&quot;에 이어 &quot;stay lit&quot;이 나옵니다." /></picture></p>
 
@@ -50,7 +50,7 @@ LitHermes가 일하는 화면, 짧은 영상, Hermes CLI용 Ignition 스킨, LIT
 
 ## Ignition 스킨
 
-LitHermes는 Hermes CLI의 겉모습도 바꿔 줍니다. CLI에서 `/skin`을 입력하면 지금 쓰는 스킨과 고를 수 있는 스킨이 나옵니다. `/skin lithermes-ignition`을 고르고 Hermes를 다시 시작하면 주황·라임·아이보리·네이비로 된 시작 배너가 뜹니다. 컴팩트 레이아웃에서도 welcome 화면에 5행 MICRO 마크가 나오지만, 호스트가 전체 `banner_logo`는 빼고 보여 줄 수 있습니다. 번호 1~10의 색상 프리셋도 그대로 쓸 수 있습니다.
+LitHermes는 Hermes CLI의 겉모습도 바꿔 줍니다. CLI에서 `/skin`을 입력하면 지금 쓰는 스킨과 고를 수 있는 스킨이 나옵니다. `/skin lithermes-ignition`을 고르고 Hermes를 다시 시작하면 주황·라임·아이보리·네이비로 된 시작 배너가 뜨고, Hermes 그림 옆에 작은 노을 마크가 수평선까지 그려집니다. 컴팩트 레이아웃에서도 welcome 화면에 5행 MICRO 마크가 나오지만, 호스트가 전체 `banner_logo`는 빼고 보여 줄 수 있습니다. 번호 1~10의 색상 프리셋도 그대로 쓸 수 있습니다.
 
 대화형 설치의 HUD 색상 카드에서 고르거나, `install --hud ignition`으로 설치하거나, 나중에 `lithermes hud ignition`으로 고르세요. `--yes`로 설치하면 `display.skin`은 그대로이고, 가지고 있던 스킨 파일도 그대로 둡니다.
 

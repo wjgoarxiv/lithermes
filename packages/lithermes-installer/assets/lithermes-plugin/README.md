@@ -135,10 +135,15 @@ CLI/plugin name, not the npm package name.
   to `delegate_task` batches (herdr panes, git worktrees or Kanban when they fit),
   merges, re-verifies and reports once; members never commit.
   When a `lit` prompt fits more than one skill, `skill_plan.py` appends a
-  `<lithermes-skill-plan>` block of at most three skills (installed extensions only,
-  otherwise one install line); `lit +x +y <task>` names them directly.
-  An exact `yes` to lit-plan's goal question (`goal_pipeline.py`,
-  `hermes lithermes goal propose`) returns the native `/goal` lines to paste; the
+  `<lithermes-skill-plan>` block with every fitting skill, `litwork` first for a content
+  route (installed extensions only, otherwise one install line). The plan is cut only past
+  eight companions or 3000 bytes, and each cut skill is named with its reason;
+  `lit +x +y <task>` names them directly. Each planned skill is loaded with `skill_view`
+  or named in a `SKIP <skill>: <reason>` line before the turn ends.
+  `lit review plan`, `lit plan review` and `/review-plan <file>` open review-work in plan mode.
+  Lit-plan's goal question asks `(yes / yes goal / edit / no)` (`goal_pipeline.py`,
+  `hermes lithermes goal propose`): `yes` starts the work with no goal, and an exact
+  `yes goal` starts it and returns the native `/goal` lines to paste; the
   plugin never arms `/goal` itself, and `post_llm_call` runs the plan's check as an
   advisory once every row is ticked.
   Intent-shaped skills route the same way from a bare leading token or after `lit`:
@@ -250,15 +255,15 @@ CLI/plugin name, not the npm package name.
   explicit review state. The `pre_llm_call` query path returns only relevant `accepted` records,
   includes local provenance, and emits no knowledge block on no match. `review-needed`,
   `rejected`, and `stale` records never enter that block. The injected-knowledge context has a
-  2048-byte normal budget and a 4096-byte hard limit. These byte budgets are not the Hermes
-  model context window. It uses no network, daemon, watcher, embedding, vector database, new
+  2048-byte normal budget and a 4096-byte hard limit. These byte budgets cover the injected
+  block alone; the Hermes model context window is separate. It uses no network, daemon, watcher, embedding, vector database, new
   dependency, derived truth store, or external service. Single-record appends are idempotent,
   so cancel and resume do not apply.
   Public bounded-authority wording has a narrow product-local review-needed exception.
   This exception does not write wiki pages or public sources. Knowledge mutation uses
   descriptor-pinned POSIX operations. The claim append lock is cooperative. The local authority
-  assumes a cooperative local user and same-UID processes. It is not a hostile multi-user authorization
-  boundary. A same-UID process with workspace access can still read or change the local state.
+  assumes a cooperative local user and same-UID processes, and it offers no protection against a
+  hostile user of the same machine. A same-UID process with workspace access can still read or change the local state.
   Windows returns `unsupported-platform-pinned-write` and does not mutate local knowledge.
 - Delegation fans lanes out through the native `delegate_task` tool (children
   run in parallel; top-level dispatch returns immediately, then separate child
@@ -290,8 +295,8 @@ CLI/plugin name, not the npm package name.
   threshold; GPT-6 resets do not add either value when absent.
   Hermes has no per-task model override and no per-subagent model override. The
   named reviewer and `litwork-reviewer` routes are unavailable. Hermes also
-  exposes no TUI route visibility surface. A configured route is not execution
-  proof; an execution receipt is required. A route whose effort the model does
+  exposes no TUI route visibility surface. Only an execution receipt proves that a
+  configured route ran. A route whose effort the model does
   not list, such as `gpt-5.6-luna` at `ultra`, stops before installation; both
   Luna generations accept `xhigh`. A `minimal` effort from the Hermes menu counts as `low`,
   since Hermes sends it as `low` on these routes. Existing Astra routes with a missing or unsupported effort
@@ -311,7 +316,7 @@ CLI/plugin name, not the npm package name.
   Direct mutation also requires exact 0.17.0 or 0.19.0 source markers for both the
   per-batch limit, global delegation route, and Responses route. A source hash is rechecked immediately
   before backup/write; drift is reclassified and aborted without mutation.
-  A configured route is not execution proof: only an actual `delegate_task`
+  A configured route proves nothing by itself: only an actual `delegate_task`
   execution receipt with requested/effective child identity can prove TERRA ran.
   Existing `delegation.provider`, `delegation.base_url`, or
   `delegation.api_mode` is a user-owned custom transport. Even explicit
@@ -323,8 +328,7 @@ CLI/plugin name, not the npm package name.
   and preserve the source bytes. Valid sampling on an existing non-Astra route
   remains usable. Custom-provider `extra_body`, auxiliary settings, and
   arbitrary runtime request overrides are host-owned and outside this product
-  guarantee; they are not recursively filtered or deleted merely because Astra
-  exists elsewhere.
+  guarantee; LitHermes leaves them as they are, even when Astra exists elsewhere.
   Installer doctor only reports the plugin loaded when enabled-user JSON and a
   real status command from the installed plugin directory both succeed.
   The npm `doctor` surface also inspects generated bytecode without deleting it;

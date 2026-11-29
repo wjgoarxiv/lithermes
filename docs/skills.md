@@ -195,7 +195,7 @@ lit plan add CSV export to the reports page
 
 ### A second look before you merge
 
-`lit review` has two modes. A plan review checks a plan after `lit plan` and before `start-work`. A work review hands the finished change to five reviewers who read it separately, and each one leads with what it found; fixing comes after. It picks the mode from what exists in your project, says which one on its first line, and `lit review plan` or `lit review work` forces one.
+`lit review` has two modes. A plan review checks a plan after `lit plan` and before `start-work`. A work review hands the finished change to five reviewers who read it separately, and each one leads with what it found; fixing comes after. It picks the mode from what exists in your project, says which one on its first line, and `lit review plan` or `lit review work` forces one. `lit plan review <file>`, `lit 계획 리뷰 <file>` and `/review-plan <file>` also open a plan review, which also checks who runs each row.
 
 ```text
 lit review the changes on this branch
@@ -246,10 +246,11 @@ Every route above also works through a Hermes gateway such as Telegram or Discor
 | `lit-plan` or `/lit-plan` | Write a plan before anything is executed. |
 | `/start-work <approved-plan>` | Execute an approved plan. |
 | `/review-work [plan\|work]` | Review a plan or finished work and record findings. |
+| `/review-plan <plan file>` | Review a plan only: read-only, ends in `PASS`, `ITERATE` or `NEEDS-CONTEXT`. |
 | `lit review [plan\|work] <target>` | Review a plan before `start-work`, or finished work after it. |
 | `lit brainstorm <ask>`, `lit ideation <ask>`, `lit idea <ask>` | Open an idea session: many options, a short list, your pick. |
 | `ultra-brainstorm <ask>` or `/ultra-brainstorm` | Ask once how many idea children to launch, then fan out hundreds of them and judge the result. |
-| `lit +<skill> +<skill> <task>` | Name the skills for this task yourself (up to three), for example `lit +viz +review build the results page`. Without it, `lit` proposes a plan when a prompt fits more than one skill. |
+| `lit +<skill> +<skill> <task>` | Name the skills for this task yourself (up to eight beside the lead), for example `lit +viz +review build the results page`. Without it, `lit` proposes a plan when a prompt fits more than one skill. |
 | `lit team <task>` or `/lit-team` | This session leads a team: it splits the work, hands slices to `delegate_task` children (or herdr panes, worktrees or Kanban when they fit), merges, re-checks and reports once. Members never commit. |
 | `litresearch` or `lit research <question>` | Run the research workflow, with source notes. |
 | `/lit-loop` | Start, inspect, resume or close an explicit loop. |

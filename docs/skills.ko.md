@@ -195,7 +195,7 @@ lit plan 보고서 페이지에 CSV 내보내기 추가
 
 ### 합치기 전에 한 번 더 보기
 
-`lit review`에는 두 가지 방식이 있습니다. 계획 검토는 `lit plan` 뒤, `start-work` 앞에서 계획을 점검합니다. 작업 검토는 끝난 변경을 리뷰어 다섯이 각자 읽고, 리뷰어마다 찾은 문제부터 알려 줍니다. 고치는 일은 그다음입니다. 프로젝트에 무엇이 있는지 보고 방식을 고르며 첫 줄에 어느 쪽을 골랐는지 밝히고, `lit review plan`이나 `lit review work`로 직접 정할 수도 있습니다.
+`lit review`에는 두 가지 방식이 있습니다. 계획 검토는 `lit plan` 뒤, `start-work` 앞에서 계획을 점검합니다. 작업 검토는 끝난 변경을 리뷰어 다섯이 각자 읽고, 리뷰어마다 찾은 문제부터 알려 줍니다. 고치는 일은 그다음입니다. 프로젝트에 무엇이 있는지 보고 방식을 고르며 첫 줄에 어느 쪽을 골랐는지 밝히고, `lit review plan`이나 `lit review work`로 직접 정할 수도 있습니다. `lit plan review <file>`, `lit 계획 리뷰 <file>`, `/review-plan <file>`도 계획 검토를 열고, 이때 각 행을 누가 맡는지도 함께 살핍니다.
 
 ```text
 lit review 이 브랜치의 변경 사항
@@ -246,10 +246,11 @@ lit hijack https://example.com/post 내 lit-humanizer 스킬에
 | `lit-plan` 또는 `/lit-plan` | 실행 전에 계획을 작성합니다. |
 | `/start-work <승인된 계획>` | 승인한 계획을 실행합니다. |
 | `/review-work [plan\|work]` | 계획이나 끝난 작업을 검토하고 발견 사항을 남깁니다. |
+| `/review-plan <계획 파일>` | 계획만 검토합니다. 읽기만 하고 `PASS`, `ITERATE`, `NEEDS-CONTEXT` 중 하나로 끝납니다. |
 | `lit review [plan\|work] <대상>` | `start-work` 전에는 계획을, 끝난 뒤에는 작업을 검토합니다. |
 | `lit brainstorm <요청>`, `lit ideation <요청>`, `lit idea <요청>` | 아이디어 세션을 엽니다. 선택지를 많이 내고, 짧은 목록으로 좁혀 고르게 합니다. |
 | `ultra-brainstorm <요청>` 또는 `/ultra-brainstorm` | 아이디어 자식을 몇 개 띄울지 한 번 묻고, 수백 개로 펼친 뒤 결과를 판정합니다. |
-| `lit +<스킬> +<스킬> <작업>` | 이번 작업에 쓸 스킬을 직접 고릅니다(최대 세 개). 예: `lit +viz +review build the results page`. 이것이 없으면 요청이 여러 스킬에 맞을 때 `lit`이 계획을 제안합니다. |
+| `lit +<스킬> +<스킬> <작업>` | 이번 작업에 쓸 스킬을 직접 고릅니다(이끄는 스킬 말고 최대 여덟 개). 예: `lit +viz +review build the results page`. 이것이 없으면 요청이 여러 스킬에 맞을 때 `lit`이 계획을 제안합니다. |
 | `lit team <작업>` 또는 `/lit-team` | 이 세션이 팀을 이끕니다. 일을 나누고, 조각을 `delegate_task` 자식에게(맞으면 herdr 창, worktree, Kanban에) 넘기고, 합치고, 다시 확인한 뒤 한 번 보고합니다. 팀원은 커밋하지 않습니다. |
 | `litresearch` 또는 `lit research <질문>` | 출처 메모가 있는 조사 흐름을 사용합니다. |
 | `/lit-loop` | 명시적 반복 작업을 시작하고 확인하고, 다시 잇거나 끝냅니다. |
