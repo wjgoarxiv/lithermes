@@ -432,8 +432,25 @@ def _post_llm_call(**kwargs: Any) -> None:
     try:
         core.goal_turn_end(**kwargs)
     except Exception:  # noqa: BLE001 - advisory only
+        pass
+    try:
+        if _plan_check_applies(kwargs):
+            core._skill_plan.turn_end(kwargs.get("session_id"), kwargs.get("assistant_response"))
+    except Exception:  # noqa: BLE001 - advisory only
         return None
     return None
+
+
+def _plan_check_applies(kwargs: dict[str, Any]) -> bool:
+    """The skill-plan check stays out of delegate children, cron turns and start-work runs."""
+    platform = str(kwargs.get("platform") or "").strip().lower()
+    if platform == "cron" or core.is_delegate_child_platform(platform):
+        return False
+    session_id = str(kwargs.get("session_id") or "")
+    if autopilot.run_for_session(session_id) is not None:
+        core._skill_plan.forget(session_id)
+        return False
+    return True
 
 
 def _post_compaction(**kwargs: Any) -> None:
@@ -566,7 +583,11 @@ def _pre_llm_call(**kwargs: Any) -> dict[str, str] | None:
         return {"context": run_context}
     if run_context:
         return _with_run_context(_pre_llm_call_routes(kwargs), run_context)
-    return _append_context(_pre_llm_call_routes(kwargs), _suggestion_block(str(kwargs.get("user_message") or "")))
+    result = _append_context(_pre_llm_call_routes(kwargs), _suggestion_block(str(kwargs.get("user_message") or "")))
+    owed = core._skill_plan.take_notice(session_id)
+    if isinstance(result, dict) and result.get("action"):
+        return result
+    return _prepend_context(result, owed)
 
 
 def _pre_llm_call_routes(kwargs: dict[str, Any]) -> dict[str, str] | None:
@@ -875,8 +896,16 @@ def _pre_verify(**kwargs: Any) -> dict[str, str] | None:
         return held
     # The one keep-going Hermes offers: a turn that edited code goes on while its start-work run has open rows.
     try:
-        return autopilot.verify_hold(kwargs.get("session_id"))
+        if autopilot.run_for_session(str(kwargs.get("session_id") or "")) is not None:
+            return autopilot.verify_hold(kwargs.get("session_id"))
     except Exception:  # noqa: BLE001 - the answer still goes out; the turn end shows what is open
+        return None
+    # Outside a run, the same hold names a planned skill that was neither loaded nor skipped, once.
+    try:
+        if str(kwargs.get("platform") or "").strip().lower() == "cron":
+            return None
+        return core._skill_plan.hold(kwargs.get("session_id"), kwargs.get("final_response"))
+    except Exception:  # noqa: BLE001 - advisory only
         return None
 
 
@@ -982,6 +1011,7 @@ def _autopilot_guard(kwargs: dict[str, Any]) -> dict[str, str] | None:
 def _post_tool_call(**kwargs: Any) -> None:
     # Terminal runs are the only proof a `green` litgoal evidence item can cite.
     litgoal_runs.observe_tool_call(**kwargs)
+    core._skill_plan.note_load(kwargs.get("session_id"), kwargs.get("tool_name"), kwargs.get("args"))
     result = core.post_tool_call(**kwargs)
     _toast_gate_change(kwargs)
     tui_card.observe(kwargs.get("session_id"))

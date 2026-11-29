@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-11-29T06:11:40.812Z",
+  "syncedAt": "2026-11-29T06:20:26.289Z",
   "source": "bundled-payload",
-  "sourceHash": "3d011936278393accdb159ff9fd2aead6b4d1ded31fe340e1a65e9d035a87425",
+  "sourceHash": "1b84b1e9d81c9a71cf1a9bf9f0874b08ee78bc244d635b6d5db0a23c71ac5601",
   "files": [
     {
       "path": "NOTICE.md",
@@ -13,7 +13,7 @@
     },
     {
       "path": "__init__.py",
-      "sha256": "28df2d2402da79f94dec6641a1ddb19792117de85731ac7998a486c6d6a01645"
+      "sha256": "b5f53fd8dc7c3c7a6d3b476e9dd1b119a129cb6fe1469d316e7c17dc40bf72f6"
     },
     {
       "path": "adhd_stack.py",
@@ -45,7 +45,7 @@
     },
     {
       "path": "core.py",
-      "sha256": "9037a16154cfbdfb15d2c32e37fe8fe7c50c35ba9f01b41dc7a79089b4cc772d"
+      "sha256": "55f2b56d82bcabd0187154919b7ee6c73974e4c381dbfa599a1d8aa057427bad"
     },
     {
       "path": "core_commands.py",
@@ -325,7 +325,7 @@
     },
     {
       "path": "skill_plan.py",
-      "sha256": "43bc137208a0ae82cad29b78bb6d5a375e13df1ec5edd8198a6a00298d8e62cc"
+      "sha256": "fa69d927d5221198aeeddb79d2e39e9f73dd78661438c6ed44d743a8c2750463"
     },
     {
       "path": "skills/autoconference/LICENSE",

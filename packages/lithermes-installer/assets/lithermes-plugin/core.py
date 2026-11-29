@@ -1767,12 +1767,15 @@ def pre_llm_call(**kwargs: Any) -> dict[str, str] | None:
     if not isinstance(result, dict) or not result.get("context"):
         return result
     message = str(kwargs.get("user_message") or "")
+    plan = skill_plan_for(message, hatch)
+    if plan is None:
+        return result
     for compact in range(6):
-        block = skill_plan_block(message, hatch, compact=compact)
-        if not block:
-            return result
+        block = _skill_plan.skill_plan_context(plan, compact=compact)
         combined = f"{result['context'].rstrip()}\n\n{block}"
         if len(combined.encode("utf-8")) <= _HOST_CONTEXT_CAP:
+            # Only a plan the turn really received is owed at its end.
+            _skill_plan.remember(kwargs.get("session_id"), plan)
             return {**result, "context": combined}
     return result
 
@@ -1910,21 +1913,26 @@ def _note_turn_start(session_id: str) -> None:
 _HOST_CONTEXT_CAP = 4096
 
 
-def skill_plan_block(message: str, hatch: Any = None, *, compact: int = 0) -> str:
-    """The `<lithermes-skill-plan>` block for one prompt, or "" when the plan is the primary alone."""
+def skill_plan_for(message: str, hatch: Any = None) -> Any:
+    """The skill plan of one prompt, or None when it is the primary alone."""
     visible = strip_markdown_code(message, preserve_offsets=True)
     if not LIT_PATTERN.search(visible) or detect_recap(message) is not None:
-        return ""
+        return None
     route = detect_lit_mode(message)
     if route is None or route.blocked:
-        return ""
-    plan = _skill_plan.build_skill_plan(
+        return None
+    return _skill_plan.build_skill_plan(
         route.mode,
         bare_lit_modes(route.objective),
         text=route.objective,
         forced=hatch,
         installed=_skill_plan.installed_extensions(),
     )
+
+
+def skill_plan_block(message: str, hatch: Any = None, *, compact: int = 0) -> str:
+    """The `<lithermes-skill-plan>` block for one prompt, or "" when the plan is the primary alone."""
+    plan = skill_plan_for(message, hatch)
     return _skill_plan.skill_plan_context(plan, compact=compact) if plan else ""
 
 

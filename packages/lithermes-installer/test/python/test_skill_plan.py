@@ -241,6 +241,47 @@ class LitworkBase(NaturalRoutingCase):
         self.assertNotIn("confirm or drop", context)
 
 
+class LoadOrSkip(NaturalRoutingCase):
+    """A3/B5 rules of the turn-end check, on the module itself."""
+
+    def _plan(self, *ids, installed=frozenset()):
+        from skill_plan import build_skill_plan
+
+        return build_skill_plan("litwork", list(ids), text="", installed=frozenset(installed))
+
+    def test_only_installed_companions_are_owed_and_the_primary_is_not(self):
+        import skill_plan
+
+        skill_plan.remember("lo-1", self._plan("lit-pptx", "debugging"))
+        self.assertEqual(skill_plan.missing("lo-1", "Done."), ["debugging"])
+
+    def test_a_moved_skill_counts_only_through_its_extension_id(self):
+        import skill_plan
+
+        skill_plan.remember("lo-2", self._plan("lit-pptx", installed={"lit-pptx"}))
+        skill_plan.note_load("lo-2", "skill_view", {"name": "lithermes:lit-pptx"})
+        self.assertEqual(skill_plan.missing("lo-2", "Done."), ["lit-pptx"])
+        skill_plan.remember("lo-3", self._plan("lit-pptx", installed={"lit-pptx"}))
+        skill_plan.note_load("lo-3", "skill_view", {"name": "lit-pptx"})
+        self.assertEqual(skill_plan.missing("lo-3", "Done."), [])
+
+    def test_a_skip_needs_a_reason(self):
+        import skill_plan
+
+        skill_plan.remember("lo-4", self._plan("debugging"))
+        self.assertEqual(skill_plan.missing("lo-4", "SKIP debugging:"), ["debugging"])
+        skill_plan.remember("lo-5", self._plan("debugging"))
+        self.assertEqual(skill_plan.missing("lo-5", "1. `SKIP debugging: nothing failed`"), [])
+
+    def test_a_question_returns_none_and_keeps_the_plan(self):
+        import skill_plan
+
+        skill_plan.remember("lo-6", self._plan("debugging"))
+        self.assertIsNone(skill_plan.missing("lo-6", "Which log should I read first?"))
+        self.assertEqual(skill_plan.missing("lo-6", "Done."), ["debugging"])
+        self.assertEqual(skill_plan.missing("lo-6", "Done."), [])
+
+
 class SkillPlanBudget(NaturalRoutingCase):
     def _context(self, message: str) -> str:
         return str(self._hook(message)["context"])

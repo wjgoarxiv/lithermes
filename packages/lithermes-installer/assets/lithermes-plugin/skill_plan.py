@@ -13,7 +13,8 @@ and nothing is added or dropped.
 A moved extension skill (MOVED_SKILL_FAMILIES) is offered only when the Hermes profile holds it
 under skills/<id>/SKILL.md; otherwise the plan names it once with its install command. Read-only
 primaries (lit-adhd, review-work, litresearch, the brainstorms) never gain a companion that can
-write. Pure apart from `installed_extensions`, which looks at the profile's skills folder.
+write. Pure apart from `installed_extensions`, which looks at the profile's skills folder, and the
+in-memory turn-end check at the bottom (`remember`, `note_load`, `hold`, `turn_end`).
 """
 
 from __future__ import annotations
@@ -338,3 +339,101 @@ def _render(plan: SkillPlan, compact: int) -> str:
     if catalog:
         lines.append("Catalog: " + "; ".join(catalog) + ".")
     return "<lithermes-skill-plan>\n" + "\n".join(lines) + "\n</lithermes-skill-plan>"
+
+
+# --- The turn-end check: each planned skill is loaded or skipped with a reason. ---------------
+#
+# The plan a turn really received is kept per session, with the skill_view names this session
+# loaded since. The primary is not owed (its route block is already in the turn), and neither is
+# a moved skill this profile does not hold (it gets the install line instead). A moved skill counts
+# only through skill_view("<id>"), the extension; skill_view("lithermes:<id>") is its pointer stub.
+# A reply that ends on a question keeps the plan for the answer; any other end checks it once.
+
+_SKIP_LINE = re.compile(
+    r"(?m)^[ \t]*(?:[-*+][ \t]+|\d+[.)][ \t]+)?`?SKIP[ \t]+`?(?:lithermes:)?([a-z][a-z0-9-]*)`?[ \t]*:[ \t]*[^\s`]"
+)
+
+
+@dataclass
+class _Watch:
+    required: tuple[str, ...]
+    moved: frozenset[str]
+    loaded: set[str] = field(default_factory=set)
+
+
+_WATCH: dict[str, _Watch] = {}
+_NOTICE: dict[str, str] = {}
+
+
+def remember(session_id: object, plan: SkillPlan | None) -> None:
+    """Keep the plan this session's turn received; a new plan replaces the old one."""
+    sid = str(session_id or "")
+    if not sid or plan is None:
+        return
+    required = tuple(entry.id for entry in plan.entries[1:] if entry.installed)
+    if not required:
+        _WATCH.pop(sid, None)
+        return
+    _WATCH[sid] = _Watch(required, frozenset(entry.id for entry in plan.entries if entry.moved))
+
+
+def forget(session_id: object) -> None:
+    _WATCH.pop(str(session_id or ""), None)
+
+
+def note_load(session_id: object, tool_name: object, args: object) -> None:
+    watch = _WATCH.get(str(session_id or ""))
+    if watch is None or tool_name != "skill_view" or not isinstance(args, dict):
+        return
+    name = str(args.get("name") or "").strip()
+    if name:
+        watch.loaded.add(name)
+
+
+def _loaded(watch: _Watch, skill: str) -> bool:
+    if skill in watch.moved:
+        return skill in watch.loaded
+    return skill in watch.loaded or f"lithermes:{skill}" in watch.loaded
+
+
+def missing(session_id: object, reply: object) -> list[str] | None:
+    """The planned skills neither loaded nor skipped; None when the reply asks a question (the plan waits)."""
+    sid = str(session_id or "")
+    watch = _WATCH.get(sid)
+    if watch is None:
+        return []
+    text = str(reply or "").rstrip()
+    if text.endswith(("?", "？")):
+        return None
+    del _WATCH[sid]
+    skipped = set(_SKIP_LINE.findall(text))
+    return [skill for skill in watch.required if not _loaded(watch, skill) and skill not in skipped]
+
+
+def _owed_line(names: list[str]) -> str:
+    calls = ", ".join(
+        f'skill_view("{name}")' if name in MOVED_SKILL_FAMILIES else f'skill_view("lithermes:{name}")' for name in names
+    )
+    verb = "was" if len(names) == 1 else "were"
+    return (
+        f"LitHermes skill plan: {', '.join(names)} {verb} planned for this request but neither loaded nor skipped. "
+        f"Load with {calls} and finish its part, or write one line `SKIP <skill>: <reason>` for a skill that does "
+        "not fit. This reminder comes once."
+    )
+
+
+def hold(session_id: object, reply: object) -> dict[str, str] | None:
+    """The pre_verify answer for a code-editing turn: keep it going once, naming what is owed."""
+    names = missing(session_id, reply)
+    return {"action": "continue", "message": _owed_line(names)} if names else None
+
+
+def turn_end(session_id: object, reply: object) -> None:
+    """Any other turn: the next prompt carries one line naming what is owed."""
+    names = missing(session_id, reply)
+    if names:
+        _NOTICE[str(session_id or "")] = _owed_line(names)
+
+
+def take_notice(session_id: object) -> str:
+    return _NOTICE.pop(str(session_id or ""), "")
