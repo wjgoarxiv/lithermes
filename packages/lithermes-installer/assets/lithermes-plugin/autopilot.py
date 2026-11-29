@@ -57,6 +57,7 @@ SCHEMA = 1
 STATE_NAME = "autopilot.json"
 MAX_B = 32
 MAX_X = 16
+MAX_HELD = 32
 MAX_BOUNDARIES = 16
 INBOX_SHOWN = 8
 BLOCKS_PER_STATE = 2
@@ -457,15 +458,29 @@ def _park(run_dir: Path, state: dict[str, Any], session_id: str, entry: dict[str
                 "Do not retry it; carry on with the next open row."
             )
     tier = entry.get("tier", "boundary")
-    caps = {"B": MAX_B, "X": MAX_X, "boundary": MAX_BOUNDARIES}
-    count = sum(1 for item in state.get(key, []) if item.get("tier", "boundary") == tier)
-    if count >= caps[tier]:
-        state["overflow"][tier] = int(state["overflow"].get(tier, 0)) + 1
-        _save(run_dir, state)
-        return (
-            f"LitHermes start-work did not run this call, and its parked list for [{tier}] is full "
-            f"({caps[tier]} kept, {state['overflow'][tier]} not stored). Carry on with the next open row."
-        )
+    overflow = state.setdefault("overflow", {})
+    if kind != "boundary" and entry.get("held"):
+        # A held step never runs from the list, so it has its own ceiling and never fills a runnable one.
+        if sum(1 for item in state.get(key, []) if item.get("held")) >= MAX_HELD:
+            overflow["held"] = int(overflow.get("held", 0)) + 1
+            _save(run_dir, state)
+            return (
+                f"LitHermes start-work did not run this call and did not store it: {MAX_HELD} held steps (calls the "
+                "guard cannot check; they never run from the list) are already kept. Do not retry it. Use an allowed "
+                "form if one does the job, or add a `BLOCKED: <reason>` line under the row that needs it and carry on "
+                "with the next open row."
+            )
+    else:
+        caps = {"B": MAX_B, "X": MAX_X, "boundary": MAX_BOUNDARIES}
+        count = sum(1 for item in state.get(key, []) if item.get("tier", "boundary") == tier and not item.get("held"))
+        if count >= caps[tier]:
+            overflow[tier] = int(overflow.get(tier, 0)) + 1
+            _save(run_dir, state)
+            return (
+                f"LitHermes start-work did not run this call and did not store it: the [{tier}] list waiting for the "
+                f"user is full ({caps[tier]} kept). Do not retry it now. Add a `BLOCKED: <reason>` line under the row "
+                "that needs it and carry on with the next open row; once the user answers the list, it can be tried again."
+            )
     info = _read_plan(state)
     row = _open_row(info)
     entry.update(
@@ -685,24 +700,40 @@ def inbox(state: dict[str, Any], info: PlanInfo, *, stuck: Row | None = None) ->
     boundaries = state.get("boundaries", [])
     if boundaries:
         lines.append("Path boundaries (writes outside the project):")
-        lines.extend(f"- {code_span(item['root'])}" for item in boundaries)
+        lines.extend(f"- {code_span(_where(item['root'], state) or 'the project')}" for item in boundaries)
     steps = state.get("steps", [])
-    shown = steps[:INBOX_SHOWN]
-    if shown:
-        lines.append("Parked steps:")
-        for step in shown:
-            prefix = f"- [{step['tier']}] in {code_span(step['cwd'])}: {code_span(step['command'])}"
-            if step.get("held"):
-                prefix += f" (held, never replayed: {step['held']})"
+    groups = _listed_groups(state)
+    runnable = [step for tier in ("X", "B") for step in groups[tier][0]]
+    if runnable:
+        lines.append("Waiting for your answer, each step in full (the folder is shown only when it is not the project root):")
+        for number, step in enumerate(runnable, start=1):
+            where = _where(step["cwd"], state)
+            line = f"{number}. [{step['tier']}] {code_span(step['command'])}"
+            if where:
+                line += f" (in {code_span(where)})"
             if step.get("last_result"):
-                prefix += f" (last try: {step['last_result']})"
-            lines.append(prefix)
-    if len(steps) > INBOX_SHOWN:
-        lines.append(f"({len(steps) - INBOX_SHOWN} more parked, not shown here; they are not part of this list)")
-    overflow = {tier: count for tier, count in (state.get("overflow") or {}).items() if count}
-    if overflow:
-        lines.append("Not stored because a list was full: " + ", ".join(f"{count} [{tier}]" for tier, count in overflow.items()))
-    runnable = [step for step in shown if not step.get("held")]
+                line += f" (last try: {step['last_result']})"
+            lines.append(line)
+    for tier in ("X", "B"):
+        hidden = groups[tier][1]
+        if hidden:
+            lines.append(
+                f"({hidden} more [{tier}] step{_s(hidden)} {_are(hidden)} parked and not in this list; "
+                "the next list shows them once you answer this one.)"
+            )
+    held = [step for step in steps if step.get("held")]
+    if held:
+        lines.append(
+            f"{len(held)} held step{_s(len(held))} never run from here ({_held_classes(held)}). Their full text stays "
+            f"in {code_span(str(state_file(Path(str(state.get('run_dir') or '.')))))}; `lit deny` drops them with the rest."
+        )
+    for tier, count in (state.get("overflow") or {}).items():
+        if count and tier != "boundary":
+            name = "held" if tier == "held" else f"[{tier}]"
+            lines.append(
+                f"The {name} list was full, so {count} more step{_s(count)} could not be parked and "
+                f"{'was' if count == 1 else 'were'} not stored; answer this list, then they can be tried again."
+            )
     state["snapshot"] = {
         "id": f"list-{secrets.token_hex(4)}",
         "steps": [{key: step[key] for key in ("id", "command", "cwd", "tier")} for step in runnable],
@@ -711,19 +742,62 @@ def inbox(state: dict[str, Any], info: PlanInfo, *, stuck: Row | None = None) ->
     digest = snapshot_digest(state["snapshot"])
     state["snapshot_digest"] = digest
     _DIGESTS[state["snapshot"]["id"]] = digest
-    lines.append(f"List digest `{digest}`; an answer replays only this exact list.")
+    count_b = len(groups["B"][0])
+    count_x = len(groups["X"][0])
     answers = []
-    if boundaries or any(step["tier"] == "B" for step in runnable):
-        answers.append("`lit approve` grants the path boundaries and runs this list's [B] steps")
-    if any(step["tier"] == "X" for step in runnable):
-        answers.append("`lit approve x`, typed alone as the whole prompt, runs this list's [X] steps")
+    if boundaries or count_b:
+        parts = (["grants the path boundaries above"] if boundaries else []) + (
+            [f"runs the {count_b} [B] step{_s(count_b)} above, in order"] if count_b else []
+        )
+        answers.append("`lit approve`   " + " and ".join(parts))
+    if count_x:
+        answers.append(f"`lit approve x`   runs the {count_x} [X] step{_s(count_x)} above; type it alone as the whole prompt")
     if steps or boundaries:
-        answers.append("`lit deny` drops every parked step")
+        answers.append("`lit deny`   drops every parked step, held ones too")
     if waiting or impossible:
-        answers.append("`lit skip-row [N]` ticks the waiting or impossible rows as skipped")
-    answers.append("`lit pause` stops the run from driving; `lit resume` starts it again")
-    lines.append("Answers: " + "; ".join(answers) + ".")
+        answers.append("`lit skip-row [N]`   ticks the waiting or impossible rows as skipped")
+    answers.append("`lit pause`   stops the run from driving; `lit resume` starts it again")
+    lines.append("Answer with one of:")
+    lines.extend(f"  {answer}" for answer in answers)
     return "\n".join(lines)
+
+
+def _s(count: int) -> str:
+    return "" if count == 1 else "s"
+
+
+def _are(count: int) -> str:
+    return "is" if count == 1 else "are"
+
+
+def _where(folder: str, state: dict[str, Any]) -> str:
+    """A folder as the inbox shows it: "" for the project root, a relative path inside it, else the full path."""
+    root = Path(str(state.get("worktree") or ""))
+    path = Path(str(folder))
+    if not str(state.get("worktree") or "") or str(path) == str(root) or sh._real(path) == sh._real(root):
+        return ""
+    try:
+        return path.relative_to(root).as_posix()
+    except ValueError:
+        return str(path)
+
+
+def _listed_groups(state: dict[str, Any]) -> dict[str, tuple[list[dict[str, Any]], int]]:
+    """Per tier, the runnable steps an inbox lists (up to INBOX_SHOWN, in park order) and how many wait past them."""
+    groups = {}
+    for tier in ("X", "B"):
+        steps = [step for step in state.get("steps", []) if step.get("tier") == tier and not step.get("held")]
+        groups[tier] = (steps[:INBOX_SHOWN], max(0, len(steps) - INBOX_SHOWN))
+    return groups
+
+
+def _held_classes(held: list[dict[str, Any]]) -> str:
+    counts: dict[str, int] = {}
+    for step in held:
+        reason = str(step.get("held") or "held")
+        reason = reason if len(reason) <= 120 else reason[:117] + "..."
+        counts[reason] = counts.get(reason, 0) + 1
+    return "; ".join(f"{reason} x{count}" if count > 1 else reason for reason, count in counts.items())
 
 
 def _continuation(state: dict[str, Any], row: Row | None, unchanged: bool) -> str:
@@ -767,9 +841,15 @@ def _complete(state: dict[str, Any], info: PlanInfo, check: dict[str, Any]) -> s
     state["steps"] = []
     state["snapshot"] = None
     passed = f"`{info.check}` passed" if info.check else "the plan has no Done-when check"
-    line = f"`{_plan_name(state)}` is complete: every row is ticked and {passed}."
-    if set_aside:
-        line += f" {len(set_aside)} set-aside steps were not run: " + "; ".join(code_span(s["command"]) for s in set_aside) + "."
+    count = len(set_aside)
+    if not set_aside:
+        tail = ""
+    elif count <= 3:
+        tail = f", and {count} set-aside step{_s(count)} did not run: " + ", ".join(code_span(s["command"]) for s in set_aside)
+    else:
+        ledger = code_span(str(state_file(Path(str(state.get("run_dir") or ".")))))
+        tail = f", and {count} set-aside steps did not run; the run ledger {ledger} lists them"
+    line = f"`{_plan_name(state)}` is complete: every row is ticked and {passed}{tail}."
     _event(state, "completed", set_aside=[s["id"] for s in set_aside], check=check.get("status"))
     record_event("start_work_autopilot_completed", run=str(state.get("run_dir")), set_aside=len(set_aside))
     return line
@@ -1260,17 +1340,24 @@ def _approve(run_dir: Path, state: dict[str, Any], tier: str) -> tuple[str, str]
         return _relay("The list was drawn for the user; carry on with the plan."), message
     deadline = time.monotonic() + _replay_budget()
     results: list[str] = []
+    ran_count = 0
+    stopped = ""
     for entry in wanted:
+        shown = code_span(entry["command"])
         step = next(
             (s for s in state.get("steps", []) if s["id"] == entry["id"] and s["command"] == entry["command"] and s["cwd"] == entry["cwd"] and s["tier"] == entry["tier"]),
             None,
         )
         if step is None:
+            results.append(f"{shown} did not run: it is no longer parked.")
+            continue
+        if stopped:
+            results.append(f"{shown} did not run: {stopped}; it stays parked.")
             continue
         hold = _recheck(step, state, run_dir)
         if hold:
             step["held"] = hold
-            results.append(f"{step['id']} held, not run: {hold}")
+            results.append(f"{shown} did not run: it is held now ({hold}).")
             continue
         if tier == "B":
             ok, output = _run_b_native(step["command"], Path(step["cwd"]), deadline)
@@ -1280,20 +1367,37 @@ def _approve(run_dir: Path, state: dict[str, Any], tier: str) -> tuple[str, str]
         tail = output[-OUTPUT_TAIL:].strip()
         if outcome == "ok":
             state["steps"] = [s for s in state["steps"] if s["id"] != step["id"]]
-            results.append(f"{step['id']} ran: {code_span(step['command'])}")
+            ran_count += 1
+            results.append(f"Ran {shown}.")
             _event(state, "replayed", id=step["id"], tier=tier)
         else:
             step["last_result"] = "timed out" if outcome == "timed out" else outcome
-            results.append(f"{step['id']} {step['last_result']}; it stays parked: {code_span(step['command'])}")
+            results.append(f"{shown} {step['last_result']}; it stays parked.")
+            stopped = f"it comes after {shown}, which {step['last_result']}"
         if tail:
             results.append(f"output ({UNTRUSTED}): {code_span(tail)}")
-        if outcome != "ok":
-            break
+    listed_ids = {entry["id"] for entry in wanted}
+    unlisted = [s for s in state.get("steps", []) if s.get("tier") == tier and not s.get("held") and s["id"] not in listed_ids]
+    if unlisted:
+        count = len(unlisted)
+        results.append(
+            f"{count} more [{tier}] step{_s(count)} {'was' if count == 1 else 'were'} not in the list you answered and "
+            "did not run; the next list shows them."
+        )
+    overflow = state.setdefault("overflow", {})
+    if overflow.get(tier):
+        count = int(overflow[tier])
+        results.append(
+            f"The [{tier}] list was full, so {count} more step{_s(count)} {'was' if count == 1 else 'were'} never stored; "
+            "they can be tried again now."
+        )
+        overflow[tier] = 0
     state["snapshot"] = None
+    head = f"LitHermes start-work ran {ran_count} of {len(wanted)} listed [{tier}] step{_s(len(wanted))}."
     remaining = state.get("steps") or state.get("boundaries")
     listed = inbox(state, info) if remaining else "Nothing else is parked."
-    message = "\n".join([*lines, *results, listed])
-    ran = any(" ran: " in line for line in results)
+    message = "\n".join([head, *lines, *results, listed])
+    ran = ran_count > 0
     waiting = [row for row in info.rows if not row.ticked and row.blocked] if ran else []
     nudge = ""
     if waiting:

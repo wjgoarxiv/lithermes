@@ -205,7 +205,7 @@ class SelfClosing(AutopilotCase):
         self.assertIsNotNone(self.term("touch later.txt"))
         self.write_plan(plan_text(ROWS_DONE))
         line = self.end()
-        self.assertIn("2 set-aside steps were not run: `node ok.mjs > out.txt`; `touch later.txt`", line)
+        self.assertIn("and 2 set-aside steps did not run: `node ok.mjs > out.txt`, `touch later.txt`.", line)
         self.assertFalse((self.ws / "later.txt").exists())
         self.assertIn("completed", [event["event"] for event in self.state()["events"]])
 
@@ -337,11 +337,12 @@ class InboxAndWords(AutopilotCase):
         inbox = self.end()
         self.assertIn("Waiting rows:", inbox)
         self.assertIn("BLOCKED: needs the API key", inbox)
-        self.assertIn("`` git commit -m 'a `tick` b\\tc' `` (held, never replayed:", inbox)
-        self.assertIn("[B] in `", inbox)
-        self.assertIn("`lit approve x`, typed alone as the whole prompt", inbox)
+        self.assertIn("1 held step never run from here (", inbox)
+        self.assertEqual([s["command"] for s in self.state()["steps"] if s.get("held")], [nasty])
+        self.assertIn("1. [X] `npm run build`\n2. [B] `touch fresh.txt`", inbox)
+        self.assertIn("`lit approve x`   runs the 1 [X] step above; type it alone as the whole prompt", inbox)
         snapshot = self.state()["snapshot"]
-        self.assertEqual([s["tier"] for s in snapshot["steps"]], ["B", "X"])
+        self.assertEqual([s["tier"] for s in snapshot["steps"]], ["X", "B"])
         self.assertEqual(self.end(), "")
 
     def test_s_a3_01_more_than_eight_and_long_command_unclipped(self):
@@ -353,7 +354,7 @@ class InboxAndWords(AutopilotCase):
             self.term(f"npm run job{index}")
         inbox = self.end()
         self.assertIn(long_command, inbox)
-        self.assertIn("(3 more parked, not shown here; they are not part of this list)", inbox)
+        self.assertIn("(3 more [X] steps are parked and not in this list; the next list shows them once you answer this one.)", inbox)
 
     def test_s_a3_04_approve_replays_b_in_order_natively_then_relists(self):
         self._waiting_plan()
@@ -368,7 +369,8 @@ class InboxAndWords(AutopilotCase):
         self.assertTrue((self.ws / "out" / "dir" / "x.txt").is_file())
         self.assertEqual([s["command"] for s in self.state()["steps"]], ["npm run build"])
         shown = self.end()
-        self.assertIn("p-1 ran", shown)
+        self.assertTrue(shown.startswith("LitHermes start-work ran 2 of 2 listed [B] steps."), shown)
+        self.assertIn("Ran `mkdir -p out/dir`.", shown)
         self.assertIn("`npm run build`", shown)
 
     def test_s_a3_04_korean_approve_word(self):
@@ -512,7 +514,7 @@ class InboxAndWords(AutopilotCase):
         self.end()
         handled, context = self.prompt("lit approve x")
         self.assertTrue(handled)
-        self.assertIn("p-1 ran", context)
+        self.assertIn("Ran `node src/a.mjs --write x`.", context)
         self.assertIn("row 2", context)
         self.assertIn("remove its `BLOCKED:` line", context)
         self.assertIn("tick", context)
@@ -563,7 +565,7 @@ class InboxAndWords(AutopilotCase):
         for step in state["steps"]:
             if step["id"] in snapshot_ids:
                 self.assertIn(f"`{step['command']}`", shown, step["id"])
-        self.assertIn("List digest", shown)
+        self.assertNotIn("digest", shown.lower())
         self.assertNotIn("cut to fit", shown)
 
     @unittest.skipUnless(os.name == "posix", "process groups")
@@ -658,6 +660,124 @@ class Charter(AutopilotCase):
             verdict = autopilot.guard("write_file", {"path": str(target)}, self.sid)
             self.assertIn("refused", verdict["message"], target)
         self.assertEqual(self.state()["steps"], [])
+
+
+class ListedInbox(AutopilotCase):
+    """B6, B9 and N-HM4: the inbox lists what an answer can run, and an answer says what it ran."""
+
+    def _waiting_plan(self):
+        self.write_plan(plan_text(["- [x] 1. first row", "- [ ] 2. second row", "  BLOCKED: needs the API key from the user"]))
+
+    def test_b6_a_held_steps_have_their_own_cap(self):
+        self.start()
+        with patch.object(autopilot, "MAX_HELD", 2), patch.object(autopilot, "MAX_B", 1):
+            self.term("cat $V0/a")
+            self.term("cat $V0/b")
+            self.assertIn("parked this call", self.term("touch one.txt")["message"])
+            third = self.term("cat $V0/c")["message"]
+            self.assertIn("2 held steps", third)
+            self.assertIn("did not store it", third)
+            full = self.term("touch two.txt")["message"]
+            self.assertIn("the [B] list waiting for the user is full (1 kept)", full)
+        self.assertEqual([s["command"] for s in self.state()["steps"]], ["cat $V0/a", "cat $V0/b", "touch one.txt"])
+
+    def test_b6_b_c_d_numbered_runnable_steps_x_first_held_on_one_line_no_digest(self):
+        self._waiting_plan()
+        (self.ws / "sub").mkdir()
+        self.start()
+        self.term("touch here.txt")
+        self.term("touch there.txt", workdir=self.ws / "sub")
+        self.term("git push origin feat/x")
+        self.term("cat $V0/a")
+        self.term("cat $V0/b")
+        inbox = self.end()
+        self.assertIn("1. [X] `git push origin feat/x`\n2. [B] `touch here.txt`\n3. [B] `touch there.txt` (in `sub`)", inbox)
+        self.assertNotIn(str(self.ws) + "`", inbox.split("held step")[0])
+        self.assertIn("2 held steps never run from here (", inbox)
+        self.assertNotIn("cat $V0", inbox)
+        self.assertIn("autopilot.json", inbox)
+        self.assertNotIn("digest", inbox.lower())
+        self.assertNotRegex(inbox, r"\bp-\d+\b|list-[0-9a-f]{8}")
+        answers = inbox.split("Answer with one of:\n", 1)[1].splitlines()
+        self.assertTrue(answers[0].startswith("  `lit approve`   "), answers)
+        self.assertTrue(answers[1].startswith("  `lit approve x`   "), answers)
+        self.assertTrue(any(line.startswith("  `lit deny`") for line in answers))
+        self.assertEqual([s["tier"] for s in self.state()["snapshot"]["steps"]], ["X", "B", "B"])
+
+    def test_b6_d_lit_approve_keeps_its_path_grant_clause(self):
+        self._waiting_plan()
+        self.start()
+        self.assertIsNotNone(autopilot.guard("write_file", {"path": str(self.outside / "x.txt"), "content": "1"}, self.sid))
+        self.term("touch here.txt")
+        inbox = self.end()
+        self.assertIn("`lit approve`   grants the path boundaries above and runs the 1 [B] step above, in order", inbox)
+
+    def test_b6_e_the_reply_counts_what_ran_and_names_what_did_not(self):
+        self._waiting_plan()
+        self.start()
+        (self.ws / "fail.mjs").write_text("process.exit(3);\n", encoding="utf-8")
+        self.term("node fail.mjs --first now")
+        self.term("node fail.mjs --second now")
+        self.end()
+        with patch.object(autopilot, "_run_x_shell", side_effect=[("failed", ""), AssertionError("ran after a failure")]):
+            self.prompt("lit approve x")
+        shown = self.end()
+        self.assertTrue(shown.startswith("LitHermes start-work ran 0 of 2 listed [X] steps."), shown)
+        self.assertIn("`node fail.mjs --first now` failed; it stays parked.", shown)
+        self.assertIn("`node fail.mjs --second now` did not run: it comes after `node fail.mjs --first now`, which failed", shown)
+
+    def test_b6_e_a_full_list_is_said_once(self):
+        self._waiting_plan()
+        self.start()
+        with patch.object(autopilot, "MAX_B", 1):
+            self.term("touch one.txt")
+            self.term("touch two.txt")
+        self.end()
+        self.prompt("lit approve")
+        shown = self.end()
+        self.assertTrue(shown.startswith("LitHermes start-work ran 1 of 1 listed [B] step."), shown)
+        self.assertEqual(shown.count("list was full"), 1, shown)
+        self.assertEqual(self.state()["overflow"]["B"], 0)
+
+    def test_b9_f_a_step_parked_after_the_list_waits_for_the_next_one(self):
+        self._waiting_plan()
+        self.start()
+        self.term("touch listed.txt")
+        self.end()
+        self.term("touch later.txt")
+        self.prompt("lit approve")
+        shown = self.end()
+        self.assertTrue((self.ws / "listed.txt").exists())
+        self.assertFalse((self.ws / "later.txt").exists())
+        self.assertIn("1 more [B] step was not in the list you answered and did not run; the next list shows them.", shown)
+        self.assertIn("1. [B] `touch later.txt`", shown)
+
+    def test_n_hm4_g_the_overflow_line_says_when_the_hidden_steps_show(self):
+        self._waiting_plan()
+        self.start()
+        for index in range(10):
+            self.term(f"touch t{index}.txt")
+        inbox = self.end()
+        self.assertIn("(2 more [B] steps are parked and not in this list; the next list shows them once you answer this one.)", inbox)
+
+    def test_b6_h_closing_line_names_up_to_three_then_points_to_the_ledger(self):
+        self.start()
+        for index in range(3):
+            self.term(f"cat $V0/f{index}")
+        self.write_plan(plan_text(ROWS_DONE))
+        line = self.end()
+        self.assertEqual(line.count(". "), 0, line)
+        self.assertIn("and 3 set-aside steps did not run: `cat $V0/f0`, `cat $V0/f1`, `cat $V0/f2`.", line)
+
+    def test_b6_h_more_than_three_set_aside_steps_point_to_the_run_ledger(self):
+        self.start()
+        for index in range(4):
+            self.term(f"cat $V0/f{index}")
+        self.write_plan(plan_text(ROWS_DONE))
+        line = self.end()
+        self.assertIn("and 4 set-aside steps did not run; the run ledger `", line)
+        self.assertIn("autopilot.json` lists them.", line)
+        self.assertNotIn("cat $V0", line)
 
 
 class PlainReads(AutopilotCase):

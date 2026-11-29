@@ -436,7 +436,19 @@ The tiers the user sees in the wrap-up list:
   publish, tag, reset, deletes, network). Only the exact whole prompt
   `lit approve x` runs them.
 - held: a prefix verb (`time`, `nice`, `sudo`, ...), an assignment, a glob, a
-  redirect, an expansion or a nested shell. Listed, never replayed.
+  redirect, an expansion or a nested shell. Never replayed. The list counts held
+  steps on one line with their reasons; their full text stays in the run's
+  `autopilot.json`. Held steps have their own cap of 32 and never fill the [B] 32
+  or [X] 16 caps. When a cap is full the call is not stored: add a `BLOCKED:`
+  line under its row and carry on; it can be tried again after the user answers.
+
+The list numbers only the steps an answer can run, [X] first, up to 8 per tier,
+and shows a folder only when it is not the project root. Steps past the 8 wait
+for the next list, and so does a step parked after the list was shown. After an
+answer, LitHermes opens its result with "ran N of M listed [tier] steps" and
+names each listed step that did not run and why. When a run closes, its one
+closing sentence names up to three set-aside steps; above three it gives the
+count and points to the run ledger.
 
 The user's answers, typed as the whole prompt: `lit approve` (also `lit 승인`),
 `lit approve x`, `lit deny` (also `lit 거절`), `lit skip-row [N]`, `lit pause`

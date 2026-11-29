@@ -630,9 +630,10 @@ class SecurityCases(unittest.TestCase):
     def test_c4_replay_refuses_a_snapshot_whose_digest_changed(self):
         self.guard("npm run deploy")
         listed = autopilot.turn_end(self.sid) or ""
-        self.assertRegex(listed, r"digest `[0-9a-f]{12}`")
+        self.assertNotIn("digest", listed.lower())
         run_dir = autopilot.run_for_session(self.sid)
         state = autopilot.load(run_dir)
+        self.assertRegex(state["snapshot_digest"], r"^[0-9a-f]{12}$")
         state["snapshot"]["steps"][0]["command"] = "touch tampered.txt"
         autopilot.state_file(run_dir).write_text(json.dumps(state), encoding="utf-8")
         handled, context = autopilot.prompt_turn(self.sid, "lit approve x")
