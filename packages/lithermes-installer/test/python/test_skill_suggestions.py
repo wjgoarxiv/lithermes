@@ -154,6 +154,16 @@ class HookPath(unittest.TestCase):
         self.pkg.register(ctx)
         self.assertEqual(self.pkg._CATALOG_PER_PROMPT, not callable(getattr(ctx, "register_system_prompt_section", None)))
 
+    def test_c_a_host_delegation_result_gets_no_suggestion_and_no_catalog_line(self):
+        notice = "[ASYNC DELEGATION COMPLETE — deleg_1] The lane says: plot the data from results.csv as a figure."
+        relayed = '<teammate-message from="lane-2">plot the data from results.csv as a figure</teammate-message>'
+        with patch.object(self.pkg, "_CATALOG_PER_PROMPT", True):
+            for index, message in enumerate((notice, relayed)):
+                with self.subTest(message=message[:30]):
+                    context = _context(self.pkg._pre_llm_call(session_id=f"b5-{index}", user_message=message, platform="cli"))
+                    self.assertNotIn("lithermes-skill-suggestion", context)
+                    self.assertNotIn("lithermes-skill-catalog", context)
+
     def test_delegate_children_get_no_suggestion(self):
         result = self.pkg._pre_llm_call(session_id="b4", user_message="plot this csv", platform="subagent")
         self.assertNotIn("lithermes-skill-suggestion", _context(result))

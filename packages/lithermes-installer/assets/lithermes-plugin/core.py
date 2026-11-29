@@ -1757,6 +1757,9 @@ def pre_llm_call(**kwargs: Any) -> dict[str, str] | None:
     consent_note, goal_note = goal_status_lines(**kwargs)
     if consent_note:
         return {"context": consent_note}
+    # Routing, the `lit +x` hatch and the plan read only the user's own words.
+    message = set_aside_relayed(message)
+    kwargs = {**kwargs, "user_message": message}
     visible = strip_markdown_code(message, preserve_offsets=True)
     hatch = _skill_plan.parse_skill_hatch(visible, message)
     if hatch is not None:
@@ -1788,6 +1791,22 @@ _HOST_NOTICE = re.compile(r"^\[(?:ASYNC DELEGATION\b|IMPORTANT: Background|OUT-O
 
 def is_host_notice(message: str) -> bool:
     return bool(_HOST_NOTICE.match(str(message or "").lstrip()))
+
+
+# Text another agent or session relays into this one arrives in a closed block. Its words are data:
+# a `lit review` or `lit +x` inside one never routes, plans or suggests. An unclosed opening tag is
+# left alone, so a prompt the user starts with such a tag still routes.
+_RELAYED_BLOCK = re.compile(
+    r"<(teammate-message|cross-session-message|task-notification)\b[^>]*>.*?</\1\s*>", re.DOTALL | re.IGNORECASE
+)
+
+
+def set_aside_relayed(message: str) -> str:
+    """The prompt without relayed blocks; a host notice (the four prefixes) is set aside whole."""
+    text = str(message or "")
+    if is_host_notice(text):
+        return ""
+    return _RELAYED_BLOCK.sub(" ", text)
 
 
 def _goal_block(line: str) -> str:

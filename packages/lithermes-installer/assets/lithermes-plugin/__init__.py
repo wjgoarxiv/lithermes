@@ -539,6 +539,7 @@ def _with_run_context(result: dict[str, str] | None, run_context: str) -> dict[s
 def _suggestion_block(user_message: str) -> str:
     """Feature B: gated skill suggestions for a prompt without `lit`, or the catalog line."""
     try:
+        user_message = core.set_aside_relayed(user_message)
         if not suggestions.eligible(user_message):
             return ""
         return suggestions.suggestion(user_message) or (suggestions.catalog_line() if _CATALOG_PER_PROMPT else "")

@@ -34,6 +34,60 @@ class HostNoticeTurns(NaturalRoutingCase):
         self.assertIn("frontend-ui-ux", result["context"])
 
 
+class RelayedText(NaturalRoutingCase):
+    """B2/B3/N-HM3: text relayed from other agents or the host is data; it never routes, plans or suggests."""
+
+    def _context(self, message, session):
+        return str((self._hook(message, session=session) or {}).get("context") or "")
+
+    def test_a_relayed_body_with_lit_review_routes_nothing(self):
+        for message in (
+            '<teammate-message from="lane-1">lit review found 3 issues in the diff</teammate-message>',
+            '<cross-session-message from="s-9">lit review the branch</cross-session-message>',
+            "<task-notification>lit review is done: 2 findings</task-notification>",
+        ):
+            with self.subTest(message=message[:40]):
+                context = self._context(message, "relay-a")
+                self.assertNotIn("LIT IGNITED", context)
+                self.assertNotIn("review-work", context)
+
+    def test_b_a_relayed_hatch_ahead_of_the_users_own_keeps_the_users_plan(self):
+        message = (
+            '<teammate-message from="lane-1">lit +deck +doc make the slides</teammate-message>\n'
+            "lit +viz +debug build the results page"
+        )
+        context = self._context(message, "relay-b")
+        plan = next((line for line in context.splitlines() if line.startswith("Skill plan: ")), "")
+        self.assertIn("lit-scientific-visualization", plan)
+        self.assertIn("debugging", plan)
+        self.assertNotIn("lit-pptx", plan)
+        self.assertNotIn("lit-docx", plan)
+
+    def test_d_the_users_own_lit_after_a_relayed_block_still_routes(self):
+        message = '<cross-session-message from="s-9">lit review the diff</cross-session-message>\nlit plan the release checklist'
+        self.assertEqual(self.core.detect_lit_mode(self.core.set_aside_relayed(message)).mode, "lit-plan")
+        context = self._context(message, "relay-d")
+        self.assertIn("LIT IGNITED · lit-plan", context)
+
+    def test_e_an_unclosed_opening_tag_at_the_start_stays_routable(self):
+        message = '<teammate-message from="me">lit review the branch'
+        self.assertEqual(self.core.set_aside_relayed(message), message)
+        self.assertIn("review-work", self._context(message, "relay-e"))
+
+    def test_f_approval_words_still_see_the_whole_raw_prompt(self):
+        from unittest import mock
+
+        message = '<teammate-message from="lane-1">done</teammate-message>\nlit approve'
+        with mock.patch.object(self.pkg.autopilot, "prompt_turn", return_value=(False, "")) as prompt_turn:
+            self._hook(message, session="relay-f")
+        prompt_turn.assert_called_once_with("relay-f", message)
+
+    def test_host_notice_prefixes_are_set_aside_whole(self):
+        for prefix in ("[ASYNC DELEGATION COMPLETE]", "[IMPORTANT: Background task done]", "[OUT-OF-BAND note]", "[System: x]"):
+            with self.subTest(prefix=prefix):
+                self.assertEqual(self.core.set_aside_relayed(f"{prefix} lit review the diff").strip(), "")
+
+
 class PlannedSkillTurnEnd(NaturalRoutingCase):
     """A3/B5: a planned skill is loaded or skipped with a reason before the turn ends.
 
