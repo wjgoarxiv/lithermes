@@ -62,6 +62,28 @@ test("renderSkinYaml produces a valid-looking Hermes skin", () => {
   assert.match(yaml, /ui_accent:/);
 });
 
+test("banner_logo draws the sunset mark, one colour span per row, in two sizes behind one constant", () => {
+  const skins = require("../src/lib/skins");
+  const { synthwaveRows } = require("../src/lib/synthwaveMark");
+  const { version } = require("../package.json");
+  const yamlParse = require("yaml").parse;
+  const strip = (value) => value.replace(/\[[^\]]*\]/g, "");
+  assert.equal(skins.SKIN_MARK_SIZE, "S", "candidate S is the default");
+  for (const [size, cols] of [["S", 24], ["M", 44]]) {
+    const mark = synthwaveRows({ cols, mode: "none" }).map((row) => row.trimEnd());
+    for (const entry of [...HUD_ACCENTS, skins.IGNITION, ...skins.NAMED_THEMES]) {
+      const logo = yamlParse(renderSkinYaml(entry, { mark: size })).banner_logo.replace(/\n$/, "");
+      const rows = logo.split("\n");
+      assert.deepEqual(rows.slice(0, mark.length).map(strip), mark, `${entry.accent} ${size}`);
+      assert.equal(strip(rows[mark.length]).trim(), `LitHermes v${version}`, `${entry.accent} ${size}: version row`);
+      assert.equal(rows.length, mark.length + 1);
+      for (const row of rows) if (row.trim()) assert.match(row, /^\[#[0-9A-Fa-f]{6}\][^[]*\[\/\]$/, `${entry.accent}: ${row}`);
+      assert.doesNotMatch(logo, /\x1b/u, "no escape codes in a skin file");
+    }
+  }
+  assert.equal(renderSkinYaml(HUD_ACCENTS[0]), renderSkinYaml(HUD_ACCENTS[0], { mark: "S" }));
+});
+
 test("findAccent resolves by name and 1-based number, rejects unknown", () => {
   assert.equal(findAccent("rose")?.accent, "rose");
   assert.equal(findAccent("ROSE")?.accent, "rose");

@@ -2,6 +2,8 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { colorMode, skinLogo, microLogo } = require("./litMark");
+const { synthwaveRows } = require("./synthwaveMark");
+const { version: PACKAGE_VERSION } = require("../../package.json");
 const { writeFileAtomic } = require("./files");
 
 // LitHermes HUD accents — 10 presets that drive Hermes' native skin engine.
@@ -239,13 +241,14 @@ const HERO_STEPS = Object.freeze([
 // its own line, so a row with two spans would print as two rows there. The
 // steps keep the LIT orange (work) and lime (proof); `ink` is the accent for
 // the frame and the call to action. Named themes recolour the LIT inks.
+// The hero sits beside Hermes' caduceus (16 rows), so it draws the small sunset
+// mark only down to its horizon, whatever SKIN_MARK_SIZE is.
 function heroRows(entry) {
   const theme = entry.palette;
   const ink = theme ? "#F2EFDF" : entry === IGNITION ? "#D7F75B" : entry.hex;
-  const plain = (row) => row.replace(/\[[^\]]*\]/g, "");
   const rule = `[${ink}]${"─".repeat(26)}[/]`;
   const rows = [
-    ...microLogo().map((row, i) => `[${i < 2 ? "#FF6337" : "#F2EFDF"}]  ${plain(row).trimEnd()}[/]`),
+    ...paintRows(sunsetRows("S").slice(0, 6).map((row) => `  ${row}`), entry),
     "",
     "[#FF6337]LIT · keep the work lit[/]",
     rule,
@@ -263,13 +266,26 @@ function mixHex(from, to, t) {
   return `#${[0, 1, 2].map(channel).join("")}`;
 }
 
-// The standard mark with one colour span per row, for the same Ink TUI reason
-// as the hero: a per-glyph row would print one glyph per line there. The rows
-// run orange -> cream -> lime from top to bottom, the mark's own three inks.
-function logoRows(entry) {
-  const ink = (hex) => (entry.palette ? entry.palette[MARK_PALETTE_KEYS[hex]] : hex);
-  const [top, middle, bottom] = ["#FF6337", "#F2EFDF", "#D7F75B"].map(ink);
-  const rows = skinLogo().map((row) => row.replace(/\[[^\]]*\]/g, ""));
+// Which size of the sunset mark the skin draws: "S" (the small mark and the
+// version row, the default) or "M" (the medium mark). A size is a choice of the
+// existing synthwaveRows sizes (B-S, B-M); the row data is never edited.
+const SKIN_MARK_SIZE = "S";
+const MARK_COLS = Object.freeze({ S: 24, M: 44 });
+
+// The sunset mark's monochrome rows and tagline. A skin is Rich markup with one
+// colour span per row (see paintRows), so the painted two-pixel cells, which
+// need a foreground and a background per glyph, cannot go into it.
+function sunsetRows(size) {
+  return synthwaveRows({ cols: MARK_COLS[size] || MARK_COLS.S, mode: "none" }).map((row) => row.trimEnd());
+}
+
+const markInk = (entry, hex) => (entry.palette ? entry.palette[MARK_PALETTE_KEYS[hex]] : hex);
+
+// One colour span per row, for the same Ink TUI reason as the hero: a per-glyph
+// row would print one glyph per line there. The rows run orange -> cream -> lime
+// from top to bottom, the mark's own three inks; named themes use their palette.
+function paintRows(rows, entry) {
+  const [top, middle, bottom] = ["#FF6337", "#F2EFDF", "#D7F75B"].map((hex) => markInk(entry, hex));
   const turn = Math.floor((rows.length - 1) / 2);
   return rows.map((row, i) => {
     if (!row.trim()) return "";
@@ -278,6 +294,29 @@ function logoRows(entry) {
       : mixHex(middle, bottom, (i - turn) / (rows.length - 1 - turn));
     return `[${colour}]${row}[/]`;
   });
+}
+
+function versionRow(entry, width, version) {
+  const label = `LitHermes v${version}`;
+  return `[${markInk(entry, "#F2EFDF")}]${" ".repeat(Math.max(0, Math.floor((width - label.length) / 2)))}${label}[/]`;
+}
+
+// banner_logo: the sunset mark, its tagline and the version row.
+function logoRows(entry, { mark = SKIN_MARK_SIZE, version = PACKAGE_VERSION } = {}) {
+  const rows = sunsetRows(mark);
+  return [...paintRows(rows, entry), versionRow(entry, Math.max(...rows.map((row) => [...row].length)), version)];
+}
+
+// The `welcome:` lines of the branding block. Ignition and the named themes draw
+// the sunset mark there; the plain accents keep the one-line welcome.
+function welcomeLines(entry, { identity = true, mark = SKIN_MARK_SIZE } = {}) {
+  const theme = entry.palette;
+  if (entry !== IGNITION && !theme) return ["  welcome: LIT ready"];
+  if (!identity) {
+    const legacyRows = theme ? recolorMarkup(microLogo(), theme) : microLogo();
+    return ["  welcome: |", ...legacyRows.map((row) => `    ${row}`), "    LitHermes", "    LIT ready"];
+  }
+  return ["  welcome: |2", ...paintRows(sunsetRows(mark), entry).map((row) => (row ? `    ${row}` : "")), "    LitHermes", "    LIT ready"];
 }
 
 function identityBranding() {
@@ -294,7 +333,7 @@ function identityTail(entry) {
   ];
 }
 
-function renderSkinYaml(entry, { spinner = SPINNER_LINES, identity = true } = {}) {
+function renderSkinYaml(entry, { spinner = SPINNER_LINES, identity = true, mark = SKIN_MARK_SIZE, version = PACKAGE_VERSION } = {}) {
   const h = entry.hex;
   const theme = entry.palette;
   const colorBlocks = theme
@@ -308,7 +347,6 @@ function renderSkinYaml(entry, { spinner = SPINNER_LINES, identity = true } = {}
       ...(entry === IGNITION ? ignitionColorBlock("dark_colors") : colorBlock("dark_colors", h)),
       ...(entry === IGNITION ? ignitionColorBlock("light_colors", true) : colorBlock("light_colors", darkenHex(h), LIT_SEVERITY_LIGHT)),
     ];
-  const welcomeRows = theme ? recolorMarkup(microLogo(), theme) : microLogo();
   const legacyLogo = theme ? recolorMarkup(skinLogo(), theme) : skinLogo();
   return [
     `name: ${skinName(entry.accent)}`,
@@ -323,13 +361,11 @@ function renderSkinYaml(entry, { spinner = SPINNER_LINES, identity = true } = {}
     "  agent_name: LitHermes",
     "  response_label: lit",
     '  prompt_symbol: "🔥 ›"',
-    ...(entry === IGNITION || theme
-      ? ["  welcome: |", ...welcomeRows.map((row) => `    ${row}`), "    LitHermes", "    LIT ready"]
-      : ["  welcome: LIT ready"]),
+    ...welcomeLines(entry, { identity, mark }),
     "  goodbye: stay lit",
     ...(identity ? identityBranding() : []),
     "banner_logo: |2",
-    ...(identity ? logoRows(entry) : legacyLogo).map((row) => `  ${row}`),
+    ...(identity ? logoRows(entry, { mark, version }) : legacyLogo).map((row) => `  ${row}`),
     ...(identity ? identityTail(entry) : []),
     "",
   ].join("\n");
@@ -344,73 +380,91 @@ const SHIPPED_SKIN_SHA256 = Object.freeze({
     "f572ab49a1c8dda9ac8afb588e8f9b06e7a4a9187efa9432f601e247f6b043dc",
     "631adfd4cf325ec6e3174f8a483be09eea47f79365c900363b8a30743889790b",
     "886c7b99a55d1420ad4d16b77561034e73cf8b7d203ca2209fead9b22b8792e9",
+    "9a8a249d3be2b227b010cf7b85af63d5dd70bb38016286a394773a55f334c55f",
   ]),
   "blue": Object.freeze([
     "b945bbe200b09b02ca9da0f44ccd4106230ba121220b96fe207425fe0ccdbcfd",
     "dad76a9f5f17a81ef23d7c944d81529d12e1f91038044011f26b0af38844d9b9",
     "56852bbc3b55acd14d276d57373afbafcd3420b1893648a7df7e7d1857247887",
+    "0fc42e029cdfc06d5947f37b64b9c6794be1cfa30e07893b903b5cb8de7d571d",
   ]),
   "teal": Object.freeze([
     "6fa88e43838883a2cb2324a96475cb1fb8ee69927710e1f01db6cf7423a545d8",
     "8db71da7d7dbeb8253303fcf25100c5824881b5b64dbf694696d23240052a53e",
     "8deeca66d5447b8388099f6e6ed3b3876e14cec5010d4190d97bc492f15c8e02",
+    "fb8fa58fdf840a58fd6c0ce2f1dcb81c531571f7948f2c6d28e8907e2b749062",
   ]),
   "green": Object.freeze([
     "68bd6264c7479349d2ae9a44b8ab1a82d13f77c864d3128f9dc807f81c5bb389",
     "c870117d34ee9789708836d305dc96cef0f7992810bc9fe3dd7a43c84d1676e2",
     "ebf735d3d1739c7b7af6facefddd99e64b7b0ab7a9e7884e627445e54b7da0d6",
+    "7f44bd6bf53654ce7629228a6878cf71f107116cf336034bd1f170a4d39145be",
   ]),
   "lavender": Object.freeze([
     "31d9042c1c3dbaa320f9bb5ae720337e28f0e5eb6c1b00515117da543eba93da",
     "d3e80a0ce91eaac83a12485303a42bbd710041fc12e897c7960ad53811e4a23f",
     "d41cdc829f7b659eb0a963c8a47e3de29f0197ed15b29495895cd405238e78c2",
+    "90c8213e505383063682558332a37382c4789e5be4f1edc5b4cfdee67f36624c",
   ]),
   "rose": Object.freeze([
     "6ffed3e45a4fa09008896cc05445d9d905f4e7d54fae53c671fa5170b493a656",
     "e4cd8d59cd5d9428e0001bdc5588d4a3d33026888766f6d7c945c7a6956f0e03",
     "3b0395247ca8c28cb3e3bfff4b0572d94eec56ca8785fce834cd39f63d71c366",
+    "5f501e8316223c92c19036e44fdfb8edbf6e09dc67dd09579397e713509b17ea",
   ]),
   "gold": Object.freeze([
     "dbbdddb1d5828c209fc09f9f27150c802b57208ac4aca0725212440c21314548",
     "0189b8c3cfc5fea89f6061cf432bafbd7159efbbbbaa5876374538a9d592c523",
     "3ee7ef13a78d17ebd77e4c489c3cc2e70b8d6e5d62740df192fda7aa6fca5963",
+    "3fa67161940379151152e455064b2c47d8a55c33e74d2337f453d08e1aeaf3a6",
   ]),
   "orange": Object.freeze([
     "769983e5fd7a41c49feb8e1fab6026423b2c47858c4f95e049ee67496221e589",
     "d8579b5417df2b6e26859f11be8a4c0f287aedd0fd37ac8f666efa2dc539469e",
     "0d03e38a7f835feaded6ea4315809cddd82afa1836cb42911dcea0b3ad5bae2f",
+    "88191e7caca620b9fe3e174927e8f111f5462f2695c2dbb4114e13d9ca78e825",
   ]),
   "slate": Object.freeze([
     "7fd25a50d11863c72af8ae1c4f0a969b71346726417b3b9a0e175b9747aac3de",
     "8c62c12e54c17068dd5371d87d66ea9ec2b204de7280f81592bfba0b765fff93",
     "68e3c25a6e3771f5572fb7735afc7676302abdde9d2fe9a19f225d4ae968ae97",
+    "89cab862c298a4dad4d0f003ff38b623bce83fe04d5b351ae8d6ebe451bd92db",
   ]),
   "gray": Object.freeze([
     "cbac11a0dd88858c6e7bc8ba54b0da624f8bc73daa79ee29ddd19403a6a1e607",
     "696795f8b569988cbf20fa0f15a0cde2b485cdcbb4e503b7b12d8a0b122c999a",
     "40c78df51043a546f068be6c882b4a81ffc1bf91deb09150a5f8d40631a371f9",
+    "dddd507adc824ef306c149c34679762ccb99fe5c8f6039752383e55ec97d7824",
   ]),
   "ignition": Object.freeze([
     "143452d7e5c2502379102089ce6a4630ce1fa825e334e7e479374208db8d9b7b",
     "3282c9d9416ec4d2678b3d8bcdc2f20f6709ba25611328d90666f04a5d87ce06",
     "0c1ae240a7b38d64448f92496b8e79a1ab0c6c2e8686b7f60716cc274d2be62d",
+    "80b981748c94b84cb874233f6dae33d6213b5ddc971a9e6f4fe893b7614c9c38",
   ]),
   "tokyonight-day": Object.freeze([
     "3cee630bc9e50ef5e3671eab8cf94a099256f67d9429f75901002b6b75ecbe33",
     "73959e82dbb290924471606543830af5a1de9ee0cae9cb9d0d964c10f9997492",
     "1d03670dbd1652ed6cd84874bf7726f7bc4a0fe76abdd2b3a0727a3b7ec08314",
+    "888c7fda1ad92ff9cdd498918744f920ef2b612d956fce206a88ca56b7416f99",
   ]),
   "tokyonight": Object.freeze([
     "77e0cdfedb7ff8e4ddd25da4254d2aa7a25c7128a754c29e0678dbf6b7ac946a",
     "7b28474b0b1b5eedd9058439e0462494b5f339e69a01f9a26010997a69a67ab2",
     "ae0a2961d12bd9434757010b9d385659b0e822241ea03c9d354b2007515801ac",
+    "ebe1e150a2558f92e97982a866798fda2cf5b50189e25510249b0c725c786dd2",
   ]),
 });
 
 const sha256 = (text) => crypto.createHash("sha256").update(text).digest("hex");
 
 function isShippedSkin(text, entry) {
-  return (SHIPPED_SKIN_SHA256[entry.accent] || []).includes(sha256(text));
+  if ((SHIPPED_SKIN_SHA256[entry.accent] || []).includes(sha256(text))) return true;
+  // The version row is the one line a release changes on its own, so a file this
+  // renderer wrote under another version is pristine too: render that version again
+  // and compare every byte.
+  const written = text.match(/^ {2}\[#[0-9A-Fa-f]{6}\] *LitHermes v(\d+\.\d+\.\d+)\[\/\]$/m);
+  return Boolean(written) && Object.keys(MARK_COLS).some((mark) => renderSkinYaml(entry, { mark, version: written[1] }) === text);
 }
 
 // Called only on a file that is byte for byte one an earlier release shipped:
@@ -425,6 +479,12 @@ function addIdentityKeys(text, entry) {
   while (end < lines.length && /^\s/.test(lines[end])) end += 1;
   const branding = lines.slice(start + 1, end).some((line) => line.startsWith("  help_header:")) ? [] : identityBranding();
   const merged = [...lines.slice(0, end), ...branding, ...lines.slice(end)];
+  const welcome = merged.findIndex((line) => line.startsWith("  welcome:"));
+  if (welcome !== -1) {
+    let last = welcome + 1;
+    while (last < merged.length && (merged[last] === "" || merged[last].startsWith("    "))) last += 1;
+    merged.splice(welcome, last - welcome, ...welcomeLines(entry));
+  }
   const logo = merged.indexOf("banner_logo: |2");
   if (logo !== -1) {
     let last = logo + 1;
@@ -484,7 +544,10 @@ function upgradeShippedSkin(file, entry) {
   const spun = upgradeShippedSpinner(file);
   const current = spun ? fs.readFileSync(file, "utf8") : text;
   if (!pristine && !isShippedSkin(current, entry)) return spun;
-  const merged = addIdentityKeys(current, entry);
+  // A shipped file that already has the identity keys (written from 1.0.39 until
+  // the sunset mark) is replaced whole by today's render; an older one gets the
+  // keys merged in.
+  const merged = /^banner_hero:/m.test(current) ? renderSkinYaml(entry) : addIdentityKeys(current, entry);
   if (merged === current) return spun;
   writeFileAtomic(file, merged, "utf8");
   return true;
@@ -533,6 +596,7 @@ module.exports = {
   renderSkinYaml,
   SHIPPED_SPINNERS,
   SHIPPED_SKIN_SHA256,
+  SKIN_MARK_SIZE,
   addIdentityKeys,
   TOOL_EMOJIS,
   findAccent,

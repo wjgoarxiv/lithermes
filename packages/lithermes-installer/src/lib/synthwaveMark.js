@@ -1,7 +1,8 @@
 // Synthwave LIT mark for the installer's human-facing command header (install,
 // check, doctor, help, hud, extensions), drawn only when stdout is a terminal.
-// The mark never enters model-visible text, skin files, slash-command output or
-// gateway replies. The status badge is separate: lit_mark.lit_pill draws it in
+// Skin files carry only its monochrome rows (skins.js, one colour span per row);
+// the mark never enters model-visible text, slash-command output or gateway
+// replies. The status badge is separate: lit_mark.lit_pill draws it in
 // the HUD card head on a truecolor classic CLI, so it does reach that display.
 // synthwaveRows.json is generated from the family synthwave spec; do not hand-edit it.
 const data = require("./synthwaveRows.json");

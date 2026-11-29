@@ -66,11 +66,12 @@ test("branding follows the skin brief for every accent", () => {
   }
 });
 
-test("banner_logo is the canonical standard mark in native Rich markup, one span per row", () => {
-  const { standard } = require("../src/lib/litMark");
+test("banner_logo is the sunset mark in native Rich markup, one span per row", () => {
+  const { synthwaveRows } = require("../src/lib/synthwaveMark");
+  const mark = synthwaveRows({ cols: 24, mode: "none" }).map((row) => row.trimEnd());
   for (const accent of HUD_ACCENTS) {
     const logo = parsedSkin(accent).banner_logo.replace(/\n$/, "");
-    assert.deepEqual(logo.replace(/\[[^\]]*\]/g, "").split("\n"), standard);
+    assert.deepEqual(logo.replace(/\[[^\]]*\]/g, "").split("\n").slice(0, mark.length), mark);
     // ui-tui banner.ts parseRichMarkup draws every span on its own line, so a
     // per-glyph row would scatter the mark one glyph per line in the Ink TUI.
     for (const row of logo.split("\n")) assert.match(row, /^\[#[0-9A-F]{6}\][^[]*\[\/\]$/, row);

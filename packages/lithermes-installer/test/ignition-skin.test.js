@@ -6,6 +6,7 @@ const { test } = require("node:test");
 const yaml = require("yaml");
 const { HUD_ACCENTS, SHIPPED_SPINNERS, findAccent, renderSkinYaml, installSkins } = require("../src/lib/skins");
 const { micro, skinLogo } = require("../src/lib/litMark");
+const { synthwaveRows } = require("../src/lib/synthwaveMark");
 const { listHud, applyHud, clearHud } = require("../src/lib/hud");
 const { readDisplaySkinConfig } = require("../src/lib/config");
 
@@ -63,15 +64,18 @@ test("Ignition is a named native skin without renumbering the ten accents", () =
   assert.match(listHud({ color: false }), /ignition/);
 });
 
-test("Ignition compact welcome carries the canonical MICRO mark and ready suffix", () => {
+test("Ignition welcome draws the sunset mark and the ready suffix", () => {
   const skin = yaml.parse(renderSkinYaml(findAccent("ignition")));
   const welcome = skin.branding.welcome;
   assert.equal(typeof welcome, "string");
   const plain = welcome.replace(/\[[^\]]*\]/g, "");
-  assert.equal(micro.length, 5);
-  assert.deepEqual(micro.map((row) => row.length), [16, 16, 16, 16, 16]);
-  assert.deepEqual(plain.split("\n").slice(0, micro.length), micro);
+  const mark = synthwaveRows({ cols: 24, mode: "none" }).map((row) => row.trimEnd());
+  assert.deepEqual(plain.split("\n").slice(0, mark.length), mark);
+  assert.equal(plain.split("\n").filter((row) => micro.includes(row)).length, 0, "the older MICRO rows are gone");
   assert.match(plain.trimEnd(), /LitHermes\nLIT ready$/);
+  for (const row of welcome.replace(/\n$/, "").split("\n")) {
+    if (row.trim() && row.startsWith("[")) assert.match(row, /^\[#[0-9A-Fa-f]{6}\][^[]*\[\/\]$/, row);
+  }
   for (const color of ["#FF6337", "#D7F75B", "#F2EFDF"]) {
     assert.match(welcome, new RegExp(`\\[${color}\\]`));
   }
@@ -144,10 +148,11 @@ test("TokyoNight named skins are selectable, discoverable, and fully mapped", ()
 
     const strip = (value) => value.replace(/\[[^\]]*\]/g, "");
     const welcome = skin.branding.welcome;
-    assert.deepEqual(strip(welcome).split("\n").slice(0, micro.length), micro);
+    const mark = synthwaveRows({ cols: 24, mode: "none" }).map((row) => row.trimEnd());
+    assert.deepEqual(strip(welcome).split("\n").slice(0, mark.length), mark);
     assert.match(strip(welcome).trimEnd(), /LitHermes\nLIT ready$/);
     const bannerRows = skin.banner_logo.replace(/\n$/, "").split("\n");
-    assert.deepEqual(bannerRows.map(strip), skinLogo().map(strip));
+    assert.deepEqual(bannerRows.map(strip).slice(0, mark.length), mark);
     for (const artwork of [welcome, skin.banner_logo]) {
       assert.match(artwork, new RegExp(`\\[${expected.primary}\\]`));
       assert.match(artwork, new RegExp(`\\[${expected.foreground}\\]`));

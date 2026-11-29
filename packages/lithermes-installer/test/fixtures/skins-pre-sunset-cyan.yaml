@@ -1,0 +1,98 @@
+name: lithermes-cyan
+description: LitHermes Cyan accent HUD
+colors:
+  banner_title: "#00F5FF"
+  banner_accent: "#00F5FF"
+  banner_border: "#00F5FF"
+  ui_accent: "#00F5FF"
+  ui_label: "#00F5FF"
+  input_rule: "#00F5FF"
+  response_border: "#00F5FF"
+  status_bar_strong: "#00F5FF"
+  session_label: "#00F5FF"
+  status_bar_good: "#5FD38D"
+  status_bar_warn: "#FFC24B"
+  status_bar_bad: "#FF8A3D"
+  status_bar_critical: "#FF4D5E"
+dark_colors:
+  banner_title: "#00F5FF"
+  banner_accent: "#00F5FF"
+  banner_border: "#00F5FF"
+  ui_accent: "#00F5FF"
+  ui_label: "#00F5FF"
+  input_rule: "#00F5FF"
+  response_border: "#00F5FF"
+  status_bar_strong: "#00F5FF"
+  session_label: "#00F5FF"
+  status_bar_good: "#5FD38D"
+  status_bar_warn: "#FFC24B"
+  status_bar_bad: "#FF8A3D"
+  status_bar_critical: "#FF4D5E"
+light_colors:
+  banner_title: "#00878C"
+  banner_accent: "#00878C"
+  banner_border: "#00878C"
+  ui_accent: "#00878C"
+  ui_label: "#00878C"
+  input_rule: "#00878C"
+  response_border: "#00878C"
+  status_bar_strong: "#00878C"
+  session_label: "#00878C"
+  status_bar_good: "#1E7B45"
+  status_bar_warn: "#8A5A00"
+  status_bar_bad: "#B4490F"
+  status_bar_critical: "#B3192B"
+spinner:
+  waiting_faces: ["(🔥 lit)", "( 🔥lit)", "(lit🔥 )", "(lit 🔥)"]
+  thinking_faces: ["(🔥 lit)", "( 🔥lit)", "(lit🔥 )", "(lit 🔥)"]
+  thinking_verbs: [igniting, lit-looping, planning, verifying, gathering evidence, checking criteria, reviewing]
+  wings:
+    - ["◜", "◝"]
+    - ["◞", "◟"]
+branding:
+  agent_name: LitHermes
+  response_label: lit
+  prompt_symbol: "🔥 ›"
+  welcome: LIT ready
+  goodbye: stay lit
+  help_header: "(🔥 lit) Available Commands · type lit <task>"
+banner_logo: |2
+  [#FF6337]          ▄▖  ▄█▄     [/]
+  [#FC8661]▗▄▄▖    ▄██▌  ▜█▛     [/]
+  [#F9A98B]▐██▌  ▄████████████▜▛ [/]
+  [#F5CCB5]▐██▌ ▐█▀▀▀▀▀▀▀▀▀▀▀▀▘  [/]
+  [#F2EFDF]▐██▌   ▄█▌█████████▌  [/]
+  [#EDF1C5]▐██▌ ▄██▛▘  ▗▄▄  ▗    [/]
+  [#E7F2AA]▐██▌▐█▛▘    ▐██  ▝▀   [/]
+  [#E2F490]▐██▌▝       ▐██       [/]
+  [#DCF575]▐██████▘    ▐██       [/]
+  [#D7F75B]▝▀▀▀▀▀      ▝▀▀       [/]
+tool_prefix: "▌"
+tool_emojis:
+  goal_status: "📍"
+  goal_set: "🎯"
+  goal_add_criterion: "📋"
+  goal_evidence: "🧾"
+  goal_criterion_status: "✅"
+  goal_steer: "🧭"
+  goal_status_set: "🚦"
+  goal_checkpoint: "📌"
+  goal_complete: "🔥"
+  lithermes_work_progress: "🔁"
+  lithermes_knowledge_capture: "📚"
+banner_hero: |2
+  [#FF6337]  ▗▖  ▄▄ █▌[/]
+  [#FF6337]  ▐▌▗█▀▀▀▀▀▀▘[/]
+  [#F2EFDF]  ▐▌ ▄▌▀▝▀▀▘[/]
+  [#F2EFDF]  ▐▌▛▘  ▐▌[/]
+  [#F2EFDF]  ▝▀▀▘  ▝▘[/]
+  
+  [#FF6337]LIT · keep the work lit[/]
+  [#00F5FF]──────────────────────────[/]
+  [#FF6337]◆ plan    criteria first[/]
+  [#FF6337]◆ run     every run signed[/]
+  [#D7F75B]◆ review  blockers named[/]
+  [#D7F75B]◆ gate    proof, then done[/]
+  [#D7F75B]◆ handoff resume anywhere[/]
+  [#00F5FF]──────────────────────────[/]
+  [#00F5FF]type lit <your task>[/]

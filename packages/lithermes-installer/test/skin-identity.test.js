@@ -7,6 +7,7 @@ const { test } = require("node:test");
 const yaml = require("yaml");
 const skins = require("../src/lib/skins");
 const { micro } = require("../src/lib/litMark");
+const { synthwaveRows } = require("../src/lib/synthwaveMark");
 
 const { HUD_ACCENTS, IGNITION, NAMED_THEMES, SHIPPED_SPINNERS, renderSkinYaml, installSkins, skinName } = skins;
 const ALL = [...HUD_ACCENTS, IGNITION, ...NAMED_THEMES];
@@ -32,11 +33,14 @@ test("every shipped skin carries the LIT identity keys Hermes reads", () => {
   }
 });
 
-test("banner_hero teaches lit in one look: the MICRO mark, the five steps and the one word to type", () => {
+test("banner_hero teaches lit in one look: the sunset mark to its horizon, the five steps and the one word to type", () => {
+  const horizon = synthwaveRows({ cols: 24, mode: "none" }).slice(0, 6);
+  assert.match(horizon[5], /^━+$/u);
   for (const entry of ALL) {
     const hero = yaml.parse(renderSkinYaml(entry)).banner_hero.replace(/\n$/, "");
     const rows = strip(hero).split("\n");
-    assert.deepEqual(rows.slice(0, micro.length).map((row) => row.trimEnd()), micro.map((row) => `  ${row}`.trimEnd()));
+    assert.deepEqual(rows.slice(0, horizon.length).map((row) => row.trimEnd()), horizon.map((row) => `  ${row}`.trimEnd()));
+    assert.equal(rows.filter((row) => micro.includes(row.trim())).length, 0, `${entry.accent}: the older MICRO rows are gone`);
     const text = rows.join("\n");
     for (const step of ["plan", "run", "review", "gate", "handoff"]) assert.match(text, new RegExp(`◆ ${step}\\b`), entry.accent);
     assert.match(text, /type lit <your task>/);
@@ -64,15 +68,20 @@ test("banner_hero has one colour span per row, so the Ink TUI keeps each row on 
   }
 });
 
-test("the identity keys and the one-span logo are the only changes from the 1.0.38 file", () => {
+test("the identity keys and the sunset mark are the only changes from the 1.0.38 file", () => {
   for (const entry of ALL) {
     const full = yaml.parse(renderSkinYaml(entry));
     const old = yaml.parse(legacy(entry));
     for (const key of IDENTITY_KEYS) delete full[key];
     delete full.branding.help_header;
-    assert.equal(strip(full.banner_logo), strip(old.banner_logo), `${entry.accent}: same mark, new spans`);
+    assert.notEqual(strip(full.banner_logo), strip(old.banner_logo), `${entry.accent}: the sunset mark replaces the older one`);
     delete full.banner_logo;
     delete old.banner_logo;
+    if (typeof old.branding.welcome === "string" && old.branding.welcome.includes("\n")) {
+      assert.match(full.branding.welcome, /━━━━/u, `${entry.accent}: the welcome draws the sunset mark too`);
+      delete full.branding.welcome;
+      delete old.branding.welcome;
+    }
     assert.deepEqual(full, old, entry.accent);
     assert.ok(skins.SHIPPED_SKIN_SHA256[entry.accent].includes(sha(legacy(entry))), `${entry.accent}: 1.0.38 render not pinned`);
     assert.equal(skins.addIdentityKeys(legacy(entry), entry), renderSkinYaml(entry), entry.accent);
@@ -85,6 +94,38 @@ test("every pinned digest belongs to one shipped skin, three releases each", () 
     assert.equal(new Set(digests).size, digests.length, accent);
     for (const digest of digests) assert.match(digest, /^[0-9a-f]{64}$/);
   }
+});
+
+test("a pristine skin from the last release before the sunset mark upgrades, and an edited one is kept byte for byte", (t) => {
+  const home = skinHome(t);
+  const fixture = fs.readFileSync(path.join(__dirname, "fixtures", "skins-pre-sunset-cyan.yaml"), "utf8");
+  assert.ok(skins.SHIPPED_SKIN_SHA256.cyan.includes(sha(fixture)), "fixture is the pinned pre-sunset bytes");
+  assert.match(fixture, /^banner_hero:/m, "the pre-sunset file already has the identity keys");
+  const [cyan, blue] = HUD_ACCENTS;
+  const file = (entry) => path.join(home, "skins", `${skinName(entry.accent)}.yaml`);
+  fs.writeFileSync(file(cyan), fixture);
+  const edited = fixture.replace(/lithermes-cyan/g, "lithermes-blue").replace("goodbye: stay lit", "goodbye: mine");
+  fs.writeFileSync(file(blue), edited);
+  const written = installSkins(home);
+  assert.equal(fs.readFileSync(file(cyan), "utf8"), renderSkinYaml(cyan));
+  assert.ok(written.includes(file(cyan)));
+  assert.equal(fs.readFileSync(file(blue), "utf8"), edited);
+  assert.equal(written.includes(file(blue)), false);
+  assert.equal(installSkins(home).includes(file(cyan)), false, "an upgraded skin is not rewritten again");
+});
+
+test("a skin this renderer wrote under another version still counts as pristine", (t) => {
+  const home = skinHome(t);
+  const [cyan] = HUD_ACCENTS;
+  const target = path.join(home, "skins", `${skinName(cyan.accent)}.yaml`);
+  const older = renderSkinYaml(cyan, { version: "1.0.40" });
+  assert.notEqual(older, renderSkinYaml(cyan));
+  fs.writeFileSync(target, older);
+  installSkins(home);
+  assert.equal(fs.readFileSync(target, "utf8"), renderSkinYaml(cyan));
+  fs.writeFileSync(target, older.replace("goodbye: stay lit", "goodbye: mine"));
+  installSkins(home);
+  assert.match(fs.readFileSync(target, "utf8"), /goodbye: mine/);
 });
 
 function skinHome(t) {
