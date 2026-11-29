@@ -709,6 +709,34 @@ class RestartBinding(AutopilotCase):
         self.assertIsNone(autopilot.guard("terminal", {"command": "git push origin x"}, "stranger"))
         self.assertEqual(autopilot.prompt_turn("stranger", "lit cancel"), (False, ""))
 
+    def test_r5_a_failed_set_aside_is_reported_and_the_lockout_stays(self):
+        self.start()
+        self.index().write_text("{not json", encoding="utf-8")
+        self.restart()
+        with patch.object(autopilot.os, "replace", side_effect=OSError("read-only")):
+            handled, reply = autopilot.prompt_turn(self.sid, "lit cancel")
+        self.assertTrue(handled)
+        self.assertIn("could not be set aside", reply)
+        self.assertNotIn("no run is guarded", reply)
+        self.assertTrue(self.index().exists())
+        blocked = self.term("touch x.txt", workdir=self.ws)
+        self.assertIsNotNone(blocked)
+        self.assertIn("lit cancel", blocked["message"])
+
+    def test_r5_the_damaged_index_words_say_the_run_state_is_left_as_is(self):
+        self.start()
+        self.index().write_text("{not json", encoding="utf-8")
+        self.restart()
+        blocked = self.term("touch x.txt", workdir=self.ws)["message"]
+        self.assertNotIn("ends the run", blocked)
+        self.assertIn("the run's state is left as is", blocked)
+        self.assertIn("The user", blocked)
+        _, reply = autopilot.prompt_turn(self.sid, "lit cancel")
+        self.assertIn("the run's state is left as is", reply)
+        skill = " ".join((Path(autopilot.__file__).parent / "skills" / "start-work" / "SKILL.md").read_text(encoding="utf-8").split())
+        self.assertNotIn("blocked until the user ends the run", skill)
+        self.assertIn("the run's state is left as is", skill)
+
     def test_r4_binding_a_run_drops_every_other_session_on_that_run(self):
         message = core.command_start_work(f"p --worktree {self.ws}")["agent_message"]
         run_dir = autopilot._envelope_payload(message)["run"]

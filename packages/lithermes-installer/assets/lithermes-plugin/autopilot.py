@@ -644,7 +644,7 @@ def guard(tool_name: Any, args: Any, session_id: Any) -> dict[str, str] | None:
             # is unreadable, so no call runs until the user's `lit cancel` clears it.
             return _block(
                 f"LitHermes start-work could not read its session index at {code_span(str(session_index_path()))}, "
-                "so this call did not run. The user ends the run and clears the index by typing `lit cancel`."
+                "so this call did not run. The user clears the index by typing `lit cancel`; the run's state is left as is."
             )
         return None
     with _locked(run_dir):
@@ -1210,9 +1210,16 @@ def _prompt_turn(session_id: Any, user_message: Any) -> tuple[bool, str]:
             # sets it aside, unread, and no run is bound to any session after that.
             try:
                 os.replace(session_index_path(), session_index_path().with_suffix(".unreadable"))
-            except OSError:
-                pass
-            message = "The start-work session index could not be read, so it was set aside and no run is guarded now; nothing parked was run."
+            except OSError as exc:
+                message = (
+                    f"The start-work session index could not be read, and it could not be set aside either ({exc.__class__.__name__}), "
+                    "so every call stays blocked; nothing parked was run. Tell the user."
+                )
+                return True, _relay(message)
+            message = (
+                "The start-work session index could not be read, so it was set aside: the index is cleared, the run's state "
+                "is left as is, and no run is guarded now; nothing parked was run."
+            )
             return True, _relay(message + " Do not continue its plan.")
         return False, ""
     with _locked(run_dir):

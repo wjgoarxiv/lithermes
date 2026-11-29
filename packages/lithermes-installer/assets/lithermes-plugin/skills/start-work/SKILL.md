@@ -460,8 +460,10 @@ typed prompt; a scheduled cron prompt never answers a run.
 A bound run survives a Hermes restart. Binding records the session id and run
 folder in a session index under the Hermes home, and a fresh process with the
 same session id is guarded again; no other session is. No tool may write that
-index. If it cannot be parsed, every call is blocked until the user ends the
-run. Ending or closing a run drops its entry.
+index. If it cannot be parsed, every call is blocked until the user's cancel
+word sets it aside: that clears the index, and the run's state is left as is.
+If the index cannot be set aside, the reply says so and every call stays
+blocked. Ending or closing a run drops its entry.
 
 The guard remembers where your session's shell may stand: the folder of the last
 `cd <dir>` it let through, or the `workdir` of the last call that passed one. A
