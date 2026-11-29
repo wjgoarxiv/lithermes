@@ -748,7 +748,8 @@ def _guard_terminal(run_dir: Path, state: dict[str, Any], root: Path, payload: d
             command, folder, root, charter=state.get("charter"), extra_protected=(state_file(run_dir), session_index_path()),
             write_protected=(run_dir,),
             read_roots=tuple(Path(grant) for grant in state.get("grants", [])),
-            owner=str(state.get("session_id") or "") == str(session_id or ""),
+            # After session_finalize the state's session id is empty; an empty id is nobody's.
+            owner=bool(str(session_id or "")) and str(state.get("session_id") or "") == str(session_id or ""),
         )
 
     verdict = judge(cwd)

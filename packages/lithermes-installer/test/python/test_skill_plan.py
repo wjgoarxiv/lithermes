@@ -171,11 +171,14 @@ class LitworkBase(NaturalRoutingCase):
             ("lit review this branch and make a deck about it", "review-work"),
         ):
             with self.subTest(message=message):
-                line = _plan_line(self._plan(message))
-                if line:
-                    self.assertTrue(line.startswith(f"Skill plan: 1 {lead} (primary)"), line)
-                self.assertNotIn("litwork", line)
-        self.assertEqual(self.core.detect_lit_mode("lit plan a slide deck for the launch").mode, "lit-plan")
+                self.assertEqual(self.core.detect_lit_mode(message).mode, lead)
+                plan = self.core.skill_plan_for(message)
+                # Routed, neither prompt gets a plan line today; when one does, the route stays its lead.
+                self.assertTrue(plan is None or plan.entries[0].id == lead, plan)
+                self.assertNotIn("litwork", _plan_line(self._plan(message)))
+        sp = self.core._skill_plan
+        self.assertEqual([entry.id for entry in sp.build_skill_plan("lit-plan", ["lit-pptx"]).entries], ["lit-plan", "lit-pptx"])
+        self.assertIsNone(sp.build_skill_plan("review-work", ["lit-pptx"]), "a read-only lead drops the deck and keeps its own lead")
 
     def test_schematic_wins_over_the_diagram_drawer(self):
         context = self._plan("lit draw a P&ID of the reactor loop. Then draw a flowchart of the startup steps.")

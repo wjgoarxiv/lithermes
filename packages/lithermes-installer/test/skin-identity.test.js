@@ -88,9 +88,10 @@ test("the identity keys and the sunset mark are the only changes from the 1.0.38
   }
 });
 
-test("every pinned digest belongs to one shipped skin, three releases each", () => {
+test("every pinned digest belongs to one shipped skin, four shipped shapes each", () => {
   assert.deepEqual(Object.keys(skins.SHIPPED_SKIN_SHA256).sort(), ALL.map((entry) => entry.accent).sort());
   for (const [accent, digests] of Object.entries(skins.SHIPPED_SKIN_SHA256)) {
+    assert.equal(digests.length, 4, accent);
     assert.equal(new Set(digests).size, digests.length, accent);
     for (const digest of digests) assert.match(digest, /^[0-9a-f]{64}$/);
   }

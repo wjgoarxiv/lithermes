@@ -136,6 +136,32 @@ def redact_text(value: str) -> str:
     return text
 
 
+# Command lines carry secrets as separate words, which the key=value rules above miss.
+_COMMAND_FLAG_VALUE = re.compile(
+    r"(?i)(?<!\S)(-u|--user|--pass(?:word|wd)?|--token|--secret|--api[-_]?key|--auth(?:-token)?|--access[-_]token|--client[-_]secret)"
+    r"(\s+|=)(['\"]?)[^\s'\"]+\3"
+)
+_COMMAND_ATTACHED_PASSWORD = re.compile(r"(?<!\S)-p(?=\S)[^\s'\"]+")
+_PASSWORD_P_TOOLS = re.compile(r"(?i)(?<![\w.-])(?:mysql\w*|mariadb\w*)(?![\w.-])")
+_HEADER_WITH_SPACE = re.compile(
+    r"(?i)\b((?:proxy-)?authorization|x-api-key|api-key|private-token|x-auth-token)\b[\s:=]+(?:(?:basic|bearer|token)\s+)?[^\s'\"]+"
+)
+_SECRET_QUERY = re.compile(
+    r"(?i)([?&;][a-z0-9_.-]*(?:token|key|secret|pass(?:word|wd)?|pwd|auth|sig(?:nature)?|credential|session)[a-z0-9_.-]*=)[^&#\s'\"]+"
+)
+
+
+def redact_command(value: str) -> str:
+    """``redact_text`` plus the shapes a shell command uses: `-u user:pass`, `--password x`,
+    `mysql -pX`, a header given with a space, and secret-named query parameters."""
+    text = redact_text(value)
+    text = _COMMAND_FLAG_VALUE.sub(lambda m: f"{m.group(1)}{m.group(2)}[REDACTED_SECRET]", text)
+    if _PASSWORD_P_TOOLS.search(text):
+        text = _COMMAND_ATTACHED_PASSWORD.sub("-p[REDACTED_SECRET]", text)
+    text = _HEADER_WITH_SPACE.sub(lambda m: f"{m.group(1)} [REDACTED_SECRET]", text)
+    return _SECRET_QUERY.sub(lambda m: f"{m.group(1)}[REDACTED_SECRET]", text)
+
+
 def redact_obj(value: Any) -> Any:
     if isinstance(value, str):
         return redact_text(value)

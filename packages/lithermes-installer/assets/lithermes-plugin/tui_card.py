@@ -336,7 +336,7 @@ def observe(session_id: Any, tool_name: Any = None, args: Any = None) -> None:
         with _LOCK:
             turn = _TURNS.get(session)
             if turn is not None and turn["working"] and str(tool_name or "") == "terminal" and isinstance(args, dict) and args.get("background") is True:
-                command = " ".join(redaction.redact_text(str(args.get("command") or "")).split())
+                command = " ".join(redaction.redact_command(str(args.get("command") or "")).split())
                 if command:
                     turn["lane_count"] = turn.get("lane_count", len(turn["lanes"])) + 1
                     if _room_for_a_lane(turn):

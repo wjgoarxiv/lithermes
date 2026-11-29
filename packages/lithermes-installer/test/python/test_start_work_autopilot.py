@@ -952,6 +952,23 @@ class PlainReads(AutopilotCase):
             with self.subTest(command=command):
                 self.assertIsNone(self.term(command), command)
 
+    def test_r8b_an_empty_session_id_never_counts_as_the_owner(self):
+        self.start()
+        autopilot.session_finalize(self.sid)
+        self.assertEqual(autopilot.load(autopilot._run_for_tool("")).get("session_id"), "")
+        message = autopilot.guard("terminal", {"command": "gh pr list"}, "")
+        self.assertIsNotNone(message)
+        self.assertIn("refused", message["message"])
+
+    def test_r8c_the_skill_says_what_the_folder_rule_covers(self):
+        (self.outside / "log.txt").write_text("x\n", encoding="utf-8")
+        self.start()
+        self.assertIsNone(self.term(f"cat {self.outside / 'log.txt'}"))
+        self.assertIn("refused", self.term(f"cd {self.outside} && cat log.txt")["message"])
+        skill = " ".join((Path(autopilot.__file__).parent / "skills" / "start-work" / "SKILL.md").read_text(encoding="utf-8").split())
+        self.assertIn("A plain reader may read any unprotected absolute path", skill)
+        self.assertIn("the folder rule covers `cd <dir> &&` and `git -C <dir>`", skill)
+
     def test_b7_d_an_unquoted_include_glob_on_a_reader_runs_and_is_not_held(self):
         self.start()
         self.assertIsNone(self.term("grep -rn x src --include=*.mjs"))

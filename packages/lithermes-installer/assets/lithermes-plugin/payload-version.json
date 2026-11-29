@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-11-29T09:13:57.902Z",
+  "syncedAt": "2026-11-29T09:27:09.824Z",
   "source": "bundled-payload",
-  "sourceHash": "c6f7ac58fcbd2971451d6abafcf54a9f03a27cfc37dd036082d9ba55409fbe7d",
+  "sourceHash": "f3e04e756125e7c21faf0442b7beda2f6aac40e1cba3acad2e2e12caf368fced",
   "files": [
     {
       "path": "NOTICE.md",
@@ -25,7 +25,7 @@
     },
     {
       "path": "autopilot.py",
-      "sha256": "33d6b2649716cb6bd463c2be1a97816eccf856b402136f7eff345f314049cdae"
+      "sha256": "5aa4e737f84d30c261034e5874d4252105fa6a00cf24d5607bdeba315b82ca11"
     },
     {
       "path": "autopilot_shell.py",
@@ -265,7 +265,7 @@
     },
     {
       "path": "redaction.py",
-      "sha256": "8cc38851d074e8816e4df67c0ccaaaff4ab2b32e32783c1035327cadc67bb57c"
+      "sha256": "6338ad4b6da63fee9d0e1f73997cd379aaa9dcdfec4cbdf5090f8aa31ccea82d"
     },
     {
       "path": "round_caps.py",
@@ -1557,7 +1557,7 @@
     },
     {
       "path": "skills/start-work/SKILL.md",
-      "sha256": "04d5a722b5b1f516c23caeab5eb76d616821e13624ac9e04881817b8c2a644f5"
+      "sha256": "2b8abe7f556e3fd81a81de155fb69e951e4f3a7cd7a165c82938c7607b7236d5"
     },
     {
       "path": "skills/structural-search/SKILL.md",
@@ -1657,7 +1657,7 @@
     },
     {
       "path": "tui_card.py",
-      "sha256": "eb1664d0f399d53b3da8cc96b6c61dc817ff1639cdcede82d65ce5d05f1f2825"
+      "sha256": "c1170ab1820721c47493a393520bf80c04e5345343e27f1addb2571a429479ae"
     },
     {
       "path": "vendor/NOTICE.md",

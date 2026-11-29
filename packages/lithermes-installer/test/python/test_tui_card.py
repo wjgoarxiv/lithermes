@@ -321,6 +321,34 @@ class LiveFacts(RecordsCase):
         self.card.turn_started(self.ws, "s-1", "tui")
         self.assertNotIn("lanes", self.record())
 
+    def test_r8a_a_background_row_masks_secrets_given_on_the_command_line(self):
+        fake = "hun" + "ter" + "2zz"
+        commands = (
+            f"curl -u admin:{fake} x",
+            f"curl --user bob:{fake} x",
+            f"mysql -p{fake} db",
+            f"mysql --password {fake}",
+            f"app --token {fake}",
+            f"curl -H 'Authorization Bearer {fake}'",
+            f"curl -H Authorization:{fake} x",
+            f"git clone https://bob:{fake}@g.t/r",
+            f"curl 'https://a.t/?sig={fake}'",
+            f"curl 'https://a.t/?key={fake}&x=1'",
+            f"curl 'https://a.t/?x=1&client_secret={fake}'",
+        )
+        self.goal()
+        for command in commands:
+            with self.subTest(command=command):
+                self.card.turn_started(self.ws, "s-1", "tui")
+                self.card.observe("s-1", "terminal", {"command": command, "background": True})
+                text = json.dumps(self.record())
+                self.assertNotIn(fake, text)
+                self.assertNotIn(fake[:6], text)
+                self.card.turn_ended("s-1")
+        self.card.turn_started(self.ws, "s-1", "tui")
+        self.card.observe("s-1", "terminal", {"command": "mkdir -p build && ssh host", "background": True})
+        self.assertIn("$ mkdir -p build && ssh host", json.dumps(self.record()))
+
     def test_the_branch_is_read_from_the_workspace(self):
         self.goal()
         self.card.turn_started(self.ws, "s-1", "tui")
