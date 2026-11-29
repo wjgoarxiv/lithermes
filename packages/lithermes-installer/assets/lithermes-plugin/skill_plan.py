@@ -294,6 +294,11 @@ def skill_plan_context(plan: SkillPlan, *, compact: int = 0) -> str:
     3 shortens the install and `lit +…` lines, 4 drops the left-out notes, 5 keeps the plan alone.
     A block over PLAN_BLOCK_BYTES loses skills from the end of the plan, each named as left out.
     """
+    return skill_plan_block(plan, compact=compact)[0]
+
+
+def skill_plan_block(plan: SkillPlan, *, compact: int = 0) -> tuple[str, SkillPlan]:
+    """The block of ``skill_plan_context`` and the plan it shows, after any cut; remember that plan."""
     block = _render(plan, compact)
     while compact < 5 and len(block.encode("utf-8")) > PLAN_BLOCK_BYTES and len(plan.entries) > 1:
         last = plan.entries[-1].id
@@ -301,7 +306,7 @@ def skill_plan_context(plan: SkillPlan, *, compact: int = 0) -> str:
             plan, entries=plan.entries[:-1], dropped=(*plan.dropped, (last, f"plan block over {PLAN_BLOCK_BYTES} bytes"))
         )
         block = _render(plan, compact)
-    return block
+    return block, plan
 
 
 def _render(plan: SkillPlan, compact: int) -> str:

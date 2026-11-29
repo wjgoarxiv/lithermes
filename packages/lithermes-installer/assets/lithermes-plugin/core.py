@@ -1774,11 +1774,11 @@ def pre_llm_call(**kwargs: Any) -> dict[str, str] | None:
     if plan is None:
         return result
     for compact in range(6):
-        block = _skill_plan.skill_plan_context(plan, compact=compact)
+        block, shown = _skill_plan.skill_plan_block(plan, compact=compact)
         combined = f"{result['context'].rstrip()}\n\n{block}"
         if len(combined.encode("utf-8")) <= _HOST_CONTEXT_CAP:
-            # Only a plan the turn really received is owed at its end.
-            _skill_plan.remember(kwargs.get("session_id"), plan)
+            # Only the plan the turn really received, after any cut, is owed at its end.
+            _skill_plan.remember(kwargs.get("session_id"), shown)
             return {**result, "context": combined}
     return result
 

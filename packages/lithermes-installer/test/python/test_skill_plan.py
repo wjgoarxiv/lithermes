@@ -8,6 +8,7 @@ forces the plan. Read-only primaries gain no write-capable companion. Code spans
 from __future__ import annotations
 
 from pathlib import Path
+from unittest.mock import patch
 
 try:
     from .natural_routing_test_support import NaturalRoutingCase
@@ -225,6 +226,39 @@ class LitworkBase(NaturalRoutingCase):
         self.assertIn("Left out: debugging (plan block over", context)
         self.assertNotIn("3 debugging", _plan_line(context))
         self.assertLessEqual(original, 3000)
+
+    def test_r6_a_skill_cut_from_the_block_is_not_owed_at_turn_end(self):
+        sp = self.core._skill_plan
+        plan = sp.build_skill_plan("litwork", ["debugging", "refactor"], text="")
+        self.assertEqual([entry.id for entry in plan.entries], ["litwork", "debugging", "refactor"])
+        original = sp.PLAN_BLOCK_BYTES
+        sp.PLAN_BLOCK_BYTES = 1
+        try:
+            with patch.object(self.core, "skill_plan_for", lambda message, hatch: plan):
+                result = self._hook("lit fix the failing test", session="r6")
+        finally:
+            sp.PLAN_BLOCK_BYTES = original
+        line = _plan_line(str(result["context"]))
+        self.assertNotIn("refactor", line)
+        shown = [skill for skill in ("debugging", "refactor") if skill in line]
+        self.assertEqual(sp.missing("r6", "Done."), shown)
+
+    def test_r6_the_block_and_the_plan_it_shows_come_back_together(self):
+        sp = self.core._skill_plan
+        plan = sp.build_skill_plan("litwork", ["debugging", "refactor"], text="")
+        original = sp.PLAN_BLOCK_BYTES
+        sp.PLAN_BLOCK_BYTES = len(sp.skill_plan_context(plan).encode("utf-8")) - 1
+        try:
+            block, shown = sp.skill_plan_block(plan)
+        finally:
+            sp.PLAN_BLOCK_BYTES = original
+        self.assertEqual(block, sp._render(shown, 0))
+        ids = [entry.id for entry in plan.entries]
+        kept = [entry.id for entry in shown.entries]
+        self.assertLess(len(kept), len(ids))
+        self.assertEqual(kept, ids[: len(kept)])
+        for cut in ids[len(kept):]:
+            self.assertIn(f"Left out: {cut} (plan block over", block)
 
     def test_hatch_keeps_the_exact_plan(self):
         context = self._plan("lit +viz +qa +deck +doc build the results page")
