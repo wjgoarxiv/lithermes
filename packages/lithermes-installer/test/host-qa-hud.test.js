@@ -25,7 +25,7 @@ test("--dry lists every HUD surface, its modes, and which one needs Hermes", () 
 
 test("judgeCapture passes a good capture and names what is wrong with a bad one", async () => {
   const { judgeCapture, SURFACES } = await lib();
-  const card = SURFACES.find((item) => item.surface === "slash-card");
+  const card = { ...SURFACES.find((item) => item.surface === "slash-card"), frame: false, caps: {} };
   assert.equal(judgeCapture(card, "truecolor", TC).verdict, "PASS");
   assert.match(judgeCapture(card, "truecolor", "").reason, /draws nothing/);
   assert.match(judgeCapture(card, "truecolor", "LIT only").reason, /expected fields missing/);
@@ -36,27 +36,63 @@ test("judgeCapture passes a good capture and names what is wrong with a bad one"
   assert.equal(judgeCapture(card, "basic-glyphs", TC).verdict, "PASS");
 });
 
-test("the sun card is a plain card without colour, hidden below its size, and round-capped only when asked", async () => {
+test("the sun card is the same card in every colour mode, round-capped only when asked, one clean line when small", async () => {
   const { judgeCapture, renderSunCard, SURFACES } = await lib();
   const def = SURFACES.find((item) => item.surface === "sun-card");
   const base = { LITHERMES_HUD_GLYPHS: "round", TERM: "xterm-256color", LANG: "en_US.UTF-8" };
   const truecolor = await renderSunCard({ env: { ...base, COLORTERM: "truecolor" }, cols: 120, rows: 40 });
-  const plain = await renderSunCard({ env: base, cols: 120, rows: 40 });
+  const indexed = await renderSunCard({ env: base, cols: 120, rows: 40 });
   const basic = await renderSunCard({ env: { ...base, COLORTERM: "truecolor", LITHERMES_HUD_GLYPHS: "basic" }, cols: 120, rows: 40 });
   assert.equal(judgeCapture(def, "truecolor", truecolor).verdict, "PASS", judgeCapture(def, "truecolor", truecolor).reason);
-  assert.equal(judgeCapture(def, "256color", plain).verdict, "PASS", judgeCapture(def, "256color", plain).reason);
+  assert.equal(judgeCapture(def, "256color", indexed).verdict, "PASS", judgeCapture(def, "256color", indexed).reason);
   assert.equal(judgeCapture(def, "basic-glyphs", basic).verdict, "PASS", judgeCapture(def, "basic-glyphs", basic).reason);
   assert.match(truecolor, //);
   assert.doesNotMatch(basic, /[-]/u);
-  const tiny = await renderSunCard({ env: { ...base, COLORTERM: "truecolor" }, cols: 40, rows: 15 });
-  assert.equal(tiny, "");
-  assert.equal(judgeCapture(def, "below-limit", tiny).verdict, "PASS");
-  assert.equal(judgeCapture(def, "below-limit", truecolor).verdict, "FAIL");
+  assert.match(indexed, /\u001b\[[0-9;]*38;5;/);
+  assert.doesNotMatch(indexed, /[34]8;2;/);
+  const words = (text) => text.replace(/\u001b\[[0-9;]*m/g, "");
+  assert.equal(words(indexed), words(truecolor), "the same words and shapes at both depths");
+  const small = await renderSunCard({ env: { ...base, COLORTERM: "truecolor" }, cols: 40, rows: 15 });
+  assert.equal(small.split("\n").length, 1);
+  assert.equal(judgeCapture(def, "below-limit", small).verdict, "PASS", judgeCapture(def, "below-limit", small).reason);
+  assert.match(judgeCapture(def, "below-limit", truecolor).reason, /wide in a 40-column terminal|one line/);
+  assert.match(judgeCapture(def, "below-limit", "").reason, /draws nothing below its size limit/);
+  assert.equal(await renderSunCard({ env: base, cols: 6, rows: 4 }), "", "under a badge's room nothing is drawn");
+});
+
+test("a card must close its frame and draw one badge", async () => {
+  const { judgeCapture, SURFACES } = await lib();
+  const card = { ...SURFACES.find((item) => item.surface === "sun-card"), caps: {} };
+  const ink = "\u001b[38;2;1;2;3m";
+  const body = (top, side, bottom) => `${ink}${[top, side, bottom].join("\n")}`;
+  const words = "LIT proof gate CLOSED quarterly export";
+  const inner = words.length + 4;
+  const closed = body(`╭─ ${words} ─╮`, `│${" ".repeat(inner)}│`, `╰${"─".repeat(inner)}╯`);
+  assert.equal(judgeCapture(card, "truecolor", closed).verdict, "PASS", judgeCapture(card, "truecolor", closed).reason);
+  const offByOne = body(`╭─ ${words} ─╮`, `│${" ".repeat(inner)}│`, `╰${"─".repeat(inner + 1)}╯`);
+  assert.match(judgeCapture(card, "truecolor", offByOne).reason, /frame does not close/, "a corner one column off");
+  const open = body(`╭─ ${words} ─╮`, `│${" ".repeat(inner)}│`, "─".repeat(inner + 2));
+  assert.match(judgeCapture(card, "truecolor", open).reason, /frame does not close/, "no bottom corners");
+  const twice = body(`╭─ LIT LIT proof gate CLOSED quarterly export ─╮`, `│${" ".repeat(words.length + 8)}│`, `╰${"─".repeat(words.length + 8)}╯`);
+  assert.match(judgeCapture(card, "truecolor", twice).reason, /LIT badge appears 2 times/);
+});
+
+test("a host banner must not mix the host's version into the product's name, nor draw its logo one glyph per line", async () => {
+  const { judgeCapture, SURFACES } = await lib();
+  const banner = SURFACES.find((item) => item.surface === "banner");
+  const ink = "\u001b[38;2;1;2;3m";
+  const mixed = `${ink}LitHermes v0.23.0 (2026.9.24)\nLIT · keep the work lit`;
+  assert.match(judgeCapture(banner, "truecolor", mixed).reason, /D-HUD9/);
+  const column = `${ink}${["▝", "▀", "▀", "▀", "▀"].map((glyph) => ` ${glyph}            │`).join("\n")}\n╭────╮\nLitHermes on Hermes Agent v0.23.0\nLIT · keep the work lit`;
+  assert.match(judgeCapture(banner, "truecolor", column).reason, /one glyph per line/);
+  const fine = `${ink}╭────╮\nLitHermes on Hermes Agent v0.23.0 (2026.9.24)\nLIT · keep the work lit │`;
+  assert.equal(judgeCapture(banner, "truecolor", fine).verdict, "PASS");
 });
 
 test("ansiToHtml keeps colour, bold and wide characters, and a capture becomes a page", async () => {
   const { ansiToHtml, pageFor } = await lib();
-  const html = ansiToHtml("\u001b[1;38;2;1;2;3mA\u001b[0m 한\n\u001b[38;5;196mB");
+  const html = ansiToHtml("\u001b[1;38;2;1;2;3mA\u001b[0m 한 ⎇─\n\u001b[38;5;196mB");
+  assert.match(html, /<span class="c"[^>]*>⎇<\/span><span class="c"[^>]*>─<\/span>/, "a glyph a font may lack sits in a cell of exactly one column");
   assert.match(html, /color:rgb\(1,2,3\);font-weight:700/);
   assert.match(html, /<span class="w"[^>]*>한<\/span>/);
   assert.match(html, /color:rgb\(255,0,0\)/);
@@ -74,12 +110,12 @@ test("one colour rule: the table says what each surface's own source draws, and 
   assert.equal(tuiPass.verdict, "PASS");
   assert.match(tuiPass.reason, /hud_card\.py:119-121/);
   assert.equal(judgeCapture(tui, "truecolor", TC).verdict, "FAIL", "the lean form never uses 38;2;");
-  const hosted = "\u001b[38;5;111mLitHermes\u001b[0m";
+  const hosted = "\u001b[38;5;111mLitHermes keep the work lit\u001b[0m";
   assert.match(judgeCapture(banner, "truecolor", hosted).reason, /colour 256 \(the host's own choice/);
   assert.equal(judgeCapture(banner, "truecolor", hosted).verdict, "PASS");
   assert.equal(judgeCapture(banner, "256color", hosted).verdict, "PASS");
-  assert.match(judgeCapture(banner, "256color", "\u001b[38;2;1;2;3mLitHermes").reason, /38;2; truecolor in a 256-colour terminal/);
-  assert.match(judgeCapture(banner, "truecolor", "LitHermes").reason, /no colour sequence at all/);
+  assert.match(judgeCapture(banner, "256color", "\u001b[38;2;1;2;3mLitHermes keep the work lit").reason, /38;2; truecolor in a 256-colour terminal/);
+  assert.match(judgeCapture(banner, "truecolor", "LitHermes keep the work lit").reason, /no colour sequence at all/);
   const row = " ─ ready │ model-x 4.7 high │ 1m 28s │ voice off ─";
   assert.equal(judgeCapture(status, "basic-glyphs", `\u001b[38;5;103m${row}`).verdict, "PASS");
   assert.match(fs.readFileSync(script, "utf8"), /"TMUX", "TMUX_PANE"/);

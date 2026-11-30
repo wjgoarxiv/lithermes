@@ -31,12 +31,13 @@ export const SURFACES = [
     surface: "sun-card",
     how: "renderer",
     hostTurns: 0,
-    source: "tui-widgets/lit-card.mjs cardRows(), gated like its render(): hidden below 48 columns or 20 rows",
+    source: "tui-widgets/lit-card.mjs cardRows(), gated like its render(): the whole card from 48 columns and 20 rows, the one-line form below that",
     markers: [/LIT/, /proof/, /gate (?:OPEN|CLOSED)/, /quarterly export/],
-    colour: { truecolor: "truecolor", "256color": "none", "basic-glyphs": "truecolor" },
-    colourWhy: { "256color": "the widget draws its plain frame without COLORTERM truecolor, lit-card.mjs:510-513" },
-    caps: { truecolor: true },
-    limit: { cols: 40, rows: 15, expect: "hidden" },
+    colour: { truecolor: "truecolor", "256color": "256", "basic-glyphs": "truecolor" },
+    caps: { truecolor: true, "256color": true },
+    frame: true,
+    oneBadge: true,
+    limit: { cols: 40, rows: 15, expect: "compact", markers: [/LIT/] },
   },
   {
     surface: "slash-card",
@@ -45,6 +46,9 @@ export const SURFACES = [
     source: "hud_card.render(snapshot, route, 'cli'): the card /lit, /lit-loop and /litgoal print; framed from 62 columns",
     markers: [/LIT/, /gate (?:OPEN|CLOSED)/, /quarterly export/],
     colour: { truecolor: "truecolor", "256color": "256", "basic-glyphs": "truecolor" },
+    caps: { truecolor: true, "256color": true },
+    frame: true,
+    oneBadge: true,
     limit: { cols: 56, rows: 15, expect: "fallback", markers: [/LIT/, /goal/] },
   },
   {
@@ -61,8 +65,9 @@ export const SURFACES = [
     how: "host",
     hostTurns: 0,
     source: "the Hermes welcome panel, branded by the installed LitHermes skin (agent_name, banner_hero)",
-    markers: [/LitHermes/],
+    markers: [/LitHermes/, /keep the work lit/],
     colour: ALL("host"),
+    faults: bannerFaults,
   },
   {
     surface: "status-bar",
@@ -80,28 +85,53 @@ export const SILENT_NO_OPS = [
   "reply ignition mark (LIT IGNITED row): plain text in the model's reply by design (hud_card.py docstring), no colour to capture",
   "installer cards and the HUD picker (src/lib/cards.js, hud.js): drawn by `lithermes install`, not while using Hermes",
   "icon font files (--round): an install option; the third mode shows the product's own switch LITHERMES_HUD_GLYPHS=basic instead",
-  "TUI sun card below 48 columns or 20 rows: hidden on purpose (an expected empty capture)",
+  "TUI sun card on a terminal under 8 columns or 6 rows: nothing fits even the badge, so nothing is drawn (not captured)",
 ];
 
 const stripAnsi = (text) => String(text).replace(/\u001b\[[0-9;:]*[ -/]*[@-~]/g, "");
 const PRIVATE_USE = /[-\u{f0000}-\u{10ffff}]/u;
 
+const cellWidth = (line) => [...line].reduce((sum, ch) => sum + (wide(ch.codePointAt(0)) ? 2 : 1), 0);
+const BLOCK_GLYPH = /^[▀▄█▌▐▝▘▗▖▙▛▜▟▚▞░▒▓]$/;
+
+// What only a banner can get wrong, read from the screen text (scroll-bar column removed): the host title that
+// pairs the product's name with the host's version number, and a logo that draws one glyph per line.
+function bannerFaults(plain) {
+  const lines = plain.split("\n").map((line) => line.replace(/[\s│┃]+$/g, ""));
+  if (lines.some((line) => /LitHermes v\d+\.\d+\.\d+ \(\d{4}\.\d+\.\d+\)/.test(line))) {
+    return "the title pairs the product's name with the host's version (LitHermes v<host version> (<host date>)); D-HUD9";
+  }
+  const top = lines.slice(0, Math.max(0, lines.findIndex((line) => /╭/.test(line))));
+  const lone = top.filter((line) => BLOCK_GLYPH.test(line.trim()));
+  return lone.length >= 4 ? `the logo draws one glyph per line (${lone.length} single-glyph rows above the panel); a skin with per-glyph logo markup` : "";
+}
+
 export function judgeCapture(def, mode, ansi) {
   const plain = stripAnsi(ansi).replace(/\s+$/g, "");
   if (mode === "below-limit") {
     const limit = def.limit;
-    if (limit.expect === "hidden") {
-      return plain ? { verdict: "FAIL", reason: `drew below ${limit.cols} columns or ${limit.rows} rows; it should stay hidden` } : { verdict: "PASS", reason: `hidden below its size limit, as designed (${limit.cols}x${limit.rows})` };
-    }
-    if (!plain) return { verdict: "FAIL", reason: `empty below the frame width; the plain bar rows should still draw (${limit.cols}x${limit.rows})` };
-    const widest = Math.max(...plain.split("\n").map((line) => [...line].reduce((sum, ch) => sum + (wide(ch.codePointAt(0)) ? 2 : 1), 0)));
+    if (!plain) return { verdict: "FAIL", reason: `draws nothing below its size limit; the ${limit.expect === "compact" ? "one-line form" : "plain bar rows"} should still draw (${limit.cols}x${limit.rows})` };
+    const rows = plain.split("\n");
+    const widest = Math.max(...rows.map(cellWidth));
     if (widest > limit.cols) return { verdict: "FAIL", reason: `a row is ${widest} cells wide in a ${limit.cols}-column terminal, so it wraps (the capture joins wrapped rows)` };
+    if (limit.expect === "compact" && rows.length !== 1) return { verdict: "FAIL", reason: `the compact form should be one line, not ${rows.length} (${limit.cols}x${limit.rows})` };
+    if ((plain.match(/LIT/g) || []).length > 1 && def.oneBadge) return { verdict: "FAIL", reason: "the LIT badge is drawn more than once" };
     const gone = limit.markers.filter((marker) => !marker.test(plain));
-    return gone.length ? { verdict: "FAIL", reason: `fallback rows miss ${gone.map(String).join(", ")}` } : { verdict: "PASS", reason: `plain bar rows drawn below the frame width (${limit.cols}x${limit.rows})` };
+    if (gone.length) return { verdict: "FAIL", reason: `the small form misses ${gone.map(String).join(", ")}` };
+    return { verdict: "PASS", reason: limit.expect === "compact" ? `one clean line below the card's size (${limit.cols}x${limit.rows}, ${widest} cells)` : `plain bar rows drawn below the frame width (${limit.cols}x${limit.rows}, widest ${widest} cells)` };
   }
   if (!plain.trim()) return { verdict: "FAIL", reason: "draws nothing (empty capture)" };
+  const fault = def.faults?.(plain);
+  if (fault) return { verdict: "FAIL", reason: fault };
   const missing = def.markers.filter((marker) => !marker.test(plain));
   if (missing.length) return { verdict: "FAIL", reason: `expected fields missing from the text: ${missing.map(String).join(", ")}` };
+  if (def.oneBadge && (plain.match(/LIT/g) || []).length !== 1) return { verdict: "FAIL", reason: `the LIT badge appears ${(plain.match(/LIT/g) || []).length} times; once is the rule` };
+  if (def.frame) {
+    const rows = plain.split("\n");
+    const widths = new Set(rows.map(cellWidth));
+    const closed = /^╭.*╮$/.test(rows[0]) && /^╰.*╯$/.test(rows.at(-1)) && rows.slice(1, -1).every((row) => /^│.*│$/.test(row));
+    if (widths.size !== 1 || !closed) return { verdict: "FAIL", reason: `the frame does not close on its own columns (row widths ${[...widths].join("/")}, corners ${closed ? "ok" : "off"})` };
+  }
   const depth = def.colour[mode];
   const truecolor = /\u001b\[[0-9;]*[34]8;2;/.test(ansi);
   const indexed = /\u001b\[[0-9;]*[34]8;5;/.test(ansi);
@@ -191,18 +221,20 @@ const sampleRecord = (now) => ({
 });
 
 // The card as the widget would hand it to Ink, written as ANSI at the depth the environment supports.
-// Returns "" where the widget draws nothing (its own size gate).
+// The form follows the widget's own size gate: the whole card, the one-line form, or "" on a terminal too small
+// for a badge.
 export async function renderSunCard({ env, cols, rows, now = Date.now() }) {
   const widget = await import(widgetUrl);
-  if (cols < widget.MIN_COLS || rows < widget.MIN_ROWS) return "";
+  const form = widget.formFor(cols, rows);
+  if (form === "none") return "";
   const model = widget.toModel(sampleRecord(now), now, () => true);
   const rich = widget.isRich(env, undefined);
   const caps = widget.hasRoundCaps(env, "auto", () => false);
   const depth = /truecolor|24bit/i.test(env.COLORTERM ?? "") ? "truecolor" : "256";
+  const paint = (row) => row.map((span) => spanAnsi(span, depth)).join("");
+  if (form === "compact") return paint(widget.compactRow(model, { width: Math.max(3, Math.min(widget.MAX_WIDTH, cols - 4)), now, rich, caps }));
   const width = Math.min(widget.MAX_WIDTH, cols - 4);
-  return widget.cardRows(model, { width, t: null, now, rich, caps, rows })
-    .map((row) => row.map((span) => spanAnsi(span, depth)).join(""))
-    .join("\n");
+  return widget.cardRows(model, { width, t: null, now, rich, caps, rows }).map(paint).join("\n");
 }
 
 // --- ANSI to a PNG ----------------------------------------------------------------------------------------
@@ -288,6 +320,11 @@ export function ansiToHtml(ansi) {
       if (wide(cell.ch.codePointAt(0))) {
         flush();
         out += `<span class="w" style="${css}">${esc(cell.ch)}</span>`;
+      } else if (cell.ch.codePointAt(0) > 0x7e) {
+        // A glyph the monospace font lacks falls back to a font of another width and would push the rest of the row,
+        // so every non-ASCII glyph sits in a cell of exactly one column.
+        flush();
+        out += `<span class="c" style="${css}">${esc(cell.ch)}</span>`;
       } else if (run && run.css === css) run.text += cell.ch;
       else { flush(); run = { css, text: cell.ch }; }
     }
@@ -310,7 +347,7 @@ html,body{margin:0;background:#120b1a}body{padding:24px}
 .bar{padding:6px 14px;background:#231732;border-bottom:1px solid #3b2953;color:#a593bd;font:600 12.5px/20px TermMono,Menlo,monospace}
 .bar b.PASS{color:#4fe0a5}.bar b.FAIL{color:#ff5c8a}.bar b.BLOCKED{color:#ffcc66}
 .term{padding:12px 16px;font:15px/${LINE}px TermMono,TermKo,Menlo,"Apple SD Gothic Neo",monospace;color:${FG};font-variant-ligatures:none}
-.l{white-space:pre;height:${LINE}px}.w{display:inline-block;width:2ch;text-align:center}`;
+.l{white-space:pre;height:${LINE}px}.w{display:inline-block;width:2ch;text-align:center}.c{display:inline-block;width:1ch;text-align:center;overflow:visible;vertical-align:top}`;
 
 const windowHtml = (ansi, label, verdict) => {
   const cells = ansiLines(ansi);

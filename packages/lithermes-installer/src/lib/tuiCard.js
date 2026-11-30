@@ -1,5 +1,6 @@
 const fs = require("node:fs");
 const path = require("node:path");
+const { pathToFileURL } = require("node:url");
 const { sha256, writeFileAtomic } = require("./files");
 
 // The goal card of the Hermes Ink TUI. Hermes loads every .mjs file in <home>/tui-widgets/, so the
@@ -142,7 +143,37 @@ function tuiCardStatus(home) {
     : "TUI card: OUTDATED (the next install refreshes it)";
 }
 
+// The sizes lit-card.mjs draws at (MIN_COLS x MIN_ROWS for the card, COMPACT_MIN_* for the one-line form); a test
+// keeps these equal to the widget's own constants.
+const CARD_MIN = Object.freeze({ cols: 48, rows: 20 });
+const COMPACT_MIN = Object.freeze({ cols: 8, rows: 6 });
+
+// One line for `lithermes hud card`: why the card is or is not the whole card in this terminal. "" when the size is unknown.
+function cardSizeNote(size) {
+  const { columns, rows } = size || {};
+  if (!Number.isInteger(columns) || !Number.isInteger(rows)) return "";
+  const here = `${columns}x${rows}`;
+  if (columns >= CARD_MIN.cols && rows >= CARD_MIN.rows) return `TUI card size: this terminal is ${here}; the card needs ${CARD_MIN.cols}x${CARD_MIN.rows}: the whole card draws`;
+  if (columns >= COMPACT_MIN.cols && rows >= COMPACT_MIN.rows) return `TUI card size: the card needs ${CARD_MIN.cols}x${CARD_MIN.rows}, this terminal is ${here}: the one-line form draws`;
+  return `TUI card size: the card needs ${CARD_MIN.cols}x${CARD_MIN.rows} and the one-line form ${COMPACT_MIN.cols}x${COMPACT_MIN.rows}, this terminal is ${here}: nothing draws`;
+}
+
+// One line for `lithermes hud card`: the colour the card draws in, or why it stays plain. It asks the widget's own
+// cardDepth (the same function the widget decides with), reading this shell's environment, which may not be Hermes'.
+async function cardColourNote(env = process.env) {
+  const { cardDepth } = await import(pathToFileURL(widgetSource).href);
+  const { rich, depth, why } = cardDepth(env, undefined);
+  const where = "read from this shell's environment";
+  return rich
+    ? `TUI card colour: the whole card in ${depth === "truecolor" ? "truecolor" : "256 colours"} (${where})`
+    : `TUI card colour: a plain card, ${why} (${where})`;
+}
+
 module.exports = {
+  CARD_MIN,
+  COMPACT_MIN,
+  cardColourNote,
+  cardSizeNote,
   CAPS,
   MODES,
   applyCaps,

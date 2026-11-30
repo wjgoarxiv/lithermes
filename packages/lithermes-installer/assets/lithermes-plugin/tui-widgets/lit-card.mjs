@@ -20,6 +20,8 @@ import path from "node:path";
 export const FRAME_MS = 250;
 export const MIN_COLS = 48;
 export const MIN_ROWS = 20;
+export const COMPACT_MIN_COLS = 8;
+export const COMPACT_MIN_ROWS = 6;
 export const MAX_WIDTH = 100;
 export const SUN_W = 18;
 const IDLE_AFTER_MS = 10 * 60 * 1000; // At rest this long, the card says so.
@@ -428,6 +430,33 @@ const richRows = (model, { width, t, now, caps, rows }) => {
 export const cardRows = (model, { width, t = null, now = Date.now(), rich = true, caps = false, rows = 40 }) => (
   rich ? richRows(model, { width, t, now, caps, rows }) : plainRows(model, { width, t, now }));
 
+// Which form the dock draws for a terminal of this size: the whole card, the one-line form, or (only on a
+// terminal too small for a badge) nothing.
+export const formFor = (cols, rows) => {
+  if (cols >= MIN_COLS && rows >= MIN_ROWS) return "card";
+  return cols >= COMPACT_MIN_COLS && rows >= COMPACT_MIN_ROWS ? "compact" : "none";
+};
+
+// One line, never wider than `width` cells and never cut mid-word: the richest of four wordings that fits, the
+// badge alone as the last. One LIT badge, whatever the width.
+export const compactRow = (model, { width, now = Date.now(), rich = true, caps = false }) => {
+  const [state, ink] = stateOf(model, now);
+  const gate = model.gate ? "gate OPEN ✓" : "gate CLOSED";
+  const proof = `${model.passed}/${model.total}`;
+  const badge = rich ? pill("🔥 LIT", BRAND, caps) : [{ text: "🔥 LIT", bold: true }];
+  const tone = (text, fg, bold = false) => (rich ? words(text, fg, bold) : { text, ...(bold ? { bold } : {}) });
+  const dim = (text) => tone(text, DIM);
+  const wordings = [
+    [...badge, dim(" "), tone(state, ink, true), dim(" · "), tone(`proof ${proof}`, WHITE), dim(" · "), tone(gate, model.gate ? TONES.ok : TONES.bad, true)],
+    [...badge, dim(" "), tone(state, ink, true), dim(" · "), tone(proof, WHITE)],
+    [...badge, dim(" "), tone(state, ink, true)],
+    badge,
+    [tone("LIT", ACCENT, true)],
+  ];
+  const row = wordings.find((spans) => size(spans) <= width) ?? [];
+  return toSpans(toCells(row));
+};
+
 // --- state ------------------------------------------------------------------------------------
 
 const readJson = (file) => {
@@ -507,14 +536,34 @@ const saysLight = (env) => {
 
 // Colour depth and background. A light background by the environment or by the theme Hermes chose
 // (its text is dark then) keeps the scene away.
-export const isRich = (env, textColor) => {
-  if ("NO_COLOR" in env || env.TERM === "dumb") return false;
-  if (!/truecolor|24bit/i.test(env.COLORTERM ?? "") && !/direct/i.test(env.TERM ?? "")) return false;
+// The one decision: { rich, depth, why }. The card hands Ink hex colours and Ink writes them at the depth of the
+// terminal: truecolor where the terminal says so (the released behaviour), the nearest of the 256 where it announces
+// 256 (`TERM` names 256color) or the user forces it with LITHERMES_HUD_COLOR (plain, 256 or truecolor). A terminal
+// that names no depth stays plain. A light background keeps the plain card; an unknown one is treated as dark. Apple
+// Terminal (256-only, a light default profile) stays plain unless a dark-background hint or LITHERMES_HUD_COLOR says
+// otherwise. `lithermes hud card` prints `why`, and hud_card.py's card_depth answers the same table.
+export const cardDepth = (env, textColor) => {
+  const plain = (why) => ({ rich: false, depth: "plain", why });
+  if ("NO_COLOR" in env) return plain("NO_COLOR is set");
+  if (env.TERM === "dumb") return plain("TERM is dumb");
   const locale = env.LC_ALL || env.LC_CTYPE || env.LANG || "";
-  if (locale && !/utf-?8/i.test(locale)) return false;
-  if (saysLight(env)) return false;
-  return !/^#[0-9a-f]{6}$/i.test(textColor ?? "") || brightness(textColor) >= 128;
+  if (locale && !/utf-?8/i.test(locale)) return plain("the locale is not UTF-8");
+  const word = (env.LITHERMES_HUD_COLOR ?? "").trim().toLowerCase();
+  const forced = word === "plain" || word === "256" || word === "truecolor" ? word : "";
+  if (forced === "plain") return plain("LITHERMES_HUD_COLOR is plain");
+  const announced = /truecolor|24bit/i.test(env.COLORTERM ?? "") || /direct/i.test(env.TERM ?? "") ? "truecolor" : /256color/i.test(env.TERM ?? "") ? "256" : "";
+  const depth = forced === "256" || forced === "truecolor" ? forced : announced;
+  if (!depth) return plain("the terminal names no colour depth");
+  const light = saysLight(env);
+  if (light) return plain("the background is light");
+  if (depth === "256" && !forced && env.TERM_PROGRAM === "Apple_Terminal" && light === null) {
+    return plain("Apple Terminal with no dark-background hint (LITHERMES_HUD_COLOR=256 or a dark COLORFGBG opts in)");
+  }
+  if (/^#[0-9a-f]{6}$/i.test(textColor ?? "") && brightness(textColor) < 128) return plain("the theme's text is dark");
+  return { rich: true, depth, why: "" };
 };
+
+export const isRich = (env, textColor) => cardDepth(env, textColor).rich;
 
 // Whether pills and gauges end in round caps (U+E0B6, U+E0B4). LITHERMES_HUD_GLYPHS wins, then the
 // saved choice, then a terminal that draws the caps itself; over SSH the fonts here are not the ones on
@@ -610,6 +659,14 @@ export default function register(sdk) {
         }, text)))));
   }
 
+  function Compact({ model, width, rich, caps }) {
+    const row = compactRow(model, { width, rich, caps });
+    return h(Box, { flexDirection: "column", width },
+      h(Text, { wrap: "truncate-end" }, ...row.map(({ text, fg, bg, bold }, j) => h(Text, {
+        key: j, ...(fg ? { color: fg } : {}), ...(bg ? { backgroundColor: bg } : {}), ...(bold ? { bold: true } : {}),
+      }, text))));
+  }
+
   const app = defineWidgetApp({
     id: "lit-card",
     help: "LitHermes goal card: stage, proof and next step (toggle)",
@@ -619,8 +676,12 @@ export default function register(sdk) {
     init: load,
     reduce: (current, { ch, key }) => (key.escape || ch === "q" ? null : current),
     render({ state: { model, still, caps }, cols, rows, t }) {
-      if (!model || cols < MIN_COLS || rows < MIN_ROWS) return null;
-      return h(Card, { model, still, width: Math.min(MAX_WIDTH, cols - 4), rich: isRich(env, t?.color?.text), caps, rows });
+      if (!model) return null;
+      const form = formFor(cols, rows);
+      if (form === "none") return null;
+      const rich = isRich(env, t?.color?.text);
+      if (form === "compact") return h(Compact, { model, width: Math.max(3, Math.min(MAX_WIDTH, cols - 4)), rich, caps });
+      return h(Card, { model, still, width: Math.min(MAX_WIDTH, cols - 4), rich, caps, rows });
     },
   });
 

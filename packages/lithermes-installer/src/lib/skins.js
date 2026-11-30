@@ -333,7 +333,12 @@ function identityTail(entry) {
   ];
 }
 
-function renderSkinYaml(entry, { spinner = SPINNER_LINES, identity = true, mark = SKIN_MARK_SIZE, version = PACKAGE_VERSION } = {}) {
+// Hermes titles its welcome panel "<agent_name> v<host version> (<host date>)". The product cannot supply the
+// host's version, so the name says whose version follows: the host's. "LitHermes v0.23" read as the product's own.
+const AGENT_NAME = "LitHermes on Hermes Agent";
+const LEGACY_AGENT_NAME = "LitHermes";
+
+function renderSkinYaml(entry, { spinner = SPINNER_LINES, identity = true, mark = SKIN_MARK_SIZE, version = PACKAGE_VERSION, agentName = AGENT_NAME } = {}) {
   const h = entry.hex;
   const theme = entry.palette;
   const colorBlocks = theme
@@ -358,7 +363,7 @@ function renderSkinYaml(entry, { spinner = SPINNER_LINES, identity = true, mark 
     '    - ["◜", "◝"]',
     '    - ["◞", "◟"]',
     "branding:",
-    "  agent_name: LitHermes",
+    `  agent_name: ${agentName}`,
     "  response_label: lit",
     '  prompt_symbol: "🔥 ›"',
     ...welcomeLines(entry, { identity, mark }),
@@ -464,7 +469,39 @@ function isShippedSkin(text, entry) {
   // renderer wrote under another version is pristine too: render that version again
   // and compare every byte.
   const written = text.match(/^ {2}\[#[0-9A-Fa-f]{6}\] *LitHermes v(\d+\.\d+\.\d+)\[\/\]$/m);
-  return Boolean(written) && Object.keys(MARK_COLS).some((mark) => renderSkinYaml(entry, { mark, version: written[1] }) === text);
+  return Boolean(written) && Object.keys(MARK_COLS).some((mark) => (
+    [AGENT_NAME, LEGACY_AGENT_NAME].some((agentName) => renderSkinYaml(entry, { mark, version: written[1], agentName }) === text)));
+}
+
+const renameAgent = (lines) => lines.map((line) => (line === `  agent_name: ${LEGACY_AGENT_NAME}` ? `  agent_name: ${AGENT_NAME}` : line));
+
+// A skin whose banner_logo is still the per-glyph markup of the first releases (one colour span per glyph) draws, in
+// the Ink TUI, one glyph per line: a column of blocks where the logo belongs. When that block is byte for byte the
+// shipped legacy art, the user never edited it, so it is redrawn one span per row; identity keys the file lacks
+// (hero, tool prefix and emojis, help header) are added; the title name is renamed only if it is the shipped value.
+// Every other line, welcome block and comment included, stays as the user has it.
+function repairLegacyBannerLogo(text, entry) {
+  const lines = text.endsWith("\n") ? text.slice(0, -1).split("\n") : text.split("\n");
+  const start = lines.indexOf("banner_logo: |2");
+  if (start === -1) return text;
+  let end = start + 1;
+  while (end < lines.length && (lines[end] === "" || /^\s/.test(lines[end]))) end += 1;
+  // Blank separator lines after the block belong to the file, not to the logo.
+  while (end > start + 1 && lines[end - 1] === "") end -= 1;
+  const theme = entry.palette;
+  const shipped = (theme ? recolorMarkup(skinLogo(), theme) : skinLogo()).map((row) => `  ${row}`);
+  const block = lines.slice(start + 1, end);
+  if (block.length !== shipped.length || block.some((row, i) => row !== shipped[i])) return text;
+  let merged = [...lines.slice(0, start + 1), ...logoRows(entry).map((row) => `  ${row}`), ...lines.slice(end)];
+  merged = renameAgent(merged);
+  const branding = merged.indexOf("branding:");
+  if (branding !== -1 && !merged.some((line) => line.startsWith("  help_header:"))) {
+    let last = branding + 1;
+    while (last < merged.length && /^\s/.test(merged[last])) last += 1;
+    merged.splice(last, 0, ...identityBranding());
+  }
+  if (!/^tool_prefix:|^tool_emojis:|^banner_hero:/m.test(merged.join("\n"))) merged = [...merged, ...identityTail(entry)];
+  return `${merged.join("\n")}\n`;
 }
 
 // Called only on a file that is byte for byte one an earlier release shipped:
@@ -491,7 +528,7 @@ function addIdentityKeys(text, entry) {
     while (last < merged.length && (merged[last] === "" || /^\s/.test(merged[last]))) last += 1;
     merged.splice(logo + 1, last - logo - 1, ...logoRows(entry).map((row) => `  ${row}`));
   }
-  return [...merged, ...identityTail(entry), ""].join("\n");
+  return [...renameAgent(merged), ...identityTail(entry), ""].join("\n");
 }
 
 function findAccent(token) {
@@ -543,7 +580,12 @@ function upgradeShippedSkin(file, entry) {
   const pristine = isShippedSkin(text, entry);
   const spun = upgradeShippedSpinner(file);
   const current = spun ? fs.readFileSync(file, "utf8") : text;
-  if (!pristine && !isShippedSkin(current, entry)) return spun;
+  if (!pristine && !isShippedSkin(current, entry)) {
+    const repaired = repairLegacyBannerLogo(current, entry);
+    if (repaired === current) return spun;
+    writeFileAtomic(file, repaired, "utf8");
+    return true;
+  }
   // A shipped file that already has the identity keys (written from 1.0.39 until
   // the sunset mark) is replaced whole by today's render; an older one gets the
   // keys merged in.

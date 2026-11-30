@@ -4,7 +4,7 @@ const path = require("node:path");
 const readline = require("node:readline");
 const skins = require("./skins");
 const { ink } = require("./cards");
-const { CAPS, MODES, applyCaps, applyTuiCard, readSettings, tuiCardStatus } = require("./tuiCard");
+const { CAPS, MODES, applyCaps, applyTuiCard, cardColourNote, cardSizeNote, readSettings, tuiCardStatus } = require("./tuiCard");
 const {
   readConfig,
   writeConfig,
@@ -146,9 +146,12 @@ function previewClearHud(flags = {}) {
 }
 
 // `hud card [on|still|off]`: the goal card of `hermes --tui`.
-function hudCard(mode, flags = {}) {
+async function hudCard(mode, flags = {}) {
   const home = resolveHome(flags);
-  if (!mode) return tuiCardStatus(home);
+  if (!mode) {
+    const size = flags.size || (process.stdout.isTTY ? { columns: process.stdout.columns, rows: process.stdout.rows } : null);
+    return [tuiCardStatus(home), cardSizeNote(size), await cardColourNote(flags.env || process.env)].filter(Boolean).join("\n");
+  }
   if (!MODES.includes(mode)) {
     const err = new Error(`unknown card mode '${mode}'. choose one of: ${MODES.join(", ")}`);
     err.exitCode = 4;

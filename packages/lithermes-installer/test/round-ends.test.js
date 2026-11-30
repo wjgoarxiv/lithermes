@@ -66,7 +66,7 @@ test("square: one reason and one fix", async (t) => {
 
 test("colour and ground count only when stdout is a terminal", async (t) => {
   const box = home(t, { glyphs: "round" });
-  for (const env of [{ NO_COLOR: "1" }, { TERM: "dumb" }, { COLORTERM: "" }, { COLORFGBG: "0;15" }]) {
+  for (const env of [{ NO_COLOR: "1" }, { TERM: "dumb" }, { COLORTERM: "", TERM: "xterm" }, { COLORFGBG: "0;15" }]) {
     assert.equal(await line(box, { env: { ...RICH, ...env } }), "ROUND_ENDS: shown", JSON.stringify(env));
     assert.match(await line(box, { tty: true, env: { ...RICH, ...env } }), /^ROUND_ENDS: square \([^;]+; [^;]+\)$/, JSON.stringify(env));
   }

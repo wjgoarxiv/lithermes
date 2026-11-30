@@ -59,9 +59,47 @@ _INK = {
 }
 
 
+def _forced_depth(env: Mapping[str, str] | None) -> str:
+    """The user's own word on the colour depth: ``plain``, ``256``, ``truecolor`` or "" when they gave none."""
+    values = os.environ if env is None else env
+    word = values.get("LITHERMES_HUD_COLOR", "").strip().lower()
+    return word if word in ("plain", "256", "truecolor") else ""
+
+
 def color_mode(surface: str, env: Mapping[str, str] | None = None) -> str:
     """``none`` / ``256`` / ``truecolor`` for the client that will draw the text."""
-    return lit_mark.surface_color_mode(surface, env)
+    base = lit_mark.surface_color_mode(surface, env)
+    forced = _forced_depth(env)
+    if base == "none" or not forced:
+        return base
+    return "none" if forced == "plain" else forced
+
+
+def card_depth(surface: str, env: Mapping[str, str] | None = None) -> tuple[str | None, str]:
+    """(depth, why not): the depth the framed card is drawn at, or None with the reason it is not.
+
+    The same rule as the TUI card's ``cardDepth`` in lit-card.mjs, and one test runs both through one table:
+    truecolor where the terminal announces it (the released behaviour); 256 colours only where it announces
+    256 (``TERM`` names ``256color``) or the user forces a depth with ``LITHERMES_HUD_COLOR``; a terminal that names
+    no depth keeps the bar rows. A light background keeps the bar rows; an unknown one is treated as dark. Apple
+    Terminal (256-only, a light default profile) keeps the bar rows unless a dark-background hint or the user's
+    variable says otherwise.
+    """
+    values = os.environ if env is None else env
+    mode = color_mode(surface, values)
+    if mode == "none":
+        return None, "no colour for this client, terminal or setting"
+    if surface in ("tui", "local"):
+        return None, "the lean TUI form keeps the bar rows"
+    forced = _forced_depth(values)
+    if mode == "256" and not forced and "256color" not in values.get("TERM", "").lower():
+        return None, "the terminal names no colour depth"
+    shade = sunset.background(values)
+    if shade == "light":
+        return None, "the background is light"
+    if mode == "256" and not forced and values.get("TERM_PROGRAM", "") == "Apple_Terminal" and shade is None:
+        return None, "Apple Terminal with no dark-background hint (LITHERMES_HUD_COLOR=256 or a dark COLORFGBG opts in)"
+    return mode, ""
 
 
 class _Painter:
@@ -113,6 +151,24 @@ def next_step(snapshot: Mapping[str, Any]) -> str:
     return "add red→green and scenario evidence per criterion"
 
 
+def _clamp(row: str, columns: int) -> str:
+    """The row cut to ``columns`` display cells with an ellipsis, escape codes kept whole and closed."""
+    if sunset.cells(_ANSI.sub("", row)) <= columns:
+        return row
+    out, used = [], 0
+    for token in re.split(r"(\x1b\[[0-9;]*m)", row):
+        if _ANSI.fullmatch(token):
+            out.append(token)
+            continue
+        for ch in token:
+            cells = sunset.cells(ch)
+            if used + cells > columns - 1:
+                return "".join(out) + "…\x1b[0m"
+            out.append(ch)
+            used += cells
+    return "".join(out)
+
+
 def render(snapshot: Mapping[str, Any] | None, route: str, surface: str, env: Mapping[str, str] | None = None) -> str:
     """The card as text for ``surface``; a missing or empty snapshot gives the first-run card."""
     mode = color_mode(surface, env)
@@ -121,27 +177,33 @@ def render(snapshot: Mapping[str, Any] | None, route: str, surface: str, env: Ma
     paint = _Painter("256" if lean else mode, lean)
     bar = paint("▌", "work")
     label = lit_mark.discipline(route) if re.fullmatch(r"[a-z0-9-]+", str(route or "")) else "lit"
-    # The classic CLI on a truecolor terminal shows the LIT badge; lean (TUI) and
-    # 256-colour cards keep the bar, so their bytes under the Ink fold do not grow.
+    columns = sunset.columns()
+    # Every row stays inside the terminal when its width is known; a gateway reports none and keeps the fixed width.
+    line_width = max(24, min(_LINE_WIDTH, columns - 2)) if columns else _LINE_WIDTH
+    # The classic CLI draws the framed card on a truecolor or a 256-colour terminal (the same card, the nearest
+    # 256-colour inks); lean (TUI) cards keep the bar rows, so their bytes under the Ink fold do not grow.
     pill = None if lean else lit_mark.lit_pill(mode)
-    if pill:
+    depth, _ = card_depth(surface, env)
+    if depth:
         values = os.environ if env is None else env
-        width = None if sunset.light_background(values) else hud_frame.width_for(sunset.columns())
+        width = hud_frame.width_for(columns)
         if width:
             gate = (snapshot or {}).get("gate") or {}
             return "\n".join(hud_frame.render(
                 snapshot, label, width=width, caps=round_caps.round_caps(values, round_caps.saved_choice(get_hermes_home())),
                 runs=run_marks((snapshot or {}).get("receipts") or [], gate.get("reasons") or []), next_step=next_step(snapshot or {}),
+                depth=depth,
             ))
     head = f"{pill or bar + paint('LIT', 'proof', bold=True)} {paint('· ' + label, 'text')}"
     goal = (snapshot or {}).get("goal")
     if not goal:
-        return "\n".join([
+        rows = [
             f"{head} {paint('── no goal yet', 'dim')}",
             f"{bar} {paint('next', 'dim')}  the agent writes criteria before it works",
             f"{bar} {paint('gate', 'dim')}  \"done\" waits until each criterion has proof",
             f"{bar} {paint('see ', 'dim')}  /litgoal any time · Desktop: lit goal pane",
-        ])
+        ]
+        return "\n".join(_clamp(row, columns) if columns else row for row in rows)
     gate = snapshot.get("gate") or {}
     criteria = snapshot.get("criteria") or []
     passed = sum(1 for item in criteria if item.get("status") == "pass")
@@ -150,11 +212,11 @@ def render(snapshot: Mapping[str, Any] | None, route: str, surface: str, env: Ma
     proof = paint(f"{passed}/{len(criteria)} criteria", "proof" if criteria and passed == len(criteria) else "text")
     rows = [
         f"{head} {paint('──', 'dim')} {state}",
-        f"{bar} {paint('goal', 'dim')}  {_clip(goal.get('title'), _LINE_WIDTH - 8)}",
+        f"{bar} {paint('goal', 'dim')}  {_clip(goal.get('title'), line_width - 8)}",
         f"{bar} {paint('proof', 'dim')} {proof}" + (f" · {' '.join(runs)}" if runs else " · no signed runs yet"),
-        f"{bar} {paint('next', 'dim')}  {_clip(next_step(snapshot), _LINE_WIDTH - 8)}",
+        f"{bar} {paint('next', 'dim')}  {_clip(next_step(snapshot), line_width - 8)}",
     ]
-    return "\n".join(rows)
+    return "\n".join(_clamp(row, columns) if columns else row for row in rows)
 
 
 def fit_tui(card: str, display: str) -> str:

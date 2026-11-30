@@ -257,8 +257,15 @@ Legacy skill-review state from earlier LitHermes versions is inert. Current hook
 `lithermes hud` manages the LitHermes look inside Hermes itself. Installation
 creates the named `lithermes-ignition` skin and ten accent skins under
 `$HERMES_HOME/skins` (normally `~/.hermes/skins`). Existing files, including
-user-edited presets, are preserved. These skins provide LitHermes
-branding (`LitHermes` agent name, `LIT ready` welcome, `stay lit`
+user-edited presets, are preserved. One repair is the exception: a skin that
+still holds the first releases' one-glyph-per-row banner logo, byte for byte,
+gets the current logo, the identity keys it lacks (`help_header`, the tool
+prefix, the hero), and the title name `LitHermes on Hermes Agent` in place of
+the exact line `agent_name: LitHermes`. A logo you changed, an `agent_name` or
+`help_header` of your own, and every other line are left as they are. These
+skins provide LitHermes
+branding (`LitHermes on Hermes Agent` title name, so the version Hermes
+prints after it reads as Hermes's, `LIT ready` welcome, `stay lit`
 goodbye, `🔥 ›` prompt), the LIT banner logo (Ignition and the named themes
 draw the small sunset mark there, with a `LitHermes v<version>` row under it), a LIT spinner, a base accent
 palette for the classic CLI, and paired dark/light palettes for the TUI — one
@@ -329,10 +336,22 @@ hour leaves by itself. Everything on it comes from a small record the plugin wri
 for that session in Hermes home `lithermes/tui-card/`; a turn whose Hermes
 process died stops counting as work.
 
-The sunset needs a truecolor terminal with a dark background. With `NO_COLOR`,
-fewer colours or a light background the card is plain text in a plain frame. On
-a narrow card or beside a long line the sun stays away, so it never covers a
-word. A window under 48 columns or 20 rows shows no card.
+The sunset needs a terminal that names its colour depth and a dark or unknown
+background. On a truecolor terminal the card uses its exact colours; on one that
+announces 256 colours (`TERM` names `256color`) it is the same card with the
+nearest of the 256. With `NO_COLOR`, `TERM=dumb`, no UTF-8, a terminal that names
+no depth or a light background the card is plain text in a plain frame. Apple
+Terminal, whose default profile is light and which has 256 colours only, also
+gets the plain card unless it announces truecolor, a dark background is named
+(a dark `COLORFGBG`, `HERMES_TUI_THEME=dark`, `HERMES_TUI_LIGHT=0` or a dark
+`HERMES_TUI_BACKGROUND`), or you set `LITHERMES_HUD_COLOR=256`. `LITHERMES_HUD_COLOR`
+(`plain`, `256` or `truecolor`; any other value counts as unset) chooses the card
+or the plain form in both cards. In the TUI it goes no further than that: Ink
+picks the escape codes the terminal gets. The classic CLI card is drawn at the
+depth you name. On a narrow card or beside
+a long line the sun stays away, so it never covers a word. A window under 48
+columns or 20 rows shows one line, `🔥 LIT` with the state, and under 8 columns or
+6 rows nothing. `lithermes hud card` says which of these your shell gets and why.
 
 Pills and gauges have round ends when your terminal can draw them and square ends
 otherwise, never a mix. `LITHERMES_HUD_GLYPHS` (`auto`, `round`, `nerd`, `square` or `basic`)
@@ -362,7 +381,8 @@ reports it. Hermes passes a widget no more than four frames a second, so the
 motion is calm. Hermes draws its own status row, with its own context bar; a plugin
 cannot restyle it. The classic CLI prints its HUD card once, so there the card is
 still, and it is framed like this one only when Hermes runs the command in your
-terminal's own process on a dark truecolor terminal at least 62 columns wide. Hermes
+terminal's own process on a terminal that announces truecolor or 256 colours, with a dark or unknown background (the same
+Apple Terminal rule as above), at least 62 columns wide. Hermes
 0.23 runs slash commands in its gateway, so there it stays four coloured bar rows.
 
 ### When Lit skills are missing

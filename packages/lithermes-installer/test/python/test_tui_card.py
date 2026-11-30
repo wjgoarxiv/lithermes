@@ -497,14 +497,27 @@ class FramedCard(unittest.TestCase):
     def test_no_room_no_colour_and_light_backgrounds_keep_the_bar_rows(self):
         bars = self.render(0)
         self.assertIn("▌", bars)
-        for columns in (0, 40, 61):
+        for columns in (0, 61):
             self.assertEqual(self.render(columns), bars)
+        narrow = self.render(40).splitlines()
+        self.assertEqual(len(narrow), len(bars.splitlines()), "the same rows, each cut to the terminal")
+        for row, full in zip(narrow, bars.splitlines()):
+            self.assertLessEqual(len(_ANSI.sub("", row)), 40)
+            self.assertTrue(_ANSI.sub("", full).startswith(_ANSI.sub("", row).rstrip("…")[:10]))
         for name, value in (("COLORFGBG", "0;15"), ("HERMES_LIGHT", "1"), ("HERMES_TUI_THEME", "light"), ("HERMES_TUI_BACKGROUND", "#ffffff")):
             self.assertEqual(self.render(env={**self.SQUARE, name: value}), bars, name)
         self.assertNotEqual(self.render(env={**self.SQUARE, "COLORFGBG": "15;0"}), bars)
-        for surface, env in (("tui", COLOUR_ENV), ("local", COLOUR_ENV), ("desktop", COLOUR_ENV), ("cli", {"LANG": "en_US.UTF-8"}), ("cli", {**COLOUR_ENV, "NO_COLOR": "1"})):
+        for surface, env in (("tui", COLOUR_ENV), ("local", COLOUR_ENV), ("desktop", COLOUR_ENV), ("cli", {**COLOUR_ENV, "NO_COLOR": "1"})):
             self.assertEqual(self.render(120, env, surface=surface), self.render(0, env, surface=surface))
             self.assertNotRegex(self.render(120, env, surface=surface), "[╭\ue0b6]")
+        for named in ({"LANG": "en_US.UTF-8"}, {"LANG": "en_US.UTF-8", "TERM": "xterm"}, {"LANG": "en_US.UTF-8", "TERM": "linux"}):
+            unnamed = self.render(120, named, surface="cli")
+            self.assertEqual(unnamed, self.render(0, named, surface="cli"), f"a terminal that names no depth keeps the bar rows: {named}")
+            self.assertNotRegex(unnamed, "[╭]")
+        indexed = self.render(120, {"LANG": "en_US.UTF-8", "TERM": "xterm-256color"}, surface="cli")
+        self.assertIn("╭", indexed, "a classic CLI that announces 256 colours gets the same framed card")
+        self.assertIn("38;5;", indexed)
+        self.assertNotIn("38;2;", indexed)
 
 
 if __name__ == "__main__":

@@ -555,7 +555,7 @@ async function main(argv, runtime = {}) {
       return;
     }
     try {
-      if (accent === "card") console.log(hudCard(positionals[2], flags));
+      if (accent === "card") console.log(await hudCard(positionals[2], flags));
       else if (accent === "caps") console.log(hudCaps(positionals[2], flags));
       else console.log(flags["dry-run"] ? previewHud(accent, flags) : applyHud(accent, flags));
     } catch (error) {

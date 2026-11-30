@@ -18,8 +18,9 @@ const strip = (value) => value.replace(/\[[^\]]*\]/g, "");
 const sha = (text) => crypto.createHash("sha256").update(text).digest("hex");
 const IDENTITY_KEYS = ["tool_prefix", "tool_emojis", "banner_hero"];
 
+// The skin an earlier release wrote: no identity keys, and the title name those releases gave.
 function legacy(entry, options = {}) {
-  return renderSkinYaml(entry, { ...options, identity: false });
+  return renderSkinYaml(entry, { agentName: "LitHermes", ...options, identity: false });
 }
 
 test("every shipped skin carries the LIT identity keys Hermes reads", () => {
@@ -74,6 +75,10 @@ test("the identity keys and the sunset mark are the only changes from the 1.0.38
     const old = yaml.parse(legacy(entry));
     for (const key of IDENTITY_KEYS) delete full[key];
     delete full.branding.help_header;
+    assert.equal(full.branding.agent_name, "LitHermes on Hermes Agent", `${entry.accent}: the title says whose version follows`);
+    assert.equal(old.branding.agent_name, "LitHermes");
+    delete full.branding.agent_name;
+    delete old.branding.agent_name;
     assert.notEqual(strip(full.banner_logo), strip(old.banner_logo), `${entry.accent}: the sunset mark replaces the older one`);
     delete full.banner_logo;
     delete old.banner_logo;
@@ -152,11 +157,23 @@ test("install merges the identity keys into a skin byte-identical to a shipped r
   const written = installSkins(home);
   assert.equal(fs.readFileSync(file(cyan), "utf8"), renderSkinYaml(cyan));
   assert.equal(fs.statSync(file(cyan)).mode & 0o777, 0o600);
-  assert.equal(fs.readFileSync(file(blue), "utf8"), edited, "an edited skin is never touched");
-  assert.equal(fs.readFileSync(file(teal), "utf8"), appended, "a skin with a user line is never touched");
+  // An edited skin keeps every line of its own. The one thing redone is the first releases' per-glyph logo, which the
+  // Ink TUI draws as a column of single glyphs, and only when that block is still the shipped art.
+  for (const [entry, own, mark] of [[blue, "goodbye: bye", edited], [teal, "# mine", appended]]) {
+    const kept = fs.readFileSync(file(entry), "utf8");
+    assert.notEqual(kept, mark, `${entry.accent}: the legacy logo is redrawn`);
+    assert.ok(kept.includes(own), `${entry.accent}: the user's line stays`);
+    assert.match(kept, /^banner_hero:/m);
+    const before = mark.split("\n");
+    const logoAt = before.indexOf("banner_logo: |2");
+    before.forEach((line, i) => {
+      const inLogo = i > logoAt && (line === "" || /^\s/.test(line));
+      if (!inLogo && line !== "  agent_name: LitHermes") assert.ok(kept.split("\n").includes(line), `${entry.accent}: lost line ${line}`);
+    });
+  }
   assert.equal(fs.readFileSync(file(green), "utf8"), renderSkinYaml(green), "a shipped spinner plus a shipped body upgrades both");
-  assert.ok(written.includes(file(cyan)) && written.includes(file(green)));
-  assert.equal(written.includes(file(blue)) || written.includes(file(teal)) || written.includes(file(IGNITION)), false);
+  assert.ok(written.includes(file(cyan)) && written.includes(file(green)) && written.includes(file(blue)) && written.includes(file(teal)));
+  assert.equal(written.includes(file(IGNITION)), false, "today's own file is not rewritten");
 
   const again = installSkins(home);
   assert.equal(again.includes(file(cyan)), false, "a merged skin is not rewritten on the next install");
@@ -172,6 +189,7 @@ test("install merges into skins from older releases without rewriting their othe
   installSkins(home);
   const merged = fs.readFileSync(target, "utf8");
   const parsed = yaml.parse(merged);
+  assert.equal(parsed.branding.agent_name, "LitHermes on Hermes Agent", "the shipped title name is renamed");
   assert.equal(parsed.tool_prefix, "▌");
   assert.match(parsed.branding.help_header, /lit/);
   assert.ok(parsed.banner_hero.includes("◆"));
@@ -184,7 +202,7 @@ test("install merges into skins from older releases without rewriting their othe
   const logoAt = lines.indexOf("banner_logo: |2");
   lines.forEach((line, i) => {
     const inLogo = logoAt !== -1 && i > logoAt && (line === "" || /^\s/.test(line));
-    if (!spinnerLines.has(line) && !inLogo) assert.ok(added.has(line), `lost line: ${line}`);
+    if (!spinnerLines.has(line) && !inLogo && line !== "  agent_name: LitHermes") assert.ok(added.has(line), `lost line: ${line}`);
   });
 });
 

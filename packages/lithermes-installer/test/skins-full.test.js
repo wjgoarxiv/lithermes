@@ -56,7 +56,7 @@ test("branding follows the skin brief for every accent", () => {
   for (const entry of HUD_ACCENTS) {
     const { branding } = parsedSkin(entry);
     assert.deepEqual(branding, {
-      agent_name: "LitHermes",
+      agent_name: "LitHermes on Hermes Agent",
       response_label: "lit",
       prompt_symbol: "🔥 ›",
       welcome: "LIT ready",

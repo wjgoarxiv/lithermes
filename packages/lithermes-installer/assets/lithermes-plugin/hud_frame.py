@@ -1,4 +1,4 @@
-"""The classic CLI's HUD card as one framed card (truecolor, dark background, a known width).
+"""The classic CLI's HUD card as one framed card (truecolor or 256 colours, dark background, a known width).
 
 The same parts in the same places as the TUI card: brand and route on the top edge with the state on
 the right, the stage map, the proof gauge with the next step, the goal, its runs, and the gate on the
@@ -12,8 +12,9 @@ import unicodedata
 from typing import Any, Mapping
 
 try:
-    from . import round_caps, sunset
+    from . import lit_mark, round_caps, sunset
 except ImportError:  # standalone import (tests load modules from the payload folder)
+    import lit_mark  # type: ignore
     import round_caps  # type: ignore
     import sunset  # type: ignore
 
@@ -124,7 +125,14 @@ def _scene(rows: list, at: int) -> bool:
     return True
 
 
-def _paint(cells: list) -> str:
+def _ink(rgb, layer: int, depth: str) -> str:
+    """One colour as SGR: the exact value on a truecolor terminal, the nearest of the 256 otherwise."""
+    if depth == "truecolor":
+        return "%d;2;%d;%d;%d" % (layer, *rgb)
+    return "%d;5;%d" % (layer, lit_mark._nearest_256(rgb))
+
+
+def _paint(cells: list, depth: str = "truecolor") -> str:
     out, style = [], (None, None, False)
     for cell in cells:
         if cell is None:
@@ -134,7 +142,7 @@ def _paint(cells: list) -> str:
             out.append(glyph)
             continue
         if (fg, bg, bold) != style:
-            codes = ["0", *(["1"] if bold else []), *(["38;2;%d;%d;%d" % fg] if fg else []), *(["48;2;%d;%d;%d" % bg] if bg else [])]
+            codes = ["0", *(["1"] if bold else []), *([_ink(fg, 38, depth)] if fg else []), *([_ink(bg, 48, depth)] if bg else [])]
             out.append(f"\x1b[{';'.join(codes)}m")
             style = (fg, bg, bold)
         out.append(glyph)
@@ -146,7 +154,7 @@ def width_for(columns: int) -> int | None:
     return width if width >= MIN_WIDTH else None
 
 
-def render(snapshot: Mapping[str, Any] | None, label: str, *, width: int, caps: bool, runs: list, next_step: str) -> list[str]:
+def render(snapshot: Mapping[str, Any] | None, label: str, *, width: int, caps: bool, runs: list, next_step: str, depth: str = "truecolor") -> list[str]:
     inner = width - 4
     at = inner - sunset.SUN_W - 2 if inner < 90 else round(inner * 0.66)
     reach = at - 3 if at >= 40 else inner
@@ -193,4 +201,4 @@ def render(snapshot: Mapping[str, Any] | None, label: str, *, width: int, caps: 
     top = _pill("🔥 LIT", _BRAND, caps) + _words(" · ", _DIM) + _words(_clip(label, 24), _ACCENT, True)
     word = _words(state[0], _TONE[state[1]] if state[1] else _ACCENT, True)
     sides = [("│", edge(0), None, False), (" ", None, None, False)], [(" ", None, None, False), ("│", edge(width - 1), None, False)]
-    return [_paint(row) for row in (frame(False, top, word), *(sides[0] + row + sides[1] for row in grid), frame(True, foot, []))]
+    return [_paint(row, depth) for row in (frame(False, top, word), *(sides[0] + row + sides[1] for row in grid), frame(True, foot, []))]

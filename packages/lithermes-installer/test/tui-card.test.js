@@ -232,7 +232,8 @@ test("no scene, no colour and no round cap without a dark truecolor terminal", a
   const env = { COLORTERM: "truecolor", TERM: "xterm-256color", LANG: "en_US.UTF-8" };
   assert.equal(card.isRich(env, "#e6edf3"), true);
   assert.equal(card.isRich({ ...env, NO_COLOR: "" }, "#e6edf3"), false);
-  assert.equal(card.isRich({ ...env, COLORTERM: "" }, "#e6edf3"), false);
+  assert.equal(card.isRich({ ...env, COLORTERM: "" }, "#e6edf3"), true, "a 256-colour terminal draws the same card");
+  assert.equal(card.isRich({ ...env, COLORTERM: "", TERM: "xterm" }, "#e6edf3"), false, "a terminal that names no colour depth stays plain");
   assert.equal(card.isRich({ ...env, LANG: "C" }, "#e6edf3"), false);
   assert.equal(card.isRich({ ...env, TERM: "dumb" }, "#e6edf3"), false);
   assert.equal(card.isRich(env, "#1a1a1a"), false, "a light theme has dark text");
@@ -304,11 +305,16 @@ function makeHost(t, { mode = null, value = record({ at: Date.now() / 1000, sinc
     updateWidget: (app, fn) => { if (host.state !== undefined) host.state = fn(host.state); },
   };
   let last = null;
-  // Renders like React would: mounts the card, runs its effect when the dependencies changed.
+  let mounted = null;
+  // Renders like React would: mounts the card, runs its effect when the dependencies changed, and unmounts it
+  // (running the effect's cleanup) when the dock switches to the one-line form or to nothing.
   host.render = (cols = 100, rows = 40, color = "#e6edf3") => {
     const node = host.app.render({ state: host.state, cols, rows, t: { color: { text: color } } });
-    if (!node) { host.cleanup?.(); host.cleanup = null; last = null; return null; }
+    if (!node) { host.cleanup?.(); host.cleanup = null; last = null; mounted = null; return null; }
+    if (mounted && mounted !== node.type.name) { host.cleanup?.(); host.cleanup = null; last = null; }
+    mounted = node.type.name;
     const tree = node.type(node.props);
+    if (mounted === "Compact") return tree;
     if (!last || deps.some((value2, i) => value2 !== last[i])) { host.cleanup?.(); host.cleanup = effect() || null; last = deps; }
     return tree;
   };
@@ -354,9 +360,12 @@ test("working runs one 250 ms timer; rest, still, no colour and a small window r
   for (let i = 0; i < 30; i += 1) { [...host.timers][0].fn(); host.render(); }
   fs.readFileSync = readFile;
   assert.equal(reads, 0, "no file is read per frame");
-  assert.equal(host.render(40), null, "too narrow: zero rows");
+  assert.ok(host.render(40), "too narrow for the card: the one-line form draws");
+  assert.equal(host.timers.size, 0, "the one-line form runs no timer");
+  assert.ok(host.render(100, 18), "too short for the card: the one-line form draws");
   assert.equal(host.timers.size, 0);
-  assert.equal(host.render(100, 18), null, "too short: zero rows");
+  assert.equal(host.render(6), null, "too narrow even for the badge: zero rows");
+  assert.equal(host.render(100, 4), null, "too short even for the badge: zero rows");
   host.render();
   assert.equal(host.timers.size, 1);
   host.render(100, 40, "#1a1a1a");

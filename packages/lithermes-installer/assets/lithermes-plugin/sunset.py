@@ -28,21 +28,27 @@ def cells(text: str) -> int:
     return sum(0 if unicodedata.combining(ch) else 2 if unicodedata.east_asian_width(ch) in "WF" else 1 for ch in plain)
 
 
-def light_background(env: Mapping[str, str]) -> bool:
-    """The signals Hermes itself reads, without its terminal query."""
+def background(env: Mapping[str, str]) -> str | None:
+    """``light``, ``dark``, or None when the environment says nothing: the signals Hermes itself reads, without its terminal query."""
     for name in ("HERMES_LIGHT", "HERMES_TUI_LIGHT"):
         value = env.get(name, "").strip().lower()
         if value in _TRUE | _FALSE:
-            return value in _TRUE
+            return "light" if value in _TRUE else "dark"
     theme = env.get("HERMES_TUI_THEME", "").strip().lower()
     if theme in ("light", "dark"):
-        return theme == "light"
+        return theme
     hint = re.fullmatch(r"#?([0-9a-fA-F]{6})", env.get("HERMES_TUI_BACKGROUND", "").strip())
     if hint:
         r, g, b = (int(hint.group(1)[i:i + 2], 16) for i in (0, 2, 4))
-        return 0.2126 * r + 0.7152 * g + 0.0722 * b >= 128
+        return "light" if 0.2126 * r + 0.7152 * g + 0.0722 * b >= 128 else "dark"
     last = env.get("COLORFGBG", "").strip().split(";")[-1]
-    return last in ("7", "15")
+    if not last.isdigit():
+        return None
+    return "light" if last in ("7", "15") else "dark"
+
+
+def light_background(env: Mapping[str, str]) -> bool:
+    return background(env) == "light"
 
 
 def columns() -> int:

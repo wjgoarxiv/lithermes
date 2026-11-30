@@ -6,6 +6,9 @@ identity or source-provenance tokens in tracked files.
 
 ## [Unreleased]
 
+- The TUI goal card and the slash card draw the same card on a terminal that announces 256 colours as on truecolor, with the nearest 256 inks. A terminal that names no depth, and Apple Terminal (light default profile) without a dark background hint, keep the plain card and the bar rows; `LITHERMES_HUD_COLOR=plain|256|truecolor` chooses the card or the plain form (the classic CLI card is drawn at that depth; in the TUI Ink picks the escapes; any other value counts as unset). Below the card's size the TUI draws one clean line (`lithermes hud card` says why); the slash card's rows are cut to the terminal with an ellipsis.
+- The welcome title now reads `LitHermes on Hermes Agent v<host version>`, so the number is the host's. An installed skin that still has the first releases' per-glyph logo (a column of single glyphs in the Ink TUI) gets that logo redrawn on the next install; only that block, absent identity keys and the shipped title name change, and every line you edited stays.
+
 ## [1.0.52] - 2026-11-30
 
 - Lit-plan's approval question now reads `(yes / yes goal / edit / no)`. `yes` starts the work without a goal; `yes goal` starts it and sets the goal, giving you the `/goal` lines to paste.

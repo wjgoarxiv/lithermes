@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-11-29T15:43:23.091Z",
+  "syncedAt": "2026-11-30T10:33:51.644Z",
   "source": "bundled-payload",
-  "sourceHash": "4a6afce85e94ae156648928bbbf5d6d357c6850d20cbf20f4d63718704f53a5a",
+  "sourceHash": "ee5d8c3977addfc28c67087f4d80e1d1a1b8ca76ffb5a2df3d668ea781faa77a",
   "files": [
     {
       "path": "NOTICE.md",
@@ -141,11 +141,11 @@
     },
     {
       "path": "hud_card.py",
-      "sha256": "24e7e435f91d333a59f39cdda6034a9d6d22ebd2cbc0c8e41ec87b6dabaaf58f"
+      "sha256": "f850257cb37a40868aea59f46f2faaf3930a53e6e8b627073633c54ece4ae34f"
     },
     {
       "path": "hud_frame.py",
-      "sha256": "b18cbfaa5b8fa410804d16134028bb2c08d18a5e584041afd394480c60b0d37c"
+      "sha256": "383ff7ce12d6526a3881051767098291080794eee65a8109a021051788ed1f5c"
     },
     {
       "path": "humanizer_detector.py",
@@ -1649,11 +1649,11 @@
     },
     {
       "path": "sunset.py",
-      "sha256": "3606291054847c820379fa1baae205a3a0f63e778837169353e241c58d0c67eb"
+      "sha256": "2ebb86f3910bf2b1af8cdb990cccbd05405ba685e0786dc41e300856501d330d"
     },
     {
       "path": "tui-widgets/lit-card.mjs",
-      "sha256": "b419093805cb8590f4df09ddee337fd1717980073c72f47544a744e8140f464e"
+      "sha256": "3dc6414fd7ffd76de80f647dd7d079d0562ed716f9df506056f1339094fef6f7"
     },
     {
       "path": "tui_card.py",

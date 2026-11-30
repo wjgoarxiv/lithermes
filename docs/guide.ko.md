@@ -319,6 +319,10 @@ Astra가 다른 곳에 있다는 이유만으로 이를 재귀적으로 필터�
 
 설치 시 `$HERMES_HOME/skins`(기본 `~/.hermes/skins`)에 `lithermes-ignition`과
 기존 열 가지 색상 스킨을 만듭니다. 사용자가 수정한 프리셋을 포함해 기존 파일은 보존합니다.
+한 가지 예외가 있습니다. 첫 릴리스가 쓰던 한 줄에 글자 하나씩 그린 배너 로고가 바이트 그대로 남은 스킨은
+현재 로고, 빠진 정체성 키(`help_header`, 도구 접두사, 히어로), 그리고 정확히 `agent_name: LitHermes`
+한 줄 대신 제목 이름 `LitHermes on Hermes Agent`를 받습니다. 직접 바꾼 로고, 직접 쓴 `agent_name`과
+`help_header`, 그 밖의 모든 줄은 그대로 둡니다. 이 제목 이름 덕분에 Hermes가 그 뒤에 찍는 버전이 Hermes의 버전으로 읽힙니다.
 `lithermes hud`로 목록을 보고, `lithermes hud orange` 또는 번호로 선택하며,
 `lithermes hud off`로 Hermes 기본값으로 돌아갑니다. 세션 안에서는
 `/skin lithermes-<accent>`가 즉시 적용되고, CLI에서 변경하면 Hermes를 다시 시작합니다.
@@ -374,10 +378,18 @@ Hermes가 일하는 동안 스피너는 `lit-looping`, `planning`, `verifying` �
 `lithermes/tui-card/`에 남기는 작은 기록에서 옵니다. Hermes 프로세스가 죽은 작업은
 더 이상 작업 중으로 세지 않습니다.
 
-노을은 배경이 어두운 truecolor 터미널에서만 나옵니다. `NO_COLOR`이거나 색이 적거나
-배경이 밝으면 카드는 장식 없는 테두리와 글자로 나옵니다. 카드가 좁거나 글이 길면 해가
-비켜서므로 글자를 가리지 않습니다. 48칸 또는 20줄보다 작은 창에는 카드가 나오지
-않습니다.
+노을은 색 깊이를 알리는 터미널에서, 배경이 어둡거나 알 수 없을 때 나옵니다. truecolor 터미널은 정확한 색을 쓰고,
+256색을 알리는 터미널(`TERM`에 `256color`가 있음)은 가장 가까운 256색으로 같은 카드를 그립니다.
+`NO_COLOR`, `TERM=dumb`, UTF-8 아님, 색 깊이를 알리지 않는 터미널, 밝은 배경에서는 카드가
+장식 없는 테두리와 글자로 나옵니다. 기본 프로필이 밝고 256색뿐인 Apple 터미널도 truecolor를 알리거나,
+어두운 배경이 지정되지 않거나(어두운 `COLORFGBG`, `HERMES_TUI_THEME=dark`, `HERMES_TUI_LIGHT=0`,
+어두운 `HERMES_TUI_BACKGROUND`), `LITHERMES_HUD_COLOR=256`을 정하지 않으면 장식 없는 카드입니다.
+`LITHERMES_HUD_COLOR`(`plain`, `256`, `truecolor`, 다른 값은 설정하지 않은 것으로 봅니다)로 두 카드에서
+카드를 그릴지 장식 없는 형태로 둘지 정할 수 있습니다. TUI에서는 여기까지만이고, 터미널로 가는 이스케이프 코드는
+Ink가 고릅니다. 클래식 CLI 카드는 정한 깊이 그대로 그립니다.
+카드가 좁거나 글이 길면 해가 비켜서므로 글자를 가리지 않습니다. 48칸 또는 20줄보다 작은 창에는
+`🔥 LIT`과 상태만 담은 한 줄이 나오고, 8칸 또는 6줄보다 작으면 아무것도 나오지 않습니다.
+`lithermes hud card`가 지금 셸에서 어떤 카드가 나오는지와 이유를 알려 줍니다.
 
 배지와 막대의 끝은 터미널이 그릴 수 있으면 모두 둥글고, 아니면 모두 네모입니다. 환경 변수
 `LITHERMES_HUD_GLYPHS`(`auto`, `round`, `nerd`, `square`, `basic`)가 먼저이고, 그다음이
@@ -403,8 +415,8 @@ Hermes는 카드를 `$HERMES_HOME/tui-widgets/lit-card.mjs` 위젯으로 불러�
 `lithermes doctor`가 알려 줍니다. 위젯은 초당 네 번까지만 다시 그리므로 움직임은
 차분합니다. 상태 표시줄과 그 컨텍스트 막대는 Hermes가 직접 그리며 플러그인이 바꿀 수
 없습니다. 클래식 CLI는 HUD 카드를 한 번만 출력하므로 거기서는 멈춘 카드이고, Hermes가
-명령을 터미널 자신의 프로세스에서 실행하고 배경이 어두운 62칸 이상의 truecolor 터미널일
-때만 같은 테두리 카드로 나옵니다. Hermes 0.23은 슬래시 명령을 gateway에서 실행하므로
+명령을 터미널 자신의 프로세스에서 실행하고, truecolor나 256색을 알리며 배경이 어둡거나 알 수 없는(위의 Apple 터미널
+규칙 포함) 62칸 이상의 터미널일 때만 같은 테두리 카드로 나옵니다. Hermes 0.23은 슬래시 명령을 gateway에서 실행하므로
 거기서는 색 막대가 붙은 네 줄로 나옵니다.
 
 ### Lit 스킬이 보이지 않을 때
