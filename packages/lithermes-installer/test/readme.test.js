@@ -44,28 +44,58 @@ function assertCoverImage(text, label, repository) {
   assert.ok(text.indexOf(heroPicture) < h1Index, label + " cover image must appear before the title");
 }
 
-test("repository covers match the Hermes outlined vector and WebP exports", () => {
+test("the motion cover and its still are pinned, and the retired robot and Ignition art is gone", () => {
   const { createHash } = require("node:crypto");
-  const vector = fs.readFileSync(path.join(repoRoot, "docs", "assets", "cover.svg"), "utf8");
-  assert.match(vector, /<svg\b[^>]*viewBox="0 0 1920 960"/);
-  assert.match(vector, /<title id="title">LITHERMES — Ignition vector cover<\/title>/);
-  assert.match(vector, /<path\b/);
-  assert.doesNotMatch(vector, /<(?:image|text|script|foreignObject)\b|\b(?:href|on\w+)\s*=|data:|url\(/i);
-  for (const color of ["#080D14", "#FF6337", "#D7F75B", "#F2EFDF"]) {
-    assert.ok(vector.includes(color), `vector must retain ${color}`);
-  }
-  assert.equal(createHash("sha256").update(vector).digest("hex"), "96799e157712c9b36a9bc2c6f995a79c0b596eee9e93dcc503a71c9a064f8ee4");
-  const cover = fs.readFileSync(path.join(repoRoot, "docs", "assets", "cover.webp"));
-  assert.equal(cover.toString("ascii", 0, 4), "RIFF");
-  assert.equal(cover.toString("ascii", 8, 12), "WEBP");
-  assert.equal(createHash("sha256").update(cover).digest("hex"), "eaa94fe07f86deca1bafe7a5b89b64e93c775cc9989e31ea4853d5e1281c05f2");
   const motionCover = fs.readFileSync(path.join(repoRoot, "docs", "assets", "cover-motion.webp"));
   assert.ok(motionCover.length <= 2_621_440, "motion cover must stay under 2.5 MiB");
-  assert.equal(createHash("sha256").update(motionCover).digest("hex"), "eb0cdc8cffae041ca4c74b7d0cd64b64c6d9c9373849107f13050fb0da6a6d68");
+  assert.ok(motionCover.includes(Buffer.from("ANIM")), "motion cover must be animated");
+  assert.equal(createHash("sha256").update(motionCover).digest("hex"), "da7b82d652d577d53de8125acb48048cb134bcd788e378bac7d251045a3e86b0");
   assert.deepEqual(fs.readFileSync(path.join(packageRoot, "readme-assets", "cover-motion.webp")), motionCover);
   const motionStill = fs.readFileSync(path.join(repoRoot, "docs", "assets", "cover-motion-still.webp"));
-  assert.equal(createHash("sha256").update(motionStill).digest("hex"), "ed8617ee25c6a497747ef1ab7458e0b2745824eb053cf48a8aaeb131a3b28ae9");
+  assert.equal(createHash("sha256").update(motionStill).digest("hex"), "914518887a88082528cfcc037ec98daf8679f7f07e69e1bd425c379ff2d143e6");
   assert.deepEqual(fs.readFileSync(path.join(packageRoot, "readme-assets", "cover-motion-still.webp")), motionStill);
+  const retired = [
+    "docs/assets/cover.webp", "docs/assets/cover.svg", "docs/assets/litfamily-machines.png",
+    "docs/assets/lithermes-ignition-1600.webp", "docs/assets/lithermes-continuity-1600.webp",
+    "docs/assets/readme/ignition-film.mp4", "docs/assets/readme/ignition-readme.gif", "docs/assets/readme/poster.png",
+    "packages/lithermes-installer/readme-assets/ignition-film.mp4",
+  ];
+  for (const file of retired) assert.equal(fs.existsSync(path.join(repoRoot, file)), false, `${file} is retired art and must stay deleted`);
+  const pages = [
+    "README.md", "README_Ko-KR.md", "packages/lithermes-installer/README.md", "packages/lithermes-installer/README_Ko-KR.md",
+    ...fs.readdirSync(path.join(repoRoot, "docs")).filter((name) => name.endsWith(".md")).map((name) => `docs/${name}`),
+    "docs/assets/readme/README.md",
+  ];
+  for (const page of pages) {
+    const text = fs.readFileSync(path.join(repoRoot, page), "utf8");
+    assert.doesNotMatch(text, /litfamily-machines|-ignition-1600|-continuity-1600|ignition-film|ignition-readme|poster\.png|\bcover\.(?:webp|svg)\b/, `${page} must not show or name retired art`);
+  }
+});
+
+test("the showcase pictures are shown by the landing READMEs, stay small and stay off the package", () => {
+  const dir = path.join(repoRoot, "docs", "assets", "showcase");
+  const files = fs.readdirSync(dir).sort();
+  const shown = new Set();
+  for (const name of ["README.md", "README_Ko-KR.md"]) {
+    const text = fs.readFileSync(path.join(repoRoot, name), "utf8");
+    for (const match of text.matchAll(/<img src="\.\/docs\/assets\/showcase\/([^"]+)" width="\d+" alt="([^"]*)"/g)) {
+      assert.ok(files.includes(match[1]), `${name} shows a missing showcase picture ${match[1]}`);
+      assert.ok(match[2].length >= 20, `${name}: ${match[1]} needs alt text that says what it shows`);
+      shown.add(match[1]);
+    }
+  }
+  assert.deepEqual([...shown].sort(), files, "every showcase picture must be shown by a landing README, and none may sit unused");
+  for (const name of files) {
+    const bytes = fs.readFileSync(path.join(dir, name));
+    assert.match(name, /^[a-z0-9-]+\.webp$/, `${name} must be a kebab-case WebP`);
+    assert.equal(bytes.toString("ascii", 8, 12), "WEBP", `${name} must be a WebP`);
+    assert.ok(bytes.length <= 1024 * 1024, `${name} must stay within 1 MiB (${bytes.length} bytes)`);
+  }
+  assert.equal(fs.existsSync(path.join(packageRoot, "readme-assets", "showcase")), false, "the package must not carry the showcase");
+  const social = fs.readFileSync(path.join(repoRoot, "docs", "assets", "social-preview.png"));
+  assert.equal(social.toString("ascii", 1, 4), "PNG", "social-preview.png must be a PNG");
+  assert.deepEqual([social.readUInt32BE(16), social.readUInt32BE(20)], [1280, 640], "social-preview.png must be 1280x640");
+  assert.equal(fs.existsSync(path.join(packageRoot, "readme-assets", "social-preview.png")), false, "the social preview must stay off the package");
 });
 
 function assertCanonicalHero(text, expectedHero, repository, label) {
@@ -177,7 +207,8 @@ test("the landing READMEs link every docs page that holds their moved material, 
     assert.ok(demo[0].includes(`<img src="./docs/assets/${film}"`), `${name} demo slot shows the session film ${film}`);
     assert.ok(text.indexOf("<!-- demo-gif -->") < text.indexOf("\n## "), `${name} demo slot belongs above the first section`);
     const lines = text.split("\n").length;
-    assert.ok(lines <= 300, `${name} stays a short landing page (${lines} lines)`);
+    // 300 until the showcase grew from one picture to four picture tables (2026-11-30).
+    assert.ok(lines <= 330, `${name} stays a short landing page (${lines} lines)`);
   }
 });
 
@@ -302,15 +333,16 @@ test("repository README links retain local approved artwork, motion and licensed
     "lucide-shield-check.svg": "aefbe606a9d7cf919208bbd64dfd453b83364f020585be43f32ba162fda4115c",
     "Lucide-LICENSE.txt": "b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57",
     "JetBrainsMono-OFL.txt": "a76abf002c49097d146e86740a3105a5d00450b1592e820a1109a8c5680cd697",
-    "poster.png": "0fac2d0fc78d311710d1658968a45f8d9ff07ff73c6ca6f3ebc60bcb698d318f",
-    "ignition-film.mp4": "b1579c89a677ab453765f77ae6361bd9730fabc4291a85071de7f373fc5ebfad",
-    "ignition-readme.gif": "0be7badaee33df26a5a200c4f664273a21e9f2513fc066571f579f235220ca81",
   };
   for (const [name, digest] of Object.entries(digests)) {
     assert.equal(createHash("sha256").update(fs.readFileSync(path.join(assets, name))).digest("hex"), digest, name);
   }
   const packageAssets = path.join(packageRoot, "readme-assets");
-  for (const name of ["lucide-book-open.svg", "lucide-play.svg", "lucide-shield-check.svg", "Lucide-LICENSE.txt", "ignition-film.mp4"]) {
+  for (const name of ["poster.png", "ignition-film.mp4", "ignition-readme.gif"]) {
+    assert.equal(fs.existsSync(path.join(assets, name)), false, `the retired Ignition ${name} must stay deleted`);
+    assert.equal(fs.existsSync(path.join(packageAssets, name)), false, `the package must not ship the retired Ignition ${name}`);
+  }
+  for (const name of ["lucide-book-open.svg", "lucide-play.svg", "lucide-shield-check.svg", "Lucide-LICENSE.txt"]) {
     assert.deepEqual(fs.readFileSync(path.join(packageAssets, name)), fs.readFileSync(path.join(assets, name)), `${name} package copy must match its licensed repository asset`);
   }
   // The npm card no longer shows the ASCII mark, so the package does not carry it; the GitHub badges come from shields.io.

@@ -2,9 +2,7 @@
 
 The outlined ASCII mark preserves the copyable LitHermes banner. Its glyph paths
 use JetBrains Mono; the original [SIL Open Font License notice](./JetBrainsMono-OFL.txt)
-is retained alongside the SVG. The Ignition poster,
-MP4 film, and animated GIF are original LitFamily artwork, covered by the repository's
-[MIT license](../../../LICENSE).
+is retained alongside the SVG.
 
 The two local [Shields](https://shields.io/) badges describe the source candidate and
 MIT license. They do not query npm or claim a published release or passing CI. The
@@ -22,22 +20,20 @@ accompany the icons. These documentation assets are outside the installer packag
 
 The current landing pages open with one motion cover: a terminal in the sunset look with the
 LitHermes goal card, a pixel LITFAMILY wordmark and a striped half-sunk sun.
-`../cover-motion.webp` is the 960×640 looping animated WebP (1,107,714 bytes, SHA-256
-`eb0cdc8cffae041ca4c74b7d0cd64b64c6d9c9373849107f13050fb0da6a6d68`), and
-`../cover-motion-still.webp` is its first frame, served when reduced motion is
-preferred (63,996 bytes, SHA-256
-`ed8617ee25c6a497747ef1ab7458e0b2745824eb053cf48a8aaeb131a3b28ae9`). The package copies
-under `readme-assets/` are byte-identical.
+`../cover-motion.webp` is the 960×640 looping animated WebP (824,488 bytes, SHA-256
+`da7b82d652d577d53de8125acb48048cb134bcd788e378bac7d251045a3e86b0`), and
+`../cover-motion-still.webp` is its still, served when reduced motion is
+preferred (52,314 bytes, SHA-256
+`914518887a88082528cfcc037ec98daf8679f7f07e69e1bd425c379ff2d143e6`). The package copies
+under `readme-assets/` are byte-identical. These WebPs are local candidate assets, not proof of npm or GitHub availability.
 
-The static seven-machine armory WebP stays at `../cover.webp` (SHA-256
-`eaa94fe07f86deca1bafe7a5b89b64e93c775cc9989e31ea4853d5e1281c05f2`), but the landing pages
-no longer show it and the npm package no longer ships a copy. The retained `cover.svg` remains the editable, low-bandwidth vector
-fallback. These WebPs are local candidate assets, not proof of npm or GitHub availability.
+## Showcase
 
-`../recipes/painted-light-base.png` is the earlier five-robot painting (SHA-256
-`955ccd875bd0da509ba850b76a83ac7aa76f2ecc5c019bcb2d04043e8d46179e`). The `painted-light` cover recipe measures
-its `PAINTING` numbers on that painting, and `npm run qa:cover-recipes` renders the recipe from it, so it stays
-unchanged while the landing art shows seven machines.
+`../showcase/` holds the pictures in the "What you can make" section of the landing pages: the installer's
+question and receipt cards, the goal card and its toast, the Ink TUI card, the `lit adhd` cards and the parked-step
+messages and list. Each is drawn from the product's own output, captured from the package in a scratch Hermes home,
+and encoded as lossy WebP. The folder sits outside the installer package and the npm card does not embed it.
+`../social-preview.png` is the 1280×640 picture GitHub shows when the repository is linked; it is not packed either.
 
 ## Motion promo
 

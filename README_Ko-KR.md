@@ -46,14 +46,42 @@ src/dates.py의 날짜 파싱 버그 고쳐줘 lit
 
 ## 만들 수 있는 것
 
-아래 그림은 LitHermes를 실제로 돌린 결과입니다. 무언가를 만드는 스킬은 기본적으로 꽉 찬 결과를 내고, 차분하게, 미니멀하게라고 말하면 덜어 냅니다.
+LitHermes가 보여 주는 것은 일 그 자체입니다. 상태가 눈에 보이는 목표, 왜 닫혀 있는지 말해 주는 게이트, 그리고 내 답을 기다리는 짧은 목록이요. 아래 그림은 모두 LitHermes가 직접 낸 출력이며, 임시 Hermes 홈에서 패키지를 돌려 담았습니다.
 
-### 흐름 붙잡기
+### 설치는 질문부터
 
-`lit adhd`는 최근 Hermes 세션과 계획, git 기록을 읽어 여섯 줄로 답합니다. 지난번에 본 뒤 바뀐 것, 지금 할 일 하나와 그대로 칠 입력, 그 이유, 그다음 기다리는 것까지요. push나 보류된 단계는 늘 질문으로 남깁니다. `lit adhd 자세히`라고 하면 끝낸 일, 남은 일, 잊지 말아야 할 것이 담긴 아래 KPI 보드가 열리고, `lit adhd recap`은 세션 하나를 정리합니다.
+설치 프로그램은 카드를 하나씩 보여 주며 묻고, 카드마다 기본값을 둡니다. 모델 경로를 확인하기 전에는 아무것도 쓰지 않고, 마지막에는 무엇을 설정했고 이 호스트에서 무엇을 쓸 수 없는지 영수증으로 알려 줍니다.
 
 <table>
-<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/adhd-brief.webp" width="400" alt="lit-adhd 브리핑이 뜬 터미널: 세션 하나와 다음 단계를 담은 머리줄, 끝난 세션 표, 계획 게이지와 반영된 커밋이 있는 로드맵, 상자로 감싼 다음 단계." /><br /><b>lit-adhd</b> · 자세히 보기<br /><code>lit adhd 자세히</code><br /><sub>이 저장소의 실제 Hermes 세션을 대상으로 돌린 결과 그대로입니다.</sub></td><td width="50%" valign="top"></td></tr>
+<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/install-lead.webp" width="400" alt="LIT 노을 마크 아래, 설치 프로그램의 Lead model 카드가 뜬 터미널. gpt-6-astra xhigh가 기본값으로 표시되어 있습니다." /><br /><b>쓰기 전에 먼저 묻는 설치 프로그램</b><br /><sub>8개 중 2번째 질문, 기본값이 표시되어 있습니다.</sub></td><td width="50%" valign="top"><img src="./docs/assets/showcase/install-receipt.webp" width="400" alt="설치 영수증 카드가 뜬 터미널: 플러그인 경로, 모델 설정 갱신, 경로, 호스트가 제공하지 않는 설정, 다시 시작 단계." /><br /><b>마지막에 남는 영수증</b><br /><sub>설치한 것, 이 호스트에서 쓸 수 없는 것, 남은 단계 하나.</sub></td></tr>
+</table>
+
+### 목표를 정직하게
+
+LitHermes의 목표에는 기준이 있고, 기준마다 서명된 테스트 실행이 붙어야 "완료"가 됩니다. 카드는 이를 클래식 CLI와 Ink TUI에서 보여 주고, 게이트가 바뀌면 토스트가 따라옵니다.
+
+<table>
+<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/card-working.webp" width="400" alt="세 기준 중 두 개가 증명된 목표 카드. 서명된 실행 R001과 게이트가 기다리는 다음 일이 보입니다." /><br /><b>목표 카드</b><br /><sub><code>/lit-loop</code>의 응답 아래에 뜹니다: 단계 지도, 증명 2/3, 실행 R001, 게이트가 기다리는 것.</sub></td><td width="50%" valign="top"><img src="./docs/assets/showcase/card-stale.webp" width="400" alt="파일이 바뀐 뒤의 목표 카드: 실행 R001이 stale로 표시되고 다음 단계가 src/parse.mjs를 가리킵니다." /><br /><b>실행이 낡으면</b><br /><sub>실행 뒤에 소스 파일이 바뀌어, 다시 실행할 때까지 게이트가 닫혀 있습니다.</sub></td></tr>
+<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/card-done.webp" width="400" alt="완료된 목표 카드: 세 기준 모두 증명, 실행 R002 통과, 게이트 열림." /><br /><b>완료는 게이트가 열린 것</b><br /><sub>세 기준 모두, 나중 실행은 통과.</sub></td><td width="50%" valign="top"><img src="./docs/assets/showcase/tui-working.webp" width="400" alt="Ink TUI의 같은 목표: 보조 레인 세 개, 불러온 스킬, 컨텍스트 사용량, 브랜치." /><br /><b>Ink TUI의 같은 목표</b><br /><sub>호출 수가 붙은 보조 레인, 불러온 스킬, 컨텍스트 사용량, 브랜치.</sub></td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/toasts.webp" width="820" alt="게이트 토스트 하나의 세 모습: 다음 단계와 함께 닫힘, 실행이 낡아 닫힘, 열림." /><br /><b>제자리에서 고쳐지는 게이트 토스트</b><br /><sub>다음 단계와 함께 닫힘, 낡은 실행 때문에 닫힘, 그리고 열림.</sub></td></tr>
+</table>
+
+### 쉬었다 돌아오면
+
+`lit adhd`는 Hermes 세션과 계획, git 기록을 읽어 내가 쓰는 언어로 여섯 줄로 답합니다. `lit adhd 자세히`(또는 `lit adhd detail`)는 보드를 엽니다.
+
+<table>
+<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/adhd-verdict-ko.webp" width="400" alt="한국어 lit adhd 판정 카드: 지금 할 일 하나, 입력할 것, 이유, 다음에 기다리는 것." /><br /><b>lit adhd</b><br /><sub>지금 할 일 하나, 입력할 것, 그 이유, 그 뒤에 기다리는 것.</sub></td><td width="50%" valign="top"><img src="./docs/assets/showcase/adhd-verdict-en.webp" width="400" alt="같은 lit adhd 판정 카드의 영어판." /><br /><b>영어로 쓰면 영어로</b><br /><sub>판정은 내가 쓰는 언어를 따릅니다.</sub></td></tr>
+<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/adhd-board.webp" width="400" alt="lit adhd detail 보드가 뜬 터미널: 지금 할 일, 한눈에 보기, 마일스톤, 최근 끝낸 일, 남은 일, 잊지 말 것, 로드맵." /><br /><b>lit adhd detail</b><br /><sub>마일스톤, 남은 일, 잊지 말 것, 계획 게이지.</sub></td><td width="50%" valign="top"></td></tr>
+</table>
+
+### 위험한 단계는 목록 하나로 기다립니다
+
+허락 범위 밖의 호출이 나와도 실행은 멈추지 않습니다. 그 단계는 실행하지 않고 보류하며, 메시지 하나와 답변 아래 한 줄로 알리고, 실행이 끝날 때 목록 하나로 정리합니다.
+
+<table>
+<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/park-ping.webp" width="400" alt="보류된 쓰기를 알리는 gateway 메시지. lit approve, lit deny, lit cancel이라는 답이 적혀 있습니다." /><br /><b>보류된 단계가 알려 옵니다</b><br /><sub>보류된 단계마다 메시지 하나, 무엇이 기다리는지와 입력할 말.</sub></td><td width="50%" valign="top"><img src="./docs/assets/showcase/ap-inbox.webp" width="400" alt="실행 끝의 목록: 릴리스 단계는 X, 로컬 단계는 B로, 각각 전체 명령과 다섯 가지 답이 적혀 있습니다." /><br /><b>실행 끝의 목록</b><br /><sub>릴리스 단계는 [X], 로컬 단계 두 개는 [B]로, 각각 전체가 보이고 정리할 답이 붙어 있습니다.</sub></td></tr>
+<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/ap-approve.webp" width="400" alt="lit approve가 B 단계 두 개를 실행하고 X 단계 세 개를 다시 나열합니다." /><br /><b>lit approve</b><br /><sub>[B] 단계 두 개를 실행하고 [X] 릴리스 단계를 다시 나열합니다.</sub></td><td width="50%" valign="top"></td></tr>
 </table>
 
 ### 도면, 발표자료, 문서, 화면, 영상

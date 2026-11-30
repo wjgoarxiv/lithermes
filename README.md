@@ -46,14 +46,42 @@ Install with one line, then restart Hermes ([Install](#install) has the details)
 
 ## What you can make
 
-The picture below is a real run of LitHermes. The skills that make things aim for a full, dense result by default; say calm or minimal and they hold back.
+What LitHermes shows is the work itself: a goal whose state you can see, a gate that says why it is closed, and a short list of what waits for you. Every picture below is LitHermes's own output, captured from the package in a scratch Hermes home.
 
-### Keep track of it
+### Install, with questions first
 
-`lit adhd` reads your recent Hermes sessions, plans and git history and answers in six lines: what changed since you last looked, the one thing to do now and exactly what to type, why it matters, and what waits after it. A push or a parked step always stays a question for you. `lit adhd detail` opens the full KPI board below, with what is done, what is left and what you must not forget, and `lit adhd recap` sums up one session.
+The installer asks one card at a time and keeps a default on each. Nothing is written before you confirm the model route, and it closes with a receipt of what it set and what the host does not offer.
 
 <table>
-<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/adhd-brief.webp" width="400" alt="Terminal showing the lit-adhd brief: a headline with one session and the next step, an ended-sessions table, a roadmap with plan gauges and landed commits, and a boxed next step." /><br /><b>lit-adhd</b> · the detail board<br /><code>lit adhd detail</code><br /><sub>A verbatim run over this repository's own Hermes sessions.</sub></td><td width="50%" valign="top"></td></tr>
+<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/install-lead.webp" width="400" alt="Terminal showing the LIT sunset mark, then the installer's Lead model card with gpt-6-astra at xhigh marked as the default." /><br /><b>The installer asks before it writes</b><br /><sub>Question 2 of 8, with the default marked.</sub></td><td width="50%" valign="top"><img src="./docs/assets/showcase/install-receipt.webp" width="400" alt="Terminal showing the install receipt card: plugin path, model config updated, routes, settings the host does not offer, and a restart step." /><br /><b>The receipt it closes with</b><br /><sub>What was installed, what is unavailable on this host, and the one step left.</sub></td></tr>
+</table>
+
+### Keep a goal honest
+
+A goal in LitHermes has criteria, and "done" waits until each has a signed test run behind it. The card shows that in the classic CLI and in the Ink TUI, and a toast follows the gate when it changes.
+
+<table>
+<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/card-working.webp" width="400" alt="The goal card with two of three criteria proven, the signed run R001 and the next thing the gate waits for." /><br /><b>The goal card</b><br /><sub><code>/lit-loop</code> shows it under its acknowledgement: stage map, proof 2/3, run R001, and what the gate waits for.</sub></td><td width="50%" valign="top"><img src="./docs/assets/showcase/card-stale.webp" width="400" alt="The goal card after a file changed: run R001 is marked stale and the next step names src/parse.mjs." /><br /><b>A run goes stale</b><br /><sub>A source file moved after the run, so the gate stays closed until it is re-run.</sub></td></tr>
+<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/card-done.webp" width="400" alt="The goal card done: three of three criteria proven, run R002 green, gate open." /><br /><b>Done means the gate is open</b><br /><sub>Three of three criteria, the later run green.</sub></td><td width="50%" valign="top"><img src="./docs/assets/showcase/tui-working.webp" width="400" alt="The goal in the Ink TUI with three helper lanes, the loaded skills, context use and the branch." /><br /><b>The same goal in the Ink TUI</b><br /><sub>Helper lanes with their calls, skills loaded, context use, branch.</sub></td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/toasts.webp" width="820" alt="Three versions of one gate toast: closed with the next step, closed because a run went stale, open." /><br /><b>One gate toast, edited in place</b><br /><sub>Closed with the next step, closed by a stale run, then open.</sub></td></tr>
+</table>
+
+### Come back after a break
+
+`lit adhd` reads your Hermes sessions, plans and git history and answers in six lines in the language you write in; `lit adhd detail` opens the board.
+
+<table>
+<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/adhd-verdict-en.webp" width="400" alt="lit adhd verdict in English: the one thing to do now, what to type, why, and what waits." /><br /><b>lit adhd</b><br /><sub>The one thing to do now, what to type, why, and what waits behind it.</sub></td><td width="50%" valign="top"><img src="./docs/assets/showcase/adhd-verdict-ko.webp" width="400" alt="The same lit adhd verdict card in Korean." /><br /><b>The same card in Korean</b><br /><sub>The verdict follows the language you write in.</sub></td></tr>
+<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/adhd-board.webp" width="400" alt="Terminal showing the lit adhd detail board: do this now, at a glance, milestones, done lately, still to do, don't forget and the roadmap." /><br /><b>lit adhd detail</b><br /><sub>Milestones, what is left, what not to forget, plan gauges.</sub></td><td width="50%" valign="top"></td></tr>
+</table>
+
+### Risky steps wait for you, in one list
+
+A run keeps going when a call is not covered by its grants. The step is parked, not run, you get one message and a line under the reply, and one list at the end of the run settles them.
+
+<table>
+<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/park-ping.webp" width="400" alt="A gateway message naming a parked write and the words lit approve, lit deny and lit cancel." /><br /><b>A parked step pings you</b><br /><sub>One message per parked step, naming what waits and the words to type.</sub></td><td width="50%" valign="top"><img src="./docs/assets/showcase/ap-inbox.webp" width="400" alt="The end-of-run list: release steps as X, local steps as B, each in full, with the five answers." /><br /><b>The end-of-run list</b><br /><sub>Release steps wait as [X], two local steps as [B], each in full, with the answers that settle them.</sub></td></tr>
+<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/ap-approve.webp" width="400" alt="lit approve runs the two B steps and lists the three X steps again." /><br /><b>lit approve</b><br /><sub>Runs the two [B] steps and lists the [X] release steps again.</sub></td><td width="50%" valign="top"></td></tr>
 </table>
 
 ### Drawings, decks, documents, interfaces and films

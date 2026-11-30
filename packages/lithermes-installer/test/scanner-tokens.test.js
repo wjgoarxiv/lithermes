@@ -371,16 +371,16 @@ test("known packed binary requires exact identity and unknown binary fails close
   const tamperedMotionHits = scanPackArchive(tamperedMotionArchive, path.resolve(packageRoot, "..", ".."));
   assert.ok(tamperedMotionHits.some((hit) => hit.where === "pack-binary-byte-mismatch"), JSON.stringify(tamperedMotionHits));
 
-  const ignitionFilm = fs.readFileSync(path.join(packageRoot, "readme-assets", "ignition-film.mp4"));
-  const exactFilmArchive = path.join(temp, "exact-ignition-film.tgz");
-  writeTar(exactFilmArchive, [{ name: "package/readme-assets/ignition-film.mp4", body: ignitionFilm }]);
-  assert.deepEqual(scanPackArchive(exactFilmArchive, repoRoot, { requirePackageIdentity: false }), []);
-  const tamperedFilm = Buffer.from(ignitionFilm);
-  tamperedFilm[100] ^= 1;
-  const tamperedFilmArchive = path.join(temp, "tampered-ignition-film.tgz");
-  writeTar(tamperedFilmArchive, [{ name: "package/readme-assets/ignition-film.mp4", body: tamperedFilm }]);
-  const tamperedFilmHits = scanPackArchive(tamperedFilmArchive, path.resolve(packageRoot, "..", ".."));
-  assert.ok(tamperedFilmHits.some((hit) => hit.where === "pack-binary-byte-mismatch"), JSON.stringify(tamperedFilmHits));
+  const motionCover = fs.readFileSync(path.join(packageRoot, "readme-assets", "cover-motion.webp"));
+  const exactCoverArchive = path.join(temp, "exact-motion-cover.tgz");
+  writeTar(exactCoverArchive, [{ name: "package/readme-assets/cover-motion.webp", body: motionCover }]);
+  assert.deepEqual(scanPackArchive(exactCoverArchive, repoRoot, { requirePackageIdentity: false }), []);
+  const tamperedCover = Buffer.from(motionCover);
+  tamperedCover[100] ^= 1;
+  const tamperedCoverArchive = path.join(temp, "tampered-motion-cover.tgz");
+  writeTar(tamperedCoverArchive, [{ name: "package/readme-assets/cover-motion.webp", body: tamperedCover }]);
+  const tamperedCoverHits = scanPackArchive(tamperedCoverArchive, path.resolve(packageRoot, "..", ".."));
+  assert.ok(tamperedCoverHits.some((hit) => hit.where === "pack-binary-byte-mismatch"), JSON.stringify(tamperedCoverHits));
 
   const tampered = Buffer.from(cover);
   tampered[100] ^= 1;

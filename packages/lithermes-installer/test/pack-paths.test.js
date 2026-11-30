@@ -10,7 +10,8 @@ const guard = require("./scripts/scan-forbidden-paths.js");
 test("the published package ships no development paths, covers, or release artifacts", () => {
   const entries = guard.packEntries();
   assert.ok(entries.length > 100, `pack listing looks wrong: ${entries.length} entries`);
-  assert.ok(entries.includes("readme-assets/ignition-film.mp4"), "the npm README ignition link must target a packed file");
+  assert.ok(!entries.includes("readme-assets/ignition-film.mp4"), "the retired Ignition film must not ship");
+  assert.ok(entries.includes("readme-assets/cover-motion.webp") && entries.includes("readme-assets/cover-motion-still.webp"), "the npm README cover must target packed files");
   const hits = guard.scanPaths(entries);
   assert.deepEqual(
     hits, [],
