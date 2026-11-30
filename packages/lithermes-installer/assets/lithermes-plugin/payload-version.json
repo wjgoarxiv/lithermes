@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-11-30T21:52:47.860Z",
+  "syncedAt": "2026-11-30T22:08:26.083Z",
   "source": "bundled-payload",
-  "sourceHash": "e133a0beab442b0af0a141fbf695e0245f3e5c2be0871c7ad23f52f802e13655",
+  "sourceHash": "05f1d4186c5510ea4053631e2946f0b21e5721ae3318b3a687c8352c27b85ca2",
   "files": [
     {
       "path": "NOTICE.md",
@@ -149,7 +149,7 @@
     },
     {
       "path": "humanizer_detector.py",
-      "sha256": "53c29b539fb701cb66070abbf5210a6460153d47c4cb96c353f381edc6c2d76c"
+      "sha256": "11883b89067b2c0719893b39f53dc8b8b237310cd95225e813f300901d9d3026"
     },
     {
       "path": "humanizer_ko_metrics.py",

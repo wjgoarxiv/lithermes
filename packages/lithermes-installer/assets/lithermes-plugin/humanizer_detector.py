@@ -77,17 +77,18 @@ def _from_project_root(file: str) -> str:
     """The path from the project root down: the nearest folder above an absolute path that holds a `.git`.
 
     Folders above the project (a project that lives under `~/plans/app` or `/data/evidence/run1`) say nothing
-    about the file. A relative path is judged as given, and so is an absolute one with no `.git` above it.
+    about the file. A `~` path is read after its home folder is expanded (the pre-write guard sends the path the
+    model wrote). A relative path is judged as given, and so is an absolute one with no `.git` above it.
     """
     text = str(file)
     try:
-        path = Path(text)
+        path = Path(text).expanduser()
         if not path.is_absolute():
             return text
         for folder in path.parents:
             if (folder / ".git").exists():
                 return path.relative_to(folder).as_posix()
-    except (OSError, ValueError):
+    except (OSError, ValueError, RuntimeError):
         pass
     return text
 

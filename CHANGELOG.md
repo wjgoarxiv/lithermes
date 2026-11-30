@@ -6,7 +6,7 @@ identity or source-provenance tokens in tracked files.
 
 ## [Unreleased]
 
-- The LitHumanizer detector and the pre-write guard now read a file's path from the project root down (the nearest folder above it that holds a `.git`) when they decide whether it is an internal file. Before, a project that lived under a folder named `plans`, `evidence` or `.lit…` (for example `~/plans/app`) was silently not scanned at all; the project's own `plans/`, `evidence/`, `HANDOFF*`, `.lit*/` and `.hermes/` stay skipped, and a loose file with no `.git` above it behaves as before.
+- The LitHumanizer detector and the pre-write guard now read a file's path from the project root down (the nearest folder above it that holds a `.git`; a `~/...` path is expanded first) when they decide whether it is an internal file. Before, a project that lived under a folder named `plans`, `evidence` or `.lit…` (for example `~/plans/app`) was silently not scanned at all; the project's own `plans/`, `evidence/`, `HANDOFF*`, `.lit*/` and `.hermes/` stay skipped, and a loose file with no `.git` above it behaves as before.
 
 - The goal check's result line, shown once on the next turn, now goes to exactly one of several sessions that ask at the same moment. Before, two sessions in one workspace could both show it (the claim was a read followed by a delete, and on macOS a delete does not say who won); it is now one rename to a private name.
 

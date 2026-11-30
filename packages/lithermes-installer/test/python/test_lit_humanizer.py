@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from lit_humanizer_test_support import minimal_office_package
 from plugin_register_test_support import _ASSET_DIR, _load_plugin_package
@@ -180,6 +181,15 @@ class HumanizerInternalPathReadsTheProject(unittest.TestCase):
         self.assertEqual(self.detector.scan_text(HOPE, file="plans/x.md"), [])
         self.assertTrue(self.detector.scan_text(HOPE, file="post-write.md"))
 
+    def test_a_home_relative_path_is_read_from_the_project_down(self):
+        home = self.project.parents[3]
+        with mock.patch.dict(os.environ, {"HOME": str(home)}):
+            tilde = "~/" + self.project.relative_to(home).as_posix()
+            self.assertTrue(self.scan(f"{tilde}/docs/x.md"), "a project under ~/plans is scanned")
+            for name in ("plans/x.md", ".litscratch/state.md", "HANDOFF.md"):
+                self.assertEqual(self.scan(f"{tilde}/{name}"), [], name)
+            self.assertEqual(self.scan("~/plans/loose/docs/x.md"), [], "no .git above it: the whole path counts")
+
     def test_the_command_line_reads_the_path_from_the_project_down(self):
         script = SKILL_DIR / "scripts" / "detect.py"
         for relative, scanned in (("docs/x.md", True), ("plans/x.md", False)):
@@ -219,6 +229,15 @@ class HumanizerPreWriteInAnInternalNamedFolder(unittest.TestCase):
 
     def test_the_projects_own_plans_folder_is_still_exempt(self):
         self.assertIsNone(self.write(self.project / "plans" / "report.md"))
+
+    def test_a_home_relative_path_is_judged_from_the_project_down(self):
+        home = self.project.parents[3]
+        tilde = "~/" + self.project.relative_to(home).as_posix()
+        with mock.patch.dict(os.environ, {"HOME": str(home)}):
+            denied = self.write(f"{tilde}/docs/report.md")
+            self.assertIsInstance(denied, dict)
+            self.assertEqual(denied.get("action"), "block")
+            self.assertIsNone(self.write(f"{tilde}/plans/report.md"))
 
 
 class HumanizerKoreanMetrics(unittest.TestCase):
