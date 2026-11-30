@@ -106,7 +106,7 @@ flowchart LR
         LH --> S["41 skills"]
 ```
 
-> **The host boundary in one view:** Hermes supplies the Python plugin host, while LitHermes routes commands through its contracts and ledger and adds the 40-skill workflow catalog. Restarting Hermes after installation loads this connection into the host.
+> **The host boundary in one view:** Hermes supplies the Python plugin host, while LitHermes routes commands through its contracts and ledger and adds the 41-skill workflow catalog. Restarting Hermes after installation loads this connection into the host.
 
 ## Core commands
 

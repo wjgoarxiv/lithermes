@@ -329,7 +329,6 @@ test("repository README links retain local approved artwork, motion and licensed
   const digests = {
     "ascii-readme.svg": "1d95d4d8fbffa9826e789de56bbd773b01be69db496ae4d72657f21479a1e556",
     "lucide-book-open.svg": "3ae327cc4bbff19933a3ed535978ff558985b1bcca950e5484f61aa78764ebd2",
-    "lucide-play.svg": "ab6e5f5c9e61ec2d8ddd6b93b5476b976c8a0086f5529142a7981284d85f8b83",
     "lucide-shield-check.svg": "aefbe606a9d7cf919208bbd64dfd453b83364f020585be43f32ba162fda4115c",
     "Lucide-LICENSE.txt": "b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57",
     "JetBrainsMono-OFL.txt": "a76abf002c49097d146e86740a3105a5d00450b1592e820a1109a8c5680cd697",
@@ -342,8 +341,15 @@ test("repository README links retain local approved artwork, motion and licensed
     assert.equal(fs.existsSync(path.join(assets, name)), false, `the retired Ignition ${name} must stay deleted`);
     assert.equal(fs.existsSync(path.join(packageAssets, name)), false, `the package must not ship the retired Ignition ${name}`);
   }
-  for (const name of ["lucide-book-open.svg", "lucide-play.svg", "lucide-shield-check.svg", "Lucide-LICENSE.txt"]) {
+  for (const name of ["lucide-book-open.svg", "lucide-shield-check.svg", "Lucide-LICENSE.txt"]) {
     assert.deepEqual(fs.readFileSync(path.join(packageAssets, name)), fs.readFileSync(path.join(assets, name)), `${name} package copy must match its licensed repository asset`);
+  }
+  // The play icon only marked the retired film link. The published npm page still names the package copy, so it ships
+  // unchanged until the next release; no repository page shows it, so the repository copy is gone.
+  assert.equal(fs.existsSync(path.join(assets, "lucide-play.svg")), false, "no repository page shows the play icon");
+  assert.equal(createHash("sha256").update(fs.readFileSync(path.join(packageAssets, "lucide-play.svg"))).digest("hex"), "ab6e5f5c9e61ec2d8ddd6b93b5476b976c8a0086f5529142a7981284d85f8b83", "lucide-play.svg package copy");
+  for (const name of ["README.md", "README_Ko-KR.md"]) {
+    assert.doesNotMatch(fs.readFileSync(path.join(packageRoot, name), "utf8"), /lucide-play/, `${name} npm card must not show the play icon; remove the package copy at the next release`);
   }
   // The npm card no longer shows the ASCII mark, so the package does not carry it; the GitHub badges come from shields.io.
   assert.equal(fs.existsSync(path.join(packageAssets, "ascii-readme.svg")), false, "the package must not ship the unused ASCII mark");
@@ -361,7 +367,7 @@ test("repository README links retain local approved artwork, motion and licensed
   assert.ok(badge.includes(`fill="#080D14">${version}</text>`));
   assert.match(badge, /fill="#ff6337"/);
   assert.deepEqual(fs.readdirSync(assets).filter((name) => name.startsWith("lucide-")).sort(),
-    ["lucide-book-open.svg", "lucide-play.svg", "lucide-shield-check.svg"]);
+    ["lucide-book-open.svg", "lucide-shield-check.svg"]);
   for (const [name, guide, install] of [
     ["README.md", "guide.md", "install"],
     ["README_Ko-KR.md", "guide.ko.md", "설치"],

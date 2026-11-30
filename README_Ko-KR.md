@@ -63,24 +63,24 @@ LitHermes의 목표에는 기준이 있고, 기준마다 서명된 테스트 실
 <table>
 <tr><td width="50%" valign="top"><img src="./docs/assets/showcase/card-working.webp" width="400" alt="세 기준 중 두 개가 증명된 목표 카드. 서명된 실행 R001과 게이트가 기다리는 다음 일이 보입니다." /><br /><b>목표 카드</b><br /><sub><code>/lit-loop</code>의 응답 아래에 뜹니다: 단계 지도, 증명 2/3, 실행 R001, 게이트가 기다리는 것.</sub></td><td width="50%" valign="top"><img src="./docs/assets/showcase/card-stale.webp" width="400" alt="파일이 바뀐 뒤의 목표 카드: 실행 R001이 stale로 표시되고 다음 단계가 src/parse.mjs를 가리킵니다." /><br /><b>실행이 낡으면</b><br /><sub>실행 뒤에 소스 파일이 바뀌어, 다시 실행할 때까지 게이트가 닫혀 있습니다.</sub></td></tr>
 <tr><td width="50%" valign="top"><img src="./docs/assets/showcase/card-done.webp" width="400" alt="완료된 목표 카드: 세 기준 모두 증명, 실행 R002 통과, 게이트 열림." /><br /><b>완료는 게이트가 열린 것</b><br /><sub>세 기준 모두, 나중 실행은 통과.</sub></td><td width="50%" valign="top"><img src="./docs/assets/showcase/tui-working.webp" width="400" alt="Ink TUI의 같은 목표: 보조 레인 세 개, 불러온 스킬, 컨텍스트 사용량, 브랜치." /><br /><b>Ink TUI의 같은 목표</b><br /><sub>호출 수가 붙은 보조 레인, 불러온 스킬, 컨텍스트 사용량, 브랜치.</sub></td></tr>
-<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/toasts.webp" width="820" alt="게이트 토스트 하나의 세 모습: 다음 단계와 함께 닫힘, 실행이 낡아 닫힘, 열림." /><br /><b>제자리에서 고쳐지는 게이트 토스트</b><br /><sub>다음 단계와 함께 닫힘, 낡은 실행 때문에 닫힘, 그리고 열림.</sub></td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/toasts.webp" width="820" alt="게이트 토스트 하나의 세 모습: 다음 단계와 함께 닫힘, 실행이 낡아 닫힘, 열림." /><br /><b>게이트 토스트 하나의 세 모습</b><br /><sub>다음 단계와 함께 닫힘, 낡은 실행 때문에 닫힘, 그리고 열림. Ink TUI와 Desktop에서는 제자리에서 바뀌고, 클래식 CLI는 바뀔 때마다 한 줄씩 찍습니다.</sub></td></tr>
 </table>
 
 ### 쉬었다 돌아오면
 
-`lit adhd`는 Hermes 세션과 계획, git 기록을 읽어 내가 쓰는 언어로 여섯 줄로 답합니다. `lit adhd 자세히`(또는 `lit adhd detail`)는 보드를 엽니다.
+`lit adhd`는 Hermes 세션과 계획, git 기록을 읽어 여섯 줄로 답합니다. 카드는 기본이 한국어이고, `--en`을 붙이거나 "영어로"라고 쓰면 영어로 나옵니다. `lit adhd 자세히`(또는 `lit adhd detail`)는 보드를 엽니다.
 
 <table>
-<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/adhd-verdict-ko.webp" width="400" alt="한국어 lit adhd 판정 카드: 지금 할 일 하나, 입력할 것, 이유, 다음에 기다리는 것." /><br /><b>lit adhd</b><br /><sub>지금 할 일 하나, 입력할 것, 그 이유, 그 뒤에 기다리는 것.</sub></td><td width="50%" valign="top"><img src="./docs/assets/showcase/adhd-verdict-en.webp" width="400" alt="같은 lit adhd 판정 카드의 영어판." /><br /><b>영어로 쓰면 영어로</b><br /><sub>판정은 내가 쓰는 언어를 따릅니다.</sub></td></tr>
-<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/adhd-board.webp" width="400" alt="lit adhd detail 보드가 뜬 터미널: 지금 할 일, 한눈에 보기, 마일스톤, 최근 끝낸 일, 남은 일, 잊지 말 것, 로드맵." /><br /><b>lit adhd detail</b><br /><sub>마일스톤, 남은 일, 잊지 말 것, 계획 게이지.</sub></td><td width="50%" valign="top"></td></tr>
+<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/adhd-verdict-ko.webp" width="400" alt="lit adhd 입력과 한국어 판정 카드: 지금 할 일 하나, 입력할 것, 이유, 다음에 기다리는 것." /><br /><b>lit adhd</b><br /><sub>지금 할 일 하나, 입력할 것, 그 이유, 그 뒤에 기다리는 것.</sub></td><td width="50%" valign="top"><img src="./docs/assets/showcase/adhd-verdict-en.webp" width="400" alt="lit adhd --en 입력과 같은 판정 카드의 영어판." /><br /><b>lit adhd --en</b><br /><sub>--en을 붙이면 같은 카드가 영어로 나옵니다.</sub></td></tr>
+<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/adhd-board.webp" width="400" alt="lit adhd detail --en 입력과 영어 보드가 뜬 터미널: 지금 할 일, 한눈에 보기, 마일스톤, 최근 끝낸 일, 남은 일, 잊지 말 것, 로드맵." /><br /><b>lit adhd detail --en</b><br /><sub>마일스톤, 남은 일, 잊지 말 것, 계획 게이지. 플래그가 없으면 보드도 한국어입니다.</sub></td><td width="50%" valign="top"></td></tr>
 </table>
 
 ### 위험한 단계는 목록 하나로 기다립니다
 
-허락 범위 밖의 호출이 나와도 실행은 멈추지 않습니다. 그 단계는 실행하지 않고 보류하며, 메시지 하나와 답변 아래 한 줄로 알리고, 실행이 끝날 때 목록 하나로 정리합니다.
+허락 범위 밖의 호출이 나와도 실행은 멈추지 않고, 그 단계만 실행하지 않고 보류합니다. 범위를 정한 `lit-loop` 실행에서는 `/lit-loop ping on`을 켜 두면 보류된 단계마다 메시지가 하나씩 옵니다. `/start-work` 실행은 보류된 단계를 모아 실행이 끝날 때 목록 하나로 보여 줍니다.
 
 <table>
-<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/park-ping.webp" width="400" alt="보류된 쓰기를 알리는 gateway 메시지. lit approve, lit deny, lit cancel이라는 답이 적혀 있습니다." /><br /><b>보류된 단계가 알려 옵니다</b><br /><sub>보류된 단계마다 메시지 하나, 무엇이 기다리는지와 입력할 말.</sub></td><td width="50%" valign="top"><img src="./docs/assets/showcase/ap-inbox.webp" width="400" alt="실행 끝의 목록: 릴리스 단계는 X, 로컬 단계는 B로, 각각 전체 명령과 다섯 가지 답이 적혀 있습니다." /><br /><b>실행 끝의 목록</b><br /><sub>릴리스 단계는 [X], 로컬 단계 두 개는 [B]로, 각각 전체가 보이고 정리할 답이 붙어 있습니다.</sub></td></tr>
+<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/park-ping.webp" width="400" alt="보류된 쓰기를 알리는 gateway 메시지. lit approve, lit deny, lit cancel이라는 답이 적혀 있습니다." /><br /><b>보류된 단계가 알려 옵니다</b><br /><sub><code>/lit-loop ping on</code>을 켜 두면: 보류된 단계마다 메시지 하나, 무엇이 기다리는지와 입력할 말.</sub></td><td width="50%" valign="top"><img src="./docs/assets/showcase/ap-inbox.webp" width="400" alt="실행 끝의 목록: 릴리스 단계는 X, 로컬 단계는 B로, 각각 전체 명령과 다섯 가지 답이 적혀 있습니다." /><br /><b>실행 끝의 목록</b><br /><sub><code>/start-work</code> 실행: 릴리스 단계는 [X], 로컬 단계 두 개는 [B]로, 각각 전체가 보이고 정리할 답이 붙어 있습니다.</sub></td></tr>
 <tr><td width="50%" valign="top"><img src="./docs/assets/showcase/ap-approve.webp" width="400" alt="lit approve가 B 단계 두 개를 실행하고 X 단계 세 개를 다시 나열합니다." /><br /><b>lit approve</b><br /><sub>[B] 단계 두 개를 실행하고 [X] 릴리스 단계를 다시 나열합니다.</sub></td><td width="50%" valign="top"></td></tr>
 </table>
 

@@ -8,11 +8,10 @@ The two local [Shields](https://shields.io/) badges describe the source candidat
 MIT license. They do not query npm or claim a published release or passing CI. The
 candidate badge uses dark lettering on orange for readable contrast.
 
-The navigation uses these three Lucide icons, with their strokes changed to Ignition
+The navigation uses these two Lucide icons, with their strokes changed to Ignition
 lime. Their geometry comes from the pinned upstream revision:
 
 - [book-open](https://github.com/lucide-icons/lucide/blob/2bfb9bb1bae5d74f6a9f81640ddd8bccc2c71860/icons/book-open.svg)
-- [play](https://github.com/lucide-icons/lucide/blob/2bfb9bb1bae5d74f6a9f81640ddd8bccc2c71860/icons/play.svg)
 - [shield-check](https://github.com/lucide-icons/lucide/blob/2bfb9bb1bae5d74f6a9f81640ddd8bccc2c71860/icons/shield-check.svg)
 
 The complete upstream [Lucide and Feather license notices](./Lucide-LICENSE.txt)

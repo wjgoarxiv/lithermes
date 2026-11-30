@@ -88,7 +88,7 @@ This directory is not an npm package root, so `AGENTS.md` here cannot be publish
 
 Repository README artwork belongs under `docs/assets/`. The package `files`
 allowlist ships runtime payload, bilingual entry READMEs, and the `readme-assets/`
-folder used by the npm-rendered pages. Both open with the motion cover
+folder used by the npm-rendered pages. The repository READMEs and the package READMEs open with the motion cover
 `cover-motion.webp` and its still `cover-motion-still.webp`. Package READMEs use
 version-pinned jsDelivr URLs for every image, poster, or film link, and each
 target file must be included in `readme-assets/` and the package tarball.
