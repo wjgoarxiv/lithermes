@@ -6,6 +6,8 @@ identity or source-provenance tokens in tracked files.
 
 ## [Unreleased]
 
+- The goal check's result line, shown once on the next turn, now goes to exactly one of several sessions that ask at the same moment. Before, two sessions in one workspace could both show it (the claim was a read followed by a delete, and on macOS a delete does not say who won); it is now one rename to a private name.
+
 - The goal card in `hermes --tui` now reads `HERMES_LIGHT` for a light or dark background, as the classic CLI card already did, so both cards answer the same for every setting (`HERMES_LIGHT` is read before `HERMES_TUI_LIGHT`).
 
 ## [1.0.53] - 2026-12-01

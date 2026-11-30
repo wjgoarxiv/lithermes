@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-11-30T21:28:56.985Z",
+  "syncedAt": "2026-11-30T21:43:39.484Z",
   "source": "bundled-payload",
-  "sourceHash": "147dc8cf8e7ffd53af036aa88dada1ed610b5b45197e81ab5918af960c3dcd4a",
+  "sourceHash": "61973ea95eac40a64f23ba053658fe47d8db4dcc4df5b806286daefca16419cc",
   "files": [
     {
       "path": "NOTICE.md",
@@ -125,7 +125,7 @@
     },
     {
       "path": "goal_pipeline.py",
-      "sha256": "b6c8998a5a737e71d77472a2023cd7c7c279e5cb35bf3cc6e9cd60e0e6acb971"
+      "sha256": "8c102a1cb5506092a6cadaba168d8ddede3647dfcb57eabe0aa5acea7e941688"
     },
     {
       "path": "goal_stages.py",

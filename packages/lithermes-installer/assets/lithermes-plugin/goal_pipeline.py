@@ -614,10 +614,20 @@ def turn_end_check(workspace: Path, *, timeout: int = FALSIFY_TIMEOUT_SECONDS, r
 def take_result_line(workspace: Path) -> str:
     """The status line of the last turn-end check, said once."""
     path = goal_dir(workspace) / "result.json"
-    record = _read_json(path)
+    # Two sessions may ask together. Deleting the file does not decide who owns the line (on macOS several callers can
+    # delete one name and all succeed), so the claim is one rename to a name only this call knows: the rename that
+    # finds the file gone lost.
+    claimed = path.with_name(f"result.json.claimed-{os.getpid()}-{os.urandom(8).hex()}")
+    try:
+        os.rename(path, claimed)
+    except OSError:
+        return ""
+    try:
+        record = _read_json(claimed)
+    finally:
+        claimed.unlink(missing_ok=True)
     if not record:
         return ""
-    path.unlink(missing_ok=True)
     if record.get("met"):
         return STATUS["met"].format(condition=record.get("condition", ""))
     return STATUS["not_met"].format(check=record.get("check", ""), exit=record.get("exit"))
