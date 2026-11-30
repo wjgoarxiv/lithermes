@@ -382,7 +382,7 @@ Hermes가 일하는 동안 스피너는 `lit-looping`, `planning`, `verifying` �
 256색을 알리는 터미널(`TERM`에 `256color`가 있음)은 가장 가까운 256색으로 같은 카드를 그립니다.
 `NO_COLOR`, `TERM=dumb`, UTF-8 아님, 색 깊이를 알리지 않는 터미널, 밝은 배경에서는 카드가
 장식 없는 테두리와 글자로 나옵니다. 기본 프로필이 밝고 256색뿐인 Apple 터미널도 truecolor를 알리거나,
-어두운 배경이 지정되지 않거나(어두운 `COLORFGBG`, `HERMES_TUI_THEME=dark`, `HERMES_TUI_LIGHT=0`,
+어두운 배경이 지정되지 않거나(어두운 `COLORFGBG`, `HERMES_TUI_THEME=dark`, `HERMES_LIGHT=0`, `HERMES_TUI_LIGHT=0`,
 어두운 `HERMES_TUI_BACKGROUND`), `LITHERMES_HUD_COLOR=256`을 정하지 않으면 장식 없는 카드입니다.
 `LITHERMES_HUD_COLOR`(`plain`, `256`, `truecolor`, 다른 값은 설정하지 않은 것으로 봅니다)로 두 카드에서
 카드를 그릴지 장식 없는 형태로 둘지 정할 수 있습니다. TUI에서는 여기까지만이고, 터미널로 가는 이스케이프 코드는

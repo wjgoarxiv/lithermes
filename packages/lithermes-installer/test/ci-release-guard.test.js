@@ -38,6 +38,7 @@ test("the QA script and its judge keep the guarded terms out of their own text t
     }
   };
   walk(qa);
+  assert.ok(files.length >= 5, "the scan found the QA files; a missing folder cannot pass it");
   for (const file of files) {
     const body = fs.readFileSync(file, "utf8");
     for (const term of terms) assert.ok(!body.includes(term), `${path.relative(qa, file)} spells a guarded term in one piece: ${term}`);

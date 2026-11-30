@@ -6,6 +6,8 @@ identity or source-provenance tokens in tracked files.
 
 ## [Unreleased]
 
+- The goal card in `hermes --tui` now reads `HERMES_LIGHT` for a light or dark background, as the classic CLI card already did, so both cards answer the same for every setting (`HERMES_LIGHT` is read before `HERMES_TUI_LIGHT`).
+
 ## [1.0.53] - 2026-12-01
 
 - The TUI goal card and the slash card draw the same card on a terminal that announces 256 colours as on truecolor, with the nearest 256 inks. A terminal that names no depth, and Apple Terminal (light default profile) without a dark background hint, keep the plain card and the bar rows; `LITHERMES_HUD_COLOR=plain|256|truecolor` chooses the card or the plain form (the classic CLI card is drawn at that depth; in the TUI Ink picks the escapes; any other value counts as unset). Below the card's size the TUI draws one clean line (`lithermes hud card` says why); the slash card's rows are cut to the terminal with an ellipsis.

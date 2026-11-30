@@ -523,9 +523,11 @@ export const toModel = (record, now = Date.now(), isAlive = alive) => {
 
 // The environment's word on the background, in the order Hermes reads it; null when it says nothing.
 const saysLight = (env) => {
-  const flag = (env.HERMES_TUI_LIGHT ?? "").trim().toLowerCase();
-  if (/^(1|true|yes|on)$/.test(flag)) return true;
-  if (/^(0|false|no|off)$/.test(flag)) return false;
+  for (const name of ["HERMES_LIGHT", "HERMES_TUI_LIGHT"]) {
+    const flag = (env[name] ?? "").trim().toLowerCase();
+    if (/^(1|true|yes|on)$/.test(flag)) return true;
+    if (/^(0|false|no|off)$/.test(flag)) return false;
+  }
   const theme = (env.HERMES_TUI_THEME ?? "").trim().toLowerCase();
   if (theme === "light" || theme === "dark") return theme === "light";
   const hint = /^#?([0-9a-f]{6})$/i.exec((env.HERMES_TUI_BACKGROUND ?? "").trim());

@@ -343,7 +343,7 @@ nearest of the 256. With `NO_COLOR`, `TERM=dumb`, no UTF-8, a terminal that name
 no depth or a light background the card is plain text in a plain frame. Apple
 Terminal, whose default profile is light and which has 256 colours only, also
 gets the plain card unless it announces truecolor, a dark background is named
-(a dark `COLORFGBG`, `HERMES_TUI_THEME=dark`, `HERMES_TUI_LIGHT=0` or a dark
+(a dark `COLORFGBG`, `HERMES_TUI_THEME=dark`, `HERMES_LIGHT=0`, `HERMES_TUI_LIGHT=0` or a dark
 `HERMES_TUI_BACKGROUND`), or you set `LITHERMES_HUD_COLOR=256`. `LITHERMES_HUD_COLOR`
 (`plain`, `256` or `truecolor`; any other value counts as unset) chooses the card
 or the plain form in both cards. In the TUI it goes no further than that: Ink
