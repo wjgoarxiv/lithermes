@@ -6,6 +6,8 @@ import importlib
 import json
 import os
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -132,6 +134,91 @@ class HumanizerDetectorParity(unittest.TestCase):
         findings = [self.detector.scan_text(line, self.rules, "examples/detector-validation/pos-real.txt") for line in lines if line]
         self.assertEqual(len(lines), 26)
         self.assertGreaterEqual(sum(bool(items) for items in findings), 19)
+
+
+HOPE = "I hope this helps."
+
+
+class HumanizerInternalPathReadsTheProject(unittest.TestCase):
+    """The internal-path skip reads a file's path from the project root down, never the folders above the project."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.detector = importlib.import_module("humanizer_detector")
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        base = Path(os.path.realpath(self.temp.name))
+        self.project = base / "plans" / ".litscratch" / "evidence" / "proj"
+        for folder in (".git", "docs", "plans", ".litscratch", "evidence"):
+            (self.project / folder).mkdir(parents=True)
+        self.loose = base / "plans" / "loose"
+        (self.loose / "docs").mkdir(parents=True)
+        self.free = base / "free" / "docs"
+        self.free.mkdir(parents=True)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def scan(self, path):
+        return self.detector.scan_text(HOPE, file=str(path))
+
+    def test_a_project_under_folders_with_internal_names_is_scanned(self):
+        self.assertTrue(self.scan(self.project / "docs" / "x.md"))
+        self.assertTrue(self.scan(self.project / "README.md"))
+
+    def test_the_projects_own_internal_folders_stay_skipped(self):
+        for name in ("plans/x.md", ".litscratch/state.md", "evidence/r.md", "HANDOFF.md", "docs/HANDOFF_old.md", ".hermes/x.md"):
+            self.assertEqual(self.scan(self.project / name), [], name)
+
+    def test_a_loose_file_with_no_git_above_it_keeps_the_whole_path(self):
+        self.assertEqual(self.scan(self.loose / "docs" / "x.md"), [], "a folder named plans above a loose file still counts")
+        self.assertTrue(self.scan(self.free / "x.md"), "a loose file under ordinary folders is scanned")
+
+    def test_relative_paths_are_judged_as_given(self):
+        self.assertTrue(self.detector.scan_text(HOPE, file="docs/x.md"))
+        self.assertEqual(self.detector.scan_text(HOPE, file="plans/x.md"), [])
+        self.assertTrue(self.detector.scan_text(HOPE, file="post-write.md"))
+
+    def test_the_command_line_reads_the_path_from_the_project_down(self):
+        script = SKILL_DIR / "scripts" / "detect.py"
+        for relative, scanned in (("docs/x.md", True), ("plans/x.md", False)):
+            target = self.project / relative
+            target.write_text(HOPE + "\n", encoding="utf-8")
+            result = subprocess.run([sys.executable, "-B", "-I", str(script), "--json", str(target)], capture_output=True, text=True, timeout=60)
+            self.assertIn(result.returncode, (0, 1, 2), result.stderr)
+            self.assertEqual(bool(json.loads(result.stdout)), scanned, relative)
+
+
+class HumanizerPreWriteInAnInternalNamedFolder(unittest.TestCase):
+    def setUp(self):
+        self.pkg = _load_plugin_package()
+        self.guard = self.pkg.deliverable_hedge_guard
+        self.guard.reset_state()
+        self.temp = tempfile.TemporaryDirectory()
+        self.previous_cwd = os.getcwd()
+        base = Path(os.path.realpath(self.temp.name))
+        self.project = base / "plans" / ".litscratch" / "evidence" / "proj"
+        (self.project / ".git").mkdir(parents=True)
+        (self.project / "docs").mkdir()
+        (self.project / "plans").mkdir()
+        os.chdir(self.project)
+
+    def tearDown(self):
+        os.chdir(self.previous_cwd)
+        self.temp.cleanup()
+
+    def write(self, path):
+        self.pkg._pre_llm_call(user_message="Write the requested report.", session_id="humanizer-folder", turn_id="turn-1", is_first_turn=False)
+        return self.pkg._pre_tool_call(tool_name="write_file", args={"path": str(path), "content": "Source: unpublished draft\n"}, session_id="humanizer-folder")
+
+    def test_a_block_tier_write_by_absolute_path_is_still_denied(self):
+        denied = self.write(self.project / "docs" / "report.md")
+        self.assertIsInstance(denied, dict)
+        self.assertEqual(denied.get("action"), "block")
+
+    def test_the_projects_own_plans_folder_is_still_exempt(self):
+        self.assertIsNone(self.write(self.project / "plans" / "report.md"))
 
 
 class HumanizerKoreanMetrics(unittest.TestCase):

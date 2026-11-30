@@ -73,8 +73,27 @@ def load_rules(path: str | Path = RULES_PATH) -> list[dict]:
     return result
 
 
+def _from_project_root(file: str) -> str:
+    """The path from the project root down: the nearest folder above an absolute path that holds a `.git`.
+
+    Folders above the project (a project that lives under `~/plans/app` or `/data/evidence/run1`) say nothing
+    about the file. A relative path is judged as given, and so is an absolute one with no `.git` above it.
+    """
+    text = str(file)
+    try:
+        path = Path(text)
+        if not path.is_absolute():
+            return text
+        for folder in path.parents:
+            if (folder / ".git").exists():
+                return path.relative_to(folder).as_posix()
+    except (OSError, ValueError):
+        pass
+    return text
+
+
 def _is_internal_path(file: str) -> bool:
-    segments = re.split(r"[\\/]+", str(file).replace("\\", "/"))
+    segments = re.split(r"[\\/]+", _from_project_root(file).replace("\\", "/"))
     for index, segment in enumerate(segments):
         lower = segment.lower()
         if lower in {"plans", "evidence", "ledgers", ".hermes"} or lower.startswith(".lit") or segment.upper().startswith("HANDOFF"):

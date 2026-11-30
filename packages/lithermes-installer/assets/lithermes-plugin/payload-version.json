@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-11-30T21:43:39.484Z",
+  "syncedAt": "2026-11-30T21:52:47.860Z",
   "source": "bundled-payload",
-  "sourceHash": "61973ea95eac40a64f23ba053658fe47d8db4dcc4df5b806286daefca16419cc",
+  "sourceHash": "e133a0beab442b0af0a141fbf695e0245f3e5c2be0871c7ad23f52f802e13655",
   "files": [
     {
       "path": "NOTICE.md",
@@ -149,7 +149,7 @@
     },
     {
       "path": "humanizer_detector.py",
-      "sha256": "675bd49ffb0c581c6f47a52945ddc9ef205071a722fd3f708c76252c1fa11804"
+      "sha256": "53c29b539fb701cb66070abbf5210a6460153d47c4cb96c353f381edc6c2d76c"
     },
     {
       "path": "humanizer_ko_metrics.py",
@@ -1129,7 +1129,7 @@
     },
     {
       "path": "skills/lit-humanizer/SKILL.md",
-      "sha256": "1fb63c16cb88adee827b2aa9bdce4edb0fcd88adf9c331d29597556f996d4fb9"
+      "sha256": "5319850b89b349c5f8b13519ab9cac2a224d6fa5729c82ea301f3bbb308d2ddd"
     },
     {
       "path": "skills/lit-humanizer/assets/report-skeleton.md",
