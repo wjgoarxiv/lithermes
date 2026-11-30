@@ -6,8 +6,13 @@ identity or source-provenance tokens in tracked files.
 
 ## [Unreleased]
 
+## [1.0.53] - 2026-12-01
+
 - The TUI goal card and the slash card draw the same card on a terminal that announces 256 colours as on truecolor, with the nearest 256 inks. A terminal that names no depth, and Apple Terminal (light default profile) without a dark background hint, keep the plain card and the bar rows; `LITHERMES_HUD_COLOR=plain|256|truecolor` chooses the card or the plain form (the classic CLI card is drawn at that depth; in the TUI Ink picks the escapes; any other value counts as unset). Below the card's size the TUI draws one clean line (`lithermes hud card` says why); the slash card's rows are cut to the terminal with an ellipsis.
 - The welcome title now reads `LitHermes on Hermes Agent v<host version>`, so the number is the host's. An installed skin that still has the first releases' per-glyph logo (a column of single glyphs in the Ink TUI) gets that logo redrawn on the next install; only that block, absent identity keys and the shipped title name change, and every line you edited stays.
+- `lithermes hud card` now also says which colour the card draws in this shell and why it stays plain where it does (no UTF-8, `NO_COLOR`, a light background, a terminal that names no depth, or Apple Terminal), and how to opt in. It reads your shell's environment, which may differ from Hermes'.
+- The README and guides were refreshed: a new sunset cover, a rebuilt showcase, the count of 32 core skills plus nine stubs, the suggestion tier and `install --agent` described, `lit adhd` answering in Korean unless you pass `--en`, and the park ping noted as needing ping on.
+- For maintainers: `qa/host-qa.mjs` runs the seven lit scenarios and the HUD against a real Hermes and judges them from host-side proof (`--dry`, `--live`, `--hud`, `--rejudge`). It is kept out of the npm package and nothing in it runs at install or at session time.
 
 ## [1.0.52] - 2026-11-30
 
