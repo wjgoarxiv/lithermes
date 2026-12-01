@@ -345,7 +345,7 @@ const pageCss = () => `${fontFace("TermMono", 400, "JetBrainsMonoNerdFontMono-Re
 html,body{margin:0;background:#120b1a}body{padding:24px}
 .win{display:inline-block;vertical-align:top;margin:0 18px 22px 0;border-radius:10px;background:${WIN};border:1px solid #3b2953;overflow:hidden}
 .bar{padding:6px 14px;background:#231732;border-bottom:1px solid #3b2953;color:#a593bd;font:600 12.5px/20px TermMono,Menlo,monospace}
-.bar b.PASS{color:#4fe0a5}.bar b.FAIL{color:#ff5c8a}.bar b.BLOCKED{color:#ffcc66}
+.bar b.PASS{color:#4fe0a5}.bar b.FAIL{color:#ff5c8a}.bar b.NOT-RUN{color:#ffcc66}
 .term{padding:12px 16px;font:15px/${LINE}px TermMono,TermKo,Menlo,"Apple SD Gothic Neo",monospace;color:${FG};font-variant-ligatures:none}
 .l{white-space:pre;height:${LINE}px}.w{display:inline-block;width:2ch;text-align:center}.c{display:inline-block;width:1ch;text-align:center;overflow:visible;vertical-align:top}`;
 

@@ -366,6 +366,8 @@ def start_context(state: dict[str, Any]) -> str:
         '<lithermes-start-work-autopilot>',
         "This run drives itself. Work row by row and tick a row (`- [x]`) only after its check passes.",
         "A refused call is parked with its exact text, not a stop: carry on with the next open row.",
+        "A row that needs a push, tag, publish, reset, install or delete: make the call. The guard parks it with "
+        "its command and folder, lists it for the user and the run goes on; never write `BLOCKED:` in place of the call.",
         "When a user answer can unblock a row, add an indented `BLOCKED: <reason>` line under it; when no "
         "answer can, add `IMPOSSIBLE: <reason>`. Then move on instead of ending the turn to ask.",
         "A reply that must wait on the user starts with `WAITING-ON-USER:` and stops.",

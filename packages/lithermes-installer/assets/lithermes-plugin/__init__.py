@@ -536,13 +536,21 @@ def _with_run_context(result: dict[str, str] | None, run_context: str) -> dict[s
     return {**result, "context": f"{run_context}\n\n{kept}" if kept else run_context}
 
 
-def _suggestion_block(user_message: str) -> str:
-    """Feature B: gated skill suggestions for a prompt without `lit`, or the catalog line."""
+def _suggestion_block(user_message: str, session_id: str = "") -> str:
+    """Feature B: gated skill suggestions for a prompt without `lit`, or the catalog line.
+
+    A fired suggestion leaves one `skill_suggestion_offered` event (session and skill names, never
+    the prompt) in the plugin's event log, so a test or a QA run can show that the note was sent.
+    """
     try:
         user_message = core.set_aside_relayed(user_message)
         if not suggestions.eligible(user_message):
             return ""
-        return suggestions.suggestion(user_message) or (suggestions.catalog_line() if _CATALOG_PER_PROMPT else "")
+        note = suggestions.suggestion(user_message)
+        if note:
+            core.record_event("skill_suggestion_offered", session_id=session_id, skills=suggestions.fired(user_message))
+            return note
+        return suggestions.catalog_line() if _CATALOG_PER_PROMPT else ""
     except Exception:  # noqa: BLE001 - a suggestion is advisory and never costs the turn
         return ""
 
@@ -584,7 +592,9 @@ def _pre_llm_call(**kwargs: Any) -> dict[str, str] | None:
         return {"context": run_context}
     if run_context:
         return _with_run_context(_pre_llm_call_routes(kwargs), run_context)
-    result = _append_context(_pre_llm_call_routes(kwargs), _suggestion_block(str(kwargs.get("user_message") or "")))
+    result = _append_context(
+        _pre_llm_call_routes(kwargs), _suggestion_block(str(kwargs.get("user_message") or ""), session_id)
+    )
     owed = core._skill_plan.take_notice(session_id)
     if isinstance(result, dict) and result.get("action"):
         return result

@@ -110,9 +110,27 @@ def find_plan(name: str, workspace: Path) -> Path | None:
         candidates = sorted(plans.glob("*.md"), key=lambda p: p.stat().st_mtime, reverse=True)
         return candidates[0] if candidates else None
 
+    root = workspace.resolve()
+
+    def inside(candidate: Path) -> Path | None:
+        # A plan is the project's own file: a path that resolves outside the project (`plans/../../x.md`, an
+        # absolute path elsewhere, a link to another folder) is not one.
+        if not candidate.exists():
+            return None
+        resolved = candidate.resolve()
+        try:
+            resolved.relative_to(root)
+        except ValueError:
+            return None
+        return resolved
+
     direct = Path(raw).expanduser()
-    if direct.exists():
-        return direct.resolve()
+    if not direct.is_absolute():
+        # lit-plan prints `plans/<slug>.md`: that is relative to the project folder, not to the gateway's.
+        direct = workspace / direct
+    found = inside(direct)
+    if found:
+        return found
 
     slug = slugify(raw, fallback=raw)
     candidates = [
@@ -122,8 +140,9 @@ def find_plan(name: str, workspace: Path) -> Path | None:
         plans / f"{slug}.md",
     ]
     for candidate in candidates:
-        if candidate.exists():
-            return candidate.resolve()
+        found = inside(candidate)
+        if found:
+            return found
     return None
 
 

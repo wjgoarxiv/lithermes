@@ -248,7 +248,7 @@ Only the prompt of the session that owns the run answers it, and no LitHermes me
 
 ### Skill suggestions without `lit`
 
-A plain request that clearly fits a LitHermes skill gets a short note to the model naming that skill and "none"; the model decides, and nothing loads by itself. Two rules ship: plotting data (`lit-scientific-visualization`) and drawing diagrams (`lit-diagram-drawer`). Each scored recall 1.00 and near-miss 0.00 on both the dev half and the sealed held-out half of `packages/lithermes-installer/test/fixtures/routing-eval` (the bar is recall 0.85 and near-miss 0.10). Brainstorm and deep-interview rules were tried and missed that bar, so they stay out and appear only in the catalog line. A prompt with `lit` or a slash command never gets a suggestion. Hosts that render the LitHermes skill index (Hermes 0.21 and later) pay nothing extra on other prompts; older hosts get one catalog line of about 300 bytes.
+A plain request that clearly fits a LitHermes skill gets a short note to the model naming that skill and "none"; the model decides, and nothing loads by itself. Two rules ship: plotting data (`lit-scientific-visualization`) and drawing diagrams (`lit-diagram-drawer`). Each scored recall 1.00 and near-miss 0.00 on both the dev half and the sealed held-out half of `packages/lithermes-installer/test/fixtures/routing-eval` (the bar is recall 0.85 and near-miss 0.10). Brainstorm and deep-interview rules were tried and missed that bar, so they stay out and appear only in the catalog line. A prompt with `lit` or a slash command never gets a suggestion. Each note that goes out adds one `skill_suggestion_offered` line (session id and skill names, never the prompt) to `lithermes/events.jsonl` in the Hermes home. Hosts that render the LitHermes skill index (Hermes 0.21 and later) pay nothing extra on other prompts; older hosts get one catalog line of about 300 bytes.
 
 Legacy skill-review state from earlier LitHermes versions is inert. Current hooks do not read, rewrite, or delete it; cleanup is an owner decision.
 
@@ -449,6 +449,12 @@ Hermes has no per-task model override and no per-subagent model override.
 The named reviewer route and `litwork-reviewer` route are unavailable. Hermes
 has no TUI route visibility surface. The installer reports these routes as
 unavailable instead of claiming success.
+
+Review lanes and every other `delegate_task` helper run on the profile's helper
+route, `delegation.model` in the Hermes config, not on the model of your session.
+If the lanes fail with a 404 while your main model answers, set a model your
+account can call: answer the helper card of `lithermes install --reconfigure-model`
+again, or change `delegation.model` in the Hermes config.
 
 A route is configured only when the receipt shows its model and effort. A real
 `delegate_task` execution receipt is still required to prove the effective

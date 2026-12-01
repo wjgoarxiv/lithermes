@@ -251,7 +251,7 @@ Hermes가 못 하는 일은 흉내 내지 않고 그대로 적습니다.
 
 ### `lit` 없이 받는 스킬 제안
 
-`lit` 없는 평범한 요청이 LitHermes 스킬과 분명히 맞으면, 모델에게 그 스킬과 "none"을 적은 짧은 메모가 갑니다. 고르는 것은 모델이고, 저절로 불러오는 것은 없습니다. 지금 들어간 규칙은 데이터 플롯(`lit-scientific-visualization`)과 다이어그램(`lit-diagram-drawer`) 두 가지입니다. 둘 다 `packages/lithermes-installer/test/fixtures/routing-eval`의 dev 절반과 봉인된 held-out 절반 모두에서 recall 1.00, near-miss 0.00이 나왔습니다(기준은 recall 0.85 이상, near-miss 0.10 이하). brainstorm과 deep-interview 규칙은 시험했지만 기준에 못 미쳐 빠졌고, 카탈로그 한 줄에만 나옵니다. `lit`이나 슬래시 명령이 들어간 프롬프트에는 제안이 붙지 않습니다. LitHermes 스킬 목록을 보여 주는 호스트(Hermes 0.21 이상)에서는 다른 프롬프트에 추가 비용이 없고, 오래된 호스트에서는 300바이트 남짓한 카탈로그 한 줄이 붙습니다.
+`lit` 없는 평범한 요청이 LitHermes 스킬과 분명히 맞으면, 모델에게 그 스킬과 "none"을 적은 짧은 메모가 갑니다. 고르는 것은 모델이고, 저절로 불러오는 것은 없습니다. 지금 들어간 규칙은 데이터 플롯(`lit-scientific-visualization`)과 다이어그램(`lit-diagram-drawer`) 두 가지입니다. 둘 다 `packages/lithermes-installer/test/fixtures/routing-eval`의 dev 절반과 봉인된 held-out 절반 모두에서 recall 1.00, near-miss 0.00이 나왔습니다(기준은 recall 0.85 이상, near-miss 0.10 이하). brainstorm과 deep-interview 규칙은 시험했지만 기준에 못 미쳐 빠졌고, 카탈로그 한 줄에만 나옵니다. `lit`이나 슬래시 명령이 들어간 프롬프트에는 제안이 붙지 않습니다. 메모가 나갈 때마다 Hermes 홈의 `lithermes/events.jsonl`에 `skill_suggestion_offered` 한 줄(세션 id와 스킬 이름, 프롬프트는 제외)이 추가됩니다. LitHermes 스킬 목록을 보여 주는 호스트(Hermes 0.21 이상)에서는 다른 프롬프트에 추가 비용이 없고, 오래된 호스트에서는 300바이트 남짓한 카탈로그 한 줄이 붙습니다.
 
 ## 모델 라우팅
 
@@ -290,6 +290,11 @@ Hermes는 작업별 또는 하위 에이전트별 모델 재정의를 지원하�
 (no per-task model override, no per-subagent model override). 따라서 named reviewer route와 `litwork-reviewer` reviewer route는
 unavailable입니다. TUI route visibility도 unavailable입니다. 설치 receipt는
 지원하지 않는 route를 성공으로 표시하지 않습니다.
+
+리뷰 lane을 비롯한 모든 `delegate_task` 도우미는 세션의 모델이 아니라 프로필의 helper route,
+곧 Hermes 설정의 `delegation.model`로 실행됩니다. 주 모델은 답하는데 lane만 404로 실패하면
+계정이 호출할 수 있는 모델을 지정하세요. `lithermes install --reconfigure-model`의 helper 카드에
+다시 답하거나 Hermes 설정의 `delegation.model`을 바꿉니다.
 
 receipt에 model과 effort가 표시되어야 route가 configured입니다. 실제 child
 route 실행은 `delegate_task` execution receipt로 확인해야 합니다. 모델이

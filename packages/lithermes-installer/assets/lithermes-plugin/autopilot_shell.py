@@ -35,6 +35,13 @@ READERS = frozenset(
     {"cat", "head", "tail", "wc", "grep", "rg", "ls", "pwd", "stat", "file", "diff", "sort", "uniq", "cut", "jq", "find", "sed", "tree", "du"}
 )
 GIT_READERS = frozenset({"status", "diff", "log", "show", "blame", "ls-files", "rev-parse", "branch"})
+# The plugin's own CLI calls that only print the litgoal state of the current folder. `goal propose`,
+# `set` and the rest write state or run a plan's check, so they park like any other step.
+_OWN_READ_CALLS = (
+    ["lithermes", "goal", "status"],
+    ["lithermes", "goal", "sessions"],
+    ["lithermes", "goal", "show"],
+)
 B_VERBS = frozenset({"cd", "touch", "mkdir", "cp", "mv"})
 SHELLS = frozenset({"sh", "bash", "zsh", "dash", "ksh", "fish", "csh", "tcsh"})
 # Verbs whose next word runs as another verb, or that move the shell somewhere
@@ -346,6 +353,22 @@ def words_of(segment: str) -> list[str] | None:
         return None
 
 
+_SYSTEM_BINS = frozenset({"/bin", "/usr/bin", "/usr/local/bin", "/opt/homebrew/bin"})
+
+
+def plain_verb(word: str) -> str:
+    """The program a first word names, or "" when its spelling could start something else.
+
+    `A=/cat` is an assignment, and `./cat` or `tools/cat` is a file of the project: neither is the reader
+    or runner its last path part is called. Only a bare word or a path in a system bin folder names a verb.
+    """
+    if not word or _ASSIGNMENT.match(word):
+        return ""
+    if "/" not in word:
+        return word
+    return os.path.basename(word) if os.path.dirname(word) in _SYSTEM_BINS else ""
+
+
 def verb_hold(words: list[str]) -> str:
     """Hold reasons that depend on the parsed verb."""
     if not words:
@@ -626,8 +649,29 @@ def _holds_state(path: Path) -> bool:
         return True
 
 
+def _link_dotdot(word: str, cwd: Path) -> bool:
+    """True when a path word steps `..` out of a link. The shell follows the link first, so the real folder is
+    the link target's parent, while the lexical form (`resolve_word`) lands in the folder that holds the link."""
+    parts = Path(word).parts
+    if ".." not in parts:
+        return False
+    here = Path("/") if word.startswith("/") else cwd
+    for part in parts:
+        if part == "/":
+            continue
+        if part == "..":
+            if os.path.islink(here):
+                return True
+            here = here.parent
+        else:
+            here = here / part
+    return False
+
+
 def _b_segment(words: list[str], cwd: Path, root: Path) -> tuple[bool, Path]:
     verb, args = words[0], words[1:]
+    if any(_link_dotdot(item, cwd) for item in args if not item.startswith("-")):
+        return False, cwd
     if verb == "cd":
         if len(args) != 1:
             return False, cwd
@@ -698,12 +742,39 @@ def _in_project_file(word: str, cwd: Path, root: Path) -> bool:
     return target.is_file() and _local_path(target, root)
 
 
+_VENV_TOOL = re.compile(r"python3?(?:\.\d+)?|pytest")
+
+
+def _venv_tool(word: str, cwd: Path, root: Path) -> str:
+    """`python`, `python3` or `pytest` when the word is the project's own `.venv/bin/` or `venv/bin/` tool, else "".
+
+    The folder must really lie inside the project (a `.venv` that is a link out of it does not count); the tool
+    itself is normally a link to a system interpreter, so only its folder is resolved. No `..` and no assignment.
+    """
+    if _ASSIGNMENT.match(word) or "/" not in word or ".." in Path(word).parts:
+        return ""
+    path = resolve_word(word, cwd)
+    if not _VENV_TOOL.fullmatch(path.name) or not path.is_file():
+        return ""
+    real_root = _real(root)
+    for name in (".venv", "venv"):
+        folder = root / name / "bin"
+        if path.parent == folder and _inside(_real(folder), real_root):
+            return "pytest" if path.name == "pytest" else ("python3" if path.name.startswith("python3") else "python")
+    return ""
+
+
 def runner_allowed(words: list[str], cwd: Path, root: Path) -> bool:
     """An in-project script runner: the only code the run starts without asking."""
     if not words:
         return False
-    verb = os.path.basename(words[0])
+    verb = plain_verb(words[0])
     args = words[1:]
+    if not verb:
+        # The project's own virtualenv keeps its test runners: `.venv/bin/python -m pytest|unittest` and `.venv/bin/pytest`.
+        verb = _venv_tool(words[0], cwd, root)
+        if verb in {"python", "python3"} and args[:2] not in (["-m", "pytest"], ["-m", "unittest"]):
+            return False
     # A script runs bare: an extra argument such as `--write x` turns a check into a tool.
     if verb == "node":
         if args[:1] == ["--test"]:
@@ -731,7 +802,7 @@ _GIT_BRANCH_LIST_FLAGS = frozenset(
 _GIT_REFUSED_FLAGS = ("-c", "-C", "--output", "--ext-diff", "--exec-path", "--git-dir", "--work-tree", "--namespace")
 # jq programs that read the process environment or name the files they read.
 _JQ_ENV = re.compile(r"\$ENV|\$__loc__|\b(?:env|input_filename|halt_error)\b")
-_FIND_ACTIONS = frozenset({"-exec", "-execdir", "-delete", "-ok", "-okdir", "-fprint", "-fprint0", "-fprintf", "-fls"})
+_FIND_ACTIONS = frozenset({"-exec", "-execdir", "-delete", "-ok", "-okdir", "-fprint", "-fprint0", "-fprintf", "-fls", "-files0-from"})
 # One sed command: an optional address or range, optionally negated, then p, d, q, Q, =, n, N
 # or an s command whose flags never include w (write) or e (execute).
 _SED_ADDRESS = r"(?:\d+|\$|/(?:[^/\\]|\\.)*/[IM]*)(?:,(?:\d+|\$|/(?:[^/\\]|\\.)*/[IM]*))?!?\s*"
@@ -811,6 +882,14 @@ def _refused_long(word: str) -> bool:
         return False
     name = word[2:].split("=", 1)[0]
     return bool(name) and any(full.startswith(name) for full in _REFUSED_LONG_NAMES)
+
+
+def _names_from_list(word: str) -> bool:
+    """`--files0-from=LIST` and `--files-from LIST` (any abbreviation of six letters or more) read file names from a list."""
+    if not word.startswith("--"):
+        return False
+    name = word[2:].split("=", 1)[0]
+    return len(name) >= 6 and any(full.startswith(name) for full in ("files0-from", "files-from"))
 
 
 def _short_letters(word: str) -> str:
@@ -908,7 +987,7 @@ _GH_READ_VERBS = frozenset({("pr", "list"), ("pr", "view"), ("run", "view")})
 
 def gh_reader_allowed(words: list[str]) -> bool:
     """`gh api <path>` as a GET, `gh pr list`, `gh pr view` and `gh run view`, with --json, --jq and -R only."""
-    if len(words) < 2 or os.path.basename(words[0]) != "gh":
+    if len(words) < 2 or plain_verb(words[0]) != "gh":
         return False
     api = words[1] == "api"
     if not api and tuple(words[1:3]) not in _GH_READ_VERBS:
@@ -953,7 +1032,11 @@ def reader_allowed(words: list[str]) -> bool:
     """A command that only reads: no flag in it can write a file or start a program."""
     if not words:
         return False
-    verb = os.path.basename(words[0])
+    verb = plain_verb(words[0])
+    if not verb:
+        return False
+    if verb == "hermes":
+        return words[0] == "hermes" and words[1:] in _OWN_READ_CALLS
     if verb == "git":
         if len(words) >= 2 and words[1] == "grep":
             return git_grep_allowed(words[2:])
@@ -967,7 +1050,7 @@ def reader_allowed(words: list[str]) -> bool:
     if verb not in READERS:
         return False
     if any(
-        w.startswith(("--output", "--hostname-bin")) or w == "--pre" or w.startswith("--pre=") or _refused_long(w)
+        w.startswith(("--output", "--hostname-bin")) or w == "--pre" or w.startswith("--pre=") or _refused_long(w) or _names_from_list(w)
         for w in words[1:]
     ):
         return False
@@ -987,7 +1070,7 @@ def reader_allowed(words: list[str]) -> bool:
         return False
     if verb == "uniq" and len([w for w in words[1:] if not w.startswith("-") or w == "-"]) > 1:
         return False
-    if verb == "file" and any(w == "-C" or w == "--compile" or "C" in _short_letters(w) for w in words[1:]):
+    if verb == "file" and any(w == "-C" or w == "--compile" or "C" in _short_letters(w) or "f" in _short_letters(w) for w in words[1:]):
         return False
     return True
 
@@ -1023,7 +1106,7 @@ def direct_allowed(
         if uncheckable(segment.text):
             return False
         words = words_of(segment.text)
-        if not words:
+        if not words or verb_hold(words):
             return False
         if index and segment.operator_before == "|":
             if not reader_allowed(words):
@@ -1033,7 +1116,7 @@ def direct_allowed(
             return False
         if words[0] == "cd" and len(words) == 2:
             target = resolve_word(words[1], current)
-            if not target.is_dir() or not _inside_any(target, roots):
+            if _link_dotdot(words[1], current) or not target.is_dir() or not _inside_any(target, roots):
                 return False
             current = target
             continue

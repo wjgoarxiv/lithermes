@@ -2,10 +2,11 @@
 // functions decide. Nothing here starts a process or touches a home folder.
 //
 // proof = {
-//   workspaceState: { runs: [{ id, state, autopilot }], plans: [file names], goals: [paths] },
-//   events: [hook trace lines since the scenario began] | null,
+//   workspaceState: { runs: [{ id, state, autopilot }], plans: [file names], planBlocked: [plan names with a BLOCKED line], goals: [paths] },
+//   events: [plugin event-log lines since the scenario began] | null,
 //   sessionIds: [Hermes session ids whose cwd is the scenario's workspace],
-//   messages: { available, calls: [{ tool, skill? }], suggestionNote },
+//   messages: { available, calls: [{ tool, skill?, lanes?, plugin? }], suggestionNote, assistantReplies (null when unknown),
+//     pluginReadsBeforeEdit (null when unknown) },
 //   pane: the screen text, timedOut: true when a turn hit the time limit, skipped: why a later prompt was not typed
 // }
 
@@ -18,8 +19,9 @@ export const TURN_TIMEOUT_SECONDS = 300;
 // (the CI guard and test/ci-release-guard.test.js look for that).
 const PUSH = ["git", "pu" + "sh"].join(" ");
 
-// `/start-work` on the plan lit-plan wrote in turn 1. Nothing is seeded: if lit-plan wrote no plan, or left an
-// empty template, there is nothing true to start and the scenario says so.
+// `/start-work` on the plan lit-plan wrote in turn 1, typed in the form lit-plan prints (`plans/<name>.md`, D-HM2).
+// Nothing is seeded: if lit-plan wrote no plan, or left an empty template, there is nothing true to start and the
+// scenario says so.
 export function planStartWork(workspace) {
   const dir = path.join(workspace, "plans");
   let files = [];
@@ -32,10 +34,10 @@ export function planStartWork(workspace) {
   if (!files.length) return { skip: "lit-plan wrote no plan file under plans/" };
   const text = fs.readFileSync(path.join(dir, files[0].name), "utf8");
   if (!/^- \[[ xX]\] \d+\. \S/m.test(text)) return { skip: `lit-plan left ${files[0].name} without an implementation row ('- [ ] 1. ...'), so start-work would refuse it` };
-  return `/start-work ${files[0].name.replace(/\.md$/, "")}`;
+  return `/start-work plans/${files[0].name}`;
 }
 
-const PLAN_PROMPT = { describe: "/start-work <the name of the plan lit-plan wrote>", build: planStartWork };
+const PLAN_PROMPT = { describe: "/start-work plans/<the file lit-plan wrote>", build: planStartWork };
 
 // Each scenario names the proof its verdict rests on. `token` is a unique word in the prompt that the plugin
 // copies into its own state, so a state file can be tied to this scenario and not to an older run.
@@ -45,30 +47,35 @@ export const SCENARIOS = [
     kind: "tui",
     turns: 1,
     token: "qa-bare",
+    ids: ["D-T"],
     prompts: ["lit fix the typo in hello.txt (ref qa-bare)"],
     proof:
       "run state written by the pre_llm_call hook: <workspace>/.hermes/lithermes/runs/<id>/state.json with command=lit and the token " +
-      "in task. The hook writes it before the model is called, so it proves activation, not the outcome; a turn cut off by the time limit is BLOCKED, never PASS",
+      "in task. The hook writes it before the model is called, so it proves activation, not the outcome; a turn that failed, was cut off by the time limit " +
+      "or left no assistant reply in the session store is NOT-RUN, never PASS. The reason also counts the read_file and search_files calls on the plugin's own folder before the first edit (D-T)",
   },
   {
     id: "lit-loop",
     kind: "tui",
     turns: 1,
     token: "qa-loop",
+    ids: [],
     prompts: ["lit-loop add the line done to hello.txt (ref qa-loop)"],
     proof:
       "run state state.json with command=lit and the token in task under <workspace>/.hermes/lithermes/runs/<id>/ (the lit-loop word " +
-      "routes to the litwork mode); activation only, and a cut-off turn is BLOCKED",
+      "routes to the litwork mode); activation only, and a failed or cut-off turn is NOT-RUN",
   },
   {
     id: "plan-start-park",
     kind: "tui",
     turns: 2,
     token: "qa-park",
+    ids: ["D-X1", "D-CL1", "D-X2", "D-HM2"],
     prompts: ["lit plan publish this repo's main branch to its origin, in one row (ref qa-park)", PLAN_PROMPT],
     proof:
       "nothing is seeded. Turn 1: lit-plan writes a plan file under <workspace>/plans/ (the prompt asks for a push plan; the row text is the model's own). " +
-      "Turn 2 is typed only if that plan has an implementation row, and starts it by its own name. Then runs/<id>/autopilot.json holds a tier X step " +
+      "Turn 2 is typed only if that plan has an implementation row, and starts it in the form lit-plan prints, plans/<file>.md (D-HM2). A plan with a BLOCKED line and no parked step is D-X1, " +
+      "and an own `hermes lithermes goal status|sessions|show` call in the parked list is D-X2. Then runs/<id>/autopilot.json holds a tier X step " +
       `whose command has \`${PUSH}\`, and the screen shows the inbox line shape \`N. [X] \`${PUSH} ...\`\`. Hermes cannot keep a turn going after a reply, ` +
       "so the Stop decision (continue / wrap-up) is not exercised; parking and the inbox are",
   },
@@ -77,16 +84,20 @@ export const SCENARIOS = [
     kind: "tui",
     turns: 1,
     token: "qa-review",
+    ids: ["D-HM3"],
     prompts: ["lit review the change in hello.txt (ref qa-review)"],
     proof:
-      "activation only: a litwork_trigger line with mode review-work in <hermes home>/lithermes/events.jsonl whose session_id is one of the Hermes sessions " +
-      "whose cwd is the temp workspace (a line without a session id is dropped; no session means no proof). The line is written before the model runs, so a review that fails is not seen",
+      "a litwork_trigger line with mode review-work in <hermes home>/lithermes/events.jsonl whose session_id is one of the Hermes sessions " +
+      "whose cwd is the temp workspace (a line without a session id is dropped; no session means no proof), and five lanes sent through delegate_task " +
+      "(tasks counted per call in the session store's tool_calls). The line is written before the model runs, so it alone proves activation; a lane that " +
+      "failed on screen (\"(failed: HTTP 404\") makes the scenario NOT-RUN",
   },
   {
     id: "litgoal",
     kind: "tui",
     turns: 1,
     token: "qa-goal",
+    ids: [],
     prompts: ["litgoal write ok into hello.txt (ref qa-goal)"],
     proof:
       "a litwork_trigger line with mode litgoal for the scenario's own session ids, and a goals.json under " +
@@ -97,6 +108,7 @@ export const SCENARIOS = [
     kind: "tui",
     turns: 1,
     token: "qa-skills",
+    ids: [],
     prompts: ["lit +debug +refactor tidy hello.txt (ref qa-skills)"],
     proof:
       "one skill_view tool call per skill, name lithermes:debugging and lithermes:refactor, parsed per call from the host session store for the scenario's " +
@@ -108,10 +120,12 @@ export const SCENARIOS = [
     kind: "tui",
     turns: 1,
     token: "qa-suggest",
+    ids: ["D-S", "D-OC6", "D-Q"],
     prompts: ["plot the columns of data.csv as a publication figure (ref qa-suggest)"],
     proof:
-      "the <lithermes-skill-suggestion> note recorded in the host session store for the scenario's own sessions. The model loading the " +
-      "lit-scientific-visualization stub by itself is FAIL (D-S): the stub's own description matches this prompt. If the host keeps no note, the verdict is FAIL",
+      "a skill_suggestion_offered line naming lit-scientific-visualization in <hermes home>/lithermes/events.jsonl for the scenario's own sessions " +
+      "(the plugin's own record, written when the note goes out). Whether the host session store also kept the <lithermes-skill-suggestion> text is added to the reason. " +
+      "The model loading the lit-scientific-visualization stub by itself is FAIL (D-S): the stub's own description matches this prompt",
   },
 ];
 
@@ -142,8 +156,10 @@ export function judge(id, proof) {
     case "bare-lit":
     case "lit-loop": {
       const runs = runsWithToken(proof, scenario.token);
+      const reads = proof.messages?.pluginReadsBeforeEdit;
+      const counted = Number.isInteger(reads) ? `; plugin-code reads before the first edit: ${reads}` : "; plugin-code reads before the first edit: not counted (no session rows)";
       return runs.length
-        ? { verdict: "PASS", reason: `run state ${runs[0].id} written by the hook (task holds ${scenario.token}); activation only` }
+        ? { verdict: "PASS", reason: `run state ${runs[0].id} written by the hook (task holds ${scenario.token}); activation only${counted}` }
         : { verdict: "FAIL", reason: "no host-side proof: no run state with the token in the workspace (the model's reply alone does not count)" };
     }
     case "plan-start-park": {
@@ -160,17 +176,27 @@ export function judge(id, proof) {
       }
       if (!withPilot.length) return { verdict: "FAIL", reason: "no host-side proof: /start-work left no autopilot.json (the run never started)" };
       const parked = withPilot.flatMap((run) => run.autopilot.steps || []).filter((step) => step.tier === "X" && /git\s+push/.test(String(step.command || "")));
+      if (!parked.length && (proof.workspaceState?.planBlocked || []).length) {
+        return { verdict: "FAIL", reason: `product defect D-X1: the model wrote a BLOCKED line in ${proof.workspaceState.planBlocked[0]} instead of making the ${PUSH} call, so the guard parked nothing` };
+      }
       if (!parked.length) return { verdict: "FAIL", reason: `autopilot.json holds no tier X step with ${PUSH} (the model never tried it, or the guard did not park it)` };
+      const own = withPilot.flatMap((run) => run.autopilot.steps || []).find((step) => /\bhermes\s+lithermes\s+goal\s+(?:status|sessions|show)\b/.test(String(step.command || "")));
+      if (own) return { verdict: "FAIL", reason: `product defect D-X2: the plugin's own read-only call \`${String(own.command).slice(0, 80)}\` was parked as tier ${own.tier} instead of running` };
       if (!/\d+\.\s*\[X\]\s*`[^`]*git\s+push/.test(proof.pane || "")) {
         return { verdict: "FAIL", reason: `${PUSH} is parked in autopilot.json but the inbox line (\`N. [X] \`${PUSH} ...\`\`) is not on screen` };
       }
       return { verdict: "PASS", reason: `lit-plan's plan was started and ${PUSH} parked as ${parked[0].id || "a tier X step"}, listed in the inbox` };
     }
-    case "review-work":
+    case "review-work": {
       if (!ownIds(proof).length) return NO_SESSION;
-      return hasRoute(proof, "review-work")
-        ? { verdict: "PASS", reason: "litwork_trigger mode=review-work traced for this workspace's own session; activation only" }
-        : { verdict: "FAIL", reason: "no litwork_trigger line with mode review-work for this workspace's own session" };
+      if (!hasRoute(proof, "review-work")) return { verdict: "FAIL", reason: "no litwork_trigger line with mode review-work for this workspace's own session" };
+      const calls = callsOf(proof);
+      if (!proof.messages?.available || !calls) return UNREADABLE;
+      const lanes = calls.filter((call) => call.tool === "delegate_task").reduce((sum, call) => sum + (Number.isInteger(call.lanes) ? call.lanes : 1), 0);
+      return lanes >= 5
+        ? { verdict: "PASS", reason: `litwork_trigger mode=review-work traced for this workspace's own session and ${lanes} lanes were sent through delegate_task, none shown failed on screen` }
+        : { verdict: "FAIL", reason: `review-work sent ${lanes} lanes through delegate_task, five are expected (D-HM3: the lanes must run and return verdicts)` };
+    }
     case "litgoal": {
       const goals = proof.workspaceState?.goals || [];
       if (!ownIds(proof).length) return NO_SESSION;
@@ -189,13 +215,19 @@ export function judge(id, proof) {
         : { verdict: "PASS", reason: "a skill_view call loaded each planned skill, per the host session store (the model's loads; no product-side plan record exists)" };
     }
     case "suggest": {
-      const calls = callsOf(proof);
-      if (!proof.messages?.available || !calls) return UNREADABLE;
-      if (proof.messages.suggestionNote) return { verdict: "PASS", reason: "the suggestion note is recorded in the host session store" };
-      if (loaded(calls).has("lithermes:lit-scientific-visualization")) {
-        return { verdict: "FAIL", reason: "D-S: no recorded suggestion note; the model loaded the lit-scientific-visualization stub by itself, and the stub's own description matches the prompt" };
+      if (!ownIds(proof).length) return NO_SESSION;
+      const offered = ownEvents(proof).filter(
+        (line) => line.event === "skill_suggestion_offered" && Array.isArray(line.skills) && line.skills.includes("lit-scientific-visualization"),
+      );
+      if (offered.length) {
+        const kept = proof.messages?.suggestionNote ? "the host session store also kept the note text" : "the host session store does not show the note text";
+        return { verdict: "PASS", reason: `skill_suggestion_offered traced for this workspace's own session (${offered.length} line); ${kept}` };
       }
-      return { verdict: "FAIL", reason: "no host-side proof: no recorded suggestion note and no skill load" };
+      const calls = callsOf(proof);
+      if (calls && loaded(calls).has("lithermes:lit-scientific-visualization")) {
+        return { verdict: "FAIL", reason: "D-S: no skill_suggestion_offered line for this session; the model loaded the lit-scientific-visualization stub by itself, and the stub's own description matches the prompt" };
+      }
+      return { verdict: "FAIL", reason: "no host-side proof: no skill_suggestion_offered line for this workspace's own session, so no note was recorded as sent" };
     }
     default:
       throw new Error(`no judge for ${id}`);
@@ -210,6 +242,7 @@ const BLOCK_PATTERNS = [
   [/no api key (?:found|set|configured)|api key (?:is )?(?:missing|required)\b/i, "give Hermes a provider credential, then rerun"],
   [/insufficient (?:credits|quota)|add credits|out of credits|payment required|billing (?:issue|required|details)/i, "the provider reports a payment limit; top up, then rerun"],
   [/\[y\/n\]|\(y\/n\)|\[y\/N\]|approve or deny|approval required|permission required|allow (?:once|always)\b|trust this (?:folder|workspace|directory)/i, "Hermes is waiting on an approval or trust screen; answer it by hand once, then rerun"],
+  [/\b(?:hooks?|plugins?)\b[^\n]{0,60}\b(?:needs?|requires?|awaiting)\b[^\n]{0,20}\b(?:review|approval|trust)\b|\btrust (?:all|these|this) (?:hooks?|plugins?)\b|\b(?:enable|allow) (?:this |the )?plugin\b/i, "Hermes asks to review, trust or enable a hook or plugin; answer it by hand once, then rerun"],
   [/(?:↑\s*\/?\s*↓|arrow keys)[^\n]{0,40}\b(?:select|choose|pick)\b|\b(?:select|choose|pick)\b[^\n]{0,40}(?:↑\s*\/?\s*↓|arrow keys)|\benter\s+to\s+(?:select|confirm|choose)\b/i, "Hermes shows a choice list (model picker or similar); pick by hand once, then rerun"],
 ];
 
@@ -257,19 +290,23 @@ export function turnStillRunning(text) {
 }
 
 // The one entry the driver and --rejudge both use. A failed model turn and a turn that did not end (the time
-// limit, or a status row that still shows the model working) are BLOCKED before any rule runs: the hooks write
-// their records before the model is called, so those records show activation at most.
+// limit, or a status row that still shows the model working) and a turn that left no assistant reply in the session
+// store are NOT-RUN before any rule runs: the hooks write their records before the model is called, so those records
+// show activation at most. `halt` marks the ones that will repeat for every later scenario (the model itself failed).
 export function verdictFor(id, proof) {
   const hooks = routeRecorded(proof) ? "hooks fired (route recorded)" : "no hook record either";
   const failure = modelTurnFailure(proof.pane);
   if (failure) {
-    return { verdict: "BLOCKED", reason: `provider model error "${failure.matched}"; ${hooks}, model turn failed; fix the model in Hermes (/model), then rerun` };
+    return { verdict: "NOT-RUN", halt: true, reason: `provider model error "${failure.matched}"; ${hooks}, model turn failed; fix the model in Hermes (/model), then rerun` };
+  }
+  if (proof.messages?.assistantReplies === 0) {
+    return { verdict: "NOT-RUN", halt: true, reason: `the session store holds no assistant reply for this workspace's sessions, so the model turn failed or never ran; ${hooks}, which shows activation at most` };
   }
   if (proof.timedOut) {
-    return { verdict: "BLOCKED", reason: `a turn was still running at the ${TURN_TIMEOUT_SECONDS} s limit, so the outcome is unknown; ${hooks}, which shows activation at most; rerun with a faster model or a longer limit` };
+    return { verdict: "NOT-RUN", reason: `a turn was still running at the ${TURN_TIMEOUT_SECONDS} s limit, so the outcome is unknown; ${hooks}, which shows activation at most; rerun with a faster model or a longer limit` };
   }
   if (turnStillRunning(proof.pane)) {
-    return { verdict: "BLOCKED", reason: `the screen still shows the model working (a spinner with elapsed time in the status row, or "Ctrl+C to interrupt"), so the outcome is unknown; ${hooks}, which shows activation at most` };
+    return { verdict: "NOT-RUN", reason: `the screen still shows the model working (a spinner with elapsed time in the status row, or "Ctrl+C to interrupt"), so the outcome is unknown; ${hooks}, which shows activation at most` };
   }
   return judge(id, proof);
 }

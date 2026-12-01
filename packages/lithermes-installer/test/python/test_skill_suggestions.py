@@ -143,6 +143,29 @@ class HookPath(unittest.TestCase):
         self.assertIn("<lithermes-skill-suggestion>", context)
         self.assertLessEqual(len(context.encode()), self.pkg.MAX_HOST_CONTEXT_BYTES)
 
+    def offered_events(self):
+        path = Path(self._tmp.name) / "lithermes" / "events.jsonl"
+        if not path.exists():
+            return []
+        rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        return [row for row in rows if row.get("event") == "skill_suggestion_offered"]
+
+    def test_s_d_a_a_fired_suggestion_leaves_one_event_with_the_skill_and_never_the_prompt(self):
+        self.pkg._pre_llm_call(session_id="b1", user_message="plot this csv", platform="cli")
+        events = self.offered_events()
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["session_id"], "b1")
+        self.assertEqual(events[0]["skills"], ["lit-scientific-visualization"])
+        self.assertNotIn("csv", json.dumps(events[0]))
+
+    def test_s_d_b_prompts_that_get_no_suggestion_leave_no_event(self):
+        with patch.object(self.pkg, "_CATALOG_PER_PROMPT", True):
+            for index, message in enumerate(("Rename the variable", "lit plot this csv", "/lit-plan plot this csv")):
+                with self.subTest(message=message):
+                    self.pkg._pre_llm_call(session_id=f"n{index}", user_message=message, platform="cli")
+        self.pkg._pre_llm_call(session_id="n9", user_message="plot this csv", platform="subagent")
+        self.assertEqual(self.offered_events(), [])
+
     def test_catalog_line_only_when_the_host_has_no_skill_section(self):
         with patch.object(self.pkg, "_CATALOG_PER_PROMPT", False):
             self.assertNotIn("lithermes-skill-catalog", _context(self.pkg._pre_llm_call(session_id="b2", user_message="Rename the variable", platform="cli")))

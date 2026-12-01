@@ -4,22 +4,26 @@
 // `lit` behaviour from what the host and the plugin recorded, never from the model's own sentence.
 //
 //   node qa/host-qa.mjs --dry
-//   node qa/host-qa.mjs --live --out <dir> [--budget <n>] [--only <id>[,<id>]] [--work <dir>]
-//   node qa/host-qa.mjs --hud  --out <dir> [--no-host] [--work <dir>]
+//   node qa/host-qa.mjs --live --out <dir> --hermes-home <dir> [--budget <n>] [--only <id>[,<id>]] [--work <dir>]
+//   node qa/host-qa.mjs --hud  --out <dir> [--hermes-home <dir> | --no-host] [--work <dir>]
 //   node qa/host-qa.mjs --rejudge <out-dir>      (starts no host: judges saved scenario folders again)
 //
-// --dry starts nothing and writes nothing. --live costs model turns. --live and the host half of --hud start the
-// real, signed-in Hermes on the REAL Hermes home (HERMES_HOME, else ~/.hermes): the host itself writes its session
-// rows, lithermes/events.jsonl and plugin state there. --hud --no-host starts no Hermes.
+// --dry starts nothing and writes nothing. --live costs model turns (the budget counts the prompts typed, one per
+// model turn; a scenario that would pass it is NOT-RUN budget). --live and the host half of --hud start the signed-in
+// Hermes on a PRIVATE Hermes home given with --hermes-home: a folder under the system temp that holds a copy of the
+// LitHermes plugin and no other plugin, prepared by the maintainer. The driver refuses to start on the real home
+// (~/.hermes) or on any folder that is not private in that sense, and never copies a credential itself.
+// --hud --no-host starts no Hermes.
 // The TUI is the only route used: a one-shot run tells the model "no user, decide" and answers its own
-// questions, which would hide the very behaviour under test. The script never types into a sign-in, payment
-// or approval screen; it ends that scenario BLOCKED and says what the maintainer must do.
+// questions, which would hide the very behaviour under test. The script never types into a sign-in, payment, review,
+// trust or approval screen; it ends that scenario NOT-RUN blocked and says what the maintainer must do. A scenario ends
+// PASS only on files the product wrote (run state, event log, plan files) and the host's recorded tool calls.
 //
 // The script's own files go under --out (the evidence) and --work (workspaces, the HUD driver, a private copy of the
-// session store; --work defaults to a folder under the system temp). It only READS the Hermes home: the hook trace
-// (lithermes/events.jsonl) by byte offset, and a copy of the session store (state.db plus its WAL files) made in a
+// session store; --work defaults to a folder under the system temp). It only READS the private Hermes home: the event
+// log (lithermes/events.jsonl) by byte offset, and a copy of the session store (state.db plus its WAL files) made in a
 // private folder under the work root, queried and removed in a finally. Only the rows of the scenario's own session
-// reach the evidence: tool names and skill names, never message text.
+// reach the evidence: tool names, skill names and counts, never message text.
 
 import fs from "node:fs";
 import os from "node:os";
@@ -29,7 +33,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import * as hud from "./lib/host-hud.mjs";
 import { redact, redactTree } from "./lib/redact.mjs";
-import { SCENARIOS, TURN_TIMEOUT_SECONDS, commandOf, detectBlock, modelTurnFailure, ownEvents, verdictFor } from "./lib/host-judge.mjs";
+import { SCENARIOS, TURN_TIMEOUT_SECONDS, commandOf, detectBlock, modelTurnFailure, ownEvents, turnStillRunning, verdictFor } from "./lib/host-judge.mjs";
 
 export { SCENARIOS, commandOf, detectBlock, judge, modelTurnFailure, ownEvents, planStartWork, turnStillRunning, verdictFor } from "./lib/host-judge.mjs";
 
@@ -40,9 +44,13 @@ export const DEFAULT_BUDGET = 12;
 const QUIET_SECONDS = 10;
 const READY_TIMEOUT_SECONDS = 90;
 
-const REAL_HOME_NOTE =
-  "the signed-in REAL Hermes home (HERMES_HOME, else ~/.hermes): the host starts there and itself writes its session rows, lithermes/events.jsonl and plugin state; " +
+const PRIVATE_HOME_NOTE =
+  "a PRIVATE Hermes home given with --hermes-home (a folder under the system temp holding a copy of the LitHermes plugin and no other plugin; the real ~/.hermes is refused): " +
+  "the host starts there and itself writes its session rows, lithermes/events.jsonl and plugin state; " +
   "the script only reads that home (events by byte offset, a private copy of the session store that is removed afterwards)";
+
+const rerunCommand = (scenario) =>
+  `node qa/host-qa.mjs --live --out <dir> --hermes-home <private home> --only ${scenario.id} --budget ${scenario.turns}`;
 
 export function dryPlan() {
   return {
@@ -51,12 +59,14 @@ export function dryPlan() {
     hostCommand: HOST_COMMAND,
     budget: DEFAULT_BUDGET,
     home: {
-      live: REAL_HOME_NOTE,
-      hudHostSurfaces: `banner and status-bar start Hermes on ${REAL_HOME_NOTE}`,
+      live: PRIVATE_HOME_NOTE,
+      hudHostSurfaces: `banner and status-bar start Hermes on ${PRIVATE_HOME_NOTE}`,
       hudRendererSurfaces: "the other HUD surfaces use a throwaway HOME and HERMES_HOME under the work root; no real home is read or written",
       scriptWrites: "only under --out and the work root (--work, else a folder under the system temp)",
     },
-    scenarios: SCENARIOS.map((scenario) => ({ id: scenario.id, kind: scenario.kind, turns: scenario.turns, command: commandOf(scenario), proof: scenario.proof })),
+    scenarios: SCENARIOS.map((scenario) => ({
+      id: scenario.id, kind: scenario.kind, turns: scenario.turns, defects: scenario.ids, command: commandOf(scenario), rerun: rerunCommand(scenario), proof: scenario.proof,
+    })),
     hud: {
       modes: hud.MODES.map(({ mode }) => mode),
       surfaces: hud.SURFACES.map(({ surface, how, hostTurns, source, limit }) => ({
@@ -74,7 +84,52 @@ export function dryPlan() {
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const stripAnsi = (text) => String(text).replace(/\u001b\[[0-9;?]*[ -/]*[@-~]|\u001b\][^\u0007]*\u0007/g, "");
 
-export const state = { socket: "", sessions: [], workdirs: [], work: "", out: "", cleaned: false, errors: [], hudWork: "", hudHome: "", hudHermes: "" };
+export const state = { socket: "", sessions: [], workdirs: [], work: "", out: "", cleaned: false, errors: [], hudWork: "", hudHome: "", hudHermes: "", hermesHome: "", echoWaitMs: 15000 };
+
+// The Hermes home the host may run on: an existing folder under the system temp (never the real ~/.hermes) whose
+// plugins folder holds a real copy of the LitHermes plugin and nothing else. Returns the reasons it is refused.
+export function privateHomeProblems(dir, { tmpRoot = os.tmpdir(), realHome = os.homedir() } = {}) {
+  const problems = [];
+  let real = "";
+  try {
+    real = fs.realpathSync(dir);
+  } catch {
+    return [`${dir} does not exist`];
+  }
+  const within = (child, parent) => child === parent || child.startsWith(parent + path.sep);
+  let realTmp = tmpRoot;
+  let realDefault = path.join(realHome, ".hermes");
+  try {
+    realTmp = fs.realpathSync(tmpRoot);
+  } catch {
+    // an unreadable temp root leaves the plain path, which the check below then compares as given
+  }
+  try {
+    realDefault = fs.realpathSync(realDefault);
+  } catch {
+    // no real home on this machine: nothing to collide with
+  }
+  if (within(real, realDefault)) problems.push("it is the real Hermes home or inside it");
+  if (!within(real, realTmp) || real === realTmp) problems.push(`it is not a folder under the system temp (${realTmp})`);
+  const plugins = path.join(real, "plugins");
+  let names = [];
+  try {
+    names = fs.readdirSync(plugins);
+  } catch {
+    problems.push("it has no plugins folder holding a copy of the LitHermes plugin");
+    return problems;
+  }
+  const other = names.filter((name) => name !== "lithermes" && !name.startsWith("."));
+  if (other.length) problems.push(`its plugins folder holds other plugins (${other.join(", ")}): the user's real plugin set must not load`);
+  try {
+    const entry = fs.lstatSync(path.join(plugins, "lithermes"));
+    if (entry.isSymbolicLink() || !entry.isDirectory()) problems.push("plugins/lithermes is not a real folder: it must be a copy, not a link to the installed plugin");
+    else if (!fs.existsSync(path.join(plugins, "lithermes", "plugin.yaml"))) problems.push("plugins/lithermes has no plugin.yaml");
+  } catch {
+    problems.push("plugins/lithermes is missing");
+  }
+  return problems;
+}
 
 function tmux(args, options = {}) {
   return spawnSync("tmux", ["-L", state.socket, "-f", "/dev/null", ...args], { encoding: "utf8", timeout: 20000, ...options });
@@ -139,7 +194,8 @@ const SENTINEL = "__QA_DONE__";
 // `run` is the host by default. A renderer pane runs the product's own drawing code instead and ends with a
 // sentinel line, so the capture is taken once it has finished.
 function startHost({ name, cwd, cols = 120, rows = 40, env = {}, unset = [], run = [HOST_COMMAND, "--tui"], sentinel = false }) {
-  const envArgs = [...unset.flatMap((key) => ["-u", key]), ...Object.entries(env).map(([key, value]) => `${key}=${value}`)];
+  const hostEnv = state.hermesHome ? { HERMES_HOME: state.hermesHome, ...env } : env;
+  const envArgs = [...unset.flatMap((key) => ["-u", key]), ...Object.entries(hostEnv).map(([key, value]) => `${key}=${value}`)];
   const command = ["env", ...envArgs, ...run].map((part) => `'${String(part).replace(/'/g, "'\\''")}'`).join(" ") + (sentinel ? `; echo ${SENTINEL}; sleep 600` : "");
   const result = tmux(["new-session", "-d", "-s", name, "-x", String(cols), "-y", String(rows), "-c", cwd, command]);
   if (result.status !== 0) throw new Error(`tmux new-session failed: ${(result.stderr || "").trim()}`);
@@ -184,8 +240,12 @@ async function waitSettled(name, { quiet = QUIET_SECONDS, max = TURN_TIMEOUT_SEC
 
 // Every key goes through here. The screen is read twice, a moment apart, and must be still and free of a prompt
 // before the text is sent; it is read once more before Enter. A choice, trust, approval or sign-in prompt, or a
-// screen that keeps moving, means nothing is sent and the caller gets the reason back.
-export async function typeChecked(name, text, { wholeScreen = false } = {}) {
+// screen that keeps moving, means nothing is sent and the caller gets the reason back. After Enter the screen must
+// change and show the prompt (its `qa-` token, else its last words) above the input line, or a working model; a
+// prompt that was typed but never echoed gets `notSubmitted`. Enter was pressed, so the caller still counts the turn.
+export const echoKey = (text) => /qa-[a-z]+/.exec(text)?.[0] || String(text).trim().slice(-24);
+
+export async function typeChecked(name, text, { wholeScreen = false, echoWaitMs = 15000 } = {}) {
   const look = () => {
     const screen = capture(name, { ansi: false });
     return { screen, block: detectBlock(wholeScreen ? screen : bottomLines(screen, 8)) };
@@ -203,7 +263,21 @@ export async function typeChecked(name, text, { wholeScreen = false } = {}) {
   const typed = look();
   if (typed.block) return { sent: false, blocked: typed.block };
   tmux(["send-keys", "-t", name, "Enter"]);
-  return { sent: true };
+  const key = echoKey(text);
+  // The input line and everything under it (the status rows) are not history: its height is read off the screen
+  // that held the typed text, so a tall input box cannot make an unsent prompt look echoed.
+  const typedLines = typed.screen.split("\n").filter((line) => line.trim());
+  const at = typedLines.map((line) => line.includes(key)).lastIndexOf(true);
+  const footer = at === -1 ? 0 : typedLines.length - at;
+  for (let waited = 0; waited <= echoWaitMs; waited += 300) {
+    await sleep(300);
+    const after = capture(name, { ansi: false });
+    const lines = after.split("\n").filter((line) => line.trim());
+    const history = footer ? lines.slice(0, Math.max(0, lines.length - footer)) : [];
+    if (after !== typed.screen && (history.some((line) => line.includes(key)) || turnStillRunning(after))) return { sent: true };
+  }
+  // Enter was pressed, so a late submission may still spend a model turn: the caller counts it.
+  return { sent: false, notSubmitted: true, enterPressed: true };
 }
 
 function git(cwd, args) {
@@ -232,7 +306,7 @@ function makeWorkspace(id) {
   return dir;
 }
 
-const hermesHome = () => (process.env.HERMES_HOME || "").trim() || path.join(os.homedir(), ".hermes");
+const hermesHome = () => state.hermesHome || (process.env.HERMES_HOME || "").trim() || path.join(os.homedir(), ".hermes");
 
 function eventsOffset() {
   try {
@@ -334,12 +408,22 @@ function workspaceState(workspace) {
   } catch {
     plans = [];
   }
+  const planBlocked = plans.filter((name) => {
+    try {
+      return /^\s*BLOCKED:/m.test(fs.readFileSync(path.join(workspace, "plans", name), "utf8"));
+    } catch {
+      return false;
+    }
+  });
   const goals = readTree(path.join(base, "litgoal"), 4, (name) => name === "goals.json").map((file) => path.relative(workspace, file));
-  return { runs, plans, goals };
+  return { runs, plans, planBlocked, goals };
 }
 
-// One tool call as the evidence keeps it: the tool's name and, for skill_view, the skill name. No arguments and no
+// One tool call as the evidence keeps it: the tool's name, for skill_view the skill name, for delegate_task the number
+// of lanes, and for read_file and search_files whether the call named the plugin's own folder. No other argument and no
 // message text are saved.
+const PLUGIN_FOLDER = /lithermes-plugin|[\\/]plugins[\\/]lithermes\b/;
+
 export function parseCalls(text) {
   let value;
   try {
@@ -350,7 +434,8 @@ export function parseCalls(text) {
   return (Array.isArray(value) ? value : [value]).flatMap((call) => {
     const tool = call?.function?.name ?? call?.name ?? call?.tool_name;
     if (typeof tool !== "string" || !tool) return [];
-    if (tool !== "skill_view") return [{ tool }];
+    const needsArgs = ["skill_view", "delegate_task", "read_file", "search_files"].includes(tool);
+    if (!needsArgs) return [{ tool }];
     let args = call?.function?.arguments ?? call?.arguments ?? {};
     if (typeof args === "string") {
       try {
@@ -359,9 +444,18 @@ export function parseCalls(text) {
         args = {};
       }
     }
-    return [{ tool, skill: String(args?.name ?? "") }];
+    if (tool === "skill_view") return [{ tool, skill: String(args?.name ?? "") }];
+    if (tool === "delegate_task") return [{ tool, lanes: Array.isArray(args?.tasks) ? args.tasks.length : 1 }];
+    const named = Object.values(args && typeof args === "object" ? args : {}).some((item) => typeof item === "string" && PLUGIN_FOLDER.test(item));
+    return [named ? { tool, plugin: true } : { tool }];
   });
 }
+
+// Reads of the plugin's own folder before the first write_file or patch call: the D-T count.
+export const pluginReadsBeforeEdit = (calls) => {
+  const edit = calls.findIndex((call) => call.tool === "write_file" || call.tool === "patch");
+  return calls.slice(0, edit === -1 ? calls.length : edit).filter((call) => call.plugin).length;
+};
 
 // The session store is copied into a private folder under the work root (never under --out), queried for the
 // scenario's own session ids only, and removed in a finally. Nothing but tool names, skill names and one boolean
@@ -374,14 +468,25 @@ export function gatherProof({ workspace, offset, pane, timedOut = false, skipped
     const db = snapshotStore(privateDir);
     const haveSqlite = spawnSync("sqlite3", ["-version"], { encoding: "utf8" }).status === 0;
     let sessionIds = null;
-    let messages = { available: false, calls: [], suggestionNote: false };
+    let messages = { available: false, calls: [], suggestionNote: false, assistantReplies: null, pluginReadsBeforeEdit: null };
     if (db && haveSqlite) {
       sessionIds = sessionIdsFor(db, workspace);
       if (sessionIds && sessionIds.length) {
         const list = sessionIds.map(quote).join(",");
         const note = sqlite(db, `SELECT COALESCE(SUM(instr(COALESCE(content,''), '<lithermes-skill-suggestion>') > 0), 0) AS note FROM messages WHERE session_id IN (${list})`);
-        const rows = sqlite(db, `SELECT tool_calls FROM messages WHERE session_id IN (${list}) AND tool_calls IS NOT NULL AND tool_calls != ''`);
-        if (note && rows) messages = { available: true, calls: rows.flatMap((row) => parseCalls(row.tool_calls)), suggestionNote: Number(note[0]?.note) > 0 };
+        const rows = sqlite(db, `SELECT tool_calls FROM messages WHERE session_id IN (${list}) AND tool_calls IS NOT NULL AND tool_calls != '' ORDER BY rowid`);
+        // Null when the store has no role column: an unknown count never turns a verdict into NOT-RUN.
+        const replies = sqlite(db, `SELECT COUNT(*) AS n FROM messages WHERE session_id IN (${list}) AND role = 'assistant' AND (COALESCE(content,'') != '' OR COALESCE(tool_calls,'') != '')`);
+        if (note && rows) {
+          const calls = rows.flatMap((row) => parseCalls(row.tool_calls));
+          messages = {
+            available: true,
+            calls,
+            suggestionNote: Number(note[0]?.note) > 0,
+            assistantReplies: replies ? Number(replies[0]?.n) : null,
+            pluginReadsBeforeEdit: pluginReadsBeforeEdit(calls),
+          };
+        }
       }
     }
     const read = readEventsSince(offset);
@@ -424,7 +529,7 @@ export function saveScenario(outDir, id, transcript, proof, workspace, tools = {
 }
 
 export async function runScenario(scenario, outDir, budget) {
-  if (budget.left < scenario.turns) return { verdict: "BLOCKED", reason: `budget: ${budget.left} turns left, ${scenario.turns} needed` };
+  if (budget.left < scenario.turns) return { verdict: "NOT-RUN", reason: `budget: ${budget.left} model turns left, ${scenario.turns} needed` };
   const workspace = makeWorkspace(scenario.id);
   const name = `lithermes-qa-${process.pid}-${scenario.id}`;
   try {
@@ -442,8 +547,14 @@ export async function runScenario(scenario, outDir, budget) {
         skipped = text?.skip || "the prompt could not be built";
         break;
       }
-      const sent = await typeChecked(name, text, { wholeScreen: index === 0 });
+      const sent = await typeChecked(name, text, { wholeScreen: index === 0, echoWaitMs: state.echoWaitMs });
       if (!sent.sent) {
+        if (sent.notSubmitted) {
+          budget.left -= 1;
+          const shown = capture(name, { scrollback: true });
+          saveScenario(outDir, scenario.id, shown, { notSubmitted: true }, workspace);
+          return { verdict: "NOT-RUN", reason: `not submitted: after Enter the Hermes screen never showed prompt ${index + 1} of ${scenario.prompts.length} or a working model; the turn is counted because Enter was pressed` };
+        }
         blocked = sent.blocked || (sent.timedOut ? { matched: "screen never settled", action: "Hermes screen kept changing before the next key; look at the transcript" } : null);
         stop = true;
         break;
@@ -458,7 +569,7 @@ export async function runScenario(scenario, outDir, budget) {
     const pane = stripAnsi(transcript);
     if (blocked && !modelTurnFailure(pane)) {
       saveScenario(outDir, scenario.id, transcript, { blocked }, workspace);
-      return { verdict: "BLOCKED", reason: `${blocked.action} (screen showed "${blocked.matched}")` };
+      return { verdict: "NOT-RUN", halt: true, reason: `blocked: ${blocked.action} (screen showed "${blocked.matched}")` };
     }
     const proof = gatherProof({ workspace, offset, pane, timedOut, skipped });
     saveScenario(outDir, scenario.id, transcript, proof, workspace);
@@ -470,17 +581,24 @@ export async function runScenario(scenario, outDir, budget) {
   }
 }
 
-async function runLive(options) {
+export async function runLive(options) {
   const verdicts = [];
   const budget = { left: options.budget };
   const only = options.only ? new Set(options.only) : null;
+  let halted = "";
   for (const scenario of SCENARIOS) {
     if (only && !only.has(scenario.id)) continue;
     let result;
-    try {
-      result = await runScenario(scenario, options.out, budget);
-    } catch (error) {
-      result = { verdict: "FAIL", reason: `driver error: ${error.message}` };
+    if (halted) {
+      // A cell after a sign-in, payment, trust or model failure is NOT-RUN: no host is started and nothing is copied.
+      result = { verdict: "NOT-RUN", reason: `not started: an earlier scenario stopped the run (${halted})` };
+    } else {
+      try {
+        result = await runScenario(scenario, options.out, budget);
+      } catch (error) {
+        result = { verdict: "FAIL", reason: `driver error: ${error.message}` };
+      }
+      if (result.halt) halted = `${scenario.id}: ${String(result.reason).replace(/\s+/g, " ").slice(0, 120)}`;
     }
     const line = `VERDICT ${scenario.id} ${result.verdict} ${String(result.reason).replace(/\s+/g, " ")}`;
     verdicts.push({ id: scenario.id, verdict: result.verdict, reason: result.reason });
@@ -578,7 +696,7 @@ async function runHud(options) {
       }
     }
     for (const def of hosted) {
-      if (stop) keep(def, mode.mode, trimBlank(screen), { verdict: "BLOCKED", reason: stop });
+      if (stop) keep(def, mode.mode, trimBlank(screen), { verdict: "NOT-RUN", reason: stop });
       else keep(def, mode.mode, trimBlank(screen), hud.judgeCapture(def, mode.mode, screen));
     }
   }
@@ -619,12 +737,13 @@ export function rejudge(dir) {
     }
     if (!proof && !pane) continue;
     let result;
-    if (!proof || proof.blocked) {
+    if (!proof || proof.blocked || proof.notSubmitted) {
       const failure = modelTurnFailure(pane);
       const block = detectBlock(bottomLines(pane, 8));
-      if (failure) result = { verdict: "BLOCKED", reason: `provider model error "${failure.matched}"; no host-side record was saved, model turn failed` };
-      else if (block) result = { verdict: "BLOCKED", reason: `${block.action} (screen showed "${block.matched}")` };
-      else result = { verdict: "BLOCKED", reason: "the saved run stopped at a block the current detector no longer reports and saved no proof; rerun the scenario" };
+      if (failure) result = { verdict: "NOT-RUN", reason: `provider model error "${failure.matched}"; no host-side record was saved, model turn failed` };
+      else if (block) result = { verdict: "NOT-RUN", reason: `blocked: ${block.action} (screen showed "${block.matched}")` };
+      else if (proof?.notSubmitted) result = { verdict: "NOT-RUN", reason: "not submitted: the saved run never showed its prompt after Enter; the turn was counted because Enter was pressed" };
+      else result = { verdict: "NOT-RUN", reason: "blocked: the saved run stopped at a block the current detector no longer reports and saved no proof; rerun the scenario" };
     } else {
       result = verdictFor(scenario.id, { ...proof, pane });
     }
@@ -653,6 +772,7 @@ function parseArgs(argv) {
       options.rejudge = path.resolve(need(i++, arg));
     } else if (arg === "--out") options.out = path.resolve(need(i++, arg));
     else if (arg === "--work") options.work = path.resolve(need(i++, arg));
+    else if (arg === "--hermes-home") options.hermesHome = path.resolve(need(i++, arg));
     else if (arg === "--budget") {
       options.budget = Number(need(i++, arg));
       if (!Number.isInteger(options.budget) || options.budget < 0) throw new Error("--budget needs a whole number");
@@ -665,6 +785,12 @@ function parseArgs(argv) {
   if (!options.mode) throw new Error("pick one of --dry, --live --out <dir>, --hud --out <dir>, --rejudge <dir>");
   if (options.mode === "hud" && argv.includes("--budget")) throw new Error("--budget does nothing for --hud: no HUD capture costs a model turn");
   if (!["dry", "rejudge", "draw"].includes(options.mode) && !options.out) throw new Error(`--${options.mode} needs --out <dir>`);
+  const startsHost = options.mode === "live" || (options.mode === "hud" && !options.noHost);
+  if (startsHost) {
+    if (!options.hermesHome) throw new Error(`--${options.mode} starts Hermes and needs --hermes-home <private home> (a folder under the system temp with a copy of the LitHermes plugin; never ~/.hermes)`);
+    const problems = privateHomeProblems(options.hermesHome);
+    if (problems.length) throw new Error(`--hermes-home ${options.hermesHome} is refused: ${problems.join("; ")}`);
+  } else if (options.hermesHome) throw new Error("--hermes-home is only for runs that start Hermes (--live, or --hud without --no-host)");
   return options;
 }
 
@@ -690,6 +816,7 @@ async function main() {
   }
   state.out = options.out;
   state.work = options.work;
+  state.hermesHome = options.hermesHome || "";
   state.socket = `lithermes-qa-${process.pid}`;
   fs.mkdirSync(options.out, { recursive: true });
   installSignalCleanup();

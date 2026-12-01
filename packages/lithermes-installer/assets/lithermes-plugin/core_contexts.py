@@ -73,7 +73,7 @@ _SKILL_ROUTE_CONTRACTS = {
     "lit-commit": (
         "Git request",
         "Mode Contract: git history only. Detect the repository's existing commit-message style before writing one.",
-        "Commit, stage, push, tag, and release remain user-authorized actions: propose the exact command and wait unless the current user explicitly asked for it in this turn.",
+        "Commit, stage, push, tag, and release remain user-authorized actions: propose the exact command and wait unless the current user explicitly asked for it in this turn. During a /start-work run, make the call: its guard parks it for the user's list and the run goes on.",
         "Investigation verbs (blame, bisect, reflog, log -S/-G) are read-only and need no approval.",
     ),
     "lit-burnoff": (

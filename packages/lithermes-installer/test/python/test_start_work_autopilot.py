@@ -1134,5 +1134,296 @@ class SessionEnd(AutopilotCase):
         self.assertNotIn("lithermes-start-work-autopilot", context)
 
 
+class RiskyStepIsCalledNotWrittenOff(AutopilotCase):
+    """D-X1: the texts the model reads and the guard say one thing about a push, tag or publish."""
+
+    def skill_text(self):
+        path = Path(autopilot.__file__).parent / "skills" / "start-work" / "SKILL.md"
+        return " ".join(path.read_text(encoding="utf-8").split())
+
+    def test_x1_a_the_run_context_tells_the_model_to_make_the_call_and_never_write_blocked_in_its_place(self):
+        self.start()
+        context = autopilot.start_context(self.state())
+        self.assertIn("make the call", context)
+        self.assertIn("parks it", context)
+        self.assertIn("never write `BLOCKED:` in place of the call", context)
+
+    def test_x1_b_the_skill_does_not_call_a_push_refused_or_never_parked_while_the_guard_parks_it(self):
+        self.start()
+        self.assertIn("parked", self.term("git push origin feat/x")["message"])
+        skill = self.skill_text()
+        self.assertNotRegex(skill, r"push[^.]{0,120}stay refused and are never parked")
+        self.assertNotIn("Stop before publish, tag, release, push", skill)
+        self.assertIn("make the call", skill)
+        self.assertIn("never write `BLOCKED:` in place of the call", skill)
+
+    def test_x1_c_the_skill_keeps_boundary_refusals_apart_from_a_terminal_push(self):
+        skill = self.skill_text()
+        self.assertIn("A `git push`, tag or publish typed as a `terminal` call is not a boundary", skill)
+
+    def test_x1_d_the_commit_route_does_not_tell_a_running_plan_to_wait_for_the_user(self):
+        import core_contexts
+
+        contract = " ".join(" ".join(core_contexts._SKILL_ROUTE_CONTRACTS["lit-commit"]).split())
+        self.assertIn("During a /start-work run, make the call", contract)
+
+
+class PlanPathForm(AutopilotCase):
+    """D-HM2: `/start-work plans/<name>.md`, the form lit-plan prints, resolves from the project folder."""
+
+    def test_hm2_a_the_printed_path_resolves_when_the_gateway_runs_elsewhere(self):
+        os.chdir(self.outside)
+        import core_runs
+
+        expected = (self.ws / "plans" / "p.md").resolve()
+        self.assertEqual(core_runs.find_plan("plans/p.md", self.ws), expected)
+        self.assertEqual(core_runs.find_plan("p", self.ws), expected)
+        self.assertEqual(core_runs.find_plan("p.md", self.ws), expected)
+        self.assertIsNone(core_runs.find_plan("plans/missing.md", self.ws))
+
+    def test_hm2_b_start_work_opens_a_run_from_the_printed_path(self):
+        os.chdir(self.outside)
+        result = core.command_start_work(f"plans/p.md --worktree {self.ws}")
+        self.assertIn("p.md", result["agent_message"])
+        self.assertIn("approved plan", result["display"])
+
+    def test_hm2_d_a_path_that_resolves_outside_the_project_is_not_a_plan(self):
+        import core_runs
+
+        (self.outside / "x.md").write_text("# Plan\n", encoding="utf-8")
+        (self.ws / "plans" / "elsewhere.md").symlink_to(self.outside / "x.md")
+        for raw in ("plans/../../outside/x.md", str(self.outside / "x.md"), "elsewhere", "plans/elsewhere.md", "../outside/x.md"):
+            with self.subTest(raw=raw):
+                self.assertIsNone(core_runs.find_plan(raw, self.ws), raw)
+        self.assertEqual(core_runs.find_plan(str(self.ws / "plans" / "p.md"), self.ws), (self.ws / "plans" / "p.md").resolve())
+        self.assertEqual(core_runs.find_plan("plans/p.md", self.ws), (self.ws / "plans" / "p.md").resolve())
+
+    def test_hm2_c_a_missing_plan_still_blocks_and_names_the_plans_folder(self):
+        os.chdir(self.outside)
+        with self.assertRaises(ValueError) as caught:
+            core.command_start_work(f"plans/nope.md --worktree {self.ws}")
+        self.assertIn("No plan named 'plans/nope.md'", str(caught.exception))
+
+
+class VerbSpellingsAndShapes(AutopilotCase):
+    """Review of plan 2B: no spelling of a verb, flag or path may turn a call the guard parks into one it runs."""
+
+    def kind(self, command):
+        return autopilot.sh.classify(command, self.ws, self.ws, write_protected=(self.run_dir(),)).kind
+
+    def assert_not_run_now(self, commands, *, never=("allow", "B")):
+        for command in commands:
+            with self.subTest(command=command):
+                self.assertIsNotNone(self.term(command), command)
+                self.assertNotIn(self.kind(command), never, command)
+
+    def test_r2_a_a_first_word_that_is_an_assignment_is_never_a_reader_or_a_runner(self):
+        self.start()
+        commands = (
+            "A=/cat git push origin main",
+            'A=/cat sh -c "rm -rf src"',
+            "A=/cat npm publish",
+            "A=/node check.mjs",
+            "A=/pytest",
+            "NODE_OPTIONS=--require=./hermes lithermes goal status",
+            "A=/hermes lithermes goal status",
+        )
+        self.assert_not_run_now(commands)
+        for command in commands:
+            words = command.split()
+            with self.subTest(command=command):
+                self.assertFalse(autopilot.sh.reader_allowed(words), command)
+                self.assertFalse(autopilot.sh.runner_allowed(words, self.ws, self.ws), command)
+
+    def test_r2_b_the_own_cli_call_needs_the_bare_word_hermes(self):
+        self.start()
+        self.assert_not_run_now(
+            (
+                "./hermes lithermes goal status",
+                "tools/hermes lithermes goal status",
+                "/usr/local/bin/hermes lithermes goal status",
+            )
+        )
+        self.assertIsNone(self.term("hermes lithermes goal status"))
+
+    def test_r2_c_inline_code_in_any_spelling_parks(self):
+        self.start()
+        self.assert_not_run_now(
+            (
+                'node --eval="process.exit(0)"',
+                "node --eval=1",
+                'node -pe "1"',
+                "node -p 1",
+                "node --print=1",
+                "node -e 1",
+                'python -c "print(1)"',
+                "python3 -c=1",
+                "python3 -Sc pass",
+                "python3 -Ic pass",
+                "python3 -c1",
+            )
+        )
+
+    def test_r2_d_readers_that_read_names_from_a_list_are_not_plain_reads(self):
+        self.start()
+        (self.ws / "list").write_text("src/a.mjs\n", encoding="utf-8")
+        self.assert_not_run_now(
+            (
+                "file -f list",
+                "file --files-from list",
+                "file --files-from=list",
+                "find . -files0-from -",
+                "find . -files0-from list",
+                "wc --files0-from=list",
+                "du --files0-from=list",
+                "sort --files0-from=list",
+            )
+        )
+        self.assertIsNone(self.term("file src/a.mjs"))
+        self.assertIsNone(self.term("find src -name a.mjs"))
+
+    def test_r2_e_a_copy_onto_a_protected_folder_is_refused_or_parked(self):
+        self.start()
+        (self.ws / "staged").mkdir()
+        (self.ws / ".git" / "hooks").mkdir(parents=True)
+        run = self.run_dir()
+        self.assert_not_run_now(
+            (
+                "cp -r staged .git",
+                "cp -r staged .git/hooks",
+                "cp -r staged .GIT/hooks",
+                f"cp -r staged {run}",
+                f"cp -r staged {run.parent}",
+                f"cp -r staged {self.ws / '.hermes'}",
+            )
+        )
+
+    def test_r2_f_moving_the_state_folder_aside_is_refused_or_parked(self):
+        self.start()
+        run = self.run_dir()
+        self.assert_not_run_now(("mv .hermes old", f"mv {run} old", f"mv {run.parent} old", "mv .git old", "mv .GIT old"))
+
+    def test_r2_g_a_link_followed_by_dot_dot_is_not_a_project_path(self):
+        self.start()
+        (self.outside / "deep").mkdir()
+        (self.ws / "link").symlink_to(self.outside / "deep")
+        self.assert_not_run_now(
+            (
+                "touch link/../x",
+                "mkdir -p link/../y",
+                "cp src/a.mjs link/../z",
+                "mv src/a.mjs link/../w",
+                "git add link/../src/a.mjs",
+                "cd link/.. && touch v",
+            )
+        )
+
+    def test_r2_h_a_git_folder_in_another_case_is_still_git(self):
+        self.start()
+        (self.ws / ".git" / "refs" / "tags").mkdir(parents=True)
+        self.assert_not_run_now(
+            (
+                "touch .GIT/refs/tags/x",
+                "touch .Git/refs/tags/x",
+                "mkdir -p .GIT/refs/heads",
+                "cp src/a.mjs .GIT/refs/tags/x",
+                "mv src/a.mjs .GIT/refs/tags/x",
+                "git add .GIT/refs/tags/x",
+            )
+        )
+        self.assertEqual(self.kind("touch .GIT/refs/tags/x"), "refused")
+
+
+class ProjectVenvRunners(AutopilotCase):
+    """The project's own virtualenv runs its test runners at once; nothing else spelled with a path does."""
+
+    def make_venv(self, name=".venv", base=None):
+        folder = (base or self.ws) / name / "bin"
+        folder.mkdir(parents=True)
+        for tool in ("python", "python3", "pytest"):
+            (folder / tool).symlink_to(sys.executable)
+        return folder
+
+    def test_venv_a_the_three_test_runner_forms_run_at_once(self):
+        self.make_venv()
+        self.make_venv("venv")
+        self.start()
+        for command in (
+            ".venv/bin/python -m pytest",
+            ".venv/bin/python -m unittest",
+            ".venv/bin/pytest",
+            ".venv/bin/python3 -m pytest -q",
+            "venv/bin/python -m unittest -v",
+            f"{self.ws}/.venv/bin/pytest -x",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(self.term(command), command)
+        self.assertEqual(self.state()["steps"], [])
+
+    def test_venv_b_near_misses_still_park(self):
+        self.make_venv()
+        elsewhere = self.make_venv(base=self.outside)
+        self.start()
+        for command in (
+            '.venv/bin/python -c "print(1)"',
+            ".venv/bin/python -m pip install x",
+            ".venv/bin/python -m pytest --rootdir x",
+            ".venv/bin/python -m pytest --pyargs x --co",
+            "A=1 .venv/bin/python -m pytest",
+            ".venv/bin/python script.py",
+            f"{elsewhere}/python -m pytest",
+            f"{elsewhere}/pytest",
+            "bin/python -m pytest",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNotNone(self.term(command), command)
+        self.assertIsNotNone(self.term("../.venv/bin/python -m pytest", workdir=self.ws / "src"))
+
+    def test_venv_c_a_venv_folder_that_is_a_link_out_of_the_project_parks(self):
+        elsewhere = self.make_venv(base=self.outside)
+        (self.ws / ".venv").symlink_to(elsewhere.parent)
+        self.start()
+        self.assertIsNotNone(self.term(".venv/bin/python -m pytest"))
+        self.assertIsNotNone(self.term(".venv/bin/pytest"))
+
+
+class OwnReadersPassTheGuard(AutopilotCase):
+    """D-X2: the product's own read-only CLI calls pass the guard; its writing ones still park."""
+
+    def test_x2_a_goal_status_sessions_and_show_run_at_once(self):
+        self.start()
+        for command in (
+            "hermes lithermes goal status",
+            "hermes lithermes goal sessions",
+            "hermes lithermes goal show",
+            "hermes lithermes goal status | head -5",
+            f"cd {self.ws} && hermes lithermes goal status",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(self.term(command), command)
+        self.assertEqual(self.state()["steps"], [])
+
+    def test_x2_b_goal_calls_that_write_or_run_a_check_still_park(self):
+        self.start()
+        for command in (
+            "hermes lithermes goal propose plans/p.md",
+            'hermes lithermes goal set --objective "x"',
+            "hermes lithermes goal complete",
+            "hermes lithermes goal status --workspace /tmp/elsewhere",
+            "hermes lithermes goal status > out.txt",
+            "hermes lithermes goal status && git push",
+            "hermes chat -q hi",
+        ):
+            with self.subTest(command=command):
+                message = self.term(command)
+                self.assertIsNotNone(message, command)
+
+    def test_x2_c_a_helper_call_does_not_reach_the_parked_list(self):
+        self.start()
+        self.term("hermes lithermes goal status")
+        self.write_plan(plan_text(ROWS_DONE))
+        self.assertNotIn("goal status", self.end())
+
+
 if __name__ == "__main__":
     unittest.main()

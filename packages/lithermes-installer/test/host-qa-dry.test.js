@@ -13,7 +13,7 @@ function runScript(args, cwd) {
   return spawnSync(process.execPath, [script, ...args], { cwd, encoding: "utf8", timeout: 20000 });
 }
 
-test("host-qa --dry lists the seven scenarios as JSON, writes nothing, and says it uses the real Hermes home", () => {
+test("host-qa --dry lists the seven scenarios as JSON, writes nothing, and says it needs a private Hermes home", () => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "lithermes-hostqa-dry-"));
   try {
     const result = runScript(["--dry"], cwd);
@@ -30,9 +30,17 @@ test("host-qa --dry lists the seven scenarios as JSON, writes nothing, and says 
       assert.match(scenario.command, /^hermes --tui, then type: /, scenario.id);
       assert.ok(scenario.proof.length > 20, `${scenario.id} names its host-side proof`);
     }
-    assert.match(plan.home.live, /REAL Hermes home/);
+    assert.match(plan.home.live, /PRIVATE Hermes home given with --hermes-home/);
+    assert.match(plan.home.live, /real ~\/\.hermes is refused/);
     assert.match(plan.home.live, /writes its session rows/);
-    assert.match(plan.home.hudHostSurfaces, /REAL Hermes home/);
+    assert.match(plan.home.hudHostSurfaces, /PRIVATE Hermes home/);
+    const rerun = Object.fromEntries(plan.scenarios.map((scenario) => [scenario.id, scenario]));
+    for (const [id, scenario] of Object.entries(rerun)) {
+      assert.equal(scenario.rerun, `node qa/host-qa.mjs --live --out <dir> --hermes-home <private home> --only ${id} --budget ${scenario.turns}`, id);
+    }
+    const covered = new Set(plan.scenarios.flatMap((scenario) => scenario.defects));
+    for (const id of ["D-X1", "D-CL1", "D-X2", "D-HM2", "D-HM3", "D-S", "D-OC6", "D-Q", "D-T"]) assert.ok(covered.has(id), `${id} has a scenario to rerun it`);
+    assert.equal(plan.scenarios.reduce((sum, scenario) => sum + (["bare-lit", "plan-start-park", "review-work", "suggest"].includes(scenario.id) ? scenario.turns : 0), 0), 5, "the five reruns fit the budget of six turns");
     assert.match(plan.home.hudRendererSurfaces, /throwaway HOME/);
     assert.deepEqual(fs.readdirSync(cwd), [], "--dry writes nothing");
   } finally {
@@ -51,7 +59,8 @@ test("the dry command text is built from the prompts the driver types, and the p
   const park = SCENARIOS.find((scenario) => scenario.id === "plan-start-park");
   assert.match(park.proof, /nothing is seeded/);
   assert.match(park.proof, /inbox line shape/);
-  assert.match(SCENARIOS.find((scenario) => scenario.id === "review-work").proof, /activation only/);
+  assert.match(SCENARIOS.find((scenario) => scenario.id === "review-work").proof, /five lanes sent through delegate_task/);
+  assert.match(SCENARIOS.find((scenario) => scenario.id === "suggest").proof, /skill_suggestion_offered/);
   assert.match(SCENARIOS.find((scenario) => scenario.id === "skill-plan").proof, /LitHermes keeps no skill-plan record/);
 });
 
@@ -78,7 +87,8 @@ test("host-qa verdicts rest on host-side proof, never on the reply on screen", a
 
   const run = { id: "r1", state: { command: "lit", task: "fix the typo (ref qa-bare)" }, autopilot: null };
   assert.equal(judge("bare-lit", { ...empty, workspaceState: { runs: [run], plans: [], goals: [] } }).verdict, "PASS");
-  assert.equal(judge("review-work", { ...empty, events: [{ event: "litwork_trigger", mode: "review-work", session_id: "own" }] }).verdict, "PASS");
+  const lanes = { available: true, calls: [{ tool: "delegate_task", lanes: 5 }], suggestionNote: false };
+  assert.equal(judge("review-work", { ...empty, messages: lanes, events: [{ event: "litwork_trigger", mode: "review-work", session_id: "own" }] }).verdict, "PASS");
 
   assert.ok(detectBlock("Please sign in to continue"));
   assert.ok(detectBlock("Run this command? [y/n]"));

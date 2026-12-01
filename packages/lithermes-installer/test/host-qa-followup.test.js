@@ -25,7 +25,7 @@ test("a provider error that says OAuth is a model failure, not a sign-in block",
   assert.equal(detectBlock("end · ↑↓/jk · b/PgUp back · g top · Esc/q close (1 lines)"), null);
 });
 
-test("a failed model turn is BLOCKED even when the hook recorded its route", async () => {
+test("a failed model turn is NOT-RUN even when the hook recorded its route", async () => {
   const { verdictFor } = await import("../qa/host-qa.mjs");
   const proof = {
     workspaceState: { runs: [{ id: "r", state: { command: "lit", task: "fix (ref qa-bare)" }, autopilot: null }], plans: [], goals: [] },
@@ -34,7 +34,7 @@ test("a failed model turn is BLOCKED even when the hook recorded its route", asy
     pane: PROVIDER_404,
   };
   const result = verdictFor("bare-lit", proof);
-  assert.equal(result.verdict, "BLOCKED");
+  assert.equal(result.verdict, "NOT-RUN");
   assert.match(result.reason, /hooks fired \(route recorded\), model turn failed/);
   assert.equal(verdictFor("bare-lit", { ...proof, pane: "all good" }).verdict, "PASS");
 });
@@ -76,7 +76,7 @@ test("--rejudge reads saved folders, starts no host and writes one result file",
     const lines = run.stdout.trim().split("\n");
     assert.equal(lines.length, 2);
     assert.match(lines[0], /^VERDICT bare-lit PASS .*\(rejudged from saved artifacts\)$/);
-    assert.match(lines[1], /^VERDICT review-work BLOCKED .*hooks fired \(route recorded\), model turn failed.*\(rejudged from saved artifacts\)$/);
+    assert.match(lines[1], /^VERDICT review-work NOT-RUN .*hooks fired \(route recorded\), model turn failed.*\(rejudged from saved artifacts\)$/);
     const saved = JSON.parse(fs.readFileSync(path.join(dir, "verdicts-rejudged.json"), "utf8"));
     assert.deepEqual(saved.map((item) => item.id), ["bare-lit", "review-work"]);
     assert.deepEqual(fs.readdirSync(dir).sort(), ["bare-lit", "review-work", "verdicts-rejudged.json"]);
@@ -85,13 +85,27 @@ test("--rejudge reads saved folders, starts no host and writes one result file",
   }
 });
 
+// kind "prompt": a choice prompt on screen. The others show an input line and one status row; typing puts the text on
+// the input line. "clear": Enter moves the text into the history above the input line. "deaf": Enter does nothing.
+// "tick": Enter changes only the status row (a clock), leaving the text on the input line.
 function shim(kind) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lithermes-tmux-shim-"));
-  fs.writeFileSync(path.join(dir, "screen.txt"), kind === "prompt" ? "Hermes\nRun this command?  [y/n]\n" : "Hermes ready\n🔥 › \n");
+  const screen = (input, status) => `Hermes ready\nearlier output\n${input}\n│ box │\n│ box │\n─ ready │ model │ ${status}\n`;
+  fs.writeFileSync(path.join(dir, "screen.txt"), kind === "prompt" ? "Hermes\nRun this command?  [y/n]\n" : screen("🔥 › ", "1m"));
+  const typedScreen = JSON.stringify(screen("🔥 › lit hello", "1m"));
+  const afterEnter = JSON.stringify(
+    kind === "clear"
+      ? "Hermes ready\nearlier output\n🔥 › lit hello\nreply one\nreply two\n│ box │\n│ box │\n─ ready │ model │ 2m\n🔥 › \n"
+      : screen("🔥 › lit hello", "2m"),
+  );
   fs.writeFileSync(
     path.join(dir, "tmux"),
     `#!${process.execPath}\nconst fs = require("node:fs");\nconst path = require("node:path");\nconst dir = ${JSON.stringify(dir)};\n` +
       `const args = process.argv.slice(2);\nfs.appendFileSync(path.join(dir, "calls.log"), args.join(" ") + "\\n");\n` +
+      (kind === "prompt"
+        ? ""
+        : `if (args.includes("send-keys") && args.includes("-l")) fs.writeFileSync(path.join(dir, "screen.txt"), ${typedScreen});\n` +
+          (kind === "deaf" ? "" : `if (args.includes("send-keys") && args.includes("Enter")) fs.writeFileSync(path.join(dir, "screen.txt"), ${afterEnter});\n`)) +
       `if (args.includes("capture-pane")) process.stdout.write(fs.readFileSync(path.join(dir, "screen.txt"), "utf8"));\n`,
     { mode: 0o755 },
   );
@@ -104,7 +118,20 @@ test("typeChecked sends no key while a prompt with choices is on screen, and typ
   const originalPath = process.env.PATH;
   const asking = shim("prompt");
   const clear = shim("clear");
+  const deaf = shim("deaf");
+  const tick = shim("tick");
   try {
+    process.env.PATH = deaf;
+    const unsent = await typeChecked("s", "lit hello", { echoWaitMs: 700 });
+    assert.equal(unsent.sent, false);
+    assert.equal(unsent.notSubmitted, true, "typed and Enter pressed, but the host never showed the prompt");
+    assert.equal(unsent.enterPressed, true, "Enter was pressed, so the caller counts the turn");
+
+    process.env.PATH = tick;
+    const clock = await typeChecked("s", "lit hello", { echoWaitMs: 700 });
+    assert.equal(clock.sent, false, "a status row that changed while the text stayed on the input line is not a submission");
+    assert.equal(clock.notSubmitted, true);
+
     process.env.PATH = asking;
     const refused = await typeChecked("s", "lit hello");
     assert.equal(refused.sent, false);
@@ -121,5 +148,7 @@ test("typeChecked sends no key while a prompt with choices is on screen, and typ
     process.env.PATH = originalPath;
     fs.rmSync(asking, { recursive: true, force: true });
     fs.rmSync(clear, { recursive: true, force: true });
+    fs.rmSync(deaf, { recursive: true, force: true });
+    fs.rmSync(tick, { recursive: true, force: true });
   }
 });
