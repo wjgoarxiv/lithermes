@@ -14,6 +14,12 @@ for the whole capture (file reads included), and only plumbing that reads names 
 plus `.git/config`) to every modified file, and no command-line flag turns that off for drivers git
 has not been told by name. Files are hashed here in Python instead, byte for byte, against the object
 id HEAD records, which also keeps the fingerprint stable when only the index changes (`git add`).
+
+One capture that runs out of its 2 seconds costs nothing more: the next capture runs git again. A second
+timeout in a row makes the next captures of that workspace return None without running git, for 1 minute,
+then 2, 4 and at most 5 while the attempts keep timing out. None is what a timeout already gives, so a
+run or gate inside that window reads as stale and never as verified. Any capture that succeeds clears
+both the count and the wait.
 """
 
 from __future__ import annotations
@@ -23,6 +29,7 @@ import json
 import os
 import stat
 import subprocess
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -36,10 +43,16 @@ SKIP_DIRS = frozenset(
     {".git", ".hermes", ".venv", "venv", "node_modules", "__pycache__", ".pytest_cache", ".mypy_cache"}
 )
 _ENV_KEYS = ("PATH", "HOME", "LANG", "LC_ALL")
+BACKOFF_FIRST = 60.0
+BACKOFF_MAX = 300.0
 
 
 class _Failed(Exception):
-    """git could not answer in time; the fingerprint is unknowable."""
+    """git could not answer; the fingerprint is unknowable."""
+
+
+class _TimedOut(_Failed):
+    """The capture ran out of its GIT_TIMEOUT budget."""
 
 
 class _NotGit(Exception):
@@ -75,7 +88,7 @@ def _blob_id(path: Path, algorithm: str, deadline: float) -> str:
     if cached is not None:
         return cached
     if time.monotonic() >= deadline:
-        raise _Failed()
+        raise _TimedOut()
     digest = hashlib.new(algorithm)
     try:
         if stat.S_ISLNK(info.st_mode):
@@ -89,7 +102,7 @@ def _blob_id(path: Path, algorithm: str, deadline: float) -> str:
                 for chunk in iter(lambda: handle.read(1 << 20), b""):
                     digest.update(chunk)
                     if time.monotonic() >= deadline:
-                        raise _Failed()
+                        raise _TimedOut()
     except OSError:
         return "gone"
     if len(_BLOBS) >= _BLOBS_MAX:
@@ -115,7 +128,7 @@ def _git_fingerprint(workspace: Path) -> dict[str, Any]:
     def run(*args: str, ok: bool = False) -> bytes | None:
         remaining = deadline - time.monotonic()
         if remaining <= 0:
-            raise _Failed()
+            raise _TimedOut()
         try:
             done = subprocess.run(
                 ["git", "-c", "core.fsmonitor=false", "--no-pager", *args],
@@ -123,7 +136,7 @@ def _git_fingerprint(workspace: Path) -> dict[str, Any]:
                 capture_output=True, timeout=remaining,
             )
         except subprocess.TimeoutExpired as exc:
-            raise _Failed() from exc
+            raise _TimedOut() from exc
         if done.returncode == 0:
             return done.stdout
         if ok:
@@ -177,19 +190,49 @@ def _walk_fingerprint(workspace: Path) -> dict[str, Any]:
     return {"kind": "files", "digest": digest, "count": len(rows), "files": {}}
 
 
-def capture(workspace: Path) -> dict[str, Any] | None:
-    """The fingerprint of `workspace` now, or None when it cannot be computed."""
-    workspace = Path(workspace)
+_clock = time.monotonic
+_BACKOFF: dict[str, tuple[float, float]] = {}  # workspace -> (no git before, last wait; 0 = one timeout so far)
+_BACKOFF_LOCK = threading.Lock()
+
+
+def _backoff_key(workspace: Path) -> str:
     try:
-        return _git_fingerprint(workspace)
+        return str(workspace.resolve())
+    except (OSError, RuntimeError):
+        return str(workspace)
+
+
+def capture(workspace: Path) -> dict[str, Any] | None:
+    """The fingerprint of `workspace` now, or None when it cannot be computed (or a timeout is too recent)."""
+    workspace = Path(workspace)
+    key = _backoff_key(workspace)
+    with _BACKOFF_LOCK:
+        waiting = _BACKOFF.get(key)
+    if waiting is not None and _clock() < waiting[0]:
+        return None
+    try:
+        value = _git_fingerprint(workspace)
+    except _TimedOut:
+        if waiting is None:
+            delay = 0.0  # the first timeout only counts
+        elif waiting[1] == 0:
+            delay = BACKOFF_FIRST
+        else:
+            delay = min(waiting[1] * 2, BACKOFF_MAX)
+        with _BACKOFF_LOCK:
+            _BACKOFF[key] = (_clock() + delay, delay)
+        return None
     except (_Failed, OSError):
         return None
     except _NotGit:
-        pass
-    try:
-        return _walk_fingerprint(workspace)
-    except OSError:
-        return None
+        try:
+            value = _walk_fingerprint(workspace)
+        except OSError:
+            return None
+    if waiting is not None:
+        with _BACKOFF_LOCK:
+            _BACKOFF.pop(key, None)
+    return value
 
 
 def changed(old: Any, new: Any) -> tuple[bool, list[str]]:
@@ -211,7 +254,11 @@ def describe(names: list[str]) -> str:
 
 
 class Current:
-    """The workspace fingerprint now, captured at most once per gate evaluation."""
+    """The workspace fingerprint now, captured at most once per gate evaluation.
+
+    One terminal tool call shares a single instance between the run it records and the gate
+    refresh right after it; nothing runs in the workspace between those two.
+    """
 
     def __init__(self, workspace: Path) -> None:
         self._workspace = Path(workspace)

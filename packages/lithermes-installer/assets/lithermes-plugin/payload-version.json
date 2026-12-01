@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-12-01T03:14:36.615Z",
+  "syncedAt": "2026-12-01T08:47:03.936Z",
   "source": "bundled-payload",
-  "sourceHash": "df9ed684ce569a47b219baa41f15b4e30e9490ffd7bbe12e676d1a9e280ec77a",
+  "sourceHash": "63551760d33c7f768695689b9b69705b832d0102d6166fb47de032f9a02f4efb",
   "files": [
     {
       "path": "NOTICE.md",
@@ -193,7 +193,7 @@
     },
     {
       "path": "litgoal/fingerprint.py",
-      "sha256": "3188f230333c1a8114f0ebf4aec815e43d73dd1903a6e87eeda31b517e03bc92"
+      "sha256": "8ec7dd9cbe2f0488196c2c71abc722c74371cb00f19daa9798d88fc64a7d99be"
     },
     {
       "path": "litgoal/gate_snapshot.py",
@@ -209,11 +209,11 @@
     },
     {
       "path": "litgoal/runs.py",
-      "sha256": "90b124358b84a057b28aad49ef657919a747608f17054edc51a5490fe7a0d06e"
+      "sha256": "8f224383f9937b8c923b8feba1354c29e38b275051ed55e58ad8d589feec02c8"
     },
     {
       "path": "litgoal/runtime.py",
-      "sha256": "68e5c329789ec2c2da1401371fcbec0689518afb43eea148b6b667f43141afbe"
+      "sha256": "9d62e8a2b78be6da48b99eb539f5d0b1fa4745bdd71059408ddf17b1455f4865"
     },
     {
       "path": "litgoal/seal.py",

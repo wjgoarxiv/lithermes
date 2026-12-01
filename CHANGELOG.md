@@ -6,6 +6,8 @@ identity or source-provenance tokens in tracked files.
 
 ## [Unreleased]
 
+- While a goal is active, a terminal call now reads the workspace's state once instead of twice: the run it records and the goal check right after it share one reading. One reading that runs out of its 2 seconds costs nothing more: the next call reads again. When two in a row run out (a very slow `git`, such as a repository on a Windows drive under WSL), LitHermes stops trying for 1 minute, then 2, 4 and at most 5 while it keeps timing out, and the first reading that works ends the wait. A run made during that wait counts as unproven, exactly as a timed-out run did before, so a goal never passes on it; re-run the tests once the wait is over.
+
 ## [1.0.54] - 2026-12-01
 
 - The LitHumanizer detector and the pre-write guard now read a file's path from the project root down (the nearest folder above it that holds a `.git`; a `~/...` path is expanded first) when they decide whether it is an internal file. Before, a project that lived under a folder named `plans`, `evidence` or `.lit…` (for example `~/plans/app`) was silently not scanned at all; the project's own `plans/`, `evidence/`, `HANDOFF*`, `.lit*/` and `.hermes/` stay skipped, and a loose file with no `.git` above it behaves as before.

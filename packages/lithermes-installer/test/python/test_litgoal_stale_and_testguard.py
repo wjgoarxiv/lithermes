@@ -219,6 +219,152 @@ class GitStaleEvidence(Base):
         )
 
 
+class _Clock:
+    """A monotonic clock the test moves by hand."""
+
+    def __init__(self):
+        self.t = 1000.0
+
+    def __call__(self):
+        return self.t
+
+
+@unittest.skipUnless(GIT, "git is required")
+class FingerprintCost(Base):
+    """One terminal call pays for one capture, and a workspace that keeps timing out is left alone a while."""
+
+    git = GitStaleEvidence.git
+
+    def setUp(self):
+        super().setUp()
+        self.git("init", "-q")
+        self.write("export.py", "def rows():\n    return ['a', 'b']\n")
+        self.git("add", "-A")
+        self.git("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "init")
+        self.goal()
+        self.clock = _Clock()
+        patcher = mock.patch.object(self.fingerprint, "_clock", self.clock, create=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def git_spy(self, calls, fail=False):
+        real = subprocess.run
+
+        def spy(cmd, *args, **kwargs):
+            if cmd and cmd[0] == "git":
+                calls.append(self.clock.t)
+                if fail:
+                    raise subprocess.TimeoutExpired("git", 2)
+            return real(cmd, *args, **kwargs)
+
+        return mock.patch("subprocess.run", spy)
+
+    def test_one_terminal_call_captures_the_workspace_once(self):
+        with mock.patch.object(self.fingerprint, "capture", wraps=self.fingerprint.capture) as capture:
+            run_id = self.terminal("pytest -q")
+        self.assertEqual(capture.call_count, 1)
+        snapshot = json.loads(self.state_file("gate.json").read_text())
+        (entry,) = [r for r in snapshot["runs"] if r["id"] == run_id]
+        self.assertFalse(entry["stale"])
+
+    def test_the_next_tool_call_captures_again(self):
+        self.terminal("pytest -q")
+        self.write("export.py", "def rows():\n    return ['a', 'b', 'c']\n")
+        self.terminal("pytest -q")
+        first, second = self.runs.recent_runs(self.ws, SESSION)
+        self.assertEqual(self.fingerprint.changed(first["fp"], second["fp"]), (True, ["export.py"]))
+
+    def timeout(self, calls=None):
+        with self.git_spy([] if calls is None else calls, fail=True):
+            self.assertIsNone(self.fingerprint.capture(self.ws))
+
+    def test_a_single_timeout_is_followed_by_a_real_capture(self):
+        self.timeout()
+        calls = []
+        with self.git_spy(calls):
+            self.assertEqual(self.fingerprint.capture(self.ws)["kind"], "git")
+        self.assertTrue(calls, "one timeout starts no wait")
+
+    def test_two_timeouts_in_a_row_skip_the_captures_of_the_next_minute(self):
+        calls = []
+        self.timeout(calls)
+        self.timeout(calls)
+        self.assertEqual(len(calls), 2)
+        with self.git_spy(calls):
+            self.clock.t += 59
+            self.assertIsNone(self.fingerprint.capture(self.ws))
+            self.assertEqual(len(calls), 2, "no git call while backing off")
+            self.clock.t += 1
+            self.assertEqual(self.fingerprint.capture(self.ws)["kind"], "git")
+        self.assertGreater(len(calls), 2)
+
+    def test_the_back_off_doubles_up_to_five_minutes(self):
+        attempts = []
+        with self.git_spy(attempts, fail=True):
+            start = self.clock.t
+            while self.clock.t < start + 1500:
+                self.assertIsNone(self.fingerprint.capture(self.ws))
+                self.clock.t += 10
+        gaps = [b - a for a, b in zip(attempts, attempts[1:])]
+        self.assertEqual(gaps[:7], [10, 60, 120, 240, 300, 300, 300])
+
+    def test_a_success_between_two_timeouts_resets_the_count(self):
+        self.timeout()
+        self.assertIsNotNone(self.fingerprint.capture(self.ws))
+        self.timeout()
+        calls = []
+        with self.git_spy(calls):
+            self.assertEqual(self.fingerprint.capture(self.ws)["kind"], "git")
+        self.assertTrue(calls, "the timeouts were not consecutive, so no wait")
+
+    def test_a_success_after_the_wait_resets_the_back_off(self):
+        self.timeout()
+        self.timeout()  # one minute
+        self.clock.t += 60
+        self.timeout()  # two minutes now
+        self.clock.t += 120
+        self.assertIsNotNone(self.fingerprint.capture(self.ws))
+        self.timeout()
+        self.timeout()
+        calls = []
+        with self.git_spy(calls):
+            self.clock.t += 59
+            self.assertIsNone(self.fingerprint.capture(self.ws))
+            self.assertEqual(calls, [], "back to one minute, not four")
+            self.clock.t += 1
+            self.assertIsNotNone(self.fingerprint.capture(self.ws))
+
+    def test_the_back_off_belongs_to_one_workspace(self):
+        other = self.ws / "nested"
+        other.mkdir()
+        self.timeout()
+        self.timeout()
+        self.assertIsNone(self.fingerprint.capture(self.ws))
+        self.assertEqual(self.fingerprint.capture(other)["kind"], "git")
+
+    def test_a_run_inside_the_back_off_is_never_verified_and_a_later_run_reopens_the_gate(self):
+        with self.git_spy([], fail=True):
+            self.terminal("pytest -q")
+            self.terminal("pytest -q")
+        calls = []
+        with self.git_spy(calls):
+            skipped = self.terminal("pytest -q")
+        self.assertEqual(calls, [])
+        self.assertIsNone(self.runs.recent_runs(self.ws, SESSION)[-1]["fp"])
+        self.green(skipped)
+        self.finish_criterion()
+        self.assertEqual(
+            self.gate()["reasons"][0],
+            f"C001 evidence {skipped} is stale: the workspace changed after the run (re-run the tests)",
+        )
+        self.clock.t += 60
+        fresh = self.terminal("pytest -q")
+        self.assertEqual(self.runs.recent_runs(self.ws, SESSION)[-1]["fp"]["kind"], "git")
+        self.green(fresh)
+        gate = self.gate()
+        self.assertTrue(gate["passed"], gate["reasons"])
+
+
 class NonGitFallback(Base):
     def setUp(self):
         super().setUp()

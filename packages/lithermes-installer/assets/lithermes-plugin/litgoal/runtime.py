@@ -564,12 +564,14 @@ _GREEN_REASONS = {
 
 
 def _evaluate_gate(
-    goal: model.Goal, workspace: Path, session_id: str = "", *, write: bool = True
+    goal: model.Goal, workspace: Path, session_id: str = "", *, write: bool = True,
+    now: fingerprint.Current | None = None,
 ) -> dict[str, Any]:
     urgent: list[str] = []
     reasons: list[str] = []
     greens: dict[str, str] = {}
-    now = fingerprint.Current(workspace)
+    if now is None:
+        now = fingerprint.Current(workspace)
     if not goal.criteria:
         reasons.append("no success criteria defined")
     for crit in goal.criteria:
@@ -610,16 +612,20 @@ def _evaluate_gate(
     return gate
 
 
-def refresh_gate(workspace: Path, session_id: str = "") -> None:
-    """Re-evaluate the gate so gate.json reflects a new run or evidence; never raises."""
+def refresh_gate(workspace: Path, session_id: str = "", *, now: fingerprint.Current | None = None) -> None:
+    """Re-evaluate the gate so gate.json reflects a new run or evidence; never raises.
+
+    `now` is the capture the caller just took (the run recorder's), when nothing ran since.
+    """
     try:
-        quality_gate(workspace, session_id=session_id, persist=True)
+        quality_gate(workspace, session_id=session_id, persist=True, now=now)
     except Exception:
         return None
 
 
 def quality_gate(
-    workspace: Path, goal_id: str | None = None, *, session_id: str = "", persist: bool = False
+    workspace: Path, goal_id: str | None = None, *, session_id: str = "", persist: bool = False,
+    now: fingerprint.Current | None = None,
 ) -> dict[str, Any]:
     """Evaluate the gate. The default is read-only (recap, dashboard, CLI): it neither raises
     test-weakening blockers nor rewrites gate.json. In-session callers pass `persist=True`."""
@@ -630,7 +636,7 @@ def quality_gate(
     if persist:
         _sync_testguard(workspace, session_id, state, goal)
     _derive_open_blocker_status(goal)
-    return _evaluate_gate(goal, workspace, session_id, write=persist)
+    return _evaluate_gate(goal, workspace, session_id, write=persist, now=now)
 
 
 def complete_goal(workspace: Path, *, session_id: str = "", force: bool = False) -> dict[str, Any]:

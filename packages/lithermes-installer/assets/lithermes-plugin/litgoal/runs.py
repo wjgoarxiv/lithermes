@@ -164,9 +164,13 @@ def _next_number(workspace: Path, session_id: Any) -> int:
 
 
 def record_run(
-    workspace: Path, session_id: Any, tool_name: str, args: Any, result: Any
+    workspace: Path, session_id: Any, tool_name: str, args: Any, result: Any,
+    now: fingerprint.Current | None = None,
 ) -> str | None:
-    """Sign and append one finished terminal run. Returns its id, or None."""
+    """Sign and append one finished terminal run. Returns its id, or None.
+
+    `now` lets the caller reuse this capture for the gate refresh that follows the run.
+    """
     if str(tool_name or "") not in TERMINAL_TOOLS or not isinstance(args, dict):
         return None
     command = args.get("command")
@@ -180,7 +184,9 @@ def record_run(
         store.assert_within_isolation(path)
         # Only a session that has a goal pays for the fingerprint; the walk or git calls
         # run before the lock so a slow capture never delays another session's record.
-        fp = fingerprint.capture(workspace) if store.goals_path(workspace, session_id).is_file() else None
+        if now is None:
+            now = fingerprint.Current(workspace)
+        fp = now.get() if store.goals_path(workspace, session_id).is_file() else None
         with _LOCK:
             run_id = "R{0:03d}".format(_next_number(workspace, session_id))
             record: dict[str, Any] = {
@@ -219,14 +225,15 @@ def observe_tool_call(**kwargs: Any) -> None:
         workspace = resolve_workspace(session_id=kwargs.get("session_id"), task_id=kwargs.get("task_id"))
         if workspace is None:
             return None
+        now = fingerprint.Current(workspace)  # one capture serves the record and the gate refresh
         recorded = record_run(
             workspace, session_id, str(kwargs.get("tool_name") or ""),
-            kwargs.get("args"), kwargs.get("result"),
+            kwargs.get("args"), kwargs.get("result"), now=now,
         )
         if recorded and store.goals_path(workspace, session_id).is_file():
             from . import runtime  # runtime imports this module, so it is bound late
 
-            runtime.refresh_gate(workspace, session_id)
+            runtime.refresh_gate(workspace, session_id, now=now)
     except Exception:
         return None
     return None
