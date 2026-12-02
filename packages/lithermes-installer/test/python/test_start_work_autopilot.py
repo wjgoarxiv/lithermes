@@ -1418,6 +1418,14 @@ class OwnReadersPassTheGuard(AutopilotCase):
                 message = self.term(command)
                 self.assertIsNotNone(message, command)
 
+    def test_x2_d_the_plugins_own_goal_tools_are_not_terminal_calls_and_run_in_a_run(self):
+        self.start()
+        for name in ("goal_set", "goal_add_criterion", "goal_evidence", "goal_criterion_status", "goal_steer",
+                     "goal_checkpoint", "goal_complete", "goal_status", "goal_status_set"):
+            with self.subTest(tool=name):
+                self.assertIsNone(autopilot.guard(name, {}, self.sid), name)
+        self.assertEqual(self.state()["steps"], [])
+
     def test_x2_c_a_helper_call_does_not_reach_the_parked_list(self):
         self.start()
         self.term("hermes lithermes goal status")

@@ -524,6 +524,55 @@ class HermesNativeLoop(unittest.TestCase):
             )
         )
 
+    def test_own_litgoal_tools_and_goal_reads_run_during_a_bounded_run(self):
+        """F1: the plugin's own durable-goal helpers must not be parked or blocked by its own guard."""
+        self._activate()
+        own_tools = {tool["name"] for tool in self.ctx.tools if tool["name"].startswith("goal_")}
+        self.assertIn("goal_checkpoint", own_tools)
+        self.assertIn("goal_complete", own_tools)
+        # goal_status is a read the guard already knew; every other registered goal tool is on the own list.
+        self.assertEqual(own_tools - {"goal_status"}, set(self.pkg.bounded_work._OWN_GOAL_TOOLS))
+        for name in sorted(own_tools):
+            with self.subTest(tool=name):
+                self.assertIsNone(
+                    self.pkg._pre_tool_call(tool_name=name, args={}, session_id="session-a"), name
+                )
+        for command in (
+            "hermes lithermes goal status",
+            "hermes lithermes goal sessions",
+            "hermes lithermes goal show",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(
+                    self.pkg._pre_tool_call(
+                        tool_name="terminal",
+                        args={"command": command, "workdir": str(self.ws)},
+                        session_id="session-a",
+                    ),
+                    command,
+                )
+
+    def test_a_copy_of_the_goal_helpers_elsewhere_and_goal_writes_by_shell_still_block(self):
+        self._activate()
+        for command in (
+            "./hermes lithermes goal status",
+            "tools/hermes lithermes goal status",
+            "hermes lithermes goal status --workspace /tmp/elsewhere",
+            "hermes lithermes goal checkpoint x",
+            "hermes lithermes goal complete",
+            "hermes chat -q hi",
+        ):
+            with self.subTest(command=command):
+                blocked = self.pkg._pre_tool_call(
+                    tool_name="terminal",
+                    args={"command": command, "workdir": str(self.ws)},
+                    session_id="session-a",
+                )
+                self.assertEqual(blocked["action"], "block", command)
+        # A foreign tool with a similar name is not the plugin's own tool.
+        blocked = self.pkg._pre_tool_call(tool_name="goal_checkpoint_x", args={}, session_id="session-a")
+        self.assertEqual(blocked["action"], "block")
+
     def test_terminal_mutation_uses_canonical_action_and_workdir(self):
         created = self.pkg.core.init_bounded_work(
             self.ws,

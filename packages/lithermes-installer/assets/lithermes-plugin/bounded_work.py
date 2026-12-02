@@ -1003,6 +1003,27 @@ _READ_ONLY_TOOLS = {
     "web_extract",
 }
 _READ_ONLY_PROCESS_ACTIONS = {"list", "poll", "log", "wait"}
+# The plugin's own durable-goal tools write only the litgoal record of this project; the evidence gate
+# inside each one decides what it accepts. An exact name list, so a similarly named tool still blocks.
+_OWN_GOAL_TOOLS = frozenset(
+    {
+        "goal_set",
+        "goal_add_criterion",
+        "goal_evidence",
+        "goal_criterion_status",
+        "goal_steer",
+        "goal_checkpoint",
+        "goal_complete",
+        "goal_status_set",
+    }
+)
+# The plugin's own CLI calls that only print the litgoal state of this project (the same three the
+# start-work guard lets through); any other `goal` call or extra word is still a mutation to classify.
+_OWN_READ_CALLS = (
+    ["hermes", "lithermes", "goal", "status"],
+    ["hermes", "lithermes", "goal", "sessions"],
+    ["hermes", "lithermes", "goal", "show"],
+)
 _PATCH_FILE_RE = re.compile(r"^\*\*\* (?:Add|Update|Delete) File: (.+)$", re.MULTILINE)
 _PATCH_MOVE_RE = re.compile(r"^\*\*\* Move to: (.+)$", re.MULTILINE)
 _SHELL_CONTROL_RE = re.compile(r"[;&|><`$\n\r]")
@@ -1035,6 +1056,8 @@ def _terminal_requirement(args: dict[str, Any]) -> tuple[str, list[Path]] | None
         raise ValueError("terminal command is not parseable") from exc
     if not words:
         raise ValueError("terminal command is empty")
+    if words in _OWN_READ_CALLS:
+        return None
     lowered = [word.lower() for word in words]
     executable = Path(lowered[0]).name
     for token in lowered:
@@ -1117,7 +1140,7 @@ def classify_observation(command: Any) -> bool:
 
 
 def _tool_requirement(tool_name: str, args: dict[str, Any]) -> tuple[str, list[Path]] | None:
-    if tool_name in _READ_ONLY_TOOLS:
+    if tool_name in _READ_ONLY_TOOLS or tool_name in _OWN_GOAL_TOOLS:
         return None
     if tool_name == "process" and str(args.get("action") or "").lower() in _READ_ONLY_PROCESS_ACTIONS:
         return None
