@@ -205,6 +205,11 @@ writes, and run state, litgoal gate state and git configuration for writes, with
 queue and no approval; only a path a call names is checked, so never search for
 secrets. A plan row that needs one gets `BLOCKED: needs <class>`.
 
+Host `delegate_task` is refused inside a bounded run, and that is on purpose: a child session
+is not a bound session, no `ACTION@ROOT` grant covers what it would do, and the guard
+cannot see inside it, so it fails closed and does not park the call. Do the review,
+reading and checks in this session, and never retry the call through another tool.
+
 A progress boundary for a new, non-forbidden action/root pair is parked the same
 way (outcome `parked`) and never pauses the run. The user may settle the queue with
 `lit approve` (standing grants for every parked step) or `lit deny` (refused for the

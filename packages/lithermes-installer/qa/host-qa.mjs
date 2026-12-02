@@ -4,9 +4,11 @@
 // `lit` behaviour from what the host and the plugin recorded, never from the model's own sentence.
 //
 //   node qa/host-qa.mjs --dry
-//   node qa/host-qa.mjs --live --out <dir> --hermes-home <dir> [--budget <n>] [--only <id>[,<id>]] [--work <dir>]
+//   node qa/host-qa.mjs --live --out <dir> --hermes-home <dir> [--budget <n>] [--only <id>[,<id>]] [--work <dir>] [--turn-seconds <n>]
 //   node qa/host-qa.mjs --hud  --out <dir> [--hermes-home <dir> | --no-host] [--work <dir>]
 //   node qa/host-qa.mjs --rejudge <out-dir>      (starts no host: judges saved scenario folders again)
+//
+// --turn-seconds <n> is how long one model turn may run before the scenario ends NOT-RUN "still running" (default 900).
 //
 // --dry starts nothing and writes nothing. --live costs model turns (the budget counts the prompts typed, one per
 // model turn; a scenario that would pass it is NOT-RUN budget). --live and the host half of --hud start the signed-in
@@ -35,7 +37,7 @@ import * as hud from "./lib/host-hud.mjs";
 import { redact, redactTree } from "./lib/redact.mjs";
 import { SCENARIOS, TURN_TIMEOUT_SECONDS, commandOf, detectBlock, modelTurnFailure, ownEvents, turnStillRunning, verdictFor } from "./lib/host-judge.mjs";
 
-export { SCENARIOS, commandOf, detectBlock, judge, modelTurnFailure, ownEvents, planStartWork, turnStillRunning, verdictFor } from "./lib/host-judge.mjs";
+export { SCENARIOS, TURN_TIMEOUT_SECONDS, commandOf, detectBlock, judge, modelTurnFailure, ownEvents, planStartWork, turnStillRunning, verdictFor } from "./lib/host-judge.mjs";
 
 export const PRODUCT = "lithermes";
 export const HOST = "Hermes Agent";
@@ -52,12 +54,13 @@ const PRIVATE_HOME_NOTE =
 const rerunCommand = (scenario) =>
   `node qa/host-qa.mjs --live --out <dir> --hermes-home <private home> --only ${scenario.id} --budget ${scenario.turns}`;
 
-export function dryPlan() {
+export function dryPlan(turnSeconds = TURN_TIMEOUT_SECONDS) {
   return {
     product: PRODUCT,
     host: HOST,
     hostCommand: HOST_COMMAND,
     budget: DEFAULT_BUDGET,
+    turnSeconds,
     home: {
       live: PRIVATE_HOME_NOTE,
       hudHostSurfaces: `banner and status-bar start Hermes on ${PRIVATE_HOME_NOTE}`,
@@ -84,7 +87,7 @@ export function dryPlan() {
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const stripAnsi = (text) => String(text).replace(/\u001b\[[0-9;?]*[ -/]*[@-~]|\u001b\][^\u0007]*\u0007/g, "");
 
-export const state = { socket: "", sessions: [], workdirs: [], work: "", out: "", cleaned: false, errors: [], hudWork: "", hudHome: "", hudHermes: "", hermesHome: "", echoWaitMs: 15000 };
+export const state = { socket: "", sessions: [], workdirs: [], work: "", out: "", cleaned: false, errors: [], hudWork: "", hudHome: "", hudHermes: "", hermesHome: "", echoWaitMs: 15000, turnSeconds: TURN_TIMEOUT_SECONDS };
 
 // The Hermes home the host may run on: an existing folder under the system temp (never the real ~/.hermes) whose
 // plugins folder holds a real copy of the LitHermes plugin and nothing else. Returns the reasons it is refused.
@@ -220,7 +223,7 @@ const bottomLines = (text, count) => text.split("\n").filter((line) => line.trim
 const STATUS_CLOCK = /\b(?:\d+h ?)?(?:\d+m ?)?\d+s\b/gu;
 export const stillScreen = (screen) => String(screen).split("\n").map((line) => (line.includes("│") ? line.replace(STATUS_CLOCK, "<clock>") : line)).join("\n");
 
-async function waitSettled(name, { quiet = QUIET_SECONDS, max = TURN_TIMEOUT_SECONDS, needChange = true, wholeScreen = false } = {}) {
+async function waitSettled(name, { quiet = QUIET_SECONDS, max = state.turnSeconds, needChange = true, wholeScreen = false } = {}) {
   const started = Date.now();
   let last = capture(name, { ansi: false });
   let lastChange = Date.now();
@@ -496,7 +499,7 @@ export function gatherProof({ workspace, offset, pane, timedOut = false, skipped
     }
     const read = readEventsSince(offset);
     const events = read === null ? null : ownEvents({ events: read, sessionIds });
-    return { workspaceState: workspaceState(workspace), events, messages, sessionIds, timedOut, skipped, pane };
+    return { workspaceState: workspaceState(workspace), events, messages, sessionIds, timedOut, skipped, pane, turnSeconds: state.turnSeconds };
   } finally {
     fs.rmSync(privateDir, { recursive: true, force: true });
   }
@@ -759,7 +762,7 @@ export function rejudge(dir) {
 }
 
 function parseArgs(argv) {
-  const options = { mode: "", out: "", budget: DEFAULT_BUDGET, only: null, work: "", rejudge: "" };
+  const options = { mode: "", out: "", budget: DEFAULT_BUDGET, only: null, work: "", rejudge: "", turnSeconds: TURN_TIMEOUT_SECONDS };
   const need = (index, flag) => {
     if (index + 1 >= argv.length || argv[index + 1].startsWith("--")) throw new Error(`${flag} needs a value`);
     return argv[index + 1];
@@ -777,7 +780,11 @@ function parseArgs(argv) {
       options.rejudge = path.resolve(need(i++, arg));
     } else if (arg === "--out") options.out = path.resolve(need(i++, arg));
     else if (arg === "--work") options.work = path.resolve(need(i++, arg));
-    else if (arg === "--hermes-home") options.hermesHome = path.resolve(need(i++, arg));
+    else if (arg === "--turn-seconds") {
+      const value = need(i++, arg);
+      if (!/^[1-9]\d*$/.test(value)) throw new Error("--turn-seconds needs a positive whole number");
+      options.turnSeconds = Number(value);
+    } else if (arg === "--hermes-home") options.hermesHome = path.resolve(need(i++, arg));
     else if (arg === "--budget") {
       options.budget = Number(need(i++, arg));
       if (!Number.isInteger(options.budget) || options.budget < 0) throw new Error("--budget needs a whole number");
@@ -808,7 +815,7 @@ async function main() {
     process.exit(2);
   }
   if (options.mode === "dry") {
-    process.stdout.write(`${JSON.stringify(dryPlan(), null, 2)}\n`);
+    process.stdout.write(`${JSON.stringify(dryPlan(options.turnSeconds), null, 2)}\n`);
     return;
   }
   if (options.mode === "draw") {
@@ -822,6 +829,7 @@ async function main() {
   state.out = options.out;
   state.work = options.work;
   state.hermesHome = options.hermesHome || "";
+  state.turnSeconds = options.turnSeconds;
   state.socket = `lithermes-qa-${process.pid}`;
   fs.mkdirSync(options.out, { recursive: true });
   installSignalCleanup();

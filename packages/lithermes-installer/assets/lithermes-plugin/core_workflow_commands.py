@@ -7,7 +7,7 @@ try:
         LITGOAL_MEANING, _skill_body_block, conditional_uiux_skill_blocks, contract_route_block,
         reader_facing_contract_block,
     )
-    from .core_plans import plan_structure_issues, scope_root_issues, unchecked_items
+    from .core_plans import plan_placeholder_issues, plan_structure_issues, scope_root_issues, unchecked_items
     from .core_reader_args import parse_reader_facing_command_args
     from .core_routing import bind_goal_marker
     from .core_runs import build_run_agent_message, find_plan, latest_start_work_run, load_run_state, write_run_state
@@ -19,7 +19,7 @@ except (ImportError, ModuleNotFoundError):
         LITGOAL_MEANING, _skill_body_block, conditional_uiux_skill_blocks, contract_route_block,
         reader_facing_contract_block,
     )
-    from core_plans import plan_structure_issues, scope_root_issues, unchecked_items
+    from core_plans import plan_placeholder_issues, plan_structure_issues, scope_root_issues, unchecked_items
     from core_reader_args import parse_reader_facing_command_args
     from core_routing import bind_goal_marker
     from core_runs import build_run_agent_message, find_plan, latest_start_work_run, load_run_state, write_run_state
@@ -139,8 +139,10 @@ def command_start_work(raw_args: str) -> str | dict[str, str]:
         raise ValueError(msg)
 
     text = plan.read_text(encoding="utf-8")
-    if plan_structure_issues(text):
-        msg = f"BLOCKED: /start-work plan structure is invalid for {plan}."
+    plan_issues = plan_placeholder_issues(text) + plan_structure_issues(text)
+    if plan_issues:
+        shown = "; ".join(plan_issues[:3]) + (f"; and {len(plan_issues) - 3} more" if len(plan_issues) > 3 else "")
+        msg = f"BLOCKED: /start-work plan structure is invalid for {plan}: {shown}."
         if dry_run:
             return msg
         raise ValueError(msg)

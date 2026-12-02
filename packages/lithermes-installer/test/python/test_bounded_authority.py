@@ -524,6 +524,28 @@ class HermesNativeLoop(unittest.TestCase):
             )
         )
 
+    def test_delegate_task_stays_refused_in_a_bounded_run_and_the_model_is_told(self):
+        """9.134: host delegate_task children are not covered by any grant, so the run refuses the call on purpose."""
+        result = self.pkg.core.command_lit_loop(
+            f'init approved --worktree "{self.ws}" --grant write@.'
+        )
+        bound = self.pkg._pre_llm_call(
+            user_message=result["agent_message"], session_id="session-a", platform="cli"
+        )
+        context = bound["context"]
+        self.assertIn("delegate_task", context)
+        self.assertIn("do reviews and checks in this session", context)
+        blocked = self.pkg._pre_tool_call(
+            tool_name="delegate_task",
+            args={"tasks": [{"goal": "review the diff"}]},
+            session_id="session-a",
+        )
+        self.assertEqual(blocked["action"], "block")
+        self.assertTrue(blocked["message"])
+        state = self.pkg.core.load_bounded_work(self.ws, result["work_id"])
+        self.assertEqual(state["status"], "active")
+        self.assertEqual(self.pkg.core.parked_steps(self.ws, result["work_id"]), [])
+
     def test_own_litgoal_tools_and_goal_reads_run_during_a_bounded_run(self):
         """F1: the plugin's own durable-goal helpers must not be parked or blocked by its own guard."""
         self._activate()

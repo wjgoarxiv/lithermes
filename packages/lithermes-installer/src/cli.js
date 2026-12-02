@@ -502,7 +502,7 @@ async function installWithCards(flags, runtime, cards) {
         ...(steps.stage() ? [{ label: "Stage", value: steps.stage(), tone: "bad" }] : []),
         { label: "Reason", value: error instanceof Error ? error.message : "Unexpected install error.", tone: "bad" },
         { label: "Safety", value: "No later install stages were run" },
-        { label: "Next", value: "Resolve the reason above, then rerun `lithermes install --yes`" },
+        { label: "Next", value: "Resolve the reason above, then rerun `npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes`" },
       ] }],
     });
     throw error;

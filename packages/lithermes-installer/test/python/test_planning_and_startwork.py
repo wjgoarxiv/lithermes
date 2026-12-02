@@ -275,13 +275,35 @@ class StartWorkContract(unittest.TestCase):
             f"LitHermes dry-run for {plan.resolve()}:\n- 1. Implement the parser",
         )
 
-    def test_generated_plan_starts_without_manual_normalization(self):
+    def test_stamped_placeholder_plan_is_refused_and_names_the_issues(self):
         planned = core.command_lit_plan(f"--worktree {self.ws} build the widget")
+        stem = Path(planned["plan"]).stem
 
-        started = core.command_start_work(f"--worktree {self.ws} {Path(planned['plan']).stem}")
+        with self.assertRaises(ValueError) as refused:
+            core.command_start_work(f"--worktree {self.ws} {stem}")
+        message = str(refused.exception)
+        self.assertIn("BLOCKED", message)
+        self.assertIn("<task title>", message)
+        self.assertIn("line ", message)
+        self.assertFalse((Path(self.ws) / ".hermes" / "lithermes" / "runs").exists())
+
+        dry = core.command_start_work(f"--worktree {self.ws} {stem} --dry-run")
+        self.assertIn("<task title>", dry)
+        self.assertNotIn("LitHermes dry-run for", dry)
+
+    def test_generated_plan_starts_once_the_placeholders_are_filled(self):
+        planned = core.command_lit_plan(f"--worktree {self.ws} build the widget")
+        plan = Path(planned["plan"])
+        text = plan.read_text(encoding="utf-8")
+        for marker, real in (("<task title>", "Build the widget"), ("<deliverable>", "The widget"),
+                             ("<1-2 sentences>", "Build one widget.")):
+            text = text.replace(marker, real)
+        plan.write_text(text, encoding="utf-8")
+
+        started = core.command_start_work(f"--worktree {self.ws} {plan.stem}")
 
         self.assertIsInstance(started, dict)
-        self.assertIn("Open items:\n- 1. <task title>", started["display"])
+        self.assertIn("Open items:\n- 1. Build the widget", started["display"])
         self.assertNotIn("C001 |", started["display"])
         self.assertTrue(Path(started["display"].split(": ", 1)[1].split("\n", 1)[0]).is_dir())
 
@@ -305,6 +327,14 @@ class StartWorkContract(unittest.TestCase):
         self.assertIn("Durable plan:", first["context"])
         self.assertIn(plans[0].name, first["context"])
         self.assertFalse((workspace / ".hermes" / "lithermes" / "runs").exists())
+
+        with self.assertRaises(ValueError):
+            core.command_start_work(f"--worktree {self.ws} {plans[0].stem}")
+        text = plans[0].read_text(encoding="utf-8")
+        for marker, real in (("<task title>", "Build the widget"), ("<deliverable>", "The widget"),
+                             ("<1-2 sentences>", "Build one widget.")):
+            text = text.replace(marker, real)
+        plans[0].write_text(text, encoding="utf-8")
 
         started = core.command_start_work(f"--worktree {self.ws} {plans[0].stem}")
         self.assertIsInstance(started, dict)

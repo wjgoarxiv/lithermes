@@ -26,7 +26,7 @@ surfaces:
 state:
   durable_root: .hermes/lithermes/
   payload_manifest: payload-version.json
-after_payload_edit: "npm --prefix packages/lithermes-installer run sync-plugin -- --in-place"
+after_payload_edit: "only when the repository under review is LitHermes' own checkout (a packages/lithermes-installer folder exists): npm --prefix packages/lithermes-installer run sync-plugin -- --in-place"
 ```
 
 ## #contract.inputs
@@ -95,7 +95,7 @@ limitations_channel: methodology_paragraph
 |---|---|---|
 | test | command transcript with exit status | code, routing, hook, installer, or payload behavior changed |
 | scenario | real Hermes/plugin/CLI surface output, not just static reading | user-visible behavior changed |
-| payload | updated `payload-version.json` hash entry | any file under `assets/lithermes-plugin/**` changed |
+| payload | updated `payload-version.json` hash entry | any file under `assets/lithermes-plugin/**` changed, only when the repository under review is LitHermes' own checkout |
 | cleanup | receipt for temp dirs, processes, packs, or generated evidence | verification created artifacts |
 
 ## #contract.hard_stops
@@ -114,7 +114,7 @@ limitations_channel: methodology_paragraph
 | copy sibling repo prose or foreign harness names | rewrite in Hermes vocabulary: `plugin.yaml`, Python hooks, `delegate_task`, `goal_*` |
 | claim done from tests alone | pair tests with route/plugin/CLI evidence and cleanup receipts |
 | broaden scope while editing | keep changes tied to the user request and preserve unrelated worktree state |
-| skip payload sync | run `sync-plugin -- --in-place` and report the hash-manifest change |
+| skip payload sync | only when the repository under review is LitHermes' own checkout: run `sync-plugin -- --in-place` and report the hash-manifest change |
 
 # Review Work
 
@@ -326,7 +326,8 @@ Purpose: verify installable artifact readiness without publishing.
 
 Checks:
 
-- `payload-version.json` reflects edited bundled plugin assets.
+- `payload-version.json` reflects edited bundled plugin assets (only when the repository
+  under review is LitHermes' own checkout; any other repository has no such file).
 - `plugin.yaml`, package metadata, README surfaces, and tests are in version
   lockstep when versions are intentionally changed.
 - `npm pack --dry-run --json` succeeds and packed paths exclude local state:
@@ -426,7 +427,7 @@ Cleanup receipts: <what was removed or confirmed absent>
 Residual risks: <only honest remaining uncertainty>
 ```
 
-Lane strip (the lanes look): one line `[lane[goal] ✓] [lane[qa] ✓] [lane[code-quality] ·] [lane[security] ·] [lane[context] ·]`, `✓` for a lane with a verdict, `·` for a lane with no report yet; never fill a lane without its report. Hermes shows no colour or animation, so the strip is the whole look.
+Lane strip (the lanes look): one line `[lane[goal] ✓] [lane[qa] ✓] [lane[code-quality] ·] [lane[security] ·] [lane[context] ·]`, `✓` only for a lane whose report is PASS, `·` for a lane whose report is FAIL, BLOCKED, dead (for example a provider error) or not yet in, so the strip never shows five ticks above `REVIEW FAILED` or `REVIEW BLOCKED`; the keys are the command's lane keys (goal, qa, code-quality, security, context), which carry the five lanes named in the verdict wording above; never fill a lane without its report. Hermes shows no colour or animation, so the strip is the whole look.
 
 ## Minimum-First Review
 
@@ -454,7 +455,9 @@ registered `lithermes:<name>` entry points to that file. A natural route is not
 safe until the hook contract has been checked for code spans, fenced blocks,
 substrings, path-like arguments, and the explicit slash-command case.
 
-For bundled payload changes, pair content review with hash review. Editing any
+For bundled payload changes, and only when the repository under review is
+LitHermes' own checkout (a `packages/lithermes-installer` folder exists), pair
+content review with hash review. Editing any
 file under the bundled plugin payload requires refreshing `payload-version.json`
 with the in-place sync command, then checking that the changed paths have new
 hashes and that the manifest still excludes runtime state. A stale hash is a

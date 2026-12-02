@@ -109,8 +109,8 @@ printf '{"id":"%s","source":"%s","variant":"lithermes","installed_at":"%s"}\n' "
 ## 확인, 업데이트, 삭제
 
 ```sh
-npx --package @litfamily/lithermes -- lithermes doctor --offline
-npx --package @litfamily/lithermes -- lithermes uninstall --yes
+npx --yes --package @litfamily/lithermes@latest -- lithermes doctor --offline
+npx --yes --package @litfamily/lithermes@latest -- lithermes uninstall --yes
 ```
 
 `doctor --offline`은 인터넷에 나가지 않고 설치 상태를 확인합니다. 설치 프로그램이 Hermes에 호환성 수정을 했다면 삭제할 때 `--rollback-patches`를 붙이세요. 업데이트는 백업과 되돌리기를 거쳐 스스로 하고, 직접 하려면 `LITHERMES_NO_AUTO_UPDATE=1`을 설정하세요. 중간에 멈춘 설치가 남긴 잠금은 다음 실행 때 저절로 풀립니다. 자세한 내용과 문제 해결은 [설치 문서](https://github.com/wjgoarxiv/lithermes/blob/main/docs/install.ko.md)에 있습니다.

@@ -127,7 +127,7 @@ LitHermes는 변수가 설정되어 있는지만 보기 때문에, `0`을 포함
 먼저 오프라인으로 설치 상태를 확인하세요.
 
 ```sh
-npx --package @litfamily/lithermes -- lithermes doctor --offline
+npx --yes --package @litfamily/lithermes@latest -- lithermes doctor --offline
 ```
 
 Lit 스킬이 보이지 않으면 Hermes에 `skills_list` 도구를 불러 LitHermes 항목을 찾아 달라고 하세요. `/skills` 명령은 파일시스템만 읽기 때문에, Hermes 버전에 따라 플러그인이 제공하는 스킬과 목록이 다를 수 있습니다.
@@ -148,7 +148,7 @@ Hermes 로그에 import 오류가 보이면 플러그인을 불러오지 못한 
 ## 삭제하기
 
 ```sh
-npx --package @litfamily/lithermes -- lithermes uninstall --yes
+npx --yes --package @litfamily/lithermes@latest -- lithermes uninstall --yes
 ```
 
-설치 프로그램이 Hermes에 호환성 수정을 했다면 `--rollback-patches`를 붙여 되돌리세요. 삭제하면 TUI 목표 카드와 그 기록은 지워지고, 스킨 파일과 `display.skin` 선택, 저장해 둔 `hud card off`·`still`은 남습니다. `--round`가 추가한 아이콘 글꼴도 내용이 바뀌지 않았다면 지우며, 그 뒤 다른 제품에서는 끝이 네모로 보일 수 있습니다. Hermes 기본 모습으로 돌아가려면 같은 프로필에서 `npx --package @litfamily/lithermes -- lithermes hud off`를 실행하세요. 선택만 지우고, 스킨 파일과 다른 설정은 그대로 둡니다.
+설치 프로그램이 Hermes에 호환성 수정을 했다면 `--rollback-patches`를 붙여 되돌리세요. 삭제하면 TUI 목표 카드와 그 기록은 지워지고, 스킨 파일과 `display.skin` 선택, 저장해 둔 `hud card off`·`still`은 남습니다. `--round`가 추가한 아이콘 글꼴도 내용이 바뀌지 않았다면 지우며, 그 뒤 다른 제품에서는 끝이 네모로 보일 수 있습니다. Hermes 기본 모습으로 돌아가려면 같은 프로필에서 `npx --yes --package @litfamily/lithermes@latest -- lithermes hud off`를 실행하세요. 선택만 지우고, 스킨 파일과 다른 설정은 그대로 둡니다.

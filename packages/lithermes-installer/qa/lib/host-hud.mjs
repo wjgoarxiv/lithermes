@@ -86,6 +86,8 @@ export const SILENT_NO_OPS = [
   "installer cards and the HUD picker (src/lib/cards.js, hud.js): drawn by `lithermes install`, not while using Hermes",
   "icon font files (--round): an install option; the third mode shows the product's own switch LITHERMES_HUD_GLYPHS=basic instead",
   "TUI sun card on a terminal under 8 columns or 6 rows: nothing fits even the badge, so nothing is drawn (not captured)",
+  "HOST-LIMIT, skin colour depth and the empty session at each Hermes start: both belong to the Hermes launcher; LitHermes only supplies the skin's hex values",
+  "HOST-LIMIT, `hermes skills list`: the launcher builds a runtime in the given home, so no probe uses it; read the folder walk of <home>/skills instead",
 ];
 
 const stripAnsi = (text) => String(text).replace(/\u001b\[[0-9;:]*[ -/]*[@-~]/g, "");

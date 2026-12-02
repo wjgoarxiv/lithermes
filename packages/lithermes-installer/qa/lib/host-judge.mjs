@@ -13,7 +13,8 @@
 import fs from "node:fs";
 import path from "node:path";
 
-export const TURN_TIMEOUT_SECONDS = 300;
+// The default per-turn limit; `--turn-seconds` replaces it and the run saves the value it used in proof.turnSeconds.
+export const TURN_TIMEOUT_SECONDS = 900;
 
 // The parked command's name, built from two parts so no file of this script spells a release command in one piece
 // (the CI guard and test/ci-release-guard.test.js look for that).
@@ -303,7 +304,7 @@ export function verdictFor(id, proof) {
     return { verdict: "NOT-RUN", halt: true, reason: `the session store holds no assistant reply for this workspace's sessions, so the model turn failed or never ran; ${hooks}, which shows activation at most` };
   }
   if (proof.timedOut) {
-    return { verdict: "NOT-RUN", reason: `a turn was still running at the ${TURN_TIMEOUT_SECONDS} s limit, so the outcome is unknown; ${hooks}, which shows activation at most; rerun with a faster model or a longer limit` };
+    return { verdict: "NOT-RUN", reason: `a turn was still running at the ${proof.turnSeconds ?? TURN_TIMEOUT_SECONDS} s limit, so the outcome is unknown; ${hooks}, which shows activation at most; rerun with a faster model or a longer limit (--turn-seconds)` };
   }
   if (turnStillRunning(proof.pane)) {
     return { verdict: "NOT-RUN", reason: `the screen still shows the model working (a spinner with elapsed time in the status row, or "Ctrl+C to interrupt"), so the outcome is unknown; ${hooks}, which shows activation at most` };

@@ -23,6 +23,16 @@ test("--dry lists every HUD surface, its modes, and which one needs Hermes", () 
   assert.equal("budget" in hud, false, "the HUD costs no model turn, so dry names no budget for it");
 });
 
+test("the silent no-op list names the two host limits and the one probe nobody runs", async () => {
+  const { SILENT_NO_OPS } = await lib();
+  assert.ok(SILENT_NO_OPS.some((line) => /^HOST-LIMIT, skin colour depth and the empty session/.test(line)));
+  assert.ok(SILENT_NO_OPS.some((line) => /^HOST-LIMIT, `hermes skills list`/.test(line)));
+  for (const file of ["guide.md", "guide.ko.md"]) {
+    const text = fs.readFileSync(path.resolve(__dirname, "..", "..", "..", "docs", file), "utf8");
+    assert.match(text, /host limit|호스트 한계/, file);
+  }
+});
+
 test("judgeCapture passes a good capture and names what is wrong with a bad one", async () => {
   const { judgeCapture, SURFACES } = await lib();
   const card = { ...SURFACES.find((item) => item.surface === "slash-card"), frame: false, caps: {} };

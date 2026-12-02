@@ -301,8 +301,8 @@ It keeps itself up to date, following the bottom row of the picture. When you ru
 [Privacy and local records](./docs/privacy.md) lists every file it writes, and [what the plugin checks, reads and starts](./docs/privacy.md#what-the-plugin-checks-reads-and-starts) covers the rest: the run signature, the Desktop pane's read-only route, the processes it launches, the Hermes internals it reads and the one install-scan caution. To check an install without going online, or to remove it:
 
 ```sh
-npx --package @litfamily/lithermes -- lithermes doctor --offline
-npx --package @litfamily/lithermes -- lithermes uninstall --yes
+npx --yes --package @litfamily/lithermes@latest -- lithermes doctor --offline
+npx --yes --package @litfamily/lithermes@latest -- lithermes uninstall --yes
 ```
 
 In an offline doctor run, `loaded plugin` reads PARTIAL, because offline it cannot ask Hermes which plugins it loaded; that is expected. If the installer made compatibility edits to your Hermes installation, add `--rollback-patches` when you uninstall so they are undone too. [When something goes wrong](./docs/install.md#when-something-goes-wrong) covers missing skills, name clashes, import errors and an install lock left behind by a crashed run.

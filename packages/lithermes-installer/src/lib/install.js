@@ -918,7 +918,7 @@ function installLitHermes(flags = {}) {
       ? missingCredentialWarning(modelPlan.request, process.env)
       : null;
     if (credentialWarning) lines.push(`warning: ${credentialWarning}`);
-    if (skinFiles.length) lines.push(`HUD skins: ${skinFiles.length} accents installed — pick one with \`npx --package @litfamily/lithermes -- lithermes hud <accent>\``);
+    if (skinFiles.length) lines.push(`HUD skins: ${skinFiles.length} accents installed — pick one with \`npx --yes --package @litfamily/lithermes@latest -- lithermes hud <accent>\``);
     if (tuiCard) lines.push(tuiCard);
     lines.push("Restart any running Hermes gateway and every open Hermes CLI to load the plugin.");
     return {

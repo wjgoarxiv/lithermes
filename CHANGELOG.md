@@ -6,6 +6,16 @@ identity or source-provenance tokens in tracked files.
 
 ## [Unreleased]
 
+- The review-work lane strip ticks a lane only when its report is PASS. A lane that failed, was blocked, died on a provider error or has not reported stays `·`, so the strip no longer shows five ticks above `REVIEW FAILED`.
+- `/start-work` refuses a plan that still holds the `/lit-plan` placeholders (`<task title>`, `<deliverable>`, `<1-2 sentences>`) and names the first lines. Before, an unapproved template ran as a one-row plan called `<task title>`.
+- Advice that tells you to install, rerun or pick a HUD accent (doctor, a failed install, the HUD hint) and the install, doctor, check, uninstall and HUD lines in the READMEs, the install page and the guide now run `npx --yes --package @litfamily/lithermes@latest -- lithermes ...`, so an older copy on the machine cannot write the old files back.
+- A step the run parks is filed under the open row whose title names its command, not always the first open row, so `lit skip-row N` drops the right steps.
+- The run's context now says a row whose step was parked stays unticked until the user answers the list, and the wrap-up list names any ticked row that still owns a parked step.
+- review-work applies its payload-sync and `payload-version.json` rules only when the repository under review is LitHermes' own checkout.
+- The guide names the skin colour depth and the empty session at each Hermes start as host limits. For maintainers, the real-host QA silent-no-op list also notes that no probe uses `hermes skills list`.
+- The bounded-run context and the guide now say why `delegate_task` stays refused inside a bounded run.
+- The Desktop pane reads the goal route every 5 s while a goal is open and for 10 s after anything changed, and every 15 s otherwise. The route serves an unchanged session from a small cache (it still reads its files' timestamps) instead of loading the goal, the gate report and the handoff cards again. Only the idle case moves: a goal set in a quiet workspace can take up to 15 s to appear.
+
 ## [1.0.56] - 2026-12-02
 
 - During a `/lit-loop init` bounded run, the plugin's own goal tools (`goal_set`, `goal_add_criterion`, `goal_evidence`, `goal_criterion_status`, `goal_steer`, `goal_checkpoint`, `goal_complete`, `goal_status_set`) and the reads `hermes lithermes goal status`, `goal sessions` and `goal show` now run at once. Before, that run's tool guard answered "unsupported or non-canonical mutation" to every one of them, so a review step could not record evidence or read its goal. A goal call that writes through the shell, a call with extra words, and a same-named tool outside the plugin still block.

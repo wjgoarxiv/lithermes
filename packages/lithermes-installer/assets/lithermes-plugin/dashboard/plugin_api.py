@@ -20,8 +20,10 @@ Boundaries
 
 from __future__ import annotations
 
+import copy
 import importlib
 import importlib.util
+import os
 import re
 import sys
 import types
@@ -41,6 +43,10 @@ _MAX_CRITERIA = 100
 _MAX_EVIDENCE = 200
 _MAX_REASONS = 20
 _MAX_RECEIPTS = 8
+_MAX_SNAPSHOTS = 16
+# (workspace, session) -> (watched files, their signature when read, the payload). Only a payload
+# built from the session's own gate.json is kept: the live gate depends on the whole workspace.
+_SNAPSHOTS: dict[tuple[str, str], tuple[list[Path], tuple, dict[str, Any]]] = {}
 
 
 class CwdRefused(ValueError):
@@ -67,12 +73,7 @@ def _short_paths(text: str) -> str:
 
 
 def _load_redactor():
-    spec = importlib.util.spec_from_file_location(
-        "_lithermes_dashboard_redaction", _PLUGIN_DIR / "redaction.py"
-    )
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)  # type: ignore[union-attr]
-    return module.redact_text
+    return _load_by_path("_lithermes_dashboard_redaction", "redaction.py").redact_text
 
 
 def _load_by_path(name: str, filename: str):
@@ -116,6 +117,20 @@ def _resolve_workspace(cwd: str) -> Path:
     if resolved != home and home not in resolved.parents:
         raise CwdRefused("cwd must be inside the home directory")
     return resolved
+
+
+def _signature(paths: list[Path]) -> tuple:
+    """What a poll compares to know the files behind a payload are as they were: the local zone
+    (the handoff time is shown in it) and each file's mtime, size and inode, or None when absent."""
+    found: list[Any] = [os.environ.get("TZ")]
+    for path in paths:
+        try:
+            info = os.stat(path)
+        except OSError:
+            found.append(None)
+        else:
+            found.append((info.st_mtime_ns, info.st_size, info.st_ino))
+    return tuple(found)
 
 
 def _empty(error: str = "") -> dict[str, Any]:
@@ -178,6 +193,7 @@ def _stage_inputs(store, runtime, workspace: Path, session_id: str, goal, state,
     card = cards.read_card(workspace, session_id)
     source = str(state.adopted_from or "")
     source_card = cards.read_card(workspace, source) if source else None
+    source_path = cards.card_path(workspace, source) if source else None
     stages = _load_by_path("_lithermes_dashboard_goal_stages", "goal_stages.py").build_stages(
         criteria=len(goal.criteria),
         runs=runs,
@@ -189,7 +205,10 @@ def _stage_inputs(store, runtime, workspace: Path, session_id: str, goal, state,
         adopted_handoff=cards.saved_time(source_card.get("written_at")) if source_card else "",
     )
     stale_runs = {"run:" + str(run.get("id")) for run in runs if run.get("stale")}
-    return {"gate": gate, "stages": stages, "stale_runs": stale_runs, "runs": runs}
+    return {
+        "gate": gate, "stages": stages, "stale_runs": stale_runs, "runs": runs,
+        "source_card": [source_path] if source_path is not None else [],
+    }
 
 
 def _receipts(runs: list[dict[str, Any]], cited: dict[str, list[str]], clean) -> list[dict[str, Any]]:
@@ -236,6 +255,15 @@ def workspace_snapshot(workspace: Path, session_id: str | None = None) -> dict[s
             session_id = _newest_state(store, workspace)
         if session_id is None:
             return _empty()
+        key = (str(workspace), session_id)
+        cached = _SNAPSHOTS.get(key)
+        if cached is not None and _signature(cached[0]) == cached[1]:
+            return copy.deepcopy(cached[2])
+        own_card = _load_by_path("_lithermes_dashboard_handoff_card", "handoff_card.py").card_path(workspace, session_id)
+        base = [store.goals_path(workspace, session_id), store.state_dir(workspace, session_id) / "gate.json"]
+        if own_card is not None:
+            base.append(own_card)
+        before = _signature(base)
         goal = runtime.get_active(workspace, session_id)
         if goal is None:
             return _empty()
@@ -276,7 +304,7 @@ def workspace_snapshot(workspace: Path, session_id: str | None = None) -> dict[s
                 citing = cited.setdefault(clean(ref[4:], 40), [])
                 if row["criterion"] not in citing:
                     citing.append(row["criterion"])
-    return {
+    payload = {
         "goal": {
             "id": clean(goal.id, 40),
             "title": clean(goal.title or goal.objective, 200),
@@ -289,6 +317,12 @@ def workspace_snapshot(workspace: Path, session_id: str | None = None) -> dict[s
         "stages": shown["stages"],
         "receipts": _receipts(shown["runs"], cited, clean),
     }
+    if shown["gate"].get("source") == "session" and _signature(base) == before:
+        watched = base + shown["source_card"]
+        if len(_SNAPSHOTS) >= _MAX_SNAPSHOTS:
+            _SNAPSHOTS.pop(next(iter(_SNAPSHOTS)))
+        _SNAPSHOTS[key] = (watched, _signature(watched), copy.deepcopy(payload))
+    return payload
 
 
 def get_goal(cwd: str = "") -> dict[str, Any]:

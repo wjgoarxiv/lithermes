@@ -301,8 +301,8 @@ LitHermes는 그림 아래쪽 줄을 따라 스스로 최신 상태를 유지합
 LitHermes가 쓰는 파일은 [개인정보와 로컬 기록](./docs/privacy.md)에 모두 나와 있고, 실행 서명, Desktop 창이 쓰는 읽기 전용 경로, 플러그인이 띄우는 프로세스, 플러그인이 읽는 Hermes 내부 항목, 설치 검사 경고는 [플러그인이 확인하고 읽고 시작하는 것](./docs/privacy.md#what-the-plugin-checks-reads-and-starts)에 정리해 두었습니다. 온라인에 접속하지 않고 설치 상태를 점검하거나 삭제하는 명령입니다.
 
 ```sh
-npx --package @litfamily/lithermes -- lithermes doctor --offline
-npx --package @litfamily/lithermes -- lithermes uninstall --yes
+npx --yes --package @litfamily/lithermes@latest -- lithermes doctor --offline
+npx --yes --package @litfamily/lithermes@latest -- lithermes uninstall --yes
 ```
 
 오프라인 doctor에서 `loaded plugin`이 PARTIAL로 나오는 건, 오프라인으로는 Hermes가 어떤 플러그인을 불러왔는지 물어볼 수 없어서이니 정상입니다. 설치 프로그램이 Hermes 설치본에 호환성 수정을 했다면, 삭제할 때 `--rollback-patches`를 붙여 그 수정까지 되돌리세요. 스킬이 보이지 않거나, 이름이 겹치거나, import 오류가 나거나, 멈춘 설치가 잠금을 남겼을 때는 [문제가 생겼을 때](./docs/install.ko.md#문제가-생겼을-때)를 보세요.

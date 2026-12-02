@@ -45,7 +45,7 @@ flowchart TD
 먼저 read-only 점검을 실행합니다.
 
 ```sh
-npx --package @litfamily/lithermes -- lithermes doctor
+npx --yes --package @litfamily/lithermes@latest -- lithermes doctor
 npx --yes --package @litfamily/lithermes@latest -- lithermes doctor
 bunx --package @litfamily/lithermes lithermes doctor
 ```
@@ -53,7 +53,7 @@ bunx --package @litfamily/lithermes lithermes doctor
 plugin을 설치합니다.
 
 ```sh
-npx --package @litfamily/lithermes -- lithermes install --yes
+npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes
 ```
 
 npx와 installer 승인을 모두 지정하는 첫 설치:
@@ -68,8 +68,8 @@ npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes
 
 ```sh
 bunx --package @litfamily/lithermes lithermes install --yes
-npx --package @litfamily/lithermes -- lithermes install --dry-run
-npx --package @litfamily/lithermes -- lithermes install --yes --no-spinner
+npx --yes --package @litfamily/lithermes@latest -- lithermes install --dry-run
+npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes --no-spinner
 npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes
 ```
 
@@ -206,7 +206,7 @@ lit approve    (또는 lit 승인. 선택)
 lit deny       (또는 lit 거절. 선택)
 ```
 
-`pre_tool_call`은 Hermes session, work id, revision, replay id, action/root grant를 확인한 뒤 mutation을 허용합니다. grant 밖의 호출이 와도 실행은 멈추지 않습니다. 그 호출 하나만 거부되고 보류(parked, 최대 16개)되며, 실행은 active로 남고 모델은 grant가 허용하는 다음 행으로 넘어가 나머지 행에 `BLOCKED:`를 적습니다. 답의 끝에 보류된 단계를 한 줄로 보여 줍니다. `lit approve`는 보류된 단계를 모두 grant로 바꾸고 `lit deny`는 이번 실행 동안 모두 거부합니다. 둘 다 선택이며, 실행을 가진 세션만 정리할 수 있습니다. `lit cancel`은 프로젝트의 bounded work를 어느 세션, 하위 폴더, 연결된 worktree에서든 work id나 revision 없이 끝냅니다. Hermes 0.22.6 이상에서는 hook이 모델 호출 없이 바로 답하고, 0.21.3-0.22.5에서는 답이 같은 receipt로 바뀝니다. 실행을 가졌던 세션은 다음 프롬프트에서 이 사실을 전달받고, 그때까지는 읽기만 할 수 있습니다. 이제 실행은 세션이 끝날 때만 멈추고, 사용자가 `/lit-loop resume ... --grant continue-session@<root>`로 새 세션에 넘깁니다. 보류된 boundary의 정확한 resume도 여전히 one-use grant를 만듭니다. 예전 LitHermes가 boundary에서 멈춰 둔 실행은 그 단계가 보류된 active 실행으로 읽습니다.
+`pre_tool_call`은 Hermes session, work id, revision, replay id, action/root grant를 확인한 뒤 mutation을 허용합니다. grant 밖의 호출이 와도 실행은 멈추지 않습니다. 그 호출 하나만 거부되고 보류(parked, 최대 16개)되며, 실행은 active로 남고 모델은 grant가 허용하는 다음 행으로 넘어가 나머지 행에 `BLOCKED:`를 적습니다. 답의 끝에 보류된 단계를 한 줄로 보여 줍니다. `lit approve`는 보류된 단계를 모두 grant로 바꾸고 `lit deny`는 이번 실행 동안 모두 거부합니다. 둘 다 선택이며, 실행을 가진 세션만 정리할 수 있습니다. `lit cancel`은 프로젝트의 bounded work를 어느 세션, 하위 폴더, 연결된 worktree에서든 work id나 revision 없이 끝냅니다. Hermes 0.22.6 이상에서는 hook이 모델 호출 없이 바로 답하고, 0.21.3-0.22.5에서는 답이 같은 receipt로 바뀝니다. 실행을 가졌던 세션은 다음 프롬프트에서 이 사실을 전달받고, 그때까지는 읽기만 할 수 있습니다. 이제 실행은 세션이 끝날 때만 멈추고, 사용자가 `/lit-loop resume ... --grant continue-session@<root>`로 새 세션에 넘깁니다. 보류된 boundary의 정확한 resume도 여전히 one-use grant를 만듭니다. 예전 LitHermes가 boundary에서 멈춰 둔 실행은 그 단계가 보류된 active 실행으로 읽습니다. Hermes의 `delegate_task`는 bounded 실행 안에서 일부러 거부합니다. 자식 세션은 묶인(bound) 세션이 아니고 어떤 grant도 그 일을 덮지 않기 때문이며, 모델은 검토와 확인을 묶인 세션 안에서 직접 합니다.
 
 실행 중에는 비밀 정보와 Hermes 설정을 읽기와 쓰기 모두 바로 거부하며, 보류도 승인도 없습니다. `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.npmrc`, `~/.netrc`, `~/.pypirc`, `~/.git-credentials`, `.env`와 `.env.*` 파일(`.example`, `.sample`, `.template` 제외), `.envrc`, 개인 키, `*.pem`, 각 Hermes home과 profile의 `config.yaml`, `.env`, `auth.json`, `auth.lock`, litgoal seal key가 여기에 해당합니다. 실행 자신의 상태, litgoal gate 상태, git `config`와 `hooks`, Hermes `plugins`, `hooks`, `skins`는 쓰기를 거부합니다. 경로는 링크를 따라간 뒤 대소문자 구분 없이 비교합니다. Hermes의 transcript와 tool result, terminal spill 파일은 계속 읽을 수 있습니다. 호출이 직접 가리킨 경로만 검사하므로 폴더 전체 검색은 비밀 파일 안을 읽을 수 있습니다. bound 세션에서 Hermes 폴더를 terminal로 읽는 호출은 여전히 호출마다 막히고, guard는 실행을 가진 Hermes 프로세스만 지키므로 같은 폴더의 두 번째 CLI 창은 지키지 못합니다. 여러 세션을 띄운 gateway에서는 work를 소유하지 않은 세션도 읽기 전용 terminal 명령으로 진행 상황을 볼 수 있습니다. herdr 읽기(`pane list|read|get|layout`, `agent list|get|read`, `tab list`, `workspace list`)와 `grep`, `rg`, `head`, `tail`, `wc`로 이어지는 `grep`/`rg` pipeline이 여기에 해당합니다. redirect, chaining, substitution과 그 밖의 tool call은 계속 막히고, owner 세션의 검사도 그대로입니다. paused work는 complete할 수 없고, commit, publish, push, release, tag, install, host-config, credential, destructive equivalent는 action으로도, host 설정은 파일 경로로도 영구 거부됩니다. 이들은 보류되지 않으며 `lit approve`로도 grant되지 않습니다.
 
@@ -391,7 +391,8 @@ Hermes가 일하는 동안 스피너는 `lit-looping`, `planning`, `verifying` �
 어두운 `HERMES_TUI_BACKGROUND`), `LITHERMES_HUD_COLOR=256`을 정하지 않으면 장식 없는 카드입니다.
 `LITHERMES_HUD_COLOR`(`plain`, `256`, `truecolor`, 다른 값은 설정하지 않은 것으로 봅니다)로 두 카드에서
 카드를 그릴지 장식 없는 형태로 둘지 정할 수 있습니다. TUI에서는 여기까지만이고, 터미널로 가는 이스케이프 코드는
-Ink가 고릅니다. 클래식 CLI 카드는 정한 깊이 그대로 그립니다.
+Ink가 고릅니다. 스킨의 색 깊이와 Hermes가 시작할 때마다 여는 빈 세션은 Hermes의 몫입니다. LitHermes는 스킨의
+hex 값만 내놓으므로 둘 다 호스트 한계입니다. 클래식 CLI 카드는 정한 깊이 그대로 그립니다.
 카드가 좁거나 글이 길면 해가 비켜서므로 글자를 가리지 않습니다. 48칸 또는 20줄보다 작은 창에는
 `🔥 LIT`과 상태만 담은 한 줄이 나오고, 8칸 또는 6줄보다 작으면 아무것도 나오지 않습니다.
 `lithermes hud card`가 지금 셸에서 어떤 카드가 나오는지와 이유를 알려 줍니다.
@@ -454,17 +455,17 @@ generated negative gate matrix 역시 격리된 경로를 사용하므로 동시
 ## 확인 및 삭제
 
 ```sh
-npx --package @litfamily/lithermes -- lithermes doctor
 npx --yes --package @litfamily/lithermes@latest -- lithermes doctor
-npx --package @litfamily/lithermes -- lithermes check --offline
-npx --package @litfamily/lithermes -- lithermes check --gateway-offline --hermes-repo /path/to/hermes-agent
-npx --package @litfamily/lithermes -- lithermes uninstall --yes
+npx --yes --package @litfamily/lithermes@latest -- lithermes doctor
+npx --yes --package @litfamily/lithermes@latest -- lithermes check --offline
+npx --yes --package @litfamily/lithermes@latest -- lithermes check --gateway-offline --hermes-repo /path/to/hermes-agent
+npx --yes --package @litfamily/lithermes@latest -- lithermes uninstall --yes
 ```
 
 compatibility patch를 사용했다면 다음으로 되돌립니다.
 
 ```sh
-npx --package @litfamily/lithermes -- lithermes uninstall --yes --rollback-patches
+npx --yes --package @litfamily/lithermes@latest -- lithermes uninstall --yes --rollback-patches
 ```
 
 ## 안전 모델
@@ -492,8 +493,8 @@ LitHermes는 Telegram에 직접 접속하지 않습니다. 설치 후 gateway를
 동작하지 않으면 다음을 실행합니다.
 
 ```sh
-npx --package @litfamily/lithermes -- lithermes doctor --hermes-repo /path/to/hermes-agent
-npx --package @litfamily/lithermes -- lithermes check --gateway-offline --hermes-repo /path/to/hermes-agent
+npx --yes --package @litfamily/lithermes@latest -- lithermes doctor --hermes-repo /path/to/hermes-agent
+npx --yes --package @litfamily/lithermes@latest -- lithermes check --gateway-offline --hermes-repo /path/to/hermes-agent
 ```
 
 ## 요구 사항

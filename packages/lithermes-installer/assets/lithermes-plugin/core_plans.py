@@ -360,6 +360,19 @@ def unchecked_items(markdown: str) -> list[str]:
     return items
 
 
+_STAMPED_PLACEHOLDERS = ("<task title>", "<deliverable>", "<1-2 sentences>")
+
+
+def plan_placeholder_issues(markdown: str) -> list[str]:
+    """Lines where the /lit-plan stamp is still unfilled, so the plan was never written or approved."""
+    return [
+        "line {0}: still holds the stamped placeholder {1}".format(number, marker)
+        for number, raw in _outside_fence_lines(markdown)
+        for marker in _STAMPED_PLACEHOLDERS
+        if marker in raw
+    ]
+
+
 def plan_structure_issues(markdown: str) -> list[str]:
     """Pre-handoff structural self-check. Empty list means the plan is well-formed.
 

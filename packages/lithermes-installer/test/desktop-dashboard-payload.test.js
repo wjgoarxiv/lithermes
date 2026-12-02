@@ -89,8 +89,9 @@ test("desktop/plugin.js is plain SDK-only ESM that registers the pane and the ga
   assert.match(source, /area: 'statusBar\.right'/);
   assert.match(source, /ctx\.rest\('\/goal\?cwd='/);
   assert.match(source, /host\.state\.cwd/);
-  assert.match(source, /refetchInterval: POLL_MS/);
+  assert.match(source, /refetchInterval: pollInterval/);
   assert.match(source, /const POLL_MS = 5000/);
+  assert.match(source, /const IDLE_POLL_MS = 15000/);
   assert.match(source, /No active lit goal/);
   assert.match(source, /'lit gate: '/);
   assert.match(source, /ctx\.onDispose\(\(\) => style\.remove\(\)\)/);
@@ -164,7 +165,7 @@ async function loadPlugin(t) {
     "node_modules/@hermes/plugin-sdk/index.js",
     "export const host = { state: { cwd: 'cwd' }, notify: (input) => { globalThis.__litNotes.push(input); return input.id } };\n" +
       "export const useValue = () => '/Users/me/project';\n" +
-      "export const useQuery = () => ({ data: globalThis.__litPayload });\n",
+      "export const useQuery = (options) => { globalThis.__litQuery = options; return { data: globalThis.__litPayload } };\n",
   );
   write("node_modules/react/package.json", '{"name":"react","type":"module","exports":{"./jsx-runtime":"./jsx-runtime.js"}}');
   write("node_modules/react/jsx-runtime.js", "export const jsx = (type, props, key) => ({ type, props, key });\nexport const jsxs = jsx;\n");
@@ -176,7 +177,7 @@ async function loadPlugin(t) {
     createElement: (tag) => ({ tag, attrs: {}, setAttribute(name, value) { this.attrs[name] = value }, remove() { head.splice(head.indexOf(this), 1) } }),
     head: { append: (node) => head.push(node) },
   };
-  t.after(() => { delete globalThis.document; delete globalThis.__litNotes });
+  t.after(() => { delete globalThis.document; delete globalThis.__litNotes; delete globalThis.__litQuery });
   const plugin = (await import(pathToFileURL(path.join(dir, "plugin.js")).href)).default;
   const registered = [];
   plugin.register({ rest: () => null, register: (entry) => registered.push(entry), onDispose: (fn) => disposers.push(fn) });
@@ -325,6 +326,28 @@ test("a gate flip replays the pill but raises no Desktop notification of its own
   assert.match(openPane, /lithermes-flip/);
   assert.match(openChip, /lit gate: open/);
   assert.equal(globalThis.__litNotes.length, 0);
+});
+
+test("the pane polls every 5 s while a goal is working or just changed and every 15 s when nothing moves", async (t) => {
+  const registered = await loadPlugin(t);
+  globalThis.__litPayload = goalPayload();
+  expand(registered.find((entry) => entry.id === "goal-pane").render());
+  const interval = globalThis.__litQuery.refetchInterval;
+  assert.equal(typeof interval, "function", "a fixed interval cannot slow down when idle");
+  const query = (data) => ({ state: { data } });
+  const clock = t.mock.method(Date, "now", () => 1_000_000);
+  const none = { goal: null, criteria: [], evidence: [], gate: { open: false, reasons: [] }, stages: [], receipts: [] };
+  const open = goalPayload({ gate: { open: true, reasons: [] } });
+  assert.equal(interval(query(none)), 15000, "no goal");
+  assert.equal(interval(query(none)), 15000, "no goal, polled again");
+  assert.equal(interval(query(goalPayload())), 5000, "a goal whose gate is closed is being worked on");
+  assert.equal(interval(query(open)), 5000, "the gate just opened");
+  clock.mock.mockImplementation(() => 1_009_000);
+  assert.equal(interval(query(open)), 5000, "9 s after the change");
+  clock.mock.mockImplementation(() => 1_011_000);
+  assert.equal(interval(query(open)), 15000, "11 s after the last change, gate open");
+  assert.equal(interval(undefined), 15000, "no payload yet");
+  assert.equal(interval(query(undefined)), 15000, "no payload yet, query form");
 });
 
 test("an open gate shows an old stale run as superseded, not as a warning", async (t) => {

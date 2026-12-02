@@ -509,13 +509,13 @@ test("English README and linked guide cover first use and operational details", 
     "Telegram gateway",
     "Safety",
     "Deeper docs",
-    "npx --package @litfamily/lithermes -- lithermes doctor",
-    "npx --package @litfamily/lithermes -- lithermes install --yes",
+    "npx --yes --package @litfamily/lithermes@latest -- lithermes doctor",
+    "npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes",
     "npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes",
     "bunx --package @litfamily/lithermes lithermes doctor",
     "bunx --package @litfamily/lithermes lithermes install --yes",
-    "npx --package @litfamily/lithermes -- lithermes install --yes --no-spinner",
-    "npx --package @litfamily/lithermes -- lithermes uninstall --yes --rollback-patches",
+    "npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes --no-spinner",
+    "npx --yes --package @litfamily/lithermes@latest -- lithermes uninstall --yes --rollback-patches",
     "Hermes Goal Tools",
     "PREPARING INSTALL",
     "INSTALL RECEIPT",
@@ -538,13 +538,13 @@ test("Korean README and linked guide mirror core usage", () => {
     "확인 및 삭제",
     "안전 모델",
     "더 읽을 문서",
-    "npx --package @litfamily/lithermes -- lithermes doctor",
-    "npx --package @litfamily/lithermes -- lithermes install --yes",
+    "npx --yes --package @litfamily/lithermes@latest -- lithermes doctor",
+    "npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes",
     "npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes",
     "bunx --package @litfamily/lithermes lithermes doctor",
     "bunx --package @litfamily/lithermes lithermes install --yes",
-    "npx --package @litfamily/lithermes -- lithermes install --yes --no-spinner",
-    "npx --package @litfamily/lithermes -- lithermes uninstall --yes --rollback-patches",
+    "npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes --no-spinner",
+    "npx --yes --package @litfamily/lithermes@latest -- lithermes uninstall --yes --rollback-patches",
     "Hermes Goal Tools",
     "PREPARING INSTALL",
     "INSTALL RECEIPT",
@@ -570,10 +570,10 @@ test("root README files present polished GitHub landing pages", () => {
       "Hermes Goal Tools",
       "PREPARING INSTALL",
       "INSTALL RECEIPT",
-      "npx --package @litfamily/lithermes -- lithermes doctor",
+      "npx --yes --package @litfamily/lithermes@latest -- lithermes doctor",
       "npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes",
       "bunx --package @litfamily/lithermes lithermes doctor",
-      "npx --package @litfamily/lithermes -- lithermes install --yes --no-spinner",
+      "npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes --no-spinner",
       "/lit",
       "/lit-loop",
       "/lit-plan",
@@ -726,6 +726,22 @@ test("user-visible docs describe the schema-3 bounded-authority lifecycle", () =
     ]) {
       assert.match(text, new RegExp(required.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"), `${label} missing ${required}`);
     }
+  }
+});
+
+test("bounded-run docs say delegate_task stays refused by design", () => {
+  const docs = [
+    ["docs/guide.md", read(path.join(repoRoot, "docs", "guide.md")), /delegate_task. is refused inside a bounded run by design/],
+    ["docs/guide.ko.md", read(path.join(repoRoot, "docs", "guide.ko.md")), /delegate_task.는 bounded 실행 안에서 일부러 거부/],
+    ["plugin README", read(path.join(packageRoot, "assets", "lithermes-plugin", "README.md")), /delegate_task. stays refused inside a bounded run by design/],
+    [
+      "start-work skill",
+      read(path.join(packageRoot, "assets", "lithermes-plugin", "skills", "start-work", "SKILL.md")),
+      /delegate_task. is refused inside a bounded run, and that is on purpose/,
+    ],
+  ];
+  for (const [label, text, pattern] of docs) {
+    assert.match(text.replace(/\s+/g, " "), pattern, `${label} must explain why delegate_task is refused in a bounded run`);
   }
 });
 

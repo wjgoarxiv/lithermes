@@ -305,6 +305,15 @@ class LitLooks(unittest.TestCase):
         self.assertIn("Never on routine turns", done)
         self.assertEqual(self.mark.look_block("no-such-look"), "")
 
+    def test_lanes_tick_only_a_pass_report(self):
+        lanes = self.mark.look_block("lanes")
+        self.assertIn("`✓` only for a lane whose report is PASS", lanes)
+        self.assertIn("FAIL, BLOCKED, dead or unreported", lanes)
+        self.assertNotIn("with a verdict", lanes)
+        skill = (Path(self.mark.__file__).parent / "skills" / "review-work" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("`✓` only for a lane whose report is PASS", skill)
+        self.assertNotIn("`✓` for a lane with a verdict", skill)
+
     def test_look_blocks_are_plain_text_and_route_inert(self):
         blocks = [self.mark.look_block(name) for name in ("rewind", "lanes", "waiting", "done")]
         for block in blocks:

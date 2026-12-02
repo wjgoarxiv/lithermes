@@ -85,7 +85,11 @@ class GoalIntegratedMessages(unittest.TestCase):
     def test_start_work_returns_dispatch_with_discipline(self):
         with tempfile.TemporaryDirectory() as tmp:
             ws = Path(tmp)
-            core.create_plan("a demo plan", ws)
+            plan = core.create_plan("a demo plan", ws)
+            text = plan.read_text(encoding="utf-8")
+            for marker, real in (("<task title>", "Build it"), ("<deliverable>", "It"), ("<1-2 sentences>", "Build it.")):
+                text = text.replace(marker, real)
+            plan.write_text(text, encoding="utf-8")
             res = core.command_start_work(f"--worktree {ws}")
             self.assertIsInstance(res, dict)
             msg = res["agent_message"]

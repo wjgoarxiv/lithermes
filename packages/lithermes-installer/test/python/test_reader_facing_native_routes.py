@@ -100,6 +100,11 @@ class ReaderFacingNativeRoutes(unittest.TestCase):
                 f'build the native route --worktree "{tmp}"'
             )
             plan_name = Path(plan_result["plan"]).stem
+            plan_file = Path(plan_result["plan"])
+            filled = plan_file.read_text(encoding="utf-8")
+            for marker, real in (("<task title>", "Build it"), ("<deliverable>", "It"), ("<1-2 sentences>", "Build it.")):
+                filled = filled.replace(marker, real)
+            plan_file.write_text(filled, encoding="utf-8")
             handler = self.ctx.command_handlers["start-work"]
 
             started = handler(f'audit mode: "{plan_name}" --worktree "{tmp}"')

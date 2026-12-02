@@ -45,7 +45,7 @@ flowchart TD
 Run a read-only check first:
 
 ```sh
-npx --package @litfamily/lithermes -- lithermes doctor
+npx --yes --package @litfamily/lithermes@latest -- lithermes doctor
 npx --yes --package @litfamily/lithermes@latest -- lithermes doctor
 bunx --package @litfamily/lithermes lithermes doctor
 ```
@@ -53,7 +53,7 @@ bunx --package @litfamily/lithermes lithermes doctor
 Install the plugin:
 
 ```sh
-npx --package @litfamily/lithermes -- lithermes install --yes
+npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes
 ```
 
 For a non-interactive first install, approve both layers:
@@ -68,8 +68,8 @@ Useful variants:
 
 ```sh
 bunx --package @litfamily/lithermes lithermes install --yes
-npx --package @litfamily/lithermes -- lithermes install --dry-run
-npx --package @litfamily/lithermes -- lithermes install --yes --no-spinner
+npx --yes --package @litfamily/lithermes@latest -- lithermes install --dry-run
+npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes --no-spinner
 npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes
 ```
 
@@ -203,7 +203,7 @@ lit approve    (or lit 승인; optional)
 lit deny       (or lit 거절; optional)
 ```
 
-`pre_tool_call` checks the Hermes session, work id, revision, replay id, and action/root grant before mutation. A call outside the grants does not pause the run: that one call is denied and parked (up to 16), the run stays active, and the model moves on to the rows the grants cover and marks the rest `BLOCKED:`. A short row at the end of the reply lists what is parked. `lit approve` turns every parked step into a grant and `lit deny` refuses them for the rest of the run; both are optional, and only the session that holds the run settles them. `lit cancel` ends the project's bounded work from any session, a nested folder or a linked worktree, with no work id or revision: on Hermes 0.22.6 and later the hook answers without a model call, on 0.21.3-0.22.5 the reply is replaced with the same receipt, and the session that owned the run is told on its next prompt and may only read until then. A run now pauses only when its session ends; the user hands it on with `/lit-loop resume ... --grant continue-session@<root>`, and the exact resume for a parked boundary still mints a one-use grant. A run paused at a boundary by an older LitHermes is read as active with that step parked.
+`pre_tool_call` checks the Hermes session, work id, revision, replay id, and action/root grant before mutation. A call outside the grants does not pause the run: that one call is denied and parked (up to 16), the run stays active, and the model moves on to the rows the grants cover and marks the rest `BLOCKED:`. A short row at the end of the reply lists what is parked. `lit approve` turns every parked step into a grant and `lit deny` refuses them for the rest of the run; both are optional, and only the session that holds the run settles them. `lit cancel` ends the project's bounded work from any session, a nested folder or a linked worktree, with no work id or revision: on Hermes 0.22.6 and later the hook answers without a model call, on 0.21.3-0.22.5 the reply is replaced with the same receipt, and the session that owned the run is told on its next prompt and may only read until then. A run now pauses only when its session ends; the user hands it on with `/lit-loop resume ... --grant continue-session@<root>`, and the exact resume for a parked boundary still mints a one-use grant. A run paused at a boundary by an older LitHermes is read as active with that step parked. Host `delegate_task` is refused inside a bounded run by design: a child session is not a bound session and no grant covers it, so the model does its reviews and checks in the bound session instead.
 
 While a run is live, secrets and Hermes settings are refused outright for reads and writes, with nothing queued and no approval: `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.npmrc`, `~/.netrc`, `~/.pypirc`, `~/.git-credentials`, `.env` and `.env.*` files (not `.example`, `.sample` or `.template`), `.envrc`, private keys, `*.pem`, and each Hermes home's and profile's `config.yaml`, `.env`, `auth.json` and `auth.lock`, plus the litgoal seal key. The run's own state, litgoal gate state, git `config` and `hooks`, and Hermes `plugins`, `hooks` and `skins` are refused for writes. Paths are compared after links resolve and case-folded. Hermes' own transcripts and tool-result and terminal spill files stay readable. Only a path a call names is checked, so a folder-wide search can still read inside a secret file; a bound session's terminal reads of Hermes folders are still refused per call; and the guard covers the Hermes process that holds the run, not a second CLI window in the same folder. In a gateway that hosts several sessions, a session that does not own the work may still observe it with read-only terminal commands: herdr reads (`pane list|read|get|layout`, `agent list|get|read`, `tab list`, `workspace list`) and `grep`/`rg` pipelines ending in `grep`, `rg`, `head`, `tail` or `wc`. Redirects, chaining and substitution are still refused, every other tool call from it is blocked, and the owner's own checks are unchanged. Paused work cannot complete. Commit, publish, push, release, tag, install, host-config, credential, and destructive equivalents are permanently rejected, as actions and, for host settings, as file paths; they are never parked and `lit approve` never grants them.
 
@@ -347,7 +347,9 @@ gets the plain card unless it announces truecolor, a dark background is named
 `HERMES_TUI_BACKGROUND`), or you set `LITHERMES_HUD_COLOR=256`. `LITHERMES_HUD_COLOR`
 (`plain`, `256` or `truecolor`; any other value counts as unset) chooses the card
 or the plain form in both cards. In the TUI it goes no further than that: Ink
-picks the escape codes the terminal gets. The classic CLI card is drawn at the
+picks the escape codes the terminal gets. The skin's colour depth and the empty
+session Hermes opens at each start belong to Hermes: LitHermes only supplies the
+skin's hex values, so both are a host limit. The classic CLI card is drawn at the
 depth you name. On a narrow card or beside
 a long line the sun stays away, so it never covers a word. A window under 48
 columns or 20 rows shows one line, `🔥 LIT` with the state, and under 8 columns or
@@ -493,17 +495,17 @@ The generated negative gate matrix runs in an isolated HOME and HERMES_HOME; its
 ## Verify and uninstall
 
 ```sh
-npx --package @litfamily/lithermes -- lithermes doctor
 npx --yes --package @litfamily/lithermes@latest -- lithermes doctor
-npx --package @litfamily/lithermes -- lithermes check --offline
-npx --package @litfamily/lithermes -- lithermes check --gateway-offline --hermes-repo /path/to/hermes-agent
-npx --package @litfamily/lithermes -- lithermes uninstall --yes
+npx --yes --package @litfamily/lithermes@latest -- lithermes doctor
+npx --yes --package @litfamily/lithermes@latest -- lithermes check --offline
+npx --yes --package @litfamily/lithermes@latest -- lithermes check --gateway-offline --hermes-repo /path/to/hermes-agent
+npx --yes --package @litfamily/lithermes@latest -- lithermes uninstall --yes
 ```
 
 If the compatibility patch path was used, roll it back with:
 
 ```sh
-npx --package @litfamily/lithermes -- lithermes uninstall --yes --rollback-patches
+npx --yes --package @litfamily/lithermes@latest -- lithermes uninstall --yes --rollback-patches
 ```
 
 ## Safety
@@ -531,8 +533,8 @@ LitHermes does not connect to Telegram itself. After installing and restarting t
 If dispatch is silent, run:
 
 ```sh
-npx --package @litfamily/lithermes -- lithermes doctor --hermes-repo /path/to/hermes-agent
-npx --package @litfamily/lithermes -- lithermes check --gateway-offline --hermes-repo /path/to/hermes-agent
+npx --yes --package @litfamily/lithermes@latest -- lithermes doctor --hermes-repo /path/to/hermes-agent
+npx --yes --package @litfamily/lithermes@latest -- lithermes check --gateway-offline --hermes-repo /path/to/hermes-agent
 ```
 
 ## Requirements

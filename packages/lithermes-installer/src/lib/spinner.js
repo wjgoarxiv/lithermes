@@ -234,7 +234,7 @@ function createSpinner({ stream = process.stderr, text = "Installing LitHermes",
       stream.write(`${panelLine("Status", "LitHermes install failed")}\n`);
       stream.write(`${panelLine("Reason", message)}\n`);
       stream.write(`${panelLine("Safety", "No later install stages were run")}\n`);
-      stream.write(`${panelLine("Next", "Resolve the reason above, then rerun `lithermes install --yes`")}\n`);
+      stream.write(`${panelLine("Next", "Resolve the reason above, then rerun `npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes`")}\n`);
       stream.write(`╰─ Exit without reporting success\n${control("?25h")}`);
     },
   };

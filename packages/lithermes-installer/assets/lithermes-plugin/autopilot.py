@@ -366,6 +366,7 @@ def start_context(state: dict[str, Any]) -> str:
         '<lithermes-start-work-autopilot>',
         "This run drives itself. Work row by row and tick a row (`- [x]`) only after its check passes.",
         "A refused call is parked with its exact text, not a stop: carry on with the next open row.",
+        "A row whose step was parked stays unticked until the user answers the list; a parked step has not run.",
         "A row that needs a push, tag, publish, reset, install or delete: make the call. The guard parks it with "
         "its command and folder, lists it for the user and the run goes on; never write `BLOCKED:` in place of the call.",
         "When a user answer can unblock a row, add an indented `BLOCKED: <reason>` line under it; when no "
@@ -557,6 +558,22 @@ def _open_row(info: PlanInfo) -> Row | None:
     )
 
 
+_ROW_GENERIC_WORDS = {"git", "npm", "npx", "run", "node", "python", "python3", "bash", "the", "and", "src"}
+
+
+def _row_for_entry(info: PlanInfo, entry: dict[str, Any]) -> Row | None:
+    """The open row whose title shares the most words with the parked command, else the first open row."""
+    words = {w for w in re.findall(r"[a-z][a-z0-9]{2,}", str(entry.get("command") or "").lower()) if w not in _ROW_GENERIC_WORDS}
+    best, best_score = None, 0
+    for row in info.rows:
+        if row.ticked or row.waiting:
+            continue
+        score = len(words & set(re.findall(r"[a-z][a-z0-9]{2,}", row.title.lower())))
+        if score > best_score:
+            best, best_score = row, score
+    return best or _open_row(info)
+
+
 def _refused_message(reason: str) -> str:
     return (
         f"LitHermes start-work refused this call: {reason}. It is not parked and will not be offered later. "
@@ -603,7 +620,7 @@ def _park(run_dir: Path, state: dict[str, Any], session_id: str, entry: dict[str
                 "that needs it and carry on with the next open row; once the user answers the list, it can be tried again."
             )
     info = _read_plan(state)
-    row = _open_row(info)
+    row = _row_for_entry(info, entry)
     entry.update(
         {
             "id": f"p-{state['next_id']}",
@@ -869,6 +886,11 @@ def inbox(state: dict[str, Any], info: PlanInfo, *, stuck: Row | None = None) ->
     if impossible:
         lines.append("Impossible rows:")
         lines.extend(f"- row {row.label}: {row.title} (IMPOSSIBLE: {row.impossible})" for row in impossible)
+    parked_rows = {str(step.get("row")) for step in state.get("steps", [])}
+    ticked_parked = [row for row in info.rows if row.ticked and row.label in parked_rows]
+    if ticked_parked:
+        lines.append("Ticked rows that still own a parked step (the step has not run, so check the row):")
+        lines.extend(f"- row {row.label}: {row.title}" for row in ticked_parked)
     boundaries = state.get("boundaries", [])
     if boundaries:
         lines.append("Path boundaries (writes outside the project):")

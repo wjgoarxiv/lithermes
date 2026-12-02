@@ -127,7 +127,7 @@ LitHermes only checks that a variable is set, so any value works, `0` included.
 Start with a check that stays offline:
 
 ```sh
-npx --package @litfamily/lithermes -- lithermes doctor --offline
+npx --yes --package @litfamily/lithermes@latest -- lithermes doctor --offline
 ```
 
 If Lit skills seem to be missing, ask Hermes to call its `skills_list` tool and look for LitHermes entries. The `/skills` command only reads the filesystem, so depending on the Hermes version its list can differ from the skills the plugin provides.
@@ -148,7 +148,7 @@ An import error in the Hermes log means the plugin failed to load. Resist instal
 ## Removing it
 
 ```sh
-npx --package @litfamily/lithermes -- lithermes uninstall --yes
+npx --yes --package @litfamily/lithermes@latest -- lithermes uninstall --yes
 ```
 
-If the installer made compatibility edits to Hermes, add `--rollback-patches` to undo them. Uninstalling removes the TUI goal card and its records, and keeps the skin files, your `display.skin` choice and a saved `hud card off` or `still`. An icon font that `--round` added goes too, as long as its bytes are unchanged; other products may then draw square ends. To go back to the Hermes default look, run `npx --package @litfamily/lithermes -- lithermes hud off` in the same profile; it clears the choice and keeps the skin files and your other settings.
+If the installer made compatibility edits to Hermes, add `--rollback-patches` to undo them. Uninstalling removes the TUI goal card and its records, and keeps the skin files, your `display.skin` choice and a saved `hud card off` or `still`. An icon font that `--round` added goes too, as long as its bytes are unchanged; other products may then draw square ends. To go back to the Hermes default look, run `npx --yes --package @litfamily/lithermes@latest -- lithermes hud off` in the same profile; it clears the choice and keeps the skin files and your other settings.

@@ -54,7 +54,7 @@ test("a turn cut off by the time limit is NOT-RUN even though the hook already w
   assert.equal(verdictFor("bare-lit", withState).verdict, "PASS");
   const cut = verdictFor("bare-lit", { ...withState, timedOut: true });
   assert.equal(cut.verdict, "NOT-RUN");
-  assert.match(cut.reason, /still running at the 300 s limit/);
+  assert.match(cut.reason, /still running at the 900 s limit/);
   assert.match(cut.reason, /hooks fired \(route recorded\)/);
   const review = base({ events: [{ event: "litwork_trigger", mode: "review-work", session_id: "own" }], messages: LANES(5) });
   assert.equal(verdictFor("review-work", review).verdict, "PASS");

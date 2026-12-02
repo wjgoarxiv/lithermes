@@ -352,6 +352,40 @@ class GoalStages(unittest.TestCase):
         self.assertEqual(by_key["review"]["detail"], "1 blocker: tests lost an assertion")
         self.assertEqual(by_key["review"]["tone"], "danger")
 
+    def test_an_unchanged_session_is_served_from_the_cache_and_any_changed_file_is_read_again(self):
+        # The Desktop pane polls this route every few seconds; with the session's gate.json
+        # present, a poll that finds every watched file as it was must not reload the goal.
+        self._goal()
+        self._gate_json(self._reported())
+        view_store, _ = plugin_api._load_litgoal()
+        first = plugin_api.goal_snapshot(str(self.ws))
+        with mock.patch.object(view_store, "load_or_create", wraps=view_store.load_or_create) as loads:
+            again = plugin_api.goal_snapshot(str(self.ws))
+            self.assertEqual(loads.call_count, 0, "an unchanged session reloaded its goal")
+        self.assertEqual(again, first)
+        again["criteria"].clear()
+        again["gate"]["reasons"].clear()
+        self.assertEqual(plugin_api.goal_snapshot(str(self.ws)), first, "a caller changed the cached payload")
+        self._gate_json(self._reported(open=True, reasons=[], blockers=[]))
+        self.assertTrue(plugin_api.goal_snapshot(str(self.ws))["gate"]["open"], "a new gate.json was not read")
+        runtime.add_evidence(self.ws, "C001", "note", "evidence/new.txt", session_id="s1")
+        self.assertEqual(plugin_api.goal_snapshot(str(self.ws))["evidence"][-1]["ref"], "evidence/new.txt")
+        card_dir = self.ws / ".hermes" / "lithermes" / "handoff"
+        card_dir.mkdir(parents=True)
+        (card_dir / "s1.json").write_text(json.dumps({"written_at": "2026-11-09T14:02:00+00:00"}), encoding="utf-8")
+        self.assertTrue(self._stages()[1]["handoff"]["detail"].startswith("saved "), "a new handoff card was not read")
+
+    def test_without_a_gate_report_every_poll_reads_the_live_gate(self):
+        self._goal()
+        plugin_api.goal_snapshot(str(self.ws))
+        view_store, _ = plugin_api._load_litgoal()
+        with mock.patch.object(view_store, "load_or_create", wraps=view_store.load_or_create) as loads:
+            plugin_api.goal_snapshot(str(self.ws))
+            self.assertGreater(loads.call_count, 0, "the live gate depends on the workspace and is never cached")
+
+    def test_the_redactor_is_loaded_once_per_process(self):
+        self.assertIs(plugin_api._load_redactor(), plugin_api._load_redactor())
+
     def test_a_saved_handoff_card_marks_the_handoff_stage_with_its_local_time(self):
         self._goal()
         card_dir = self.ws / ".hermes" / "lithermes" / "handoff"

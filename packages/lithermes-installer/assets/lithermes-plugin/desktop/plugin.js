@@ -5,8 +5,9 @@
 //
 // Plain ESM, loaded uncompiled by Hermes Desktop: no JSX, no build step. The only
 // imports are the host SDK and React. The data comes from the plugin's own
-// read-only route (GET /api/plugins/lithermes/goal), polled every five seconds for
-// the workspace the app currently has open. Gate, runs and blockers are shown as
+// read-only route (GET /api/plugins/lithermes/goal), polled every five seconds while a
+// goal is open or just changed, and every fifteen otherwise, for the workspace the app
+// currently has open. Gate, runs and blockers are shown as
 // the session reported them; the pane never verifies them.
 //
 // Motion lives in one injected stylesheet (keyframes only, theme variables only),
@@ -18,6 +19,8 @@ import { host, useQuery, useValue } from '@hermes/plugin-sdk'
 import { jsx, jsxs } from 'react/jsx-runtime'
 
 const POLL_MS = 5000
+const IDLE_POLL_MS = 15000
+const CHANGE_WINDOW_MS = 10000
 const RING = 2 * Math.PI * 26
 
 const colour = {
@@ -80,6 +83,23 @@ function toneColour(tone) {
   return colour[tone] || null
 }
 
+// Five seconds while a goal is being worked on (its gate is closed) and for ten seconds after
+// anything in the payload changed; fifteen otherwise, so a quiet workspace is read a third as often.
+let lastPayload = null
+let lastChange = 0
+
+function pollInterval(query) {
+  const data = query && query.state ? query.state.data : query
+  const seen = data ? JSON.stringify(data) : null
+
+  if (seen !== null && lastPayload !== null && seen !== lastPayload) lastChange = Date.now()
+  if (seen !== null) lastPayload = seen
+  if (!data) return IDLE_POLL_MS
+  const working = Boolean(data.goal) && !(data.gate && data.gate.open)
+
+  return working || Date.now() - lastChange < CHANGE_WINDOW_MS ? POLL_MS : IDLE_POLL_MS
+}
+
 function useGoal(ctx) {
   const cwd = useValue(host.state.cwd)
 
@@ -87,7 +107,7 @@ function useGoal(ctx) {
     queryKey: ['lithermes', 'goal', cwd],
     queryFn: () => ctx.rest('/goal?cwd=' + encodeURIComponent(cwd)),
     enabled: Boolean(cwd),
-    refetchInterval: POLL_MS
+    refetchInterval: pollInterval
   })
 }
 

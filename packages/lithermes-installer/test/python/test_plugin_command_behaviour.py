@@ -28,6 +28,15 @@ class CommandBehaviour(unittest.TestCase):
         self.assertIn("delegate_task", msg)
         self.assertIn(_skill_body("review-work"), msg)
 
+    def test_review_work_payload_sync_rules_apply_only_in_the_own_checkout(self):
+        body = " ".join(_skill_body("review-work").split())
+        gate = "only when the repository under review is LitHermes' own checkout"
+        self.assertEqual(body.count(gate), 5, body.count(gate))
+        for rule in ("sync-plugin -- --in-place", "`payload-version.json` reflects edited bundled plugin assets",
+                     "any file under `assets/lithermes-plugin/**` changed"):
+            at = body.index(rule)
+            self.assertIn(gate, body[max(0, at - 200): at + 260], rule)
+
     def test_review_work_loads_uiux_skills_only_for_ui_diff(self):
         import tempfile
 

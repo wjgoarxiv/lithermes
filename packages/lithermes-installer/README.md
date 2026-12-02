@@ -109,8 +109,8 @@ Run `extensions update --yes`, or paste the last five lines again, to update. Th
 ## Check, update, remove
 
 ```sh
-npx --package @litfamily/lithermes -- lithermes doctor --offline
-npx --package @litfamily/lithermes -- lithermes uninstall --yes
+npx --yes --package @litfamily/lithermes@latest -- lithermes doctor --offline
+npx --yes --package @litfamily/lithermes@latest -- lithermes uninstall --yes
 ```
 
 `doctor --offline` checks the install without going online; add `--rollback-patches` when uninstalling if the installer patched Hermes. LitHermes updates itself with a backup and a rollback; set `LITHERMES_NO_AUTO_UPDATE=1` to update by hand. An install lock left by a crashed run clears itself on a later run. [Details and troubleshooting](https://github.com/wjgoarxiv/lithermes/blob/main/docs/install.md).

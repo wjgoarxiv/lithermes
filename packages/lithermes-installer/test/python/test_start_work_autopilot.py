@@ -240,6 +240,28 @@ class Parking(AutopilotCase):
         step = self.state()["steps"][0]
         self.assertEqual((step["command"], step["cwd"], step["tier"], step["row"]), ("npm run build", str(self.ws), "X", "1"))
 
+    def test_a_parked_step_is_filed_under_the_row_that_names_it(self):
+        self.write_plan(plan_text(["- [ ] 1. Prepare the notes", "- [ ] 2. Push the branch to origin"]))
+        self.start()
+        self.term("git push origin feat/x")
+        self.term("npm run unrelated")
+        steps = self.state()["steps"]
+        self.assertEqual([(s["command"], s["row"]) for s in steps], [("git push origin feat/x", "2"), ("npm run unrelated", "1")])
+
+    def test_a_ticked_row_that_owns_a_parked_step_is_listed_and_the_model_is_told_not_to_tick(self):
+        self.write_plan(plan_text(["- [ ] 1. Push the branch to origin", "- [ ] 2. Write the notes"]))
+        self.start()
+        self.assertIn("stays unticked until the user answers the list", autopilot.start_context(self.state()))
+        self.term("git push origin feat/x")
+        self.write_plan(plan_text(["- [x] 1. Push the branch to origin", "- [ ] 2. Write the notes"]))
+        state = self.state()
+        listed = autopilot.inbox(state, autopilot._read_plan(state))
+        self.assertIn("Ticked rows that still own a parked step", listed)
+        self.assertIn("- row 1: Push the branch to origin", listed)
+        self.write_plan(plan_text(["- [ ] 1. Push the branch to origin", "- [ ] 2. Write the notes"]))
+        state = self.state()
+        self.assertNotIn("Ticked rows that still own", autopilot.inbox(state, autopilot._read_plan(state)))
+
     def test_readers_and_in_project_scripts_and_edits_run(self):
         self.start()
         (self.ws / "ok.mjs").write_text("1;\n", encoding="utf-8")

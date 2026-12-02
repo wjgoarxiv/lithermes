@@ -128,8 +128,9 @@ _LOOK_BLOCKS = {
         "(plain text); done closes once with `✦ done`."
     ),
     "lanes": (
-        "Look: review-work lanes. One strip: `[lane[goal] ✓]` with a verdict, "
-        "`[lane[goal] ·]` without; keys goal, qa, code-quality, security, context. "
+        "Look: review-work lanes. One strip: `[lane[goal] ✓]` `✓` only for a lane whose report is PASS, "
+        "`[lane[goal] ·]` for a lane whose report is FAIL, BLOCKED, dead or unreported; "
+        "keys goal, qa, code-quality, security, context. "
         "Never fill a lane without its report. A wait opens with `YOUR TURN`; "
         "done closes once with `✦ done`."
     ),

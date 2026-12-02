@@ -1293,7 +1293,7 @@ test("re-install after a version change reports an upgrade, not 'up to date'", (
   assert.doesNotMatch(first.stdout, /already up to date/);
   // HUD hint must use the published package name, not `npx lithermes` (a
   // different/unpublished package).
-  assert.match(first.stdout, /npx --package @litfamily\/lithermes -- lithermes hud/);
+  assert.match(first.stdout, /npx --yes --package @litfamily\/lithermes@latest -- lithermes hud/);
   assert.doesNotMatch(first.stdout, /npx lithermes hud/);
   // Simulate a stale older install by rewriting only the manifest version
   // (the on-disk files still match the real hashes, so the install proceeds).

@@ -55,8 +55,10 @@ CLI/plugin name, not the npm package name.
   session that ends pauses a run, and a trusted explicit user hands it on with
   `/lit-loop resume ... --grant continue-session@<root>`. The exact resume for a
   parked boundary still mints a one-use grant identity, and a run paused at a
-  boundary by an older LitHermes reads as active with that step parked. The agent has
-  no resume or grant bypass. Consumed grant identities survive event compaction,
+  boundary by an older LitHermes reads as active with that step parked. Host
+  `delegate_task` stays refused inside a bounded run by design: a child session is
+  not a bound session and no grant covers it, so review and checks run in the bound
+  session. The agent has no resume or grant bypass. Consumed grant identities survive event compaction,
   paused work cannot complete, and terminal reuse returns the existing terminal state.
 - `pre_tool_call` also gates real Hermes mutation tools with the host-supported
   `action: block` directive. Read-only calls remain available. File writes and

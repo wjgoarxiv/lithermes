@@ -83,6 +83,29 @@ test("rollback, opt-out and a catalog copy each explain themselves", (t) => {
   assert.match(lines(catalog).join("\n"), /not installed by the npm installer, so it never updates itself/);
 });
 
+test("every advice line that tells you to install runs the pinned latest copy", (t) => {
+  const pinned = "npx --yes --package @litfamily/lithermes@latest -- lithermes install";
+  const missing = tempHome(t);
+  assert.ok(lines(missing).some((line) => line.includes(pinned)), lines(missing).join("\n"));
+  const catalog = tempHome(t);
+  manifest(catalog, { distribution: "catalog" });
+  assert.ok(lines(catalog).some((line) => line.includes(pinned)), lines(catalog).join("\n"));
+  for (const file of ["src/cli.js", "src/lib/spinner.js"]) {
+    const source = fs.readFileSync(path.join(root, file), "utf8");
+    assert.ok(!/rerun `lithermes install --yes`/.test(source), file);
+    assert.ok(source.includes("rerun `npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes`"), file);
+  }
+  const install = fs.readFileSync(path.join(root, "src/lib/install.js"), "utf8");
+  assert.ok(install.includes("npx --yes --package @litfamily/lithermes@latest -- lithermes hud <accent>"));
+  for (const readme of ["README.md", "README_Ko-KR.md"]) {
+    for (const file of [path.join(root, readme), path.join(root, "..", "..", readme)]) {
+      const text = fs.readFileSync(file, "utf8");
+      assert.ok(!/package @litfamily\/lithermes -- lithermes (doctor|uninstall)/.test(text), file);
+      assert.ok(text.includes("package @litfamily/lithermes@latest -- lithermes doctor --offline"), file);
+    }
+  }
+});
+
 test("lithermes doctor prints the restart line for a live gateway that predates the install", async (t) => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "lithermes-update-doctor-cli-"));
   t.after(() => fs.rmSync(home, { force: true, recursive: true }));

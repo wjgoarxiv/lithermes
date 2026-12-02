@@ -3,6 +3,7 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
 const PACKAGE_NAME = "@litfamily/lithermes";
+const LATEST_INSTALL = `npx --yes --package ${PACKAGE_NAME}@latest -- lithermes install`;
 const BACKOFF_MS = 24 * 60 * 60 * 1000;
 const OPT_OUT_NAMES = ["LITHERMES_NO_AUTO_UPDATE", "NO_UPDATE_NOTIFIER", "LITHERMES_NO_UPDATE_CHECK", "CI"];
 
@@ -103,7 +104,7 @@ function autoUpdateDoctorLines(hermesHome, options = {}) {
   const probes = { isAlive: options.isAlive || isAlive, processStartedAt: options.processStartedAt || processStartedAt };
   const state = path.join(hermesHome, "lithermes");
   const manifest = readRecord(path.join(state, "install-manifest.json"));
-  if (!manifest?.version) return ["update: no install record; run lithermes install"];
+  if (!manifest?.version) return [`update: no install record; run ${LATEST_INSTALL}`];
   const installed = manifest.version;
   const receipt = readRecord(path.join(state, "auto-update-receipt.json"));
   const viaUpdate = receipt?.status === "updated" && receipt.targetVersion === installed;
@@ -112,7 +113,7 @@ function autoUpdateDoctorLines(hermesHome, options = {}) {
   lines.push(`update: a Hermes CLI, TUI or gateway started before then keeps the older plugin until restarted; doctor cannot see which version a running Hermes loaded`);
   const optOut = OPT_OUT_NAMES.find((name) => Object.prototype.hasOwnProperty.call(env, name));
   if (manifest.distribution !== "npm") {
-    lines.push("update: this copy was not installed by the npm installer, so it never updates itself; run lithermes install once to turn updates on");
+    lines.push(`update: this copy was not installed by the npm installer, so it never updates itself; run ${LATEST_INSTALL} once to turn updates on`);
   } else if (optOut) {
     lines.push(`update: automatic updates are off (${optOut} is set); install new versions yourself`);
   } else {
