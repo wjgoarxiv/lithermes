@@ -6,6 +6,8 @@ identity or source-provenance tokens in tracked files.
 
 ## [Unreleased]
 
+## [1.0.56] - 2026-12-02
+
 - During a `/lit-loop init` bounded run, the plugin's own goal tools (`goal_set`, `goal_add_criterion`, `goal_evidence`, `goal_criterion_status`, `goal_steer`, `goal_checkpoint`, `goal_complete`, `goal_status_set`) and the reads `hermes lithermes goal status`, `goal sessions` and `goal show` now run at once. Before, that run's tool guard answered "unsupported or non-canonical mutation" to every one of them, so a review step could not record evidence or read its goal. A goal call that writes through the shell, a call with extra words, and a same-named tool outside the plugin still block.
 
 ## [1.0.55] - 2026-12-02
