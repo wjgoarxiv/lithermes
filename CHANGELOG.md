@@ -6,6 +6,8 @@ identity or source-provenance tokens in tracked files.
 
 ## [Unreleased]
 
+## [1.0.55] - 2026-12-02
+
 - For maintainers only, not packed: the real-host QA script no longer waits forever on Hermes 0.23, whose status bar shows a session clock that changes every second. A change in that clock alone no longer counts as the screen moving; any other change still does.
 - `/start-work` now tells the model, in its run block and in the skill, to make a call that needs a push, tag, publish, reset, install or delete instead of writing `BLOCKED:` in its place. The guard parks the call with its command and folder, lists it for you and the run goes on. The skill no longer says a terminal push is "refused and never parked" (that is true only of a progress boundary), and the commit route says the same.
 - During a `/start-work` run, `hermes lithermes goal status`, `goal sessions` and `goal show` run at once as reads. Calls that write goal state or run a check (`goal propose`, `set`, `complete`, and any with `--workspace`) still park.
