@@ -464,3 +464,13 @@ test("a scenario that would pass the budget is NOT-RUN budget, and a blocked scr
     for (const dir of [shim, out, work]) fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("a ticking session clock in the Hermes status bar does not keep the screen from settling", async () => {
+  const { stillScreen } = await mod();
+  const bar = (clock) => ` ─ ready │ gpt 6 astra xhigh │ ${clock} │ voice off │ 1 session      ─ qa-bare (main)\n ❯ Try "explain this codebase"`;
+  assert.equal(stillScreen(bar("2m 26s")), stillScreen(bar("2m 27s")), "only the clock moved");
+  assert.equal(stillScreen(bar("59s")), stillScreen(bar("1m 0s")));
+  assert.equal(stillScreen(bar("1h 2m 3s")), stillScreen(bar("1h 2m 4s")));
+  assert.notEqual(stillScreen(bar("2m 26s")), stillScreen(bar("2m 26s").replace("ready", "working")), "a real change still counts");
+  assert.notEqual(stillScreen("the model wrote: cut 12s of audio"), stillScreen("the model wrote: cut 13s of audio"), "a duration outside the status bar is content");
+});

@@ -215,6 +215,11 @@ const bottomLines = (text, count) => text.split("\n").filter((line) => line.trim
 
 // Before the first prompt the whole screen is Hermes' own; afterwards the model's reply fills it, so only the
 // last lines (where a prompt for the user sits) are checked and a reply that merely says "sign in" is not a block.
+// Hermes 0.23 draws a session clock (`2m 26s`) in its status bar, a line split by `│`, and it ticks every second. Two
+// screens that differ only in that clock count as the same screen; a duration anywhere else is content.
+const STATUS_CLOCK = /\b(?:\d+h ?)?(?:\d+m ?)?\d+s\b/gu;
+export const stillScreen = (screen) => String(screen).split("\n").map((line) => (line.includes("│") ? line.replace(STATUS_CLOCK, "<clock>") : line)).join("\n");
+
 async function waitSettled(name, { quiet = QUIET_SECONDS, max = TURN_TIMEOUT_SECONDS, needChange = true, wholeScreen = false } = {}) {
   const started = Date.now();
   let last = capture(name, { ansi: false });
@@ -227,7 +232,7 @@ async function waitSettled(name, { quiet = QUIET_SECONDS, max = TURN_TIMEOUT_SEC
     if (modelError) return { modelError };
     const block = detectBlock(wholeScreen ? now : bottomLines(now, 8));
     if (block) return { blocked: block };
-    if (now !== last) {
+    if (stillScreen(now) !== stillScreen(last)) {
       last = now;
       lastChange = Date.now();
       changed = true;
@@ -253,7 +258,7 @@ export async function typeChecked(name, text, { wholeScreen = false, echoWaitMs 
   const first = look();
   await sleep(1200);
   let second = look();
-  if (first.screen !== second.screen) {
+  if (stillScreen(first.screen) !== stillScreen(second.screen)) {
     const waited = await waitSettled(name, { quiet: 3, max: 60, needChange: false, wholeScreen });
     if (!waited.settled) return { sent: false, ...waited };
     second = look();
