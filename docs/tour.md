@@ -34,9 +34,9 @@ Here is what LitHermes puts on your screen, from the install to your first task.
 
 **The update notice.** When a newer release is known and automatic updates are switched off, check, doctor and install end with a three-line notice: the two versions, the exact command to run, and a reminder to restart Hermes. The notice only tells you; nothing is installed until you run that command.
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/screens/update-notice-dark.webp" /><img src="./assets/screens/update-notice-light.webp" width="960" alt="Terminal card titled demo — lithermes check. The command &quot;lithermes check --no-auto-update&quot; prints, after a line of dots for the cut banner, &quot;LitHermes check PASS&quot;, &quot;commands: lit, lit-loop, lit-plan&quot;, &quot;LitHermes update available: 1.0.55 → 1.0.55&quot;, a line that starts &quot;Run exactly:&quot; and gives the npx command that installs that release and &quot;Then restart the Hermes CLI and any Hermes gateways.&quot;" /></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/screens/update-notice-dark.webp" /><img src="./assets/screens/update-notice-light.webp" width="960" alt="Terminal card titled demo — lithermes check. The command &quot;lithermes check --no-auto-update&quot; prints, after a line of dots for the cut banner, &quot;LitHermes check PASS&quot;, &quot;commands: lit, lit-loop, lit-plan&quot;, &quot;LitHermes update available: 1.0.55 → 1.0.56&quot;, a line that starts &quot;Run exactly:&quot; and gives the npx command that installs that release and &quot;Then restart the Hermes CLI and any Hermes gateways.&quot;" /></picture></p>
 
-*Captured from the real check command in the scratch home. To make the notice appear, a saved update file naming 1.0.55 was placed there, so that release number is a stand-in. The banner above the result lines is cut.*
+*Captured from the real check command in the scratch home. To make the notice appear, a saved update file naming 1.0.56 was placed there, so that release number is a stand-in. The banner above the result lines is cut.*
 
 ## Watch it in motion
 
