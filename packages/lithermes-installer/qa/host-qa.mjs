@@ -536,6 +536,17 @@ export function saveScenario(outDir, id, transcript, proof, workspace, tools = {
   }
 }
 
+// A slash command that prints more than two lines opens the TUI pager over the input line ("Esc/q close"), and
+// keys typed while it is open go to the pager, so the next prompt is typed only after it is closed.
+export const pagerOpen = (screen) => /Esc\/q close \(\d+ lines?\)/.test(String(screen));
+
+async function closePager(name) {
+  for (let attempt = 0; attempt < 3 && pagerOpen(capture(name, { ansi: false })); attempt += 1) {
+    tmux(["send-keys", "-t", name, "q"]);
+    await sleep(800);
+  }
+}
+
 export async function runScenario(scenario, outDir, budget) {
   if (budget.left < scenario.turns) return { verdict: "NOT-RUN", reason: `budget: ${budget.left} model turns left, ${scenario.turns} needed` };
   const workspace = makeWorkspace(scenario.id);
@@ -555,6 +566,7 @@ export async function runScenario(scenario, outDir, budget) {
         skipped = text?.skip || "the prompt could not be built";
         break;
       }
+      if (index > 0) await closePager(name);
       const sent = await typeChecked(name, text, { wholeScreen: index === 0, echoWaitMs: state.echoWaitMs });
       if (!sent.sent) {
         if (sent.notSubmitted) {

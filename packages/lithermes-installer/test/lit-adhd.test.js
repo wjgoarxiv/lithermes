@@ -289,6 +289,36 @@ test("next-step writes refuse planted symlinks", async () => {
   }
 });
 
+test("next-step writes nothing inside the plugin's own install folder, and still writes in an ordinary project", async () => {
+  const sandbox = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "lithermes-installfolder-")));
+  const lib = path.join(sandbox, "plugins", "lithermes", "skills", "lit-adhd", "scripts", "lib");
+  const stderr = [];
+  const realWrite = process.stderr.write;
+  try {
+    fs.cpSync(path.join(__dirname, "..", "assets", "lithermes-plugin", "skills", "lit-adhd", "scripts", "lib"), lib, { recursive: true });
+    const { writeNextStep, nextStepPath } = await import(`${path.join(lib, "next-step.mjs")}?installfolder`);
+    const installFolder = path.join(sandbox, "plugins", "lithermes");
+    const inside = [installFolder, path.join(installFolder, "skills", "lit-adhd")];
+    process.stderr.write = (chunk) => { stderr.push(String(chunk)); return true; };
+    for (const folder of inside) {
+      assert.throws(() => writeNextStep(folder, "sess-inside", { kind: "none", target: null }), /install folder/);
+    }
+    process.stderr.write = realWrite;
+    assert.equal(fs.existsSync(path.join(installFolder, ".hermes")), false, "state was written inside the install folder");
+    assert.equal(fs.existsSync(path.join(inside[1], ".hermes")), false, "state was written inside the install folder");
+    assert.match(stderr.join(""), /plugin's own install folder/);
+
+    const project = path.join(sandbox, "project");
+    fs.mkdirSync(project);
+    const written = writeNextStep(project, "sess-project", { kind: "none", target: null });
+    assert.equal(written, nextStepPath(project, "sess-project"));
+    assert.equal(JSON.parse(fs.readFileSync(written, "utf8")).kind, "none");
+  } finally {
+    process.stderr.write = realWrite;
+    fs.rmSync(sandbox, { recursive: true, force: true });
+  }
+});
+
 test("the collector records the next step beside cwd, not at the outermost git root", async () => {
   const { collectAdhd } = await import("../assets/lithermes-plugin/skills/lit-adhd/scripts/lib/collect.mjs");
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "lithermes-cwdroot-")));

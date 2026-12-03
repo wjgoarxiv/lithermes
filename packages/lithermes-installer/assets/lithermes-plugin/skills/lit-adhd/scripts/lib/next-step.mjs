@@ -14,8 +14,9 @@
 //      or wait-lanes while other lanes are at work (no command, and no `go` until they finish)
 //   4. otherwise                                     -> none
 // A paused discipline frame is not a resume. Hermes has no pausable stack to continue.
-import { closeSync, constants, lstatSync, mkdirSync, openSync, renameSync, writeSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { closeSync, constants, lstatSync, mkdirSync, openSync, realpathSync, renameSync, writeSync } from 'node:fs';
+import { dirname, join, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { clipToWidth } from './gauge.mjs';
 
@@ -99,8 +100,30 @@ const fileName = (sessionId) => `next-${String(sessionId ?? 'session').replace(/
 
 export const nextStepPath = (stateRoot, sessionId) => join(stateRoot, '.hermes', 'lithermes', 'adhd', fileName(sessionId));
 
+// This file sits at <plugin>/skills/lit-adhd/scripts/lib, so the plugin's installed folder is four levels up.
+const pluginFolder = () => join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
+
+const realOrResolved = (folder) => {
+  try {
+    return realpathSync(folder);
+  } catch {
+    return resolve(folder);
+  }
+};
+
+const insidePluginFolder = (folder) => {
+  const root = realOrResolved(pluginFolder());
+  const at = realOrResolved(folder);
+  return at === root || at.startsWith(root + sep);
+};
+
 /** Writes `{kind, target, at}` for this session, whole, through a temporary file. */
 export const writeNextStep = (stateRoot, sessionId, step, now = new Date()) => {
+  // A model that runs this script with the plugin's own folder as its cwd must not leave project state there.
+  if (insidePluginFolder(stateRoot)) {
+    process.stderr.write(`lit-adhd: ${stateRoot} is inside the plugin's own install folder, so no next-step record is written; run it from a project folder.\n`);
+    throw new Error(`refusing to write a next-step record inside the plugin's install folder ${stateRoot}`);
+  }
   const path = nextStepPath(stateRoot, sessionId);
   const dir = dirname(path);
   // Refuse to write through a planted link: neither the adhd directory nor its

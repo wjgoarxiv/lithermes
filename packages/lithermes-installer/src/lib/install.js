@@ -18,7 +18,7 @@ const {
 const { copyTree, inspectStateLock, reclaimStateLock, removeEmptyDirs, removeHostBytecode, sha256, writeFileAtomic } = require("./files");
 const { assertStateParent, assertPluginParent, defaultHermesHome, defaultHermesRepo, detectHermesRuntimeRepo, detectHermesVersion, ensureHermesHome, inspectHermesHostCapabilities, LitHermesError } = require("./hermesDiscovery");
 const { NOT_PROBED_HOST_VERSION } = require("./modelConfigBoundary");
-const { patchInstalledHermes, patchManifestPath, rollbackPatches } = require("./patch");
+const { patchInstalledHermes, patchManifestPath, rollbackPatches, unsupportedPatchNotice } = require("./patch");
 const {
   ASTRA_MODEL,
   formatManagedRoute,
@@ -885,7 +885,7 @@ function installLitHermes(flags = {}) {
         patchResult = patchInstalledHermes({ hermesHome, hermesRepo, force: flags.force });
       } catch (error) {
         if (flags["patch-installed-hermes"]) throw error;
-        patchWarning = error.message;
+        patchWarning = /^Unsupported Hermes preimage/.test(error.message) ? unsupportedPatchNotice() : error.message;
       }
     }
     const lines = [
@@ -913,7 +913,7 @@ function installLitHermes(flags = {}) {
           : `patches: ${patchResult.changed.length ? patchResult.changed.join(", ") : "none needed"}`,
       );
     }
-    if (patchWarning) lines.push(`patches: skipped (${patchWarning})`);
+    if (patchWarning) lines.push(`patches: skipped ${patchWarning.startsWith("(") ? patchWarning : `(${patchWarning})`}`);
     const credentialWarning = modelPlan.request && effectiveModelAction === "write"
       ? missingCredentialWarning(modelPlan.request, process.env)
       : null;

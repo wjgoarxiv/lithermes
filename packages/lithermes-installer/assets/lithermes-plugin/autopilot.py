@@ -360,6 +360,55 @@ def bind(message: str, session_id: str) -> str | None:
     return start_context(state)
 
 
+# A `/start-work` that Hermes could not turn into a model turn leaves its run armed but bound to no session. The
+# typed continue word binds it, so the envelope the command would have sent waits here, in memory only.
+MAX_UNBOUND = 8
+_UNBOUND: dict[str, tuple[str, str]] = {}
+_CONTINUE_WORD = re.compile(r"^lit(?:[ \t]+(?:continue|resume|재개))?$", re.IGNORECASE)
+
+
+def hold_unbound(message: str, owner: str = "") -> bool:
+    """Keep a ``/start-work`` envelope the host did not deliver; False when the message carries none.
+
+    ``owner`` is the session the host named when it ran the command; a held run with an owner binds to that
+    session only.
+    """
+    payload = _envelope_payload(message)
+    if payload is None:
+        return False
+    _UNBOUND.pop(payload["run"], None)
+    _UNBOUND[payload["run"]] = (message, str(owner or ""))
+    while len(_UNBOUND) > MAX_UNBOUND:
+        _UNBOUND.pop(next(iter(_UNBOUND)))
+    return True
+
+
+def adopt_unbound(session_id: Any, user_message: Any, workspace: Path | None) -> str | None:
+    """Bind a held run to this session when the user types the continue word in the run's own folder.
+
+    An unknown folder binds nothing: the folder check cannot be made.
+    """
+    sid = str(session_id or "")
+    text = user_message.strip() if isinstance(user_message, str) else ""
+    if not _UNBOUND or not sid or workspace is None or not _CONTINUE_WORD.match(text) or run_for_session(sid) is not None:
+        return None
+    for run_dir in reversed(list(_UNBOUND)):
+        message, owner = _UNBOUND[run_dir]
+        if owner and owner != sid:
+            continue
+        state = load(Path(run_dir))
+        if state is None or state.get("status") != "active":
+            _UNBOUND.pop(run_dir, None)
+            continue
+        if not sh._inside(Path(workspace).resolve(), Path(str(state.get("worktree") or "")).resolve()):
+            continue
+        _UNBOUND.pop(run_dir, None)
+        context = bind(message, sid)
+        if context:
+            return context
+    return None
+
+
 def start_context(state: dict[str, Any]) -> str:
     info = _read_plan(state)
     lines = [
@@ -1656,3 +1705,4 @@ def forget_all() -> None:
     _SHELL_DIRS.clear()
     _PENDING_DISPLAY.clear()
     _TURN_PARKED.clear()
+    _UNBOUND.clear()

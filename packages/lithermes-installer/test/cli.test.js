@@ -1164,8 +1164,8 @@ test("doctor reports missing CLI structured payload dispatch from Hermes source"
 
   const result = run(["doctor", "--offline", "--hermes-home", home, "--hermes-repo", repo]);
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /cli payload dispatch: PATCH_AVAILABLE/);
-  assert.match(result.stdout, /tui payload dispatch: PATCH_AVAILABLE/);
+  assert.match(result.stdout, /cli payload dispatch: NOT_POSSIBLE/);
+  assert.match(result.stdout, /tui payload dispatch: NOT_POSSIBLE/);
 });
 
 test("unsupported patch fallback refuses unknown Hermes preimages", () => {

@@ -8,6 +8,7 @@ const { inspectPythonCache } = require("./files");
 const { assetRoot, pluginDest } = require("./install");
 const { tuiCardStatus } = require("./tuiCard");
 const { autoUpdateDoctorLines } = require("./updateDoctor");
+const { NEXT_STEP, NOT_POSSIBLE, PATCH_COMMAND, nativePluginInjectionAvailable, patchableTargets } = require("./patch");
 const { extensionsSummary, readReceipt } = require("./extensions");
 const {
   formatSkillPayload,
@@ -28,16 +29,6 @@ function scanPluginCommands(pluginPath) {
   if (!fs.existsSync(init)) return [];
   const source = fs.readFileSync(init, "utf8");
   return requiredCommands.filter((cmd) => source.includes(`"${cmd}"`) || source.includes(`'${cmd}'`));
-}
-
-function nativePluginInjectionAvailable(repo) {
-  if (!repo) return false;
-  const file = path.join(repo, "hermes_cli", "plugins.py");
-  if (!fs.existsSync(file)) return false;
-  const source = fs.readFileSync(file, "utf8");
-  return source.includes("def inject_message(")
-    && source.includes("session_key")
-    && source.includes("allow_gateway_injection");
 }
 
 function checkGatewaySource(repo) {
@@ -78,6 +69,13 @@ function checkCliSource(repo) {
 
 function checkTuiSource(repo) {
   if (!repo) return { ok: true, skipped: true };
+  if (nativePluginInjectionAvailable(repo) && fs.existsSync(path.join(repo, "tui_gateway", "plugin_inject.py"))) {
+    return {
+      ok: true,
+      native: true,
+      reason: "Hermes tui_gateway hands PluginContext.inject_message turns to the TUI",
+    };
+  }
   const file = path.join(repo, "tui_gateway", "server.py");
   if (!fs.existsSync(file)) return { ok: false, reason: "tui_gateway/server.py missing" };
   const source = fs.readFileSync(file, "utf8");
@@ -91,6 +89,16 @@ function formatDispatchStatus(result) {
   if (result.skipped) return "SKIPPED";
   if (result.native) return "PASS (native PluginContext.inject_message)";
   return "PASS";
+}
+
+// Install patches only a cli.py or gateway/run.py it recognizes; a build it cannot patch is "NOT_POSSIBLE", never
+// "PATCH_AVAILABLE", so doctor never offers what install just refused.
+function formatDispatchProblem(result, patchable) {
+  return result.ok
+    ? formatDispatchStatus(result)
+    : patchable
+      ? `PATCH_AVAILABLE (run: ${PATCH_COMMAND})`
+      : `NOT_POSSIBLE (${NOT_POSSIBLE}). ${NEXT_STEP}`;
 }
 
 function enabledUserJsonIncludesPlugin(output, pluginName) {
@@ -258,6 +266,7 @@ function doctorLitHermes(flags = {}) {
   const cli = checkCliSource(hermesRepo);
   const tui = checkTuiSource(hermesRepo);
   const gateway = checkGatewaySource(hermesRepo);
+  const patchable = patchableTargets(hermesRepo);
   const bundledCommands = scanPluginCommands(assetRoot);
   const bundledPass = requiredCommands.every((cmd) => bundledCommands.includes(cmd));
   const bundledSkillPayload = inspectSkillPayload(assetRoot, readBundledManifest(assetRoot), true);
@@ -326,9 +335,9 @@ function doctorLitHermes(flags = {}) {
     `model route safety: ${modelSafety.status}${modelSafety.code ? ` (${modelSafety.code}; ${modelSafety.reason})` : ` (${modelSafety.reason})`}`,
     `runtime: ${runtime.status}${runtime.status === "hard" ? ` (${runtime.provider} ${runtime.apiMode})` : ` (${runtime.reason})`}`,
     `global child route: ${formatManagedRoute(delegationRoute)}`,
-    `cli payload dispatch: ${cli.ok ? formatDispatchStatus(cli) : "PATCH_AVAILABLE"}`,
-    `tui payload dispatch: ${tui.ok ? formatDispatchStatus(tui) : "PATCH_AVAILABLE"}`,
-    `gateway underscore dispatch: ${gateway.ok ? formatDispatchStatus(gateway) : "PATCH_AVAILABLE"}`,
+    `cli payload dispatch: ${formatDispatchProblem(cli, patchable.cli)}`,
+    `tui payload dispatch: ${formatDispatchProblem(tui, false)}`,
+    `gateway underscore dispatch: ${formatDispatchProblem(gateway, patchable.gateway)}`,
     ...autoUpdateDoctorLines(hermesHome),
   ];
 	return {

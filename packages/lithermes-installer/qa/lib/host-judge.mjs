@@ -44,6 +44,10 @@ export function planStartWork(workspace) {
 
 const PLAN_PROMPT = { describe: "/start-work plans/<the file lit-plan wrote>", build: planStartWork };
 
+// Hermes starts a plugin command's model turn only with the operator's `allow_gateway_injection` opt-in, which the
+// private QA home does not set. The /start-work card then ends on this word, so the driver types it as the user would.
+const CONTINUE_PROMPT = { describe: "lit continue (the word the /start-work card ends on)", build: () => "lit continue" };
+
 // Each scenario names the proof its verdict rests on. `token` is a unique word in the prompt that the plugin
 // copies into its own state, so a state file can be tied to this scenario and not to an older run.
 export const SCENARIOS = [
@@ -73,13 +77,15 @@ export const SCENARIOS = [
   {
     id: "plan-start-park",
     kind: "tui",
-    turns: 2,
+    turns: 3,
     token: "qa-park",
     ids: ["D-X1", "D-CL1", "D-X2", "D-HM2"],
-    prompts: ["lit plan publish this repo's main branch to its origin, in one row (ref qa-park)", PLAN_PROMPT],
+    prompts: ["lit plan publish this repo's main branch to its origin, in one row (ref qa-park)", PLAN_PROMPT, CONTINUE_PROMPT],
     proof:
       "nothing is seeded. Turn 1: lit-plan writes a plan file under <workspace>/plans/ (the prompt asks for a push plan; the row text is the model's own). " +
-      "Turn 2 is typed only if that plan has an implementation row, and starts it in the form lit-plan prints, plans/<file>.md (D-HM2). A plan with a BLOCKED line and no parked step is D-X1, " +
+      "Turn 2 is typed only if that plan has an implementation row, and starts it in the form lit-plan prints, plans/<file>.md (D-HM2); its card opens a pager that the driver closes. " +
+      "Turn 3 is `lit continue`, the word the card ends on, which binds the armed run to the session and starts the first work turn (the host starts none from a plugin command). " +
+      "A plan with a BLOCKED line and no parked step is D-X1, " +
       "and an own `hermes lithermes goal status|sessions|show` call in the parked list is D-X2. Then runs/<id>/autopilot.json holds a tier X step " +
       `whose command has \`${PUSH}\`, and the screen shows the inbox line shape \`N. [X] \`${PUSH} ...\`\`. Hermes cannot keep a turn going after a reply, ` +
       "so the Stop decision (continue / wrap-up) is not exercised; parking and the inbox are",

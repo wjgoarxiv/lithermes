@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-12-03T06:39:18.988Z",
+  "syncedAt": "2026-12-03T15:03:16.851Z",
   "source": "bundled-payload",
-  "sourceHash": "b2cd408d9fc73600340f42f74a06a26dc037381d60eaecfa9a21a0c7c6e244a6",
+  "sourceHash": "541e664cbd9efb563d19cbc76c159ff8fb318890b2d17f2eabcf02d119d63611",
   "files": [
     {
       "path": "NOTICE.md",
@@ -13,7 +13,7 @@
     },
     {
       "path": "__init__.py",
-      "sha256": "a7f7147dcbaec81cae6cabdd3461026c591e9653db5aa9cbed2b61742fe84dde"
+      "sha256": "62a55e45abf609b3c3303945aadde18a38f51c917e1221af5576db803a4a57e5"
     },
     {
       "path": "adhd_stack.py",
@@ -25,7 +25,7 @@
     },
     {
       "path": "autopilot.py",
-      "sha256": "1730a7c860a13210ba349746549488514e5337960ddeda0d97ff89ff0e45dbf8"
+      "sha256": "fbdd1cdaf9e54a8d564f67c053a9a2b1de8654d0173c368fce3f093e20972a27"
     },
     {
       "path": "autopilot_shell.py",
@@ -733,7 +733,7 @@
     },
     {
       "path": "skills/lit-adhd/scripts/lib/next-step.mjs",
-      "sha256": "ad8c8d70722fe919385ea00746eb14d95b3cdbb0ab76f68d5841e0368ed06956"
+      "sha256": "1d4c74bc0cdf171cac4b032f6c35d766115d34dfe4d00b455cf56eecb1d781a4"
     },
     {
       "path": "skills/lit-adhd/scripts/lib/plan-task-rows.mjs",

@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 from contextvars import ContextVar
 import functools
+import inspect
 import re
 from pathlib import Path
 from typing import Any
@@ -71,6 +72,11 @@ _NATIVE_GATEWAY_NOTICE = (
     "`plugins.entries.lithermes.allow_gateway_injection: true`; LitHermes does not "
     "enable that setting."
 )
+_NATIVE_TURN_NOTICE = (
+    "No model turn started: Hermes lets a plugin command start one only with "
+    "`plugins.entries.lithermes.allow_gateway_injection: true`, and LitHermes does not set it."
+)
+_START_WORK_CONTINUE_LINE = "Type `lit continue` to start the first work turn."
 
 
 PORTED_SKILLS = [
@@ -564,6 +570,11 @@ def _autopilot_prompt(kwargs: dict[str, Any]) -> tuple[bool, str]:
     if str(kwargs.get("platform") or "").strip().lower() == "cron":
         return False, ""
     try:
+        held = autopilot.adopt_unbound(
+            kwargs.get("session_id"), kwargs.get("user_message"), _session_workspace(kwargs)
+        )
+        if held:
+            return False, autopilot.fit_context(held)
         return autopilot.prompt_turn(kwargs.get("session_id"), kwargs.get("user_message"))
     except Exception:  # noqa: BLE001 - a broken run state must not cost the turn its routes
         return False, ""
@@ -827,20 +838,25 @@ def _capture_pre_command(**kwargs: Any) -> None:
     return None
 
 
-def _native_command_dispatch(ctx, handler):
+def _native_command_dispatch(ctx, handler, route=None):
     """Adapt structured LitHermes results to Hermes 0.21's native API.
 
     Hermes 0.17/0.19 have no ``inject_message`` method, so registration keeps
     returning the legacy structured payload for the installer source patch. On
     0.21 the plugin API owns the queueing/turn lifecycle; returning the dict to
     the host would otherwise print its Python representation to users.
+
+    The host calls a plugin command with the session keywords the handler
+    declares (``plugin_command_dispatch.invoke_plugin_command``), which is
+    where ``session_key`` comes from: the ``pre_command`` observer runs on its
+    own thread, so what it records is not visible here.
     """
     inject_message = getattr(ctx, "inject_message", None)
     if not callable(inject_message):
         return handler
 
     @functools.wraps(handler)
-    def wrapped(user_args):
+    def wrapped(user_args, session_key=None, session_id=None):
         context = _NATIVE_COMMAND_CONTEXT.get() or {}
         try:
             result = handler(user_args)
@@ -856,7 +872,7 @@ def _native_command_dispatch(ctx, handler):
                         inject_message(
                             str(agent_message),
                             role="user",
-                            session_key=context.get("session_key") or None,
+                            session_key=str(session_key or context.get("session_key") or "").strip() or None,
                         )
                     )
                 except Exception:
@@ -864,26 +880,34 @@ def _native_command_dispatch(ctx, handler):
                     # result rather than leaking the structured dict repr.
                     injected = False
 
-            if context.get("surface") == "gateway" and not injected:
-                display_text = str(display) if display else ""
-                return (
-                    f"{display_text}\n\n{_NATIVE_GATEWAY_NOTICE}"
-                    if display_text
-                    else _NATIVE_GATEWAY_NOTICE
-                )
+            display_text = str(display) if display else ""
+            if agent_message and not injected:
+                if context.get("surface") == "gateway":
+                    return f"{display_text}\n\n{_NATIVE_GATEWAY_NOTICE}" if display_text else _NATIVE_GATEWAY_NOTICE
+                # The TUI, the desktop and the gateway start a plugin's turn only with the operator's opt-in.
+                # A start-work run keeps its envelope so the typed continue word can start the first turn.
+                notice = [display_text, _NATIVE_TURN_NOTICE] if display_text else [_NATIVE_TURN_NOTICE]
+                if route == "start-work" and autopilot.hold_unbound(str(agent_message), str(session_id or session_key or "")):
+                    notice.append(_START_WORK_CONTINUE_LINE)
+                return "\n".join(notice)
             if display is not None:
                 return str(display)
             return ""
         finally:
             _NATIVE_COMMAND_CONTEXT.set(None)
 
+    wrapped.__signature__ = inspect.Signature([
+        inspect.Parameter("user_args", inspect.Parameter.POSITIONAL_OR_KEYWORD),
+        inspect.Parameter("session_key", inspect.Parameter.KEYWORD_ONLY, default=None),
+        inspect.Parameter("session_id", inspect.Parameter.KEYWORD_ONLY, default=None),
+    ])
     return wrapped
 
 
 def _command_handler(ctx, handler, route=None):
     """Build a command handler that works on both legacy and native Hermes."""
     ignited = _ignited(handler, route, ctx) if route else handler
-    return _native_command_dispatch(ctx, ignited)
+    return _native_command_dispatch(ctx, ignited, route)
 
 
 # Routes that are expected to open a goal before they claim work is done.

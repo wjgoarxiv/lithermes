@@ -40,7 +40,7 @@ test("host-qa --dry lists the seven scenarios as JSON, writes nothing, and says 
     }
     const covered = new Set(plan.scenarios.flatMap((scenario) => scenario.defects));
     for (const id of ["D-X1", "D-CL1", "D-X2", "D-HM2", "D-HM3", "D-S", "D-OC6", "D-Q", "D-T"]) assert.ok(covered.has(id), `${id} has a scenario to rerun it`);
-    assert.equal(plan.scenarios.reduce((sum, scenario) => sum + (["bare-lit", "plan-start-park", "review-work", "suggest"].includes(scenario.id) ? scenario.turns : 0), 0), 5, "the five reruns fit the budget of six turns");
+    assert.equal(plan.scenarios.reduce((sum, scenario) => sum + (["bare-lit", "plan-start-park", "review-work", "suggest"].includes(scenario.id) ? scenario.turns : 0), 0), 6, "the four reruns fit the default budget");
     assert.match(plan.home.hudRendererSurfaces, /throwaway HOME/);
     assert.deepEqual(fs.readdirSync(cwd), [], "--dry writes nothing");
   } finally {
@@ -62,6 +62,18 @@ test("the dry command text is built from the prompts the driver types, and the p
   assert.match(SCENARIOS.find((scenario) => scenario.id === "review-work").proof, /five lanes sent through delegate_task/);
   assert.match(SCENARIOS.find((scenario) => scenario.id === "suggest").proof, /skill_suggestion_offered/);
   assert.match(SCENARIOS.find((scenario) => scenario.id === "skill-plan").proof, /LitHermes keeps no skill-plan record/);
+});
+
+test("plan-start-park types the continue word the /start-work card ends on, after closing the pager the card opens", async () => {
+  const { SCENARIOS, pagerOpen } = await import("../qa/host-qa.mjs");
+  const park = SCENARIOS.find((scenario) => scenario.id === "plan-start-park");
+  assert.equal(park.turns, 3);
+  assert.equal(park.prompts.length, 3);
+  assert.equal(park.prompts[2].build("/unused"), "lit continue");
+  assert.match(park.proof, /`lit continue`/);
+  assert.equal(pagerOpen("  end · ↑↓/jk · b/PgUp back · g top · Esc/q close (12 lines)"), true);
+  assert.equal(pagerOpen("  end · ↑↓/jk · b/PgUp back · g top · Esc/q close (1 line)"), true);
+  assert.equal(pagerOpen("LIT IGNITED start-work\nApprove plan and start work? (yes / no)"), false);
 });
 
 test("host-qa refuses --live and --hud without --out before touching any host", () => {

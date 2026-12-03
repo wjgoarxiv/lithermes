@@ -439,7 +439,7 @@ test("a scenario that would pass the budget is NOT-RUN budget, and a blocked scr
   const { runScenario, runLive, SCENARIOS, state } = await mod();
   const left = await runScenario(SCENARIOS.find((item) => item.id === "plan-start-park"), "/nonexistent-out", { left: 1 });
   assert.equal(left.verdict, "NOT-RUN");
-  assert.match(left.reason, /^budget: 1 model turns left, 2 needed/);
+  assert.match(left.reason, /^budget: 1 model turns left, 3 needed/);
 
   const shim = shimTmux("Hermes\nRun this command?  [y/n]\n");
   const out = tmp("halt-out");
