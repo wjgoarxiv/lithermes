@@ -364,48 +364,104 @@ def bind(message: str, session_id: str) -> str | None:
 # typed continue word binds it, so the envelope the command would have sent waits here, in memory only.
 MAX_UNBOUND = 8
 _UNBOUND: dict[str, tuple[str, str]] = {}
+_EVER_HELD = False
 _CONTINUE_WORD = re.compile(r"^lit(?:[ \t]+(?:continue|resume|재개))?$", re.IGNORECASE)
 
 
-def hold_unbound(message: str, owner: str = "") -> bool:
+def _note_run(run_dir: str, name: str, **fields: Any) -> None:
+    """Add one diagnostic event to a run's ``autopilot.json``; a run with no state file gets none."""
+    try:
+        path = Path(run_dir)
+        if not state_file(path).is_file():
+            return
+        with _locked(path):
+            state = load(path)
+            if state is None:
+                return
+            _event(state, name, **fields)
+            _save(path, state)
+    except Exception:  # noqa: BLE001 - a diagnostic never costs the turn
+        return
+
+
+def _refused(reason: str, runs: list[str], **fields: Any) -> None:
+    """Say why the continue word bound nothing: on each held run, and in the plugin event log."""
+    fields = {"reason": reason, "pid": os.getpid(), **fields}
+    for run_dir in runs:
+        _note_run(run_dir, "adopt_refused", **fields)
+    try:
+        record_event("adopt_refused", held=len(runs), **fields)
+    except Exception:  # noqa: BLE001 - a diagnostic never costs the turn
+        return
+
+
+def hold_unbound(message: str, owner: str = "", *, session_id: str = "", session_key: str = "") -> bool:
     """Keep a ``/start-work`` envelope the host did not deliver; False when the message carries none.
 
     ``owner`` is the session the host named when it ran the command; a held run with an owner binds to that
-    session only.
+    session only. ``session_id`` and ``session_key`` are what the command handler saw; they and this process id
+    go to the run's events as ``held``, so a refusal later can be compared with them.
     """
     payload = _envelope_payload(message)
     if payload is None:
         return False
+    global _EVER_HELD
+    _EVER_HELD = True
     _UNBOUND.pop(payload["run"], None)
     _UNBOUND[payload["run"]] = (message, str(owner or ""))
     while len(_UNBOUND) > MAX_UNBOUND:
         _UNBOUND.pop(next(iter(_UNBOUND)))
+    _note_run(
+        payload["run"], "held", owner=str(owner or ""), session_id=str(session_id or ""),
+        session_key=str(session_key or ""), pid=os.getpid(),
+    )
     return True
 
 
 def adopt_unbound(session_id: Any, user_message: Any, workspace: Path | None) -> str | None:
     """Bind a held run to this session when the user types the continue word in the run's own folder.
 
-    An unknown folder binds nothing: the folder check cannot be made.
+    An unknown folder binds nothing: the folder check cannot be made. Each refusal of the continue word
+    leaves an ``adopt_refused`` event with its reason (see ``_refused``).
     """
     sid = str(session_id or "")
     text = user_message.strip() if isinstance(user_message, str) else ""
-    if not _UNBOUND or not sid or workspace is None or not _CONTINUE_WORD.match(text) or run_for_session(sid) is not None:
+    if not _CONTINUE_WORD.match(text):
         return None
-    for run_dir in reversed(list(_UNBOUND)):
+    held = list(reversed(list(_UNBOUND)))
+    if not held:
+        if _EVER_HELD:
+            _refused("no_held", [], session_id=sid)
+        return None
+    if not sid:
+        _refused("no_session", held)
+        return None
+    if workspace is None:
+        _refused("no_workspace", held, session_id=sid)
+        return None
+    if run_for_session(sid) is not None:
+        _refused("already_bound", held, session_id=sid)
+        return None
+    for run_dir in held:
         message, owner = _UNBOUND[run_dir]
         if owner and owner != sid:
+            _refused("owner_mismatch", [run_dir], owner=owner, session_id=sid)
             continue
         state = load(Path(run_dir))
         if state is None or state.get("status") != "active":
             _UNBOUND.pop(run_dir, None)
+            _refused("stale_run", [], run=run_dir, session_id=sid)
             continue
-        if not sh._inside(Path(workspace).resolve(), Path(str(state.get("worktree") or "")).resolve()):
+        here = Path(workspace).resolve()
+        there = Path(str(state.get("worktree") or "")).resolve()
+        if not sh._inside(here, there):
+            _refused("outside_folder", [run_dir], session_id=sid, workspace=str(here), run_folder=str(there))
             continue
         _UNBOUND.pop(run_dir, None)
         context = bind(message, sid)
         if context:
             return context
+        _refused("bind_failed", [run_dir], session_id=sid)
     return None
 
 
@@ -1706,3 +1762,5 @@ def forget_all() -> None:
     _PENDING_DISPLAY.clear()
     _TURN_PARKED.clear()
     _UNBOUND.clear()
+    global _EVER_HELD
+    _EVER_HELD = False

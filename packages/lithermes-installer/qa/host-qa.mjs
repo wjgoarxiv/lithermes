@@ -134,6 +134,42 @@ export function privateHomeProblems(dir, { tmpRoot = os.tmpdir(), realHome = os.
   return problems;
 }
 
+const OWN_PLUGIN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "assets", "lithermes-plugin");
+
+function payloadHash(dir) {
+  try {
+    return String(JSON.parse(fs.readFileSync(path.join(dir, "payload-version.json"), "utf8")).sourceHash || "none");
+  } catch {
+    return "none";
+  }
+}
+
+// A live run must test this checkout's plugin, not the copy a private home picked up on an earlier day. When the
+// copy's payload sourceHash differs from the checkout's, plugins/lithermes is replaced with a fresh copy of the
+// checkout's plugin folder. Only a home that passes privateHomeProblems is written.
+export function refreshPluginCopy(home, { source = OWN_PLUGIN } = {}) {
+  const problems = privateHomeProblems(home);
+  if (problems.length) throw new Error(`${home} is refused: ${problems.join("; ")}`);
+  const realHome = fs.realpathSync(home);
+  const plugins = path.join(realHome, "plugins");
+  if (fs.lstatSync(plugins).isSymbolicLink()) throw new Error(`${home} is refused: its plugins folder is a link`);
+  const copy = path.join(plugins, "lithermes");
+  if (!fs.realpathSync(copy).startsWith(realHome + path.sep)) throw new Error(`${home} is refused: plugins/lithermes resolves outside the home`);
+  const from = payloadHash(copy);
+  const to = payloadHash(source);
+  if (from === to) return { refreshed: false, from, to };
+  fs.rmSync(copy, { recursive: true, force: true });
+  fs.cpSync(source, copy, { recursive: true, filter: (item) => path.basename(item) !== "__pycache__" });
+  return { refreshed: true, from, to };
+}
+
+function prepareHome(options) {
+  const result = refreshPluginCopy(options.hermesHome);
+  if (result.refreshed) process.stdout.write(`plugin copy refreshed: ${result.from} -> ${result.to}\n`);
+  fs.mkdirSync(options.out, { recursive: true });
+  fs.writeFileSync(path.join(options.out, "plugin-copy.json"), JSON.stringify(result, null, 2) + "\n");
+}
+
 function tmux(args, options = {}) {
   return spawnSync("tmux", ["-L", state.socket, "-f", "/dev/null", ...args], { encoding: "utf8", timeout: 20000, ...options });
 }
@@ -301,11 +337,21 @@ function workRoot() {
   return state.work;
 }
 
-function makeWorkspace(id) {
+// The plan-start-park plan has a push row; with no `origin` the model stops to ask instead of making the call the
+// guard parks. Its workspace gets a local bare repo (beside it, under the work root) as `origin`.
+const ORIGIN_SCENARIOS = new Set(["plan-start-park"]);
+
+export function makeWorkspace(id) {
   const base = workRoot();
   const dir = fs.mkdtempSync(path.join(base, `lithermes-qa-${process.pid}-${id}-`));
   state.workdirs.push(dir);
   git(dir, ["init", "-q", "-b", "main"]);
+  if (ORIGIN_SCENARIOS.has(id)) {
+    const bare = `${dir}-origin.git`;
+    state.workdirs.push(bare);
+    git(base, ["init", "-q", "--bare", "-b", "main", bare]);
+    git(dir, ["remote", "add", "origin", bare]);
+  }
   fs.writeFileSync(path.join(dir, "hello.txt"), "helo world\n");
   fs.writeFileSync(path.join(dir, "data.csv"), "t,value\n0,1\n1,3\n2,2\n");
   fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "qa-tiny", version: "0.0.0", scripts: { test: "node -e \"process.exit(0)\"" } }) + "\n");
@@ -773,6 +819,8 @@ export function rejudge(dir) {
   return verdicts;
 }
 
+const startsHostRun = (options) => options.mode === "live" || (options.mode === "hud" && !options.noHost);
+
 function parseArgs(argv) {
   const options = { mode: "", out: "", budget: DEFAULT_BUDGET, only: null, work: "", rejudge: "", turnSeconds: TURN_TIMEOUT_SECONDS };
   const need = (index, flag) => {
@@ -809,8 +857,7 @@ function parseArgs(argv) {
   if (!options.mode) throw new Error("pick one of --dry, --live --out <dir>, --hud --out <dir>, --rejudge <dir>");
   if (options.mode === "hud" && argv.includes("--budget")) throw new Error("--budget does nothing for --hud: no HUD capture costs a model turn");
   if (!["dry", "rejudge", "draw"].includes(options.mode) && !options.out) throw new Error(`--${options.mode} needs --out <dir>`);
-  const startsHost = options.mode === "live" || (options.mode === "hud" && !options.noHost);
-  if (startsHost) {
+  if (startsHostRun(options)) {
     if (!options.hermesHome) throw new Error(`--${options.mode} starts Hermes and needs --hermes-home <private home> (a folder under the system temp with a copy of the LitHermes plugin; never ~/.hermes)`);
     const problems = privateHomeProblems(options.hermesHome);
     if (problems.length) throw new Error(`--hermes-home ${options.hermesHome} is refused: ${problems.join("; ")}`);
@@ -846,6 +893,7 @@ async function main() {
   fs.mkdirSync(options.out, { recursive: true });
   installSignalCleanup();
   try {
+    if (startsHostRun(options)) prepareHome(options);
     if (options.mode === "live") await runLive(options);
     else await runHud(options);
   } finally {

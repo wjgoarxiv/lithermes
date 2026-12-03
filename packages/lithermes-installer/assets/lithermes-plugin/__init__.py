@@ -887,7 +887,10 @@ def _native_command_dispatch(ctx, handler, route=None):
                 # The TUI, the desktop and the gateway start a plugin's turn only with the operator's opt-in.
                 # A start-work run keeps its envelope so the typed continue word can start the first turn.
                 notice = [display_text, _NATIVE_TURN_NOTICE] if display_text else [_NATIVE_TURN_NOTICE]
-                if route == "start-work" and autopilot.hold_unbound(str(agent_message), str(session_id or session_key or "")):
+                if route == "start-work" and autopilot.hold_unbound(
+                    str(agent_message), str(session_id or session_key or ""),
+                    session_id=str(session_id or ""), session_key=str(session_key or ""),
+                ):
                     notice.append(_START_WORK_CONTINUE_LINE)
                 return "\n".join(notice)
             if display is not None:
