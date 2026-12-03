@@ -337,17 +337,36 @@ test("the pane polls every 5 s while a goal is working or just changed and every
   const query = (data) => ({ state: { data } });
   const clock = t.mock.method(Date, "now", () => 1_000_000);
   const none = { goal: null, criteria: [], evidence: [], gate: { open: false, reasons: [] }, stages: [], receipts: [] };
-  const open = goalPayload({ gate: { open: true, reasons: [] } });
+  const open = goalPayload({ goal: { id: "G001", title: "Fix the export", objective: "fix it", status: "complete" }, gate: { open: true, reasons: [] } });
   assert.equal(interval(query(none)), 15000, "no goal");
   assert.equal(interval(query(none)), 15000, "no goal, polled again");
   assert.equal(interval(query(goalPayload())), 5000, "a goal whose gate is closed is being worked on");
-  assert.equal(interval(query(open)), 5000, "the gate just opened");
+  assert.equal(interval(query(open)), 5000, "the goal just completed");
   clock.mock.mockImplementation(() => 1_009_000);
   assert.equal(interval(query(open)), 5000, "9 s after the change");
   clock.mock.mockImplementation(() => 1_011_000);
-  assert.equal(interval(query(open)), 15000, "11 s after the last change, gate open");
+  assert.equal(interval(query(open)), 15000, "11 s after the last change, goal complete");
   assert.equal(interval(undefined), 15000, "no payload yet");
   assert.equal(interval(query(undefined)), 15000, "no payload yet, query form");
+});
+
+test("the pane keeps polling every 5 s after the gate opens until the goal is complete", async (t) => {
+  const registered = await loadPlugin(t);
+  globalThis.__litPayload = goalPayload();
+  expand(registered.find((entry) => entry.id === "goal-pane").render());
+  const interval = globalThis.__litQuery.refetchInterval;
+  const query = (data) => ({ state: { data } });
+  const clock = t.mock.method(Date, "now", () => 1_000_000);
+  const openActive = goalPayload({ gate: { open: true, reasons: [] } });
+  const openComplete = goalPayload({ goal: { id: "G001", title: "Fix the export", objective: "fix it", status: "complete" }, gate: { open: true, reasons: [] } });
+  assert.equal(interval(query(openActive)), 5000, "first read of an open gate on an unfinished goal");
+  clock.mock.mockImplementation(() => 1_011_000);
+  assert.equal(interval(query(openActive)), 5000, "11 s on, gate open, goal not complete yet: completion is still due");
+  clock.mock.mockImplementation(() => 1_030_000);
+  assert.equal(interval(query(openActive)), 5000, "30 s on, still not complete");
+  assert.equal(interval(query(openComplete)), 5000, "the change to complete is itself fresh");
+  clock.mock.mockImplementation(() => 1_041_000);
+  assert.equal(interval(query(openComplete)), 15000, "a complete goal with nothing moving goes idle");
 });
 
 test("an open gate shows an old stale run as superseded, not as a warning", async (t) => {

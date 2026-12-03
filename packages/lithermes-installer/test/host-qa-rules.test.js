@@ -144,6 +144,8 @@ test("plan-start-park uses lit-plan's own plan, nothing seeded, and a real inbox
     assert.match(planStartWork(dir).skip, /without an implementation row/);
     fs.writeFileSync(path.join(dir, "plans", "p.md"), "# Plan\n\n## Todos\n- [ ] 1. push main\n\n## Final verification wave\n- [ ] F1. check\n");
     assert.equal(planStartWork(dir), "/start-work plans/p.md", "the form lit-plan prints, so D-HM2 is exercised");
+    fs.writeFileSync(path.join(dir, "plans", "p.md"), "# Plan\n\n> <1-2 sentences>\n\n## Todos\n- [ ] 1. <task title>\n  What to do: <deliverable>\n");
+    assert.match(planStartWork(dir).skip, /stamped placeholder/, "start-work refuses an unfilled template, and its refusal pager held the driver for the whole turn limit");
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

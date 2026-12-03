@@ -23,6 +23,8 @@ const PUSH = ["git", "pu" + "sh"].join(" ");
 // `/start-work` on the plan lit-plan wrote in turn 1, typed in the form lit-plan prints (`plans/<name>.md`, D-HM2).
 // Nothing is seeded: if lit-plan wrote no plan, or left an empty template, there is nothing true to start and the
 // scenario says so.
+const STAMPED_PLACEHOLDERS = ["<task title>", "<deliverable>", "<1-2 sentences>"];
+
 export function planStartWork(workspace) {
   const dir = path.join(workspace, "plans");
   let files = [];
@@ -35,6 +37,8 @@ export function planStartWork(workspace) {
   if (!files.length) return { skip: "lit-plan wrote no plan file under plans/" };
   const text = fs.readFileSync(path.join(dir, files[0].name), "utf8");
   if (!/^- \[[ xX]\] \d+\. \S/m.test(text)) return { skip: `lit-plan left ${files[0].name} without an implementation row ('- [ ] 1. ...'), so start-work would refuse it` };
+  const stamped = STAMPED_PLACEHOLDERS.find((marker) => text.includes(marker));
+  if (stamped) return { skip: `lit-plan left ${files[0].name} with the stamped placeholder ${stamped}, so start-work would refuse it and its error pager would hold the screen` };
   return `/start-work plans/${files[0].name}`;
 }
 

@@ -6,7 +6,7 @@
 // Plain ESM, loaded uncompiled by Hermes Desktop: no JSX, no build step. The only
 // imports are the host SDK and React. The data comes from the plugin's own
 // read-only route (GET /api/plugins/lithermes/goal), polled every five seconds while a
-// goal is open or just changed, and every fifteen otherwise, for the workspace the app
+// goal is not complete or just changed, and every fifteen otherwise, for the workspace the app
 // currently has open. Gate, runs and blockers are shown as
 // the session reported them; the pane never verifies them.
 //
@@ -83,8 +83,9 @@ function toneColour(tone) {
   return colour[tone] || null
 }
 
-// Five seconds while a goal is being worked on (its gate is closed) and for ten seconds after
-// anything in the payload changed; fifteen otherwise, so a quiet workspace is read a third as often.
+// Five seconds while a goal is being worked on (its status is not yet complete, so an open gate still
+// waits for the completion) and for ten seconds after anything in the payload changed; fifteen
+// otherwise, so a quiet workspace is read a third as often.
 let lastPayload = null
 let lastChange = 0
 
@@ -95,7 +96,7 @@ function pollInterval(query) {
   if (seen !== null && lastPayload !== null && seen !== lastPayload) lastChange = Date.now()
   if (seen !== null) lastPayload = seen
   if (!data) return IDLE_POLL_MS
-  const working = Boolean(data.goal) && !(data.gate && data.gate.open)
+  const working = Boolean(data.goal) && data.goal.status !== 'complete'
 
   return working || Date.now() - lastChange < CHANGE_WINDOW_MS ? POLL_MS : IDLE_POLL_MS
 }

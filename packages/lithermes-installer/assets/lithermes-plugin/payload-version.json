@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-12-02T15:07:27.986Z",
+  "syncedAt": "2026-12-03T03:07:59.243Z",
   "source": "bundled-payload",
-  "sourceHash": "d9ae9ebab6cf4aa897cde51df692b97d57639ac759e19778eb048710cf3fbc0c",
+  "sourceHash": "4c119a7d3cde53972ad730d7e15d5d90200f32f9df0f3734bcf9f3179bc96d1c",
   "files": [
     {
       "path": "NOTICE.md",
@@ -109,7 +109,7 @@
     },
     {
       "path": "desktop/plugin.js",
-      "sha256": "b747f07098dcf366e12dcdde6db154e4c5c472d1a89174b883cd47f0a25e1c37"
+      "sha256": "d05684e005ade708d78ecfe0b9c8a42a59a904de9bfbd9af2b2649e588012e8c"
     },
     {
       "path": "diagnostics.py",
