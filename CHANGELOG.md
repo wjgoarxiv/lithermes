@@ -6,6 +6,8 @@ identity or source-provenance tokens in tracked files.
 
 ## [Unreleased]
 
+## [1.0.57] - 2026-12-03
+
 - A lit-plan turn that is about to end with `plans/<slug>.md` still the stamped template is held once and told to write the plan into the file first; if the reply goes out anyway, the next prompt carries the same line. The lit-plan command and skill now write the draft before the approval question, so a plan the user approves can be started.
 - The review-work lane strip ticks a lane only when its report is PASS. A lane that failed, was blocked, died on a provider error or has not reported stays `·`, so the strip no longer shows five ticks above `REVIEW FAILED`.
 - `/start-work` refuses a plan that still holds the `/lit-plan` placeholders (`<task title>`, `<deliverable>`, `<1-2 sentences>`) and names the first lines. Before, an unapproved template ran as a one-row plan called `<task title>`.
