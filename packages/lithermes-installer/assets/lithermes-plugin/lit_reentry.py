@@ -22,13 +22,13 @@ try:
     from . import handoff_card
     from . import lit_mark
     from . import shown_record
-    from .core_plans import unchecked_items
+    from .core_plans import plan_placeholder_issues, unchecked_items
     from .core_runtime import lithermes_dir
 except (ImportError, ModuleNotFoundError):
     import handoff_card
     import lit_mark
     import shown_record
-    from core_plans import unchecked_items
+    from core_plans import plan_placeholder_issues, unchecked_items
     from core_runtime import lithermes_dir
 
 MAX_TRACKED_SESSIONS = 64
@@ -77,6 +77,9 @@ class Step(NamedTuple):
 
 def forget(session_id: object) -> None:
     _ACTIVE.pop(str(session_id or ""), None)
+    _FILL_ARMED.pop(str(session_id or ""), None)
+    _FILL_HELD.pop(str(session_id or ""), None)
+    _FILL_NOTICE.pop(str(session_id or ""), None)
 
 
 def remember(
@@ -89,12 +92,66 @@ def remember(
     while len(_ACTIVE) >= MAX_TRACKED_SESSIONS:
         _ACTIVE.pop(next(iter(_ACTIVE)), None)
     _ACTIVE[key] = {"discipline": discipline, "run": run, "plan": plan, "compacted": compacted}
+    if discipline == "lit-plan" and plan:
+        _FILL_ARMED[key] = f"plans/{Path(str(plan)).name}"
 
 
 def active_discipline(session_id: object) -> str:
     """The discipline this session's `lit` route activated, or "" when none is active."""
     record = _record(str(session_id or ""), "")
     return record["discipline"] if record else ""
+
+
+# session id -> the plan file the lit-plan route stamped this turn (armed until that turn ends), the plan whose
+# hold was already spent, and the notice that waits for the next prompt. Later unrelated turns are never armed.
+_FILL_ARMED: dict[str, str] = {}
+_FILL_HELD: dict[str, str] = {}
+_FILL_NOTICE: dict[str, str] = {}
+
+
+def _unfilled_plan(session_id: object) -> str:
+    """``plans/<name>.md`` when this session's lit-plan route stamped a plan that still holds the template."""
+    record = _record(str(session_id or ""), "")
+    if not record or record["discipline"] != "lit-plan":
+        return ""
+    plan = Path(str(record.get("plan") or ""))
+    try:
+        text = plan.read_text(encoding="utf-8")
+    except OSError:
+        return ""
+    return f"plans/{plan.name}" if plan_placeholder_issues(text) else ""
+
+
+def _fill_line(plan: str) -> str:
+    return (
+        f"{plan} is still the stamped plan template. Write the plan into it now (a real title, deliverables, "
+        "todo rows and checks, using your recommended defaults), then ask or continue as the user's last answer "
+        "says. A plan file left as the template leaves /start-work nothing it can start."
+    )
+
+
+def fill_hold(session_id: object) -> dict[str, str] | None:
+    """The pre_verify answer for a lit-plan turn about to end on the template: keep it going once."""
+    plan = _unfilled_plan(session_id)
+    key = str(session_id or "")
+    if not plan or _FILL_ARMED.get(key) != plan or _FILL_HELD.get(key) == plan:
+        return None
+    _FILL_HELD[key] = plan
+    return {"action": "continue", "message": _fill_line(plan)}
+
+
+def note_unfilled_plan(session_id: object) -> None:
+    """The turn the lit-plan route stamped a plan in ended: if the file is still the template, the next prompt
+    carries one line naming it, once. The turn is spent either way, so later turns are never checked."""
+    key = str(session_id or "")
+    armed = _FILL_ARMED.pop(key, "")
+    plan = _unfilled_plan(session_id)
+    if plan and armed == plan:
+        _FILL_NOTICE[key] = _fill_line(plan)
+
+
+def take_fill_notice(session_id: object) -> str:
+    return _FILL_NOTICE.pop(str(session_id or ""), "")
 
 
 def goal_resume_enabled() -> bool:

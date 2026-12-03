@@ -300,7 +300,9 @@ with an outstanding question.
 
 ## Phase 3 — Approval Gate (Non-Negotiable)
 
-Before generating or finalising the plan, present all three of the following and
+Before finalising the plan, write it into the stamped `plans/<slug>.md` using the
+defaults you recommend (a draft until the user answers; a turn that ends with the file
+still the template is held), then present all three of the following and
 **explicitly ask for the user's go-ahead**:
 
 ### A. Grounding facts surfaced
@@ -325,19 +327,19 @@ yet — this is the pitch, not the plan.
 Then close with a literal gate line:
 
 ```
-Ready to generate the plan. Please confirm (or steer) before I finalise.
+The draft is written to plans/<slug>.md. Please confirm (or steer) before I finalise it.
 ```
 
 There is no bootstrap shortcut in planning mode. Even Trivial-tier plans must
-clear this gate before Phase 4. `/start-work` is a separate execution-only mode
+clear this gate before Phase 4 finalises the draft. `/start-work` is a separate execution-only mode
 that consumes an already-approved plan; it must never be used to bypass planning
 approval.
 
 ---
 
-## Phase 4 — Generate the Plan
+## Phase 4 — Finalise the Plan
 
-Use the template that `/lit-plan` stamped. Fill every section with real
+Use the template that `/lit-plan` stamped (already filled as the draft in Phase 3). Fill every section with real
 content; never leave placeholder text in the final output. The machine-parseable
 shape of the Success Criteria block is fixed — preserve it exactly:
 
@@ -662,7 +664,7 @@ Saving `plans/<slug>.md` in this lit-plan turn is what arms `go`: the
 (`.hermes/lithermes/adhd/next-<session>.json`). A `go` from another session, or
 more than 30 minutes later, finds nothing to continue. `go` only presents the
 `/start-work` command for the user to run; it never starts execution, so the
-approval gate above still holds. Save the plan only after the gate clears.
+approval gate above still holds. Revise the saved draft from the user's steer once the gate clears.
 
 Do **not** reproduce the full plan in the chat output — it is already written to
 disk. If the user wants to read it, they can open `plans/<slug>.md`.
@@ -746,7 +748,7 @@ or `Goal condition not met yet`; a goal LitHermes did not propose is never touch
 
 ## Constraints
 
-- Do not generate the plan before the approval gate clears (Phase 3).
+- Do not treat the plan as approved before the approval gate clears (Phase 3); the draft file still holds the real plan before you ask.
 - Do not ask interview questions about facts that exploration could have
   discovered — if you find yourself asking "which test framework do you use?"
   after Phase 1, you skipped a read.

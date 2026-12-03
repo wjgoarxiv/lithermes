@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-12-03T03:07:59.243Z",
+  "syncedAt": "2026-12-03T06:33:41.507Z",
   "source": "bundled-payload",
-  "sourceHash": "4c119a7d3cde53972ad730d7e15d5d90200f32f9df0f3734bcf9f3179bc96d1c",
+  "sourceHash": "130dcdace1f9d450bd2c412d3f185ce4aba797f45f538b2c54f0013c73dde897",
   "files": [
     {
       "path": "NOTICE.md",
@@ -13,7 +13,7 @@
     },
     {
       "path": "__init__.py",
-      "sha256": "5d1e5d0489440f396cb74ec79325095ecc93eba728e8b5c2945020a018a4d400"
+      "sha256": "a7f7147dcbaec81cae6cabdd3461026c591e9653db5aa9cbed2b61742fe84dde"
     },
     {
       "path": "adhd_stack.py",
@@ -49,7 +49,7 @@
     },
     {
       "path": "core_commands.py",
-      "sha256": "97e22e75ca8351b4d3599addbeff61a3828b71407d3ed5455da588d83beb3162"
+      "sha256": "710d587b7d6e2e41b4c22543b60eb906b36ee96a256fbe61df653d1efeb02a78"
     },
     {
       "path": "core_contexts.py",
@@ -181,7 +181,7 @@
     },
     {
       "path": "lit_reentry.py",
-      "sha256": "14c43a62435c7385e344593d19c1f8f952756f0c5fdf8c99c0373a9886cdaac4"
+      "sha256": "786959b468f1052b4342aef18c9b10235b84b75e43203ac88e4c22a2b3110df3"
     },
     {
       "path": "litgoal/__init__.py",
@@ -1389,7 +1389,7 @@
     },
     {
       "path": "skills/lit-plan/SKILL.md",
-      "sha256": "19d6a3b25859927cdc7fe4aa1c41633c9b1025786772105848904dadb7d47992"
+      "sha256": "fd93912076932d1c231b66e80739477da5ee8fa9a37355b959adcf480099735b"
     },
     {
       "path": "skills/lit-pptx/SKILL.md",

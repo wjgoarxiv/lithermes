@@ -436,6 +436,7 @@ def _post_llm_call(**kwargs: Any) -> None:
     try:
         if _plan_check_applies(kwargs):
             core._skill_plan.turn_end(kwargs.get("session_id"), kwargs.get("assistant_response"))
+            core._lit_reentry.note_unfilled_plan(kwargs.get("session_id"))
     except Exception:  # noqa: BLE001 - advisory only
         return None
     return None
@@ -595,7 +596,9 @@ def _pre_llm_call(**kwargs: Any) -> dict[str, str] | None:
     result = _append_context(
         _pre_llm_call_routes(kwargs), _suggestion_block(str(kwargs.get("user_message") or ""), session_id)
     )
-    owed = core._skill_plan.take_notice(session_id)
+    owed = "\n\n".join(
+        line for line in (core._skill_plan.take_notice(session_id), core._lit_reentry.take_fill_notice(session_id)) if line
+    )
     if isinstance(result, dict) and result.get("action"):
         return result
     return _prepend_context(result, owed)
@@ -916,6 +919,10 @@ def _pre_verify(**kwargs: Any) -> dict[str, str] | None:
     try:
         if str(kwargs.get("platform") or "").strip().lower() == "cron":
             return None
+        # A lit-plan turn may not end with its plan file still the stamped template.
+        unfilled = core._lit_reentry.fill_hold(kwargs.get("session_id"))
+        if unfilled is not None:
+            return unfilled
         return core._skill_plan.hold(kwargs.get("session_id"), kwargs.get("final_response"))
     except Exception:  # noqa: BLE001 - advisory only
         return None
