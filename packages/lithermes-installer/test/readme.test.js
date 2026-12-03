@@ -1160,7 +1160,7 @@ test("terminal screens ship on the GitHub pages only, in both themes, with capti
     const { version } = require("../package.json");
     assert.ok(pictures[0][3].includes(`Installed LitHermes ${version}`), `${name}: the install alt must quote the first line`);
     assert.ok(pictures[3][3].includes("🔥 LIT IGNITED · litwork 🔥"), `${name}: the acknowledgement alt must quote the line`);
-    assert.ok(pictures[4][3].includes(`LitHermes update available: ${version} → 1.0.57`), `${name}: the notice alt must quote the notice`);
+    assert.ok(pictures[4][3].includes(`LitHermes update available: ${version} → 1.0.58`), `${name}: the notice alt must quote the notice`);
     const captions = [...section.matchAll(/^\*([^*\n]+)\*$/gm)].map((match) => match[1]);
     assert.equal(captions.length, 5, `${name} needs one caption per picture`);
     for (const caption of captions) assert.match(caption, labels[lang], `${name}: caption must label the picture honestly`);
