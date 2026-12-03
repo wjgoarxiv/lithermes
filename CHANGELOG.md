@@ -6,6 +6,9 @@ identity or source-provenance tokens in tracked files.
 
 ## [Unreleased]
 
+- During a `/start-work` run, `node -v` and `node --version` run at once as reads, also when the [X] list is full (before, the full list refused them).
+- During a `/start-work` run, `hermes lithermes goal propose plans/<name>.md` runs at once when the plan is a plain file under `plans/` (no link) and its `## Done when` check is absent or is itself a command the run guard lets run (an in-project `node <file>`, `node --test`, `npm test` and the like). The call writes the project's litgoal consent file and really runs that check once, time-boxed and without a shell, so a plan whose check is anything else (`node ../x.mjs`, `npm --prefix <dir> run <script>`, `make`, `bash <script>` and the like) still parks the call, and so do `goal set`, `goal clear`, `goal complete`, `--loop`, any flag, a missing plan and any path outside `plans/`. `git remote get-url` and `git remote -v` run at once as reads. A pre-push check chain that holds `git ls-remote` (with reads and plain `echo` labels) now parks as a [B] step that does not keep a finished run in wrap-up, and the park reply says to go on with the next step of the row; `lit approve` replays it without a shell. A chain with a push, a fetch or any write still parks as [X]. Before, both the helper and the chain were parked as [X] outward, so the turn ended before `git push` was tried.
+
 ## [1.0.57] - 2026-12-03
 
 - A lit-plan turn that is about to end with `plans/<slug>.md` still the stamped template is held once and told to write the plan into the file first; if the reply goes out anyway, the next prompt carries the same line. The lit-plan command and skill now write the draft before the approval question, so a plan the user approves can be started.

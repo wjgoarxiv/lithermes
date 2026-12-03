@@ -1428,7 +1428,6 @@ class OwnReadersPassTheGuard(AutopilotCase):
     def test_x2_b_goal_calls_that_write_or_run_a_check_still_park(self):
         self.start()
         for command in (
-            "hermes lithermes goal propose plans/p.md",
             'hermes lithermes goal set --objective "x"',
             "hermes lithermes goal complete",
             "hermes lithermes goal status --workspace /tmp/elsewhere",
@@ -1453,6 +1452,197 @@ class OwnReadersPassTheGuard(AutopilotCase):
         self.term("hermes lithermes goal status")
         self.write_plan(plan_text(ROWS_DONE))
         self.assertNotIn("goal status", self.end())
+
+    def test_g154_a_the_plugins_own_goal_propose_runs_during_a_run(self):
+        # The exact line parked as [X] in the live run (plan 2F, p2f-lithermes-proof).
+        self.start()
+        live = "hermes lithermes goal propose plans/publish-this-repo-s-main-branch-to-its-origin-in-one-row-ref.md"
+        (self.ws / "plans" / "publish-this-repo-s-main-branch-to-its-origin-in-one-row-ref.md").write_text(plan_text(ROWS_OPEN), encoding="utf-8")
+        for command in (live, "hermes lithermes goal propose plans/p.md", f"cd {self.ws} && hermes lithermes goal propose plans/p.md"):
+            with self.subTest(command=command):
+                self.assertIsNone(self.term(command), command)
+        self.assertEqual(self.state()["steps"], [])
+
+    def test_g154_m1_propose_runs_the_plans_check_so_it_runs_only_when_that_check_would(self):
+        self.start()
+        plans = self.ws / "plans"
+        (self.ws / "package.json").write_text('{"scripts":{"test":"node check.mjs"}}\n', encoding="utf-8")
+        allowed = {
+            "ok-node": "node check.mjs",
+            "ok-npm": "npm test",
+            "ok-node-test": "node --test src",
+        }
+        for name, check in allowed.items():
+            (plans / f"{name}.md").write_text(plan_text(ROWS_OPEN, check=check), encoding="utf-8")
+        (plans / "nocheck.md").write_text(plan_text(ROWS_OPEN, check=None), encoding="utf-8")
+        for name in (*allowed, "nocheck"):
+            with self.subTest(plan=name):
+                self.assertIsNone(self.term(f"hermes lithermes goal propose plans/{name}.md"), name)
+        self.assertEqual(self.state()["steps"], [])
+        refused = {
+            "out-node": "node ../outside.mjs",
+            "out-npm": "npm --prefix /tmp/x run y",
+            "arg-node": "node check.mjs --write x",
+            "run-script": "npm run release",
+            "make": "make test",
+            "shell-script": "bash scripts/x.sh",
+            "expand": "node $(echo check.mjs)",
+        }
+        for name, check in refused.items():
+            (plans / f"{name}.md").write_text(plan_text(ROWS_OPEN, check=check), encoding="utf-8")
+        for name in refused:
+            with self.subTest(plan=name):
+                self.assertIsNotNone(self.term(f"hermes lithermes goal propose plans/{name}.md"), name)
+        parked = {step["command"]: step["tier"] for step in self.state()["steps"]}
+        self.assertEqual(len(parked), len(refused))
+        self.assertEqual(set(parked.values()), {"X"})
+
+    def test_g154_m1_b_a_missing_linked_or_outside_plan_parks_the_call(self):
+        self.start()
+        outside_plan = self.outside / "elsewhere.md"
+        outside_plan.write_text(plan_text(ROWS_OPEN), encoding="utf-8")
+        (self.ws / "plans" / "link.md").symlink_to(outside_plan)
+        for command in (
+            "hermes lithermes goal propose plans/missing.md",
+            "hermes lithermes goal propose plans/link.md",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNotNone(self.term(command), command)
+
+    def test_g154_b_goal_propose_forms_beyond_one_plan_path_and_other_goal_calls_still_park(self):
+        self.start()
+        for command in (
+            "hermes lithermes goal propose",
+            "hermes lithermes goal propose --loop --check 'npm test' objective",
+            "hermes lithermes goal propose plans/p.md plans/q.md",
+            "hermes lithermes goal propose /etc/hosts",
+            "hermes lithermes goal propose ../outside.md",
+            "hermes lithermes goal propose plans/p.md --workspace /tmp/elsewhere",
+            "hermes lithermes goal propose plans/p.md > out.txt",
+            "hermes lithermes goal propose plans/p.md && git push",
+            'hermes lithermes goal set --objective "x"',
+            "hermes lithermes goal clear",
+            "hermes lithermes goal complete",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNotNone(self.term(command), command)
+        tiers = {step["command"]: step["tier"] for step in self.state()["steps"]}
+        self.assertEqual(tiers["hermes lithermes goal set --objective \"x\""], "X")
+        self.assertEqual(tiers["hermes lithermes goal propose plans/p.md && git push"], "X")
+
+
+LIVE_CHAIN = (
+    "git status --porcelain && echo '---BRANCH---' && git branch -vv && echo '---REMOTE---' && "
+    "git remote get-url origin && echo '---LS-REMOTE---' && git ls-remote origin && echo '---HEAD---' && git rev-parse HEAD"
+)
+
+
+class RemoteChecksDoNotEndTheTurn(AutopilotCase):
+    """9.154 (b): `git remote get-url` and `-v` are reads; `git ls-remote` parks as [B] and the model goes on to the push."""
+
+    def step(self, command):
+        return next(s for s in self.state()["steps"] if s["command"] == command)
+
+    def test_g154_c_remote_get_url_and_remote_v_run_at_once(self):
+        self.start()
+        for command in (
+            "git remote get-url origin",
+            "git remote -v",
+            "git remote get-url --push origin",
+            "git status && git remote get-url origin && git rev-parse HEAD",
+            "git -C . remote get-url origin",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(self.term(command), command)
+        self.assertEqual(self.state()["steps"], [])
+
+    def test_g154_d_the_live_pre_push_chain_parks_as_b_not_outward_and_says_go_on(self):
+        self.start()
+        message = self.term(LIVE_CHAIN)
+        self.assertIsNotNone(message)
+        step = self.step(LIVE_CHAIN)
+        self.assertEqual(step["tier"], "B")
+        self.assertFalse(step["outward"])
+        self.assertIn("go on with the next step of the row", message["message"])
+        self.assertIn("[B]", message["message"])
+
+    def test_g154_e_a_lone_ls_remote_parks_as_b(self):
+        self.start()
+        self.assertIsNotNone(self.term("git ls-remote origin"))
+        step = self.step("git ls-remote origin")
+        self.assertEqual((step["tier"], step["outward"]), ("B", False))
+
+    def test_g154_f_a_chain_with_a_push_parks_as_x_outward(self):
+        self.start()
+        for command in ("git push origin main", f"{LIVE_CHAIN} && git push origin main", "git ls-remote origin && git push"):
+            with self.subTest(command=command):
+                self.assertIsNotNone(self.term(command), command)
+                step = self.step(command)
+                self.assertEqual((step["tier"], step["outward"]), ("X", True), command)
+
+    def test_g154_g_ls_remote_forms_that_can_run_code_or_write_stay_x(self):
+        self.start()
+        for command in (
+            "git ls-remote --upload-pack=evil origin",
+            "git ls-remote ext::sh",
+            "git ls-remote",
+            "git ls-remote origin other",
+            "git ls-remote origin && echo -n x",
+            "git -c core.sshCommand=x ls-remote origin",
+            "git ls-remote -u x origin",
+            "GIT_SSH_COMMAND=x git ls-remote origin",
+            "git -C /outside ls-remote origin",
+            "git ls-remote origin\ngit push",
+            "git ls-remote origin; git push",
+            "git lsr origin",
+            "git ls-remote origin && touch marker.txt",
+            "git remote add x ../y",
+            "git remote show origin",
+            "git fetch",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNotNone(self.term(command), command)
+                self.assertEqual(self.step(command)["tier"], "X", command)
+
+    def test_g151_node_version_runs_even_when_the_x_list_is_full(self):
+        self.start()
+        with patch.object(autopilot, "MAX_X", 1):
+            self.assertIsNotNone(self.term("git push origin main"))
+            full = self.term("git push origin other")
+            self.assertIn("is full", full["message"])
+            for command in ("node -v", "node --version", "node -v | head -1"):
+                with self.subTest(command=command):
+                    self.assertIsNone(self.term(command), command)
+            for command in ("node -e 1", "node -v extra", "node --version --help", "git push origin third"):
+                with self.subTest(command=command):
+                    self.assertIsNotNone(self.term(command), command)
+        self.assertEqual([s["command"] for s in self.state()["steps"]], ["git push origin main"])
+
+    def test_g154_h_a_parked_ls_remote_does_not_keep_a_finished_run_in_wrap_up(self):
+        self.start()
+        self.term("git ls-remote origin")
+        self.write_plan(plan_text(ROWS_DONE))
+        self.assertIn("is complete", self.end())
+        self.assertEqual(self.state()["status"], "completed")
+
+    def test_g154_i_plain_approve_replays_the_parked_chain_natively(self):
+        bare = self.outside / "origin.git"
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@t"]
+        subprocess.run(["git", "init", "-q", "--bare", str(bare)], check=True, capture_output=True)
+        subprocess.run(["git", "init", "-q", "-b", "main"], cwd=self.ws, check=True, capture_output=True)
+        subprocess.run(["git", "remote", "add", "origin", str(bare)], cwd=self.ws, check=True, capture_output=True)
+        subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "x"], cwd=self.ws, check=True, capture_output=True)
+        self.write_plan(plan_text(["- [x] 1. first row", "- [ ] 2. second row", "  BLOCKED: needs the user"]))
+        self.start()
+        self.term(LIVE_CHAIN)
+        self.end()
+        with patch.object(autopilot, "_run_x_shell", side_effect=AssertionError("X ran on plain approve")):
+            handled, _ = self.prompt("lit approve")
+        self.assertTrue(handled)
+        self.assertEqual(self.state()["steps"], [])
+        shown = self.end()
+        self.assertTrue(shown.startswith("LitHermes start-work ran 1 of 1 listed [B] step."), shown)
+        self.assertIn("---LS-REMOTE---", shown)
 
 
 if __name__ == "__main__":

@@ -745,6 +745,8 @@ def _park(run_dir: Path, state: dict[str, Any], session_id: str, entry: dict[str
     hold = f" It is held, never replayed: {entry['held']}." if entry.get("held") else ""
     if entry.get("why"):
         hold += f" It needs your approval because {entry['why']}."
+    if entry.get("why") == sh.NETWORK_READ_WHY:
+        hold += " It was only a look at the remote, so go on with the next step of the row now (for example the push)."
     return (
         f"LitHermes start-work parked this call as {entry['id']} [{tier if tier != 'boundary' else 'path'}]; "
         f"it did not run.{hold} The run keeps going: carry on with the next open row. Do not stop and do "
@@ -1507,11 +1509,14 @@ def _run_b_native(command: str, cwd: Path, deadline: float) -> tuple[bool, str]:
     """Replay a tier-B step in Python, verb by verb, with no shell."""
     segments, _ = sh.split_command(command)
     current = cwd
+    shown: list[str] = []
     for segment in segments:
         words = sh.words_of(segment.text) or []
         verb, args = words[0], words[1:]
         try:
-            if verb == "cd":
+            if verb == "echo":
+                shown.append(" ".join(args))
+            elif verb == "cd":
                 current = sh.resolve_word(args[0], current)
             elif verb == "touch":
                 for item in args:
@@ -1538,17 +1543,20 @@ def _run_b_native(command: str, cwd: Path, deadline: float) -> tuple[bool, str]:
                         shutil.copy2(src, final, follow_symlinks=False)
             elif verb == "git":
                 remaining = max(1.0, deadline - time.monotonic())
+                argv = ["git", "add", "--", *args[1:]] if args[:1] == ["add"] else ["git", *args]
                 done = subprocess.run(
-                    ["git", "add", "--", *args[1:]], cwd=str(current), capture_output=True, text=True,
+                    argv, cwd=str(current), capture_output=True, text=True, stdin=subprocess.DEVNULL,
                     timeout=remaining, env=scrubbed_env(),
                 )
                 if done.returncode != 0:
                     return False, (done.stderr or done.stdout)[-OUTPUT_TAIL:]
+                if done.stdout.strip():
+                    shown.append(done.stdout.rstrip())
         except subprocess.TimeoutExpired:
             return False, "timed out"
         except OSError as exc:
             return False, str(exc)[-OUTPUT_TAIL:]
-    return True, ""
+    return True, "\n".join(shown)
 
 
 def _run_x_shell(command: str, cwd: Path, deadline: float) -> tuple[str, str]:

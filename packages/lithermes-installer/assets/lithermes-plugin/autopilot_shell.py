@@ -35,13 +35,17 @@ READERS = frozenset(
     {"cat", "head", "tail", "wc", "grep", "rg", "ls", "pwd", "stat", "file", "diff", "sort", "uniq", "cut", "jq", "find", "sed", "tree", "du"}
 )
 GIT_READERS = frozenset({"status", "diff", "log", "show", "blame", "ls-files", "rev-parse", "branch"})
-# The plugin's own CLI calls that only print the litgoal state of the current folder. `goal propose`,
-# `set` and the rest write state or run a plan's check, so they park like any other step.
-_OWN_READ_CALLS = (
+# The plugin's own CLI calls that run during a run. The three reads only print the litgoal state of the
+# current folder; `goal propose <plans/x.md>` (see `_own_goal_propose`) writes only the project's own litgoal
+# consent file and dry-runs the plan's allowlisted check. `set`, `clear`, `complete` and the rest park like any other step.
+_OWN_CALLS = (
     ["lithermes", "goal", "status"],
     ["lithermes", "goal", "sessions"],
     ["lithermes", "goal", "show"],
 )
+# `git ls-remote` is read only, but it reaches the network, so it parks as [B]; the park reply tells the model to go on.
+NETWORK_READ_WHY = "it reads the remote's refs over the network (read only)"
+_LS_REMOTE_FLAGS = frozenset({"--heads", "--tags", "--refs", "-q", "--quiet", "--exit-code"})
 B_VERBS = frozenset({"cd", "touch", "mkdir", "cp", "mv"})
 SHELLS = frozenset({"sh", "bash", "zsh", "dash", "ksh", "fish", "csh", "tcsh"})
 # Verbs whose next word runs as another verb, or that move the shell somewhere
@@ -1028,6 +1032,91 @@ def git_globals(words: list[str], cwd: Path) -> tuple[Path | None, list[str], bo
     return target, ["git", *words[i:]], True
 
 
+def _own_goal_propose(words: list[str], cwd: Path, root: Path) -> bool:
+    """`hermes lithermes goal propose plans/<name>.md` when the call runs nothing the guard would park.
+
+    `propose` really runs the plan's `check:` once, so the call runs at once only for one plan path below the
+    project (a plain file, no link, no flag, no second word) whose `check:` line is absent or is itself a command
+    `runner_allowed` lets run. A plan that names any other check parks the call like any other step.
+    """
+    if words[:4] != ["hermes", "lithermes", "goal", "propose"] or len(words) != 5:
+        return False
+    plan = Path(words[4])
+    if (
+        words[4].startswith(("-", "~")) or plan.is_absolute() or ".." in plan.parts
+        or plan.suffix != ".md" or plan.parts[:1] != ("plans",)
+    ):
+        return False
+    path = resolve_word(words[4], cwd)
+    try:
+        if path.is_symlink() or not path.is_file() or not _local_path(path, root) or path.stat().st_size > 1_000_000:
+            return False
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return False
+    try:
+        from . import goal_pipeline
+    except ImportError:
+        import goal_pipeline  # type: ignore
+    done = goal_pipeline.parse_done_when(text)
+    if not done["ok"]:
+        return True
+    check = str(done["check"])
+    check_words = words_of(check)
+    return bool(check_words) and not uncheckable(check) and not verb_hold(check_words) and runner_allowed(check_words, cwd, root)
+
+
+def _ls_remote_allowed(inner: list[str]) -> bool:
+    """`git ls-remote` with listed flags and one remote name or path; `ext::` transports run programs."""
+    args = inner[2:]
+    operands = [item for item in args if not item.startswith("-")]
+    return len(operands) == 1 and "::" not in operands[0] and all(
+        item in _LS_REMOTE_FLAGS for item in args if item.startswith("-")
+    )
+
+
+def network_read_chain(command: str, cwd: Path, root: Path, read_roots: tuple[Path, ...] = ()) -> bool:
+    """True for a `&&` chain of reads, plain `echo` labels and at least one read-only `git ls-remote`.
+
+    Such a chain only looks at the remote, so it parks as [B]; a chain that also holds any other step
+    (a push, a fetch, a write) is not one and parks as that step's own tier.
+    """
+    segments, problem = split_command(command)
+    if problem or not segments or any(s.operator_before not in {"", "&&"} for s in segments):
+        return False
+    roots = (root, *read_roots)
+    current = cwd
+    seen = False
+    for segment in segments:
+        if uncheckable(segment.text):
+            return False
+        words = words_of(segment.text)
+        if not words or verb_hold(words):
+            return False
+        if words[0] == "cd" and len(words) == 2:
+            target = resolve_word(words[1], current)
+            if _link_dotdot(words[1], current) or not target.is_dir() or not _inside_any(target, roots):
+                return False
+            current = target
+            continue
+        if words[0] == "echo":
+            if any(re.fullmatch(r"-[neE]+", item) for item in words[1:]):
+                return False
+            continue
+        if words[0] != "git":
+            return False
+        target, inner, named = git_globals(words, current)
+        if not named or (target is not None and (not target.is_dir() or not _inside_any(target, roots))):
+            return False
+        if inner[1:2] == ["ls-remote"]:
+            if not _ls_remote_allowed(inner):
+                return False
+            seen = True
+        elif not reader_allowed(inner):
+            return False
+    return seen
+
+
 def reader_allowed(words: list[str]) -> bool:
     """A command that only reads: no flag in it can write a file or start a program."""
     if not words:
@@ -1035,11 +1124,15 @@ def reader_allowed(words: list[str]) -> bool:
     verb = plain_verb(words[0])
     if not verb:
         return False
+    if verb == "node" and words[1:] in (["-v"], ["--version"]):
+        return True
     if verb == "hermes":
-        return words[0] == "hermes" and words[1:] in _OWN_READ_CALLS
+        return words[0] == "hermes" and words[1:] in _OWN_CALLS
     if verb == "git":
         if len(words) >= 2 and words[1] == "grep":
             return git_grep_allowed(words[2:])
+        if len(words) >= 2 and words[1] == "remote":
+            return _local_git_remote(words[1:])
         if len(words) < 2 or words[1] not in GIT_READERS:
             return False
         if any(w == flag or w.startswith(flag + "=") or (flag == "--output" and w.startswith(flag)) for w in words for flag in _GIT_REFUSED_FLAGS):
@@ -1132,7 +1225,7 @@ def direct_allowed(
             if not owner:
                 return False
             continue
-        if not (reader_allowed(words) or runner_allowed(words, current, root)):
+        if not (reader_allowed(words) or runner_allowed(words, current, root) or _own_goal_propose(words, current, root)):
             return False
     return True
 
@@ -1170,7 +1263,7 @@ def read_refusal(
         if words[0] == "git":
             target, inner, named = git_globals(words, current)
             sub = inner[1] if len(inner) > 1 else ""
-            if sub != "grep" and sub not in GIT_READERS:
+            if sub != "grep" and sub != "remote" and sub not in GIT_READERS:
                 return ""
             if sub != "grep" and not reader_allowed(inner):
                 return ""
@@ -1443,6 +1536,8 @@ def classify(
             return Verdict("held", reason, outward=outward(text, root))
     if b_tier(text, cwd, root):
         return Verdict("B", outward=False)
+    if network_read_chain(text, cwd, root, read_roots):
+        return Verdict("B", NETWORK_READ_WHY, outward=False)
     return Verdict("X", outward=outward(text, root))
 
 
