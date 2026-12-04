@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 try:
     from . import autopilot
     from .core_commands import _join_positional
@@ -7,7 +9,9 @@ try:
         LITGOAL_MEANING, _skill_body_block, conditional_uiux_skill_blocks, contract_route_block,
         reader_facing_contract_block,
     )
-    from .core_plans import plan_placeholder_issues, plan_structure_issues, scope_root_issues, unchecked_items
+    from .core_plans import (
+        _outside_fence_lines, plan_placeholder_issues, plan_structure_issues, scope_root_issues, unchecked_items,
+    )
     from .core_reader_args import parse_reader_facing_command_args
     from .core_routing import bind_goal_marker
     from .core_runs import build_run_agent_message, find_plan, latest_start_work_run, load_run_state, write_run_state
@@ -19,7 +23,9 @@ except (ImportError, ModuleNotFoundError):
         LITGOAL_MEANING, _skill_body_block, conditional_uiux_skill_blocks, contract_route_block,
         reader_facing_contract_block,
     )
-    from core_plans import plan_placeholder_issues, plan_structure_issues, scope_root_issues, unchecked_items
+    from core_plans import (
+        _outside_fence_lines, plan_placeholder_issues, plan_structure_issues, scope_root_issues, unchecked_items,
+    )
     from core_reader_args import parse_reader_facing_command_args
     from core_routing import bind_goal_marker
     from core_runs import build_run_agent_message, find_plan, latest_start_work_run, load_run_state, write_run_state
@@ -223,3 +229,54 @@ def command_start_work(raw_args: str) -> str | dict[str, str]:
             if part
         ),
     }
+
+
+PLAN_CHECK_USAGE = "usage: hermes lithermes plan check <plan>   (reads a plan's structure; never runs its Done-when command)"
+CHARTER_FORM = "Run charter: commit on <branch> in <repo>"
+
+
+def plan_check_report(plan_name: str, workspace: Path) -> tuple[str, int]:
+    """The read-only structure check behind `hermes lithermes plan check <plan>`: (report, exit code).
+
+    It reads one plan of the project and prints its rows, its Done-when check line (never run) and its charter
+    lines. It writes nothing and starts no process. Exit 0 for a sound plan, 1 for issues, 2 when no plan is read.
+    """
+    plan = find_plan(plan_name, workspace) if plan_name.strip() else None
+    if plan is None:
+        return f"PLAN CHECK: no plan named '{plan_name}' in {plan_dir(workspace)}", 2
+    try:
+        text = plan.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        return f"PLAN CHECK: no plan read from {plan}: {exc.__class__.__name__}", 2
+    info = autopilot.parse_plan(text, workspace)
+    todo = [row for row in info.rows if not row.label.startswith("F")]
+    final = [row for row in info.rows if row.label.startswith("F")]
+    issues = plan_placeholder_issues(text) + plan_structure_issues(text)
+    charters: list[str] = []
+    for number, raw in _outside_fence_lines(text):
+        stripped = raw.strip()
+        found = autopilot._CHARTER_RE.match(stripped)
+        if found:
+            charters.append(found.group(1).strip("`'\""))
+        elif stripped.startswith("Run charter:"):
+            issues.append(f"line {number}: charter line does not read `{CHARTER_FORM}`")
+    lines = [
+        f"LitHermes plan check: {plan}",
+        f"todo rows: {sum(1 for row in todo if not row.ticked)} open, {sum(1 for row in todo if row.ticked)} ticked",
+        f"final-verifier rows: {len(final)}",
+        f"Done when check: `{info.check}` (not run)" if info.check else "Done when check: none (the run is done when every row is ticked)",
+        f"charter lines: {len(charters)} (the run reads the first: commit on {charters[0]})" if charters else "charter lines: none",
+    ]
+    lines += [f"- {issue}" for issue in issues]
+    lines.append("PLAN CHECK: OK" if not issues else f"PLAN CHECK: {len(issues)} issue{'s' if len(issues) != 1 else ''}")
+    return "\n".join(lines), (1 if issues else 0)
+
+
+def plan_check_cli(args) -> int:
+    if getattr(args, "plan_cmd", None) != "check":
+        print(PLAN_CHECK_USAGE)
+        return 2
+    workspace = Path(str(getattr(args, "worktree", ".") or ".")).expanduser().resolve()
+    text, code = plan_check_report(str(getattr(args, "plan", "") or ""), workspace)
+    print(text)
+    return code

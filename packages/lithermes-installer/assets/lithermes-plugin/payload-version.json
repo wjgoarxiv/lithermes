@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-12-04T05:54:48.291Z",
+  "syncedAt": "2026-12-04T08:42:59.397Z",
   "source": "bundled-payload",
-  "sourceHash": "e78f8379209e0efb40f6d20cee5613b3fb22ed75400b18eecae62d1999249bfe",
+  "sourceHash": "c0c53c90f4c042a24a658950fd297d942b57adbab2499eaa766434a406cac201",
   "files": [
     {
       "path": "NOTICE.md",
@@ -13,7 +13,7 @@
     },
     {
       "path": "__init__.py",
-      "sha256": "fbd9dff67115cc8b71947d5a7c8fa62cfde802bdbe47e39b5db722108b9b8f6a"
+      "sha256": "611ae206cf91e9eb2bd8135c0f5a1dcf5ffb9bb7948e402faeff8b19e57ce383"
     },
     {
       "path": "adhd_stack.py",
@@ -25,11 +25,11 @@
     },
     {
       "path": "autopilot.py",
-      "sha256": "459b84afc98d6a52efc799aff43e2fc021f160262a727ae9d1a5a9a4cc760832"
+      "sha256": "27d3ac88bc08a5f4e2a5b1003b1a1281398088f8ccb213e5585e0b0ae572af85"
     },
     {
       "path": "autopilot_shell.py",
-      "sha256": "98de8e466b903f4dfc09e88fa5dd2b7d55557f2c6a705877589fd658e2f26bd3"
+      "sha256": "9fe5e03cb1f24553535137e55f31104730bfb9dc383e1518755a7fb137132ccf"
     },
     {
       "path": "bounded_work.py",
@@ -61,7 +61,7 @@
     },
     {
       "path": "core_plans.py",
-      "sha256": "e96d4650ca93a221d37fb25f098ef063adf5fb05cfa4768d626be6e155ad2790"
+      "sha256": "250d11c4444ee1aafcf4fa8f0e3f0e8839781bfcde2972895c58d510af6ee4e8"
     },
     {
       "path": "core_reader_args.py",
@@ -85,7 +85,7 @@
     },
     {
       "path": "core_runs.py",
-      "sha256": "bf5455c989898a821ffbd0fdbf44576d75a6110bb375edd3b6c7d79f63631492"
+      "sha256": "8f097446de0d183ecc6104c0af2923557b548e7c0363ff008cbd973ba321827f"
     },
     {
       "path": "core_runtime.py",
@@ -93,7 +93,7 @@
     },
     {
       "path": "core_workflow_commands.py",
-      "sha256": "d94adeee8256f3583ad4155cb912480b01a29201441d16d322dee994bd5be55b"
+      "sha256": "933f4560747c811d397bb0da226be700a6093b189da2a226e3015514e2558e0e"
     },
     {
       "path": "dashboard/manifest.json",
@@ -1557,7 +1557,7 @@
     },
     {
       "path": "skills/start-work/SKILL.md",
-      "sha256": "5289af3f71c35501bd6521cb88381e70126fd73f1d4f8a416ca536aa5c4c61b2"
+      "sha256": "18a7ea9e8ed1cc95ef4825eaf85b0f00113f1884a3a8a09aa6eb9068109c3f00"
     },
     {
       "path": "skills/structural-search/SKILL.md",

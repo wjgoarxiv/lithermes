@@ -10,7 +10,7 @@ try:
         contract_route_block,
         reader_facing_contract_block,
     )
-    from .core_plans import build_goal_instruction, extract_success_criteria
+    from .core_plans import PLAN_CHECK_HELPER_LINE, build_goal_instruction, extract_success_criteria
     from .core_runtime import _clamp_task, append_jsonl, lithermes_dir, plan_dir, record_event, run_id, slugify, utc_now
     from .redaction import redact_obj
 except (ImportError, ModuleNotFoundError):
@@ -19,7 +19,7 @@ except (ImportError, ModuleNotFoundError):
         contract_route_block,
         reader_facing_contract_block,
     )
-    from core_plans import build_goal_instruction, extract_success_criteria
+    from core_plans import PLAN_CHECK_HELPER_LINE, build_goal_instruction, extract_success_criteria
     from core_runtime import _clamp_task, append_jsonl, lithermes_dir, plan_dir, record_event, run_id, slugify, utc_now
     from redaction import redact_obj
 
@@ -261,7 +261,7 @@ def build_run_agent_message(
         boundary="parent_synthesis",
     )
     approval = (
-        [START_APPROVAL, f"Plan to work: {state['plan']}", ""]
+        [START_APPROVAL, f"Plan to work: {state['plan']}", PLAN_CHECK_HELPER_LINE, ""]
         if state.get("command") == "start-work" and state.get("plan")
         else []
     )

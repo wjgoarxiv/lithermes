@@ -1851,5 +1851,229 @@ class TypedStartIsTheApproval(AutopilotCase):
         self.assertEqual(skill.count(START_APPROVAL), 1)
 
 
+# 9.161: Hermes always asks a person before a write lands in a protected agent-instruction file, so a
+# run that wrote one sat on the approval screen (the live write of `.hermes/check_plan_structure.py`).
+HERMES_ASKS = (
+    "Hermes asks a person before writing here, which stops an unattended run. "
+    "Use `hermes lithermes plan check <plan>` to check a plan"
+)
+PLAN_CHECK_HELPER_LINE = (
+    "To check a plan's structure yourself, run `hermes lithermes plan check <plan>`: "
+    "it only reads and never runs the Done-when command."
+)
+
+
+class ProtectedInstructionWrites(AutopilotCase):
+    """9.161 (a): a model write to a path Hermes itself always asks about is refused with a reason, not parked."""
+
+    def refused(self, tool, args):
+        reply = autopilot.guard(tool, args, self.sid)
+        self.assertIsNotNone(reply, (tool, args))
+        self.assertEqual(reply["action"], "block")
+        self.assertIn(HERMES_ASKS, reply["message"], (tool, args))
+        self.assertIn("It is not parked", reply["message"])
+        state = self.state()
+        self.assertEqual((state["steps"], state["boundaries"]), ([], []), (tool, args))
+
+    def test_h161_a_the_live_write_of_the_plan_checker_into_the_workspace_hermes_folder_is_refused(self):
+        self.start()
+        live = self.ws / ".hermes" / "check_plan_structure.py"
+        self.refused("write_file", {"path": str(live), "content": "print('ok')\n"})
+        self.refused("write_file", {"path": ".hermes/check_plan_structure.py", "content": "x"})
+        self.refused("patch", {"mode": "replace", "path": str(live), "old_string": "a", "new_string": "b"})
+        self.refused("patch", {"mode": "patch", "patch": "*** Begin Patch\n*** Add File: .hermes/check.py\n+x\n*** End Patch"})
+        self.refused("patch", {"mode": "patch", "patch": "*** Begin Patch\n*** Update File: src/a.mjs\n*** Move to: .hermes/a.mjs\n*** End Patch"})
+
+    def test_h161_a_instruction_files_are_refused_in_any_folder_and_any_letter_case(self):
+        self.start()
+        for name in ("AGENTS.md", "src/AGENTS.md", "src/agents.md", "Src/Claude.MD", "docs/SOUL.md", ".cursorrules", "src/.CursorRules"):
+            with self.subTest(name=name):
+                self.refused("write_file", {"path": str(self.ws / name), "content": "x"})
+
+    def test_h161_a_a_shell_write_into_the_hermes_folder_or_an_instruction_file_is_refused(self):
+        self.start()
+        for command in (
+            "echo x > .hermes/check.py",
+            "echo x >> .hermes/check.py",
+            'echo x > ".hermes/check.py"',
+            "cat > .hermes/check.py",
+            "printf x | tee .hermes/check.py",
+            "tee -a .hermes/check.py",
+            "cp src/a.mjs .hermes/a.mjs",
+            "mv src/a.mjs .hermes/a.mjs",
+            "touch .hermes/check.py",
+            "cd .hermes && touch check.py",
+            "sed -i s/a/b/ .hermes/check.py",
+            "dd if=src/a.mjs of=.hermes/a.mjs",
+            "cat > src/AGENTS.md",
+            "cp src/a.mjs src/AGENTS.md",
+        ):
+            with self.subTest(command=command):
+                self.refused("terminal", {"command": command})
+
+    def test_h161_a_ordinary_project_writes_and_runs_own_state_paths_are_not_refused(self):
+        self.start()
+        for tool, args in (
+            ("write_file", {"path": str(self.ws / "src" / "b.mjs"), "content": "x"}),
+            ("write_file", {"path": str(self.ws / "src" / "agents.mdx"), "content": "x"}),
+            ("write_file", {"path": str(self.ws / "src" / "my-AGENTS.md.txt"), "content": "x"}),
+            ("write_file", {"path": str(self.ws / ".hermes" / "lithermes" / "notes" / "n.md"), "content": "x"}),
+            ("patch", {"mode": "replace", "path": str(self.ws / "src" / "a.mjs"), "old_string": "1", "new_string": "2"}),
+            ("patch", {"mode": "patch", "patch": "*** Begin Patch\n*** Add File: src/c.mjs\n+x\n*** End Patch"}),
+            ("terminal", {"command": "cat .hermes/check.py"}),
+            ("terminal", {"command": "ls .hermes"}),
+            ("terminal", {"command": "git status"}),
+        ):
+            with self.subTest(tool=tool, args=args):
+                self.assertIsNone(autopilot.guard(tool, args, self.sid))
+        for command in ("touch marker.txt", "cp src/a.mjs src/b.mjs", "mkdir -p .hermes/lithermes/notes"):
+            with self.subTest(command=command):
+                reply = self.term(command)
+                self.assertIsNotNone(reply, command)
+                self.assertNotIn(HERMES_ASKS, reply["message"], command)
+
+    def test_h161_a_without_a_run_nothing_is_refused(self):
+        self.assertIsNone(autopilot.guard("write_file", {"path": str(self.ws / ".hermes" / "x.py"), "content": "x"}, "no-run"))
+
+
+class PlanCheckHelper(AutopilotCase):
+    """9.161 (b): `hermes lithermes plan check <plan>` reads the plan, runs during a run and writes nothing."""
+
+    def snapshot(self):
+        return sorted(str(p.relative_to(self.ws)) for p in self.ws.rglob("*") if ".hermes" not in p.parts)
+
+    def test_h161_b_the_helper_runs_during_a_run_without_parking(self):
+        self.start()
+        (self.ws / "plans" / "other.md").write_text(plan_text(ROWS_OPEN), encoding="utf-8")
+        for command in (
+            "hermes lithermes plan check plans/p.md",
+            "hermes lithermes plan check plans/other.md",
+            "hermes lithermes plan check p",
+            "hermes lithermes plan check p.md",
+            f"cd {self.ws} && hermes lithermes plan check plans/p.md",
+            "hermes lithermes plan check plans/p.md | head -20",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(self.term(command), command)
+        self.assertEqual(self.state()["steps"], [])
+
+    def test_h161_b_other_forms_of_the_call_still_park(self):
+        self.start()
+        outside_plan = self.outside / "elsewhere.md"
+        outside_plan.write_text(plan_text(ROWS_OPEN), encoding="utf-8")
+        (self.ws / "plans" / "link.md").symlink_to(outside_plan)
+        for command in (
+            "hermes lithermes plan check",
+            "hermes lithermes plan check plans/p.md plans/q.md",
+            "hermes lithermes plan check plans/p.md --worktree /tmp/elsewhere",
+            "hermes lithermes plan check ../outside.md",
+            "hermes lithermes plan check /etc/hosts",
+            "hermes lithermes plan check ~/p.md",
+            "hermes lithermes plan check plans/missing.md",
+            "hermes lithermes plan check plans/link.md",
+            "hermes lithermes plan check plans/p.md > out.txt",
+            "hermes lithermes plan check plans/p.md && git push",
+            "hermes lithermes plan write plans/p.md",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNotNone(self.term(command), command)
+
+    def test_h161_b_the_report_counts_rows_and_names_the_done_when_check_without_running_it(self):
+        text, code = core.plan_check_report("plans/p.md", self.ws)
+        self.assertEqual(code, 0, text)
+        self.assertIn("todo rows: 2 open, 0 ticked", text)
+        self.assertIn("final-verifier rows: 1", text)
+        self.assertIn("Done when check: `node check.mjs` (not run)", text)
+        self.assertIn("charter lines: none", text)
+        self.assertTrue(text.rstrip().endswith("PLAN CHECK: OK"), text)
+
+    def test_h161_b_the_done_when_command_never_runs_and_nothing_is_written(self):
+        self.write_plan(plan_text(ROWS_OPEN, check="touch pwned"))
+        before = self.snapshot()
+        text, code = core.plan_check_report("plans/p.md", self.ws)
+        self.assertEqual(code, 0, text)
+        self.assertIn("Done when check: `touch pwned` (not run)", text)
+        self.assertFalse((self.ws / "pwned").exists())
+        self.assertEqual(self.snapshot(), before)
+        self.assertFalse((self.ws / ".hermes").exists())
+
+    def test_h161_b_a_plan_with_a_broken_row_or_charter_line_is_listed_with_line_numbers(self):
+        self.write_plan(plan_text(["- [ ] 1. first row", "  - [ ] 2. indented row"], extra=("Run charter: commit exp/x",)))
+        text, code = core.plan_check_report("plans/p.md", self.ws)
+        self.assertEqual(code, 1, text)
+        self.assertIn("task row is malformed", text)
+        self.assertIn("line 3: charter line", text)
+        self.assertIn("Run charter: commit on <branch> in <repo>", text)
+        self.assertTrue(text.rstrip().endswith("PLAN CHECK: 2 issues"), text)
+
+    def test_h161_b_charter_lines_are_counted_and_the_first_one_is_the_one_the_run_reads(self):
+        extra = (f"Run charter: commit on exp/a in {self.ws}", f"Run charter: commit on exp/b in {self.ws}")
+        self.write_plan(plan_text(ROWS_OPEN, extra=extra))
+        text, code = core.plan_check_report("plans/p.md", self.ws)
+        self.assertEqual(code, 0, text)
+        self.assertIn("charter lines: 2 (the run reads the first: commit on exp/a)", text)
+
+    def test_h161_b_a_plan_outside_the_project_or_missing_is_not_read(self):
+        outside_plan = self.outside / "elsewhere.md"
+        outside_plan.write_text(plan_text(ROWS_OPEN), encoding="utf-8")
+        for name in (str(outside_plan), "plans/missing.md", ""):
+            with self.subTest(name=name):
+                text, code = core.plan_check_report(name, self.ws)
+                self.assertEqual(code, 2, text)
+                self.assertIn("PLAN CHECK: no plan", text)
+
+    def test_h161_b_the_brief_the_park_reply_and_the_skill_name_the_helper(self):
+        result = core.command_start_work(f"p --worktree {self.ws}")
+        self.assertIn(PLAN_CHECK_HELPER_LINE, result["agent_message"])
+        self.assertTrue(result["agent_message"].startswith(START_APPROVAL))
+        self.start()
+        self.assertEqual(autopilot.start_context(self.state()).count(PLAN_CHECK_HELPER_LINE), 1)
+        reply = self.term(PLAN_SELF_CHECK)
+        self.assertIsNotNone(reply)
+        self.assertIn(PLAN_CHECKED_LINE, reply["message"])
+        self.assertIn(PLAN_CHECK_HELPER_LINE, reply["message"])
+        other = self.term("git push origin main")
+        self.assertNotIn(PLAN_CHECK_HELPER_LINE, other["message"])
+        skill = Path(_ASSET_DIR, "skills", "start-work", "SKILL.md").read_text(encoding="utf-8")
+        self.assertEqual(skill.count(PLAN_CHECK_HELPER_LINE), 1)
+
+
+# 9.162: a failing `cd` skips only up to the next `;`, so a label chain after a `cd` may run its later steps in the
+# start folder while the guard judged them in the folder the `cd` named.
+CD_LABEL_CHAIN = 'cd src && git status; echo "a:$?" && git ls-remote origin'
+PLAIN_LABEL_CHAIN = 'git status; echo "a:$?" && git ls-remote origin'
+
+
+class LabelAfterCd(AutopilotCase):
+    def step(self, command):
+        return next(s for s in self.state()["steps"] if s["command"] == command)
+
+    def test_h162_a_a_label_after_a_cd_part_parks_as_x_and_the_same_chain_without_the_cd_stays_b(self):
+        self.start()
+        self.assertIsNotNone(self.term(CD_LABEL_CHAIN))
+        self.assertEqual(self.step(CD_LABEL_CHAIN)["tier"], "X")
+        reply = self.term(PLAIN_LABEL_CHAIN)
+        self.assertIsNotNone(reply)
+        self.assertEqual(self.step(PLAIN_LABEL_CHAIN)["tier"], "B")
+        self.assertIn("go on with the next step of the row", reply["message"])
+
+    def test_h162_a_a_cd_with_no_label_or_after_the_label_stays_b_and_any_label_after_a_cd_parks_as_x(self):
+        self.start()
+        for command in (
+            "cd src && git ls-remote origin",
+            'git status; echo "a:$?" && cd src && git ls-remote origin',
+        ):
+            with self.subTest(command=command):
+                self.assertIsNotNone(self.term(command), command)
+                self.assertEqual(self.step(command)["tier"], "B", command)
+        for command in (
+            'cd src && git ls-remote origin; echo "a:$?"',
+            'cd src; echo "a:$?" && git ls-remote origin',
+        ):
+            with self.subTest(command=command):
+                self.assertIsNotNone(self.term(command), command)
+                self.assertEqual(self.step(command)["tier"], "X", command)
+
+
 if __name__ == "__main__":
     unittest.main()

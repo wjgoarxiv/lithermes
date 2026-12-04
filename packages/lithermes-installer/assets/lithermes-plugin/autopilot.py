@@ -45,12 +45,12 @@ from typing import Any, Iterator
 try:
     from . import autopilot_shell as sh
     from .child_env import scrubbed_env
-    from .core_plans import FINAL_VERIFIER_ROW, IMPLEMENTATION_ROW, _outside_fence_lines
+    from .core_plans import FINAL_VERIFIER_ROW, IMPLEMENTATION_ROW, PLAN_CHECK_HELPER_LINE, _outside_fence_lines
     from .core_runtime import get_hermes_home, record_event, utc_now
 except (ImportError, ModuleNotFoundError):
     import autopilot_shell as sh
     from child_env import scrubbed_env
-    from core_plans import FINAL_VERIFIER_ROW, IMPLEMENTATION_ROW, _outside_fence_lines
+    from core_plans import FINAL_VERIFIER_ROW, IMPLEMENTATION_ROW, PLAN_CHECK_HELPER_LINE, _outside_fence_lines
     from core_runtime import get_hermes_home, record_event, utc_now
 
 SCHEMA = 1
@@ -479,6 +479,7 @@ def start_context(state: dict[str, Any]) -> str:
         "A reply that must wait on the user starts with `WAITING-ON-USER:` and stops.",
         OWN_COMMAND_LINE,
         PLAN_CHECKED_LINE,
+        PLAN_CHECK_HELPER_LINE,
         f"Done when: `{info.check}`" if info.check else "Done when: every row is ticked (the plan has no check).",
     ]
     charter = state.get("charter")
@@ -771,7 +772,7 @@ def _park(run_dir: Path, state: dict[str, Any], session_id: str, entry: dict[str
     if kind != "boundary":
         hold += f" {OWN_COMMAND_LINE}"
         if _checks_the_plan(state, str(entry.get("command") or "")):
-            hold += f" {PLAN_CHECKED_LINE}"
+            hold += f" {PLAN_CHECKED_LINE} {PLAN_CHECK_HELPER_LINE}"
     return (
         f"LitHermes start-work parked this call as {entry['id']} [{tier if tier != 'boundary' else 'path'}]; "
         f"it did not run.{hold} The run keeps going: carry on with the next open row. Do not stop and do "

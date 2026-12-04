@@ -313,6 +313,10 @@ def _draft_template(slug: str, intent: str, review_required: bool) -> str:
 
 # Column-zero plan-row grammar. Prose headings, numbered paragraphs, and ordinary
 # bullets are NOT task substitutes and must never be counted as tasks.
+PLAN_CHECK_HELPER_LINE = (
+    "To check a plan's structure yourself, run `hermes lithermes plan check <plan>`: "
+    "it only reads and never runs the Done-when command."
+)
 IMPLEMENTATION_ROW = re.compile(r"^- \[[ xX]\] (\d+)\. (\s*\S.*)$")
 FINAL_VERIFIER_ROW = re.compile(r"^- \[[ xX]\] F(\d+)\. (\s*\S.*)$")
 _TODOS_HEADING = "## Todos"

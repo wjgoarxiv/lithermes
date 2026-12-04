@@ -160,6 +160,9 @@ The trigger is any of:
 
 Typing `/start-work <plan>` is the user's approval of that plan. Start its first open row now; do not ask for approval.
 The run message opens with that sentence and a `Plan to work:` line naming the resolved plan file; work that file.
+To check a plan's structure yourself, run `hermes lithermes plan check <plan>`: it only reads and never runs the Done-when command.
+During a run the guard refuses any model write into a `.hermes/` folder or an `AGENTS.md`, `CLAUDE.md`, `SOUL.md` or `.cursorrules` file,
+because Hermes asks a person before writing there and an unattended run would stop on that screen; use the helper instead of writing a checker.
 
 If `/start-work` was given a brief or a slug that does not resolve to an existing
 plan, stop with `BLOCKED`. Do not create a plan here. Planning belongs to

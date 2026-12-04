@@ -733,6 +733,7 @@ def _setup_lithermes_cli(parser) -> None:
         "whole-prompt lit cancel|approve|deny; one message per parked step: start-work pings each parked step "
         "unless LITHERMES_PARK_PING=0, and the /lit-loop ping is off unless /lit-loop ping on or LITHERMES_PARK_PING=1\n"
         "follow-up: hermes lithermes followup prints a report-only cron job for you to create\n"
+        "plan check: hermes lithermes plan check <plan> reads a plan's structure and never runs its Done-when command\n"
         "wikify knowledge: hermes lithermes knowledge status|query|capture|save|review\n"
         "run `hermes lithermes status` for versions + full surface, or `doctor` for health checks"
     )
@@ -749,6 +750,13 @@ def _setup_lithermes_cli(parser) -> None:
         "followup", help="print a report-only Hermes cron job for this project (creates nothing)"
     )
     followup.setup_cli(followup_parser)
+    plan_parser = sub.add_parser("plan", help="read-only plan helpers")
+    plan_sub = plan_parser.add_subparsers(dest="plan_cmd")
+    check_parser = plan_sub.add_parser(
+        "check", help="check a plan's structure: rows, Done-when line, charter lines (never runs the check)"
+    )
+    check_parser.add_argument("plan", help="plans/<name>.md or a plan name")
+    check_parser.add_argument("--worktree", default=".", help="project folder holding plans/ (default: here)")
 
 
 def _handle_lithermes_cli(args) -> int:
@@ -766,6 +774,8 @@ def _handle_lithermes_cli(args) -> int:
         return knowledge.handle_cli(args)
     if cmd == "followup":
         return followup.handle_cli(args)
+    if cmd == "plan":
+        return core.plan_check_cli(args)
     # status, or bare `hermes lithermes` → the most useful "who am I" answer
     print(core.status_report())
     return 0

@@ -1066,6 +1066,32 @@ def _own_goal_propose(words: list[str], cwd: Path, root: Path) -> bool:
     return bool(check_words) and not uncheckable(check) and not verb_hold(check_words) and runner_allowed(check_words, cwd, root)
 
 
+def _own_plan_check(words: list[str], cwd: Path, root: Path) -> bool:
+    """`hermes lithermes plan check <plan>` for one plan of the project: it only reads the plan, never runs its check.
+
+    The plan is a path under `plans/` or a bare plan name; a flag, `~`, `..`, an absolute path, a link, a missing
+    file or a second word parks the call like any other step.
+    """
+    if words[:4] != ["hermes", "lithermes", "plan", "check"] or len(words) != 5:
+        return False
+    word = words[4]
+    candidates = [word] if "/" in word else [f"plans/{word}", f"plans/{word}.md"]
+    for candidate in candidates:
+        plan = Path(candidate)
+        if (
+            candidate.startswith(("-", "~")) or plan.is_absolute() or ".." in plan.parts
+            or plan.suffix != ".md" or plan.parts[:1] != ("plans",)
+        ):
+            continue
+        path = resolve_word(candidate, cwd)
+        try:
+            if not path.is_symlink() and path.is_file() and _local_path(path, root) and path.stat().st_size <= 1_000_000:
+                return True
+        except OSError:
+            continue
+    return False
+
+
 def _ls_remote_allowed(inner: list[str]) -> bool:
     """`git ls-remote` with listed flags and one remote name or path; `ext::` transports run programs."""
     args = inner[2:]
@@ -1087,7 +1113,8 @@ def network_read_chain(command: str, cwd: Path, root: Path, read_roots: tuple[Pa
     """True for a `&&` chain of reads, plain `echo` labels and at least one read-only `git ls-remote`.
 
     A read part may be followed by `; echo "<label>:$?"` (see `status_label`), the exit-code label models
-    like to add; any other `;` keeps the chain out. Such a chain only looks at the remote, so it parks as [B];
+    like to add, but only when no `cd` part came before it; any other `;` keeps the chain out. Such a chain
+    only looks at the remote, so it parks as [B];
     a chain that also holds any other step (a push, a fetch, a write) is not one and parks as that step's own tier.
     """
     segments, problem = split_command(command)
@@ -1102,9 +1129,13 @@ def network_read_chain(command: str, cwd: Path, root: Path, read_roots: tuple[Pa
             return False
     roots = (root, *read_roots)
     current = cwd
-    seen = False
+    seen = moved = False
     for segment, is_label in zip(segments, labels):
         if is_label:
+            # A failing `cd` skips only up to the `;`, so the steps after a label would run in the start folder
+            # while this reader judged them in the folder the `cd` named: after a `cd` no label is neutral.
+            if moved:
+                return False
             continue
         if uncheckable(segment.text):
             return False
@@ -1116,6 +1147,7 @@ def network_read_chain(command: str, cwd: Path, root: Path, read_roots: tuple[Pa
             if _link_dotdot(words[1], current) or not target.is_dir() or not _inside_any(target, roots):
                 return False
             current = target
+            moved = True
             continue
         if words[0] == "echo":
             if any(re.fullmatch(r"-[neE]+", item) for item in words[1:]):
@@ -1243,7 +1275,10 @@ def direct_allowed(
             if not owner:
                 return False
             continue
-        if not (reader_allowed(words) or runner_allowed(words, current, root) or _own_goal_propose(words, current, root)):
+        if not (
+            reader_allowed(words) or runner_allowed(words, current, root)
+            or _own_goal_propose(words, current, root) or _own_plan_check(words, current, root)
+        ):
             return False
     return True
 
@@ -1521,7 +1556,11 @@ def classify(
     text = str(command or "")
     if not text.strip():
         return Verdict("held", "it is empty")
-    refusal = refusal_for(text, cwd, extra_protected=extra_protected) or _settings_write_refusal(text, cwd, write_protected)
+    refusal = (
+        refusal_for(text, cwd, extra_protected=extra_protected)
+        or _settings_write_refusal(text, cwd, write_protected)
+        or _hermes_asks_refusal(text, cwd)
+    )
     if refusal:
         return Verdict("refused", refusal)
     for path_word in _write_targets(text, cwd):
@@ -1650,6 +1689,66 @@ def _settings_write_refusal(command: str, cwd: Path, write_protected: tuple[Path
     return ""
 
 
+# Hermes always asks a person before write_file or patch lands in one of these, even under auto-approve (its
+# protected agent-instruction gate): the four basenames in any folder, and a file directly inside a `.hermes`
+# folder. An unattended run stops on that screen, so the guard refuses the write first, with a reason.
+_HERMES_ASKS_NAMES = frozenset({"agents.md", "claude.md", "soul.md", ".cursorrules"})
+HERMES_ASKS_REASON = (
+    "Hermes asks a person before writing here, which stops an unattended run. "
+    "Use `hermes lithermes plan check <plan>` to check a plan"
+)
+
+
+def hermes_asks_path(path: Path) -> bool:
+    for candidate in {path, _real(path)}:
+        if candidate.name.lower() in _HERMES_ASKS_NAMES or _fold(candidate.parent.name) == ".hermes":
+            return True
+    return False
+
+
+# Verbs that write the file they name (all of its paths), and verbs whose last operand is written.
+_WRITING_VERBS = frozenset({"tee", "touch", "truncate", "dd", "sed", "perl", "curl", "wget", "patch"})
+_WRITING_TO_LAST = frozenset({"cp", "mv", "ln", "install", "rsync"})
+_REDIRECT_TARGET = re.compile(r"\d*>+&?\s*([^\s;&|<>]+)")
+
+
+def _written_values(words: list[str], text: str, cwd: Path) -> list[str]:
+    values = [match.group(1).strip("'\"") for match in _REDIRECT_TARGET.finditer(text)]
+    verb = os.path.basename(words[0])
+    if verb in _WRITING_VERBS and not reader_allowed(words):
+        values.extend(value for word in words[1:] for value in _path_values(word))
+    elif verb in _WRITING_TO_LAST:
+        operands = [word for word in words[1:] if not word.startswith("-")]
+        if len(operands) > 1:
+            destination = operands[-1]
+            values.append(destination)
+            # `cp a b .hermes/` and `mv a .hermes`: into a folder, each source keeps its name.
+            if destination.endswith("/") or resolve_word(destination, cwd).is_dir():
+                values.extend(f"{destination}/{Path(source).name}" for source in operands[:-1])
+    return values
+
+
+def _hermes_asks_refusal(command: str, cwd: Path) -> str:
+    """A step that redirects, tees, copies or moves into a path Hermes always asks about."""
+    segments, problem = split_command(command)
+    if problem:
+        segments = [Segment(command, "")]
+    current = cwd
+    for segment in segments:
+        words = words_of(segment.text)
+        if words is None:
+            words = segment.text.replace('"', "").replace("'", "").split()
+        if not words:
+            continue
+        if words[0] == "cd" and len(words) == 2:
+            current = resolve_word(words[1], current)
+            continue
+        for value in _written_values(words, segment.text, current):
+            if value and not value.startswith(("http://", "https://")) and hermes_asks_path(resolve_word(value, current)):
+                return HERMES_ASKS_REASON
+    return ""
+
+
 def write_refusal(path: Path, root: Path, *, state_file: Path | None = None) -> str:
     """Why a write_file/patch target is refused outright, or an empty string."""
     reason = protected_reason(path)
@@ -1657,6 +1756,8 @@ def write_refusal(path: Path, root: Path, *, state_file: Path | None = None) -> 
         return f"it writes {reason}"
     if git_internal(path):
         return "it writes inside .git"
+    if hermes_asks_path(path):
+        return HERMES_ASKS_REASON
     if state_file is not None and (_inside(_real(path), _real(state_file.parent)) or _inside(path, state_file.parent)):
         return "it writes the run's own state"
     return ""
