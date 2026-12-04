@@ -96,6 +96,22 @@ def remember(
         _FILL_ARMED[key] = f"plans/{Path(str(plan)).name}"
 
 
+def close_plan(session_id: object, plan: object) -> bool:
+    """Close this session's lit-plan record when a start-work run on that same plan binds to the session.
+
+    Plans match by file name (the route stamps its plan in one folder and the run reads it from `plans/`).
+    A lit-plan record for another plan, or any other discipline, stays; a later `lit plan ...` records again.
+    """
+    key = str(session_id or "")
+    record = _ACTIVE.get(key)
+    if not record or record.get("discipline") != "lit-plan":
+        return False
+    if Path(str(record.get("plan") or "")).name != Path(str(plan or "")).name:
+        return False
+    forget(key)
+    return True
+
+
 def active_discipline(session_id: object) -> str:
     """The discipline this session's `lit` route activated, or "" when none is active."""
     record = _record(str(session_id or ""), "")

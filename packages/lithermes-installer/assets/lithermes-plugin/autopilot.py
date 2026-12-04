@@ -85,6 +85,7 @@ _WORD_SKIP = re.compile(r"^lit[ \t]+skip-row(?:[ \t]+(\S+))?$", re.IGNORECASE)
 _WORD_PAUSE = re.compile(r"^lit[ \t]+(?:pause|멈춤|일시정지)$", re.IGNORECASE)
 _WORD_RESUME = re.compile(r"^lit[ \t]+(?:resume|재개)$", re.IGNORECASE)
 _WORD_CANCEL = re.compile(r"^lit[ \t]+(?:cancel|취소)$", re.IGNORECASE)
+_WORD_GO_ON = re.compile(r"^(?:lit[ \t]+)?(?:continue|resume)$", re.IGNORECASE)
 
 
 def _now() -> str:
@@ -1143,6 +1144,14 @@ def _continuation(state: dict[str, Any], row: Row | None, unchanged: bool) -> st
     )
 
 
+def _go_on(state: dict[str, Any]) -> str:
+    """The answer to a bare `continue` / `resume` while this run drives: it is approved, go on with the open row."""
+    row = _open_row(_read_plan(state))
+    target = f"row {row.label}" if row else "the next open row"
+    name = " ".join(_plan_name(state).split())
+    return f"<lithermes-start-work-autopilot>The run for {name} is approved and active; go on with {target}.</lithermes-start-work-autopilot>"
+
+
 def _still_open_line(row: Row | None) -> str:
     target = f"row {row.label}" if row else "a row"
     return (
@@ -1420,6 +1429,8 @@ def _prompt_turn(session_id: Any, user_message: Any) -> tuple[bool, str]:
             context = f"<lithermes-start-work-autopilot>The run closed itself: {closed} LitHermes shows this line to the user under your reply.</lithermes-start-work-autopilot>"
         else:
             context = nudge
+            if _WORD_GO_ON.match(raw.strip()):
+                context = "\n".join(part for part in (_go_on(state), nudge) if part)
         _save(run_dir, state)
     if closed:
         _ACTIVE.pop(str(run_dir), None)

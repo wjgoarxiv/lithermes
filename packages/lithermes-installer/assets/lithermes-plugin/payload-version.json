@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-12-04T08:42:59.397Z",
+  "syncedAt": "2026-12-04T11:57:59.209Z",
   "source": "bundled-payload",
-  "sourceHash": "c0c53c90f4c042a24a658950fd297d942b57adbab2499eaa766434a406cac201",
+  "sourceHash": "9a01e6b244c3e510df1bfca34a62ed893f4e126dac3138399220ebdd6c841e16",
   "files": [
     {
       "path": "NOTICE.md",
@@ -13,7 +13,7 @@
     },
     {
       "path": "__init__.py",
-      "sha256": "611ae206cf91e9eb2bd8135c0f5a1dcf5ffb9bb7948e402faeff8b19e57ce383"
+      "sha256": "f8aec4c934278528954d3bbb95dea178417e427fe7578d4cdda3d347b8d4b07e"
     },
     {
       "path": "adhd_stack.py",
@@ -25,7 +25,7 @@
     },
     {
       "path": "autopilot.py",
-      "sha256": "27d3ac88bc08a5f4e2a5b1003b1a1281398088f8ccb213e5585e0b0ae572af85"
+      "sha256": "b29dc0dd8d4adc991a95a92bbbb9091f750f7a31740f0190e221aea0ecf094ca"
     },
     {
       "path": "autopilot_shell.py",
@@ -181,7 +181,7 @@
     },
     {
       "path": "lit_reentry.py",
-      "sha256": "786959b468f1052b4342aef18c9b10235b84b75e43203ac88e4c22a2b3110df3"
+      "sha256": "bd3701c8f4738a18621d212d218660bd757aaa0259000aa307e3185f6a541a4e"
     },
     {
       "path": "litgoal/__init__.py",

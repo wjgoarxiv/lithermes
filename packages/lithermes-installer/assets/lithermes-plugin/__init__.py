@@ -570,14 +570,29 @@ def _autopilot_prompt(kwargs: dict[str, Any]) -> tuple[bool, str]:
     if str(kwargs.get("platform") or "").strip().lower() == "cron":
         return False, ""
     try:
+        was_bound = autopilot.run_for_session(str(kwargs.get("session_id") or "")) is not None
         held = autopilot.adopt_unbound(
             kwargs.get("session_id"), kwargs.get("user_message"), _session_workspace(kwargs)
         )
         if held:
+            _close_lit_plan_of_new_run(kwargs, was_bound)
             return False, autopilot.fit_context(held)
-        return autopilot.prompt_turn(kwargs.get("session_id"), kwargs.get("user_message"))
+        result = autopilot.prompt_turn(kwargs.get("session_id"), kwargs.get("user_message"))
+        _close_lit_plan_of_new_run(kwargs, was_bound)
+        return result
     except Exception:  # noqa: BLE001 - a broken run state must not cost the turn its routes
         return False, ""
+
+
+def _close_lit_plan_of_new_run(kwargs: dict[str, Any], was_bound: bool) -> None:
+    """A run bound to this session this turn: the lit-plan record for its plan ends before any route reads it."""
+    session_id = str(kwargs.get("session_id") or "")
+    if was_bound or not session_id:
+        return
+    run_dir = autopilot.run_for_session(session_id)
+    state = autopilot.load(run_dir) if run_dir is not None else None
+    if state and state.get("plan"):
+        core._lit_reentry.close_plan(session_id, state["plan"])
 
 
 def _pre_llm_call(**kwargs: Any) -> dict[str, str] | None:
