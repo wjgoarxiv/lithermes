@@ -1645,5 +1645,211 @@ class RemoteChecksDoNotEndTheTurn(AutopilotCase):
         self.assertIn("---LS-REMOTE---", shown)
 
 
+# The two command lines the model really wrote in the live plan-start-park run (backlog 9.158).
+LABEL_CHAIN = (
+    "git status && echo '---' && git branch -vv && echo '---' && git remote get-url origin; "
+    "echo \"origin_exit:$?\" && echo '---' && git rev-parse HEAD && echo '---' && git ls-remote origin; "
+    "echo \"ls_remote_exit:$?\""
+)
+PLAN_SELF_CHECK = (
+    "python3 -c \"from pathlib import Path; import sys; sys.path.insert(0, "
+    "'/tmp/qa-home/hermes/plugins/lithermes'); from core_plans import assert_plan_structure, "
+    "plan_structure_issues; path = Path('plans/p.md'); md = path.read_text(encoding='utf-8'); "
+    "print('structure', plan_structure_issues(md)); assert_plan_structure(md); print('assert_plan_structure: ok')\""
+)
+OWN_COMMAND_LINE = "Run the row's own command; do not wrap it in extra check chains."
+PLAN_CHECKED_LINE = "The plan was checked when the run started; go on with the row."
+START_APPROVAL = "Typing `/start-work <plan>` is the user's approval of that plan. Start its first open row now; do not ask for approval."
+
+
+class ReadChainsWithStatusLabels(AutopilotCase):
+    """9.158 (a): `; echo "<label>:$?"` after a read part is a label, not a variable the guard cannot follow."""
+
+    def step(self, command):
+        return next(s for s in self.state()["steps"] if s["command"] == command)
+
+    def test_h158_a_the_live_chain_with_status_labels_parks_as_b_not_outward_and_says_go_on(self):
+        self.start()
+        message = self.term(LABEL_CHAIN)
+        self.assertIsNotNone(message)
+        step = self.step(LABEL_CHAIN)
+        self.assertEqual((step["tier"], step["outward"]), ("B", False))
+        self.assertNotIn("held", step)
+        self.assertIn("go on with the next step of the row", message["message"])
+
+    def test_h158_a_a_lone_label_after_ls_remote_and_a_label_between_reads_park_as_b(self):
+        self.start()
+        for command in (
+            'git ls-remote origin; echo "ls_remote_exit:$?"',
+            'git status; echo "a-b_1:$?" && git ls-remote origin',
+        ):
+            with self.subTest(command=command):
+                self.assertIsNotNone(self.term(command), command)
+                step = self.step(command)
+                self.assertEqual((step["tier"], step["outward"]), ("B", False), command)
+
+    def test_h158_a_controls_any_other_semicolon_or_dollar_still_parks_as_x(self):
+        self.start()
+        for command in (
+            "git ls-remote origin; rm x",
+            "git status; rm x",
+            "echo $HOME",
+            'git ls-remote origin; echo "$?"',
+            'git ls-remote origin; echo "a b:$?"',
+            'git ls-remote origin; echo "a:$? tail"',
+            'git ls-remote origin; echo "a:$?$?"',
+            'git ls-remote origin; echo "a:$HOME"',
+            "git ls-remote origin; echo 'a:$?'",
+            'git ls-remote origin; echo -n "a:$?"',
+            'git ls-remote origin; echo "a:$?" > out.txt',
+            'echo "a:$?"; git ls-remote origin',
+            'git ls-remote origin; echo "a:$?"; git push origin main',
+            'git ls-remote origin; echo "a:$?" && touch marker.txt',
+            'git ls-remote origin other; echo "a:$?"',
+            'git remote get-url origin; echo "x:$?"; git ls-remote origin',
+        ):
+            with self.subTest(command=command):
+                self.assertIsNotNone(self.term(command), command)
+                self.assertEqual(self.step(command)["tier"], "X", command)
+
+    def test_h158_a_a_label_wrapped_in_a_newline_or_a_unicode_space_is_not_a_label(self):
+        self.start()
+        for command in (
+            'git ls-remote origin;\necho "a:$?"',
+            'git ls-remote origin; echo "a:$?"\n',
+            'git ls-remote origin;  echo "a:$?"',
+            'git ls-remote origin; echo "a:$?" ',
+            'git ls-remote origin; echo "a:$?"',
+            'git ls-remote origin; 　echo "a:$?"',
+        ):
+            with self.subTest(command=command):
+                self.assertIsNotNone(self.term(command), command)
+                self.assertEqual(self.step(command)["tier"], "X", repr(command))
+
+    def test_h158_a_push_still_parks_as_x_outward(self):
+        self.start()
+        self.assertIsNotNone(self.term("git push origin main"))
+        step = self.step("git push origin main")
+        self.assertEqual((step["tier"], step["outward"]), ("X", True))
+
+    def test_h158_a_a_label_chain_of_reads_alone_is_still_a_split_hint_not_a_park(self):
+        self.start()
+        message = self.term('git status; echo "a:$?"')
+        self.assertIsNotNone(message)
+        self.assertIn("did not run this combined self-check", message["message"])
+        self.assertEqual(self.state()["steps"], [])
+
+    def test_h158_a_plain_approve_replays_the_label_chain_and_shows_the_exit_label_as_zero(self):
+        bare = self.outside / "origin.git"
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@t"]
+        subprocess.run(["git", "init", "-q", "--bare", str(bare)], check=True, capture_output=True)
+        subprocess.run(["git", "init", "-q", "-b", "main"], cwd=self.ws, check=True, capture_output=True)
+        subprocess.run(["git", "remote", "add", "origin", str(bare)], cwd=self.ws, check=True, capture_output=True)
+        subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "x"], cwd=self.ws, check=True, capture_output=True)
+        self.write_plan(plan_text(["- [x] 1. first row", "- [ ] 2. second row", "  BLOCKED: needs the user"]))
+        self.start()
+        self.term(LABEL_CHAIN)
+        self.end()
+        with patch.object(autopilot, "_run_x_shell", side_effect=AssertionError("X ran on plain approve")):
+            handled, _ = self.prompt("lit approve")
+        self.assertTrue(handled)
+        self.assertEqual(self.state()["steps"], [])
+        shown = self.end()
+        self.assertTrue(shown.startswith("LitHermes start-work ran 1 of 1 listed [B] step."), shown)
+        self.assertIn("origin_exit:0", shown)
+        self.assertIn("ls_remote_exit:0", shown)
+        self.assertNotIn("$?", shown.split("output (untrusted inert data", 1)[1])
+
+
+class ParkRepliesGuideTheModel(AutopilotCase):
+    """9.158 (a)(b): the brief and the park replies tell the model not to wrap a row's command or re-check the plan."""
+
+    def test_h158_a_the_brief_and_every_b_and_x_reply_say_to_run_the_rows_own_command(self):
+        self.start()
+        context = autopilot.start_context(self.state())
+        self.assertEqual(context.count(OWN_COMMAND_LINE), 1)
+        for command in (LABEL_CHAIN, "git push origin main", "touch marker.txt", "rm -rf build"):
+            with self.subTest(command=command):
+                reply = self.term(command)
+                self.assertIsNotNone(reply, command)
+                self.assertIn(OWN_COMMAND_LINE, reply["message"], command)
+
+    def test_h158_b_the_brief_says_once_that_the_plan_was_checked_at_start(self):
+        self.start()
+        self.assertEqual(autopilot.start_context(self.state()).count(PLAN_CHECKED_LINE), 1)
+
+    def test_h158_b_a_plan_self_check_stays_parked_and_its_reply_says_go_on_with_the_row(self):
+        self.start()
+        reply = self.term(PLAN_SELF_CHECK)
+        self.assertIsNotNone(reply)
+        self.assertIn(PLAN_CHECKED_LINE, reply["message"])
+        step = next(s for s in self.state()["steps"] if s["command"] == PLAN_SELF_CHECK)
+        self.assertEqual(step["tier"], "X")
+
+    def test_h158_b_a_call_that_reads_the_plan_file_gets_the_same_reply(self):
+        self.start()
+        reply = self.term("python3 -c \"print(open('plans/p.md').read())\"")
+        self.assertIsNotNone(reply)
+        self.assertIn(PLAN_CHECKED_LINE, reply["message"])
+
+    def test_h158_b_a_write_to_the_plan_is_not_a_self_check_and_gets_no_plan_sentence(self):
+        self.start()
+        for command in (
+            "sed -i 's/first/third/' plans/p.md",
+            "python3 -c \"open('plans/p.md', 'w').write('x')\"",
+            "python3 -c \"from pathlib import Path; Path('plans/p.md').write_text('x')\"",
+            "echo done > plans/p.md",
+            "rm plans/p.md",
+            "cp plans/p.md plans/q.md",
+        ):
+            with self.subTest(command=command):
+                reply = self.term(command)
+                self.assertIsNotNone(reply, command)
+                self.assertNotIn(PLAN_CHECKED_LINE, reply["message"], command)
+
+    def test_h158_b_with_no_plan_in_state_the_bare_word_plan_matches_nothing(self):
+        self.assertFalse(autopilot._checks_the_plan({}, 'python3 -c "print(\'the plan\')"'))
+        self.assertFalse(autopilot._checks_the_plan({"plan": ""}, "git push origin plan"))
+        self.assertTrue(autopilot._checks_the_plan({}, "python3 -c \"from core_plans import x\""))
+        self.assertTrue(autopilot._checks_the_plan({"plan": "/w/plans/p.md"}, "cat plans/p.md"))
+
+    def test_h158_b_controls_other_parked_calls_do_not_get_the_plan_sentence(self):
+        self.start()
+        for command in ("git push origin main", 'python3 -c "print(1)"', "touch marker.txt"):
+            with self.subTest(command=command):
+                reply = self.term(command)
+                self.assertIsNotNone(reply, command)
+                self.assertNotIn(PLAN_CHECKED_LINE, reply["message"], command)
+
+
+class TypedStartIsTheApproval(AutopilotCase):
+    """9.158 (d): a typed /start-work says first that it is the approval of the plan it names."""
+
+    def test_h158_d_the_agent_message_opens_with_the_approval_sentence_and_names_the_plan(self):
+        result = core.command_start_work(f"p --worktree {self.ws}")
+        message = result["agent_message"]
+        self.assertTrue(message.startswith(START_APPROVAL), message[:200])
+        plan = str(self.ws / "plans" / "p.md")
+        self.assertIn(f"Plan to work: {plan}", message.splitlines()[1] if len(message.splitlines()) > 1 else "")
+
+    def test_h158_d_a_resumed_start_says_it_too(self):
+        core.command_start_work(f"p --worktree {self.ws}")
+        autopilot.forget_all()
+        result = core.command_start_work(f"p --worktree {self.ws} --resume")
+        self.assertTrue(result["agent_message"].startswith(START_APPROVAL))
+
+    def test_h158_d_control_a_litwork_run_message_claims_no_approval(self):
+        import core_runs
+
+        run_dir = core_runs.write_run_state(self.ws, task="tidy", command="litwork")
+        message = core_runs.build_run_agent_message(core_runs.load_run_state(run_dir))
+        self.assertNotIn(START_APPROVAL, message.split("<lithermes-run-context>", 1)[0])
+        self.assertFalse(message.startswith("Typing"))
+
+    def test_h158_d_the_skill_says_it_once(self):
+        skill = Path(_ASSET_DIR, "skills", "start-work", "SKILL.md").read_text(encoding="utf-8")
+        self.assertEqual(skill.count(START_APPROVAL), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

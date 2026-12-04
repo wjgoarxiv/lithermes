@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-12-03T23:11:35.782Z",
+  "syncedAt": "2026-12-04T03:38:49.770Z",
   "source": "bundled-payload",
-  "sourceHash": "f0571114e9fb796c17dbc0c363dbeb20c6557ad42ec0e9dbd3b0ad741aa1b347",
+  "sourceHash": "3ccc0b61134dc90a50949b90fe71e3a778da9bbfd2cac7d53f3127208cd6b033",
   "files": [
     {
       "path": "NOTICE.md",
@@ -25,11 +25,11 @@
     },
     {
       "path": "autopilot.py",
-      "sha256": "ab59e37d74288ecafa50b6c9a710913e78692ef7baa26111726722e1781804a2"
+      "sha256": "459b84afc98d6a52efc799aff43e2fc021f160262a727ae9d1a5a9a4cc760832"
     },
     {
       "path": "autopilot_shell.py",
-      "sha256": "e5d0b67869e8c27a21b9078ea1b744f6a0e501793b00c9201bdd27b83fe2e8e4"
+      "sha256": "98de8e466b903f4dfc09e88fa5dd2b7d55557f2c6a705877589fd658e2f26bd3"
     },
     {
       "path": "bounded_work.py",
@@ -85,7 +85,7 @@
     },
     {
       "path": "core_runs.py",
-      "sha256": "e229be01714f43eab008708b616087ca475b1ee18be94e2b7512ac63d49a90aa"
+      "sha256": "bf5455c989898a821ffbd0fdbf44576d75a6110bb375edd3b6c7d79f63631492"
     },
     {
       "path": "core_runtime.py",
@@ -1557,7 +1557,7 @@
     },
     {
       "path": "skills/start-work/SKILL.md",
-      "sha256": "000fce87d1027a60be11e318cc68d45e131cffb53ddcc3e8e188f1b9712f5bf5"
+      "sha256": "5289af3f71c35501bd6521cb88381e70126fd73f1d4f8a416ca536aa5c4c61b2"
     },
     {
       "path": "skills/structural-search/SKILL.md",

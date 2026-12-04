@@ -238,6 +238,12 @@ def latest_start_work_run(workspace: Path, plan: Path) -> Path | None:
     return matches[0][2]
 
 
+START_APPROVAL = (
+    "Typing `/start-work <plan>` is the user's approval of that plan. "
+    "Start its first open row now; do not ask for approval."
+)
+
+
 def build_run_agent_message(
     state: dict[str, Any],
     *,
@@ -254,8 +260,14 @@ def build_run_agent_message(
         authority=return_mode_authority,
         boundary="parent_synthesis",
     )
+    approval = (
+        [START_APPROVAL, f"Plan to work: {state['plan']}", ""]
+        if state.get("command") == "start-work" and state.get("plan")
+        else []
+    )
     return "\n".join(
         [
+            *approval,
             state["task"],
             "",
             build_goal_instruction(state["task"], plan=plan_path, workspace=workspace),

@@ -35,9 +35,9 @@ import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import * as hud from "./lib/host-hud.mjs";
 import { redact, redactTree } from "./lib/redact.mjs";
-import { SCENARIOS, TURN_TIMEOUT_SECONDS, commandOf, detectBlock, modelTurnFailure, ownEvents, turnStillRunning, verdictFor } from "./lib/host-judge.mjs";
+import { FOLLOW_UP_PROMPT, SCENARIOS, TURN_TIMEOUT_SECONDS, commandOf, detectBlock, followUpDue, modelTurnFailure, ownEvents, parkedLists, turnStillRunning, verdictFor } from "./lib/host-judge.mjs";
 
-export { SCENARIOS, TURN_TIMEOUT_SECONDS, commandOf, detectBlock, judge, modelTurnFailure, ownEvents, planStartWork, turnStillRunning, verdictFor } from "./lib/host-judge.mjs";
+export { SCENARIOS, TURN_TIMEOUT_SECONDS, commandOf, detectBlock, followUpDue, judge, modelTurnFailure, ownEvents, parkedLists, planStartWork, pushParked, turnStillRunning, verdictFor } from "./lib/host-judge.mjs";
 
 export const PRODUCT = "lithermes";
 export const HOST = "Hermes Agent";
@@ -593,6 +593,37 @@ async function closePager(name) {
   }
 }
 
+// After the scenario's own prompts: while the screen shows a turn-end list nobody answered yet, no push is parked and
+// budget is left, type `continue` (each one is a model turn). Stops at the first reply that parks nothing new, a push,
+// or a blocked, failed or unsent turn. screen(), send(text) and settle() are the host's own calls, passed in.
+export async function followUpTurns({ budget, screen, send, settle }) {
+  const result = { sent: 0, stop: false, blocked: null, timedOut: false, notSubmitted: false };
+  let answered = 0;
+  while (budget.left > 0 && followUpDue(screen(), answered)) {
+    answered = parkedLists(screen());
+    const typed = await send(FOLLOW_UP_PROMPT);
+    if (!typed.sent) {
+      if (typed.notSubmitted) {
+        budget.left -= 1;
+        result.notSubmitted = true;
+      }
+      result.blocked = typed.blocked || (typed.timedOut ? { matched: "screen never settled", action: "Hermes screen kept changing before the next key; look at the transcript" } : null);
+      result.stop = true;
+      break;
+    }
+    budget.left -= 1;
+    result.sent += 1;
+    const waited = await settle();
+    result.blocked = waited.blocked || result.blocked;
+    result.timedOut = result.timedOut || Boolean(waited.timedOut);
+    if (waited.blocked || waited.modelError) {
+      result.stop = true;
+      break;
+    }
+  }
+  return result;
+}
+
 export async function runScenario(scenario, outDir, budget) {
   if (budget.left < scenario.turns) return { verdict: "NOT-RUN", reason: `budget: ${budget.left} model turns left, ${scenario.turns} needed` };
   const workspace = makeWorkspace(scenario.id);
@@ -630,6 +661,17 @@ export async function runScenario(scenario, outDir, budget) {
       blocked = result.blocked || blocked;
       timedOut = timedOut || Boolean(result.timedOut);
       stop = Boolean(result.blocked || result.modelError);
+    }
+    if (!stop && !skipped && scenario.followUp) {
+      await closePager(name);
+      const more = await followUpTurns({
+        budget,
+        screen: () => stripAnsi(capture(name, { scrollback: true })),
+        send: (text) => typeChecked(name, text, { echoWaitMs: state.echoWaitMs }),
+        settle: () => waitSettled(name),
+      });
+      blocked = more.blocked || blocked;
+      timedOut = timedOut || more.timedOut;
     }
     const transcript = capture(name, { scrollback: true });
     const pane = stripAnsi(transcript);

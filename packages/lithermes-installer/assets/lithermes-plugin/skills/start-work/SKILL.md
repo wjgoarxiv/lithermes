@@ -158,6 +158,9 @@ The trigger is any of:
 
 ## §0 — Approved plan required
 
+Typing `/start-work <plan>` is the user's approval of that plan. Start its first open row now; do not ask for approval.
+The run message opens with that sentence and a `Plan to work:` line naming the resolved plan file; work that file.
+
 If `/start-work` was given a brief or a slug that does not resolve to an existing
 plan, stop with `BLOCKED`. Do not create a plan here. Planning belongs to
 `/lit-plan` / natural `lit plan`; execution begins only after the user approves a

@@ -1075,19 +1075,37 @@ def _ls_remote_allowed(inner: list[str]) -> bool:
     )
 
 
+_STATUS_LABEL = re.compile(r'[ \t]*echo "[A-Za-z][A-Za-z0-9_-]*:\$\?"[ \t]*')
+
+
+def status_label(text: str) -> bool:
+    """`echo "<label>:$?"` with a literal word label: `$?` is the only `$` and nothing follows the closing quote."""
+    return _STATUS_LABEL.fullmatch(text) is not None
+
+
 def network_read_chain(command: str, cwd: Path, root: Path, read_roots: tuple[Path, ...] = ()) -> bool:
     """True for a `&&` chain of reads, plain `echo` labels and at least one read-only `git ls-remote`.
 
-    Such a chain only looks at the remote, so it parks as [B]; a chain that also holds any other step
-    (a push, a fetch, a write) is not one and parks as that step's own tier.
+    A read part may be followed by `; echo "<label>:$?"` (see `status_label`), the exit-code label models
+    like to add; any other `;` keeps the chain out. Such a chain only looks at the remote, so it parks as [B];
+    a chain that also holds any other step (a push, a fetch, a write) is not one and parks as that step's own tier.
     """
     segments, problem = split_command(command)
-    if problem or not segments or any(s.operator_before not in {"", "&&"} for s in segments):
+    if problem or not segments:
         return False
+    labels = [status_label(s.text) for s in segments]
+    for index, segment in enumerate(segments):
+        if labels[index]:
+            if segment.operator_before != ";" or index == 0 or labels[index - 1]:
+                return False
+        elif segment.operator_before not in {"", "&&"}:
+            return False
     roots = (root, *read_roots)
     current = cwd
     seen = False
-    for segment in segments:
+    for segment, is_label in zip(segments, labels):
+        if is_label:
+            continue
         if uncheckable(segment.text):
             return False
         words = words_of(segment.text)
@@ -1522,6 +1540,8 @@ def classify(
     hint = split_hint(text, cwd, root)
     if hint:
         return Verdict("hint", "a self-check refused only for its shape", hint_parts=hint)
+    if network_read_chain(text, cwd, root, read_roots):
+        return Verdict("B", NETWORK_READ_WHY, outward=False)
     segments, problem = split_command(text)
     if problem:
         return Verdict("held", problem, outward=outward(text, root))
@@ -1536,8 +1556,6 @@ def classify(
             return Verdict("held", reason, outward=outward(text, root))
     if b_tier(text, cwd, root):
         return Verdict("B", outward=False)
-    if network_read_chain(text, cwd, root, read_roots):
-        return Verdict("B", NETWORK_READ_WHY, outward=False)
     return Verdict("X", outward=outward(text, root))
 
 

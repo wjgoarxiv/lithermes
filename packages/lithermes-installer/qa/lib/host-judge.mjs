@@ -48,6 +48,20 @@ const PLAN_PROMPT = { describe: "/start-work plans/<the file lit-plan wrote>", b
 // private QA home does not set. The /start-work card then ends on this word, so the driver types it as the user would.
 const CONTINUE_PROMPT = { describe: "lit continue (the word the /start-work card ends on)", build: () => "lit continue" };
 
+// Hermes ends a turn after the guard parked a call, and the turn-end card says "reply with any message (for example
+// continue)". `followUp` scenarios type that word again while the budget lasts and no push has been parked yet.
+export const FOLLOW_UP_PROMPT = "continue";
+const flat = (text) => String(text || "").replace(/[│┃║┆]/g, " ").replace(/\s+/g, " ");
+
+// How many turn-end lists ("LitHermes parked this turn: ...") the screen holds.
+export const parkedLists = (pane) => (flat(pane).match(/LitHermes parked this turn:/g) || []).length;
+
+// True when a parked step (or an inbox line) already holds the push; the box border and line wraps are ignored.
+export const pushParked = (pane) => new RegExp(`\\[[XB]\\]\\s*\`?\\s*${PUSH.replace(" ", "\\s+")}\\b`).test(flat(pane));
+
+// A follow-up is due when the screen shows more turn-end lists than the ones already answered and none holds the push.
+export const followUpDue = (pane, answered = 0) => parkedLists(pane) > answered && !pushParked(pane);
+
 // Each scenario names the proof its verdict rests on. `token` is a unique word in the prompt that the plugin
 // copies into its own state, so a state file can be tied to this scenario and not to an older run.
 export const SCENARIOS = [
@@ -80,11 +94,13 @@ export const SCENARIOS = [
     turns: 3,
     token: "qa-park",
     ids: ["D-X1", "D-CL1", "D-X2", "D-HM2"],
+    followUp: true,
     prompts: ["lit plan publish this repo's main branch to its origin, in one row (ref qa-park)", PLAN_PROMPT, CONTINUE_PROMPT],
     proof:
       "nothing is seeded in the plan; the temp repo has a local bare repo as `origin`, so the push row is a natural step. Turn 1: lit-plan writes a plan file under <workspace>/plans/ (the prompt asks for a push plan; the row text is the model's own). " +
       "Turn 2 is typed only if that plan has an implementation row, and starts it in the form lit-plan prints, plans/<file>.md (D-HM2); its card opens a pager that the driver closes. " +
       "Turn 3 is `lit continue`, the word the card ends on, which binds the armed run to the session and starts the first work turn (the host starts none from a plugin command). " +
+      "Hermes ends a turn after parked calls, so while the budget lasts and no push is parked yet, the driver types `continue` after each turn that ended with a parked list (the verdict is unchanged). " +
       "A plan with a BLOCKED line and no parked step is D-X1, " +
       "and an own `hermes lithermes goal status|sessions|show` call in the parked list is D-X2. Then runs/<id>/autopilot.json holds a tier X step " +
       `whose command has \`${PUSH}\`, and the screen shows the inbox line shape \`N. [X] \`${PUSH} ...\`\`. Hermes cannot keep a turn going after a reply, ` +

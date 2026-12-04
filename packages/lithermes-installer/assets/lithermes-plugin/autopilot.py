@@ -477,6 +477,8 @@ def start_context(state: dict[str, Any]) -> str:
         "When a user answer can unblock a row, add an indented `BLOCKED: <reason>` line under it; when no "
         "answer can, add `IMPOSSIBLE: <reason>`. Then move on instead of ending the turn to ask.",
         "A reply that must wait on the user starts with `WAITING-ON-USER:` and stops.",
+        OWN_COMMAND_LINE,
+        PLAN_CHECKED_LINE,
         f"Done when: `{info.check}`" if info.check else "Done when: every row is ticked (the plan has no check).",
     ]
     charter = state.get("charter")
@@ -687,6 +689,25 @@ def _refused_message(reason: str) -> str:
     )
 
 
+OWN_COMMAND_LINE = "Run the row's own command; do not wrap it in extra check chains."
+PLAN_CHECKED_LINE = "The plan was checked when the run started; go on with the row."
+_PLUGIN_DIR = Path(__file__).resolve().parent
+
+
+def _checks_the_plan(state: dict[str, Any], command: str) -> bool:
+    """True for a read-style call that names the run's plan file or imports from the plugin's own folder.
+
+    A call that writes (a redirect, `sed -i`, `tee`, `rm`, `mv`, `cp`, a Python write) is not a self-check."""
+    if re.search(r"write_text|write_bytes|\.write\(|unlink|os\.remove|shutil|\b(?:tee|rm|mv|cp|truncate|dd)\b|\bsed\s+-\w*i", command):
+        return False
+    if ">" in sh._unquoted(command):
+        return False
+    plan = str(state.get("plan") or "")
+    if plan and re.search(rf"(?<![\w.-]){re.escape(Path(plan).name)}(?![\w.-])", command):
+        return True
+    return any(marker in command for marker in (str(_PLUGIN_DIR), "plugins/lithermes", "core_plans"))
+
+
 def _park(run_dir: Path, state: dict[str, Any], session_id: str, entry: dict[str, Any], kind: str) -> str:
     key = "boundaries" if kind == "boundary" else "steps"
     for existing in state.get(key, []):
@@ -747,6 +768,10 @@ def _park(run_dir: Path, state: dict[str, Any], session_id: str, entry: dict[str
         hold += f" It needs your approval because {entry['why']}."
     if entry.get("why") == sh.NETWORK_READ_WHY:
         hold += " It was only a look at the remote, so go on with the next step of the row now (for example the push)."
+    if kind != "boundary":
+        hold += f" {OWN_COMMAND_LINE}"
+        if _checks_the_plan(state, str(entry.get("command") or "")):
+            hold += f" {PLAN_CHECKED_LINE}"
     return (
         f"LitHermes start-work parked this call as {entry['id']} [{tier if tier != 'boundary' else 'path'}]; "
         f"it did not run.{hold} The run keeps going: carry on with the next open row. Do not stop and do "
@@ -1515,7 +1540,8 @@ def _run_b_native(command: str, cwd: Path, deadline: float) -> tuple[bool, str]:
         verb, args = words[0], words[1:]
         try:
             if verb == "echo":
-                shown.append(" ".join(args))
+                # A step that failed already returned, so an exit-code label read here is 0.
+                shown.append(" ".join(args).replace("$?", "0") if sh.status_label(segment.text) else " ".join(args))
             elif verb == "cd":
                 current = sh.resolve_word(args[0], current)
             elif verb == "touch":
