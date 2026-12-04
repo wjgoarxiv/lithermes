@@ -6,6 +6,8 @@ identity or source-provenance tokens in tracked files.
 
 ## [Unreleased]
 
+## [1.0.59] - 2026-12-04
+
 ## [1.0.58] - 2026-12-04
 
 - During a `/start-work` run, a read chain may carry the exit-code label `; echo "<label>:$?"` (a literal word label, `$?` the only `$`, nothing after it) after a read part; a chain with a `git ls-remote` part parks as a [B] step like the clean `&&` chain, and `lit approve` shows each label as `0`. Any other `;` or `$` still parks as before. The brief and every [B] and [X] park reply now say "Run the row's own command; do not wrap it in extra check chains.", and a parked call that reads the plan file or imports from the plugin folder is told the plan was checked when the run started. `python3 -c` stays parked.
