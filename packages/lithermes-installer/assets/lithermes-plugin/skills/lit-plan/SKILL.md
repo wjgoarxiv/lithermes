@@ -332,8 +332,12 @@ The draft is written to plans/<slug>.md. Please confirm (or steer) before I fina
 
 There is no bootstrap shortcut in planning mode. Even Trivial-tier plans must
 clear this gate before Phase 4 finalises the draft. `/start-work` is a separate execution-only mode
-that consumes an already-approved plan; it must never be used to bypass planning
-approval.
+that consumes an already-approved plan, and you never start work on a plan yourself: your own
+judgment is not the approval. The user's approval is one of two things: the exact whole-prompt
+answer to the approval question (see "The approval question" below), or the user typing
+`/start-work <plan>` in this session, or `lit continue` adopting the `/start-work` run that was held.
+A typed `/start-work` is the user's own approval, not a bypass. When a start-work run is bound to
+this session, work its rows and never say that approval is missing.
 
 ---
 
@@ -706,8 +710,12 @@ guide right under the question lines. Write its prose in the user's language, bu
 lines, the `/goal <condition>` text and the answers `yes`, `yes goal`, `edit` and `no` exactly as
 printed; the hook reads only those English words.
 
-Only a reply that is exactly one of those answers, the whole prompt, typed in this same session, to
-the plan that was asked about, counts. The hook ties the question to this session when the turn
+A reply answers the question when it is exactly one of those answers, the whole prompt, typed in this
+same session, to the plan that was asked about. The user has a second way to approve the same plan:
+typing `/start-work plans/<slug>.md` in this same session, or typing `lit continue`, which adopts that
+held `/start-work` run. Either one is the user's approval, so a start-work run bound to this session
+needs no `yes` or `yes goal`: its run context drives, you work its first open row, and you never say
+the approval is missing. The hook ties the question to this session when the turn
 that asked it ends; a `yes` or `yes goal` typed in any other session starts nothing and gets the
 line `Approval not recorded for this session. Run: /start-work <plan>`. Never read or write the approval
 or goal records (`consent.json`, `intent.json`, `result.json` under `$HERMES_HOME/lithermes/goal/`);

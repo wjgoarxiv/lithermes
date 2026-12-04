@@ -468,8 +468,12 @@ def adopt_unbound(session_id: Any, user_message: Any, workspace: Path | None) ->
 
 def start_context(state: dict[str, Any]) -> str:
     info = _read_plan(state)
+    row = _open_row(info)
+    target = f"row {row.label}" if row else "the next open row"
     lines = [
         '<lithermes-start-work-autopilot>',
+        "You did not start this run; the user did by typing /start-work <plan> (or lit continue). "
+        f"That is the approval. Work {target} now.",
         "This run drives itself. Work row by row and tick a row (`- [x]`) only after its check passes.",
         "A refused call is parked with its exact text, not a stop: carry on with the next open row.",
         "A row whose step was parked stays unticked until the user answers the list; a parked step has not run.",
