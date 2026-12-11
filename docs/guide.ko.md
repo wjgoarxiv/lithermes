@@ -255,19 +255,20 @@ Hermes가 못 하는 일은 흉내 내지 않고 그대로 적습니다.
 
 ## 모델 라우팅
 
-새 설치는 planning, review 등 lead 역할에 `gpt-6-astra`와 `xhigh`를
+새 설치는 planning, review 등 lead 역할에 `gpt-6.2-astra`와 `xhigh`를
 기본값으로 사용합니다. `--reconfigure-model`로 의도적으로 다시 설정해도
-같은 기본값을 사용합니다. `gpt-6-astra`와 coding lead 대안인 `gpt-6.1-sol`은
+같은 기본값을 사용합니다. `gpt-6.2-astra`와 coding lead 대안인 `gpt-6.2-sol`은
 각각 `low`, `medium`, `high`, `xhigh`, `max`, `ultra`를 지원합니다. Sol을
-lead로 선택할 때 기본 effort는 `xhigh`입니다. 이전 세대 `gpt-6-sol`도 같은
-effort로 계속 선택할 수 있어 기존 설정은 그대로 동작합니다. helper와 일반 작업자는 global
+lead로 선택할 때 기본 effort는 `xhigh`입니다. 이전 세대 `gpt-6-astra`,
+`gpt-6.1-sol`, `gpt-6-sol`도 같은 effort로 계속 선택할 수 있어 기존 설정은
+그대로 동작합니다. helper와 일반 작업자는 global
 child route의 기본 모델 `gpt-6-luna`와 `max`를 사용합니다. Luna는 `low`,
 `medium`, `high`, `xhigh`, `max`를 지원하며 `ultra`는 없습니다. 기존 GPT-5.6
 선택지도 실시간 모델 카탈로그가 나열하는 effort를 모두 고를 수 있습니다.
 `gpt-5.6-sol`과 `gpt-5.6-terra`는 Astra와 같은 여섯 가지, `gpt-5.6-luna`는
 `gpt-6-luna`와 같은 다섯 가지입니다. 실시간 카탈로그에 없는 일반 `gpt-5.6`의
 선택 범위는 `high`입니다. Hermes는 나열된 effort를 모두 설정으로 받아들이지만,
-실제 요청은 더 낮게 보낼 수 있습니다. Astra와 GPT-5.6 모델에서는 `ultra`를
+실제 요청은 더 낮게 보낼 수 있습니다. `gpt-6-astra`와 GPT-5.6 모델에서는 `ultra`를
 `max`로 보내고, `gpt-6.1-sol`, `gpt-6-sol`, `gpt-6-luna`에서는 현재 Hermes가
 `max`와 `ultra`를 `xhigh`로 보냅니다. 실시간 모델
 카탈로그에는 이 GPT-5.6 모델들의 지원 종료일이 표시되어 있지 않습니다.

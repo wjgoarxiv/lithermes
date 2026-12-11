@@ -77,7 +77,7 @@ test("dry-run preserve labels requested model and effort as unapplied", () => {
   const result = run(["install", "--dry-run", "--offline", "--hermes-home", home]);
   // Then: defaults are clearly requests, never claimed as applied state
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /requested model \(unapplied\): gpt-6-astra/);
+  assert.match(result.stdout, /requested model \(unapplied\): gpt-6\.2-astra/);
   assert.match(result.stdout, /requested effort \(unapplied\): xhigh/);
   assert.doesNotMatch(result.stdout, /^model: gpt-5\.6-luna$/m);
   assert.match(result.stdout, /concurrency: unavailable/i);
@@ -117,7 +117,7 @@ test("dry-run fallback labels requested model and effort as unapplied", () => {
   const result = run(["install", "--dry-run", "--offline", "--hermes-home", home]);
   // Then: requested defaults are not represented as effective configuration
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /requested model \(unapplied\): gpt-6-astra/);
+  assert.match(result.stdout, /requested model \(unapplied\): gpt-6\.2-astra/);
   assert.match(result.stdout, /requested effort \(unapplied\): xhigh/);
   assert.match(result.stdout, /model config: fallback/);
 });

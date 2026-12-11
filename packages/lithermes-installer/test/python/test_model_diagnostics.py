@@ -66,6 +66,12 @@ class ModelDiagnostics(unittest.TestCase):
         lead_efforts = ("low", "medium", "high", "xhigh", "max", "ultra")
         luna_efforts = ("low", "medium", "high", "xhigh", "max")
         cases = [
+            ("gpt-6.2-astra", effort, "gpt-6-luna", "max")
+            for effort in lead_efforts
+        ] + [
+            ("gpt-6.2-sol", effort, "gpt-6-luna", "max")
+            for effort in lead_efforts
+        ] + [
             ("gpt-6-astra", effort, "gpt-6-luna", "max")
             for effort in lead_efforts
         ] + [
@@ -144,9 +150,9 @@ class ModelDiagnostics(unittest.TestCase):
                 # Then: unsupported legacy pairs fail closed
                 self.assertIn("model capability: unavailable", report)
 
-    def test_status_reports_gpt61_sol_lead_and_previous_gpt6_sol_lead_routes(self) -> None:
-        # Given: the recommended coding-lead alternative and the previous-generation Sol
-        for sol_model in ("gpt-6.1-sol", "gpt-6-sol"):
+    def test_status_reports_gpt62_sol_lead_and_previous_generation_sol_lead_routes(self) -> None:
+        # Given: the recommended coding-lead alternative and the previous-generation Sol ids
+        for sol_model in ("gpt-6.2-sol", "gpt-6.1-sol", "gpt-6-sol"):
             config = (
                 "_config_version: 30\n"
                 f"model:\n  provider: {_OPENAI_PROVIDER}\n  default: {sol_model}\n"
@@ -468,15 +474,20 @@ class ModelDiagnostics(unittest.TestCase):
                 "managed Astra route contains unsupported sampling field agent.temperature",
             ),
         )
-        for label, agent_block, expected in cases:
+        astra_cases = [
+            (astra_model, *case)
+            for astra_model in ("gpt-6.2-astra", "gpt-6-astra")
+            for case in cases
+        ]
+        for astra_model, label, agent_block, expected in astra_cases:
             config = (
                 "_config_version: 30\n"
-                f"model:\n  provider: {_OPENAI_PROVIDER}\n  default: gpt-6-astra\n"
+                f"model:\n  provider: {_OPENAI_PROVIDER}\n  default: {astra_model}\n"
                 f"{agent_block}"
                 "delegation:\n  model: gpt-5.6-luna\n  reasoning_effort: max\n"
                 "  max_concurrent_children: 20\n"
             )
-            with self.subTest(case=label), tempfile.TemporaryDirectory() as home:
+            with self.subTest(model=astra_model, case=label), tempfile.TemporaryDirectory() as home:
                 Path(home, "config.yaml").write_text(config, encoding="utf-8")
                 with patch.dict(os.environ, {"HERMES_HOME": home}), patch.object(
                     self.core, "hermes_host_version", return_value="0.19.0"

@@ -1,10 +1,13 @@
-const ASTRA_MODEL = "gpt-6-astra";
+const ASTRA_MODEL = "gpt-6.2-astra";
+const PREVIOUS_ASTRA_MODEL = "gpt-6-astra";
+const ASTRA_MODELS = new Set([ASTRA_MODEL, PREVIOUS_ASTRA_MODEL]);
 const GPT6_LEAD_EFFORTS = new Set(["low", "medium", "high", "xhigh", "max", "ultra"]);
 const ASTRA_EFFORTS = GPT6_LEAD_EFFORTS;
 const PARENT_MODEL = ASTRA_MODEL;
 const PARENT_EFFORT = "xhigh";
-const SOL_MODEL = "gpt-6.1-sol";
-const PREVIOUS_SOL_MODEL = "gpt-6-sol";
+const SOL_MODEL = "gpt-6.2-sol";
+const PREVIOUS_SOL_MODEL = "gpt-6.1-sol";
+const GPT6_SOL_MODEL = "gpt-6-sol";
 const CHILD_MODEL = "gpt-6-luna";
 const LEGACY_SOL_MODEL = "gpt-5.6-sol";
 const LEGACY_CHILD_MODEL = "gpt-5.6-luna";
@@ -16,8 +19,10 @@ const LUNA_MODELS = new Set([CHILD_MODEL, LEGACY_CHILD_MODEL]);
 const TERRA_MODEL = "gpt-5.6-terra";
 const MODEL_EFFORTS = new Map([
   [ASTRA_MODEL, GPT6_LEAD_EFFORTS],
+  [PREVIOUS_ASTRA_MODEL, GPT6_LEAD_EFFORTS],
   [SOL_MODEL, GPT6_LEAD_EFFORTS],
   [PREVIOUS_SOL_MODEL, GPT6_LEAD_EFFORTS],
+  [GPT6_SOL_MODEL, GPT6_LEAD_EFFORTS],
   [CHILD_MODEL, GPT6_LUNA_EFFORTS],
   [LEGACY_SOL_MODEL, GPT6_LEAD_EFFORTS],
   [LEGACY_CHILD_MODEL, LEGACY_LUNA_EFFORTS],
@@ -54,7 +59,8 @@ function canonicalProvider(provider) {
 // OpenAI rows offer every effort the live model catalog lists for each model
 // (supported_reasoning_levels), including the selectable legacy GPT-5.6 routes. Hermes
 // accepts each of them in config but may send a lower level (ultra as max; max and ultra
-// as xhigh on gpt-6.1-sol, gpt-6-sol and gpt-6-luna). xAI rows use the reasoning-capable models
+// as xhigh on gpt-6.1-sol, gpt-6-sol and gpt-6-luna). The GPT-6.2 Astra and Sol rows list the
+// six efforts the live catalog lists for them. xAI rows use the reasoning-capable models
 // of the Hermes 0.19 catalog (hermes_cli/models.py `_XAI_STATIC_FALLBACK`), newest first,
 // with the efforts Hermes sends to Grok before 4.6 (agent/reasoning_effort.py XAI_LEGACY_EFFORTS).
 const ROUTE_CATALOG = {
@@ -76,11 +82,16 @@ const ROUTE_CATALOG = {
         model: SOL_MODEL,
         note: effort === PARENT_EFFORT ? "coding lead alternative" : "Sol Responses effort",
       })),
-      ...["low", "medium", "high", "xhigh", "max", "ultra"].map((effort) => ({
+      ...[...GPT6_LEAD_EFFORTS].map((effort) => ({
         effort,
-        model: PREVIOUS_SOL_MODEL,
-        note: "previous-generation Sol lead route",
+        model: PREVIOUS_ASTRA_MODEL,
+        note: "previous-generation Astra lead route",
       })),
+      ...[PREVIOUS_SOL_MODEL, GPT6_SOL_MODEL].flatMap((model) => [...GPT6_LEAD_EFFORTS].map((effort) => ({
+        effort,
+        model,
+        note: "previous-generation Sol lead route",
+      }))),
       ...["low", "medium", "high", "xhigh", "max"].map((effort) => ({
         effort,
         model: CHILD_MODEL,
@@ -176,7 +187,7 @@ function inspectEffectiveRouteSafety(document, expectedProvider) {
     if (transportReason && route.route === "global_child") continue;
     const modelEfforts = MODEL_EFFORTS.get(route.model);
     if (modelEfforts && !modelEfforts.has(HOST_SENT_EFFORTS.get(route.effort) ?? route.effort)) {
-      const isAstra = route.model === ASTRA_MODEL;
+      const isAstra = ASTRA_MODELS.has(route.model);
       const isLuna = LUNA_MODELS.has(route.model);
       return {
         classificationClass: isAstra
@@ -432,7 +443,9 @@ function formatManagedRoute(route) {
 module.exports = {
   ASTRA_EFFORTS,
   ASTRA_MODEL,
+  ASTRA_MODELS,
   CHILD_MODEL,
+  GPT6_SOL_MODEL,
   GPT6_LEAD_EFFORTS,
   GPT6_LUNA_EFFORTS,
   LEGACY_LUNA_EFFORTS,
@@ -443,6 +456,7 @@ module.exports = {
   MANAGED_PROVIDER_MODELS,
   MODEL_IDS,
   OPENAI_PROVIDER_ID,
+  PREVIOUS_ASTRA_MODEL,
   PREVIOUS_SOL_MODEL,
   SOL_MODEL,
   PROVIDER_IDS,

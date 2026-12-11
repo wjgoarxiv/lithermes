@@ -274,20 +274,21 @@ CLI/plugin name, not the npm package name.
   dispatched lane is accounted for. There is no named-agent registry
   and no per-child model selection. Broad review commands record a local redacted
   `delegate_batch_intent` summary under `.hermes/lithermes/runs/<run>/delegate_batches/<batch>/`.
-- New installs default to the lead route `gpt-6-astra` / `xhigh` for planning,
+- New installs default to the lead route `gpt-6.2-astra` / `xhigh` for planning,
   review, and other lead work, and to `gpt-6-luna` / `max` for helpers and
   ordinary workers on the global child route. Model diagnostics report these
-  routes without exposing credential fields. The coding-lead alternative is `gpt-6.1-sol` /
-  `xhigh`. Astra and `gpt-6.1-sol` each support `low`, `medium`, `high`, `xhigh`,
+  routes without exposing credential fields. The coding-lead alternative is `gpt-6.2-sol` /
+  `xhigh`. `gpt-6.2-astra` and `gpt-6.2-sol` each support `low`, `medium`, `high`, `xhigh`,
   `max`, and `ultra`; Sol defaults to `xhigh` when selected as lead. The previous
-  generation `gpt-6-sol` stays selectable with the same efforts, so existing
-  configs keep working. Luna supports `low`, `medium`, `high`, `xhigh`, and
+  generation `gpt-6-astra`, `gpt-6.1-sol` and `gpt-6-sol` stay selectable with the
+  same efforts, so existing configs keep working as they are. Helpers stay on
+  `gpt-6-luna`, since GPT-6.2 has only Astra and Sol. Luna supports `low`, `medium`, `high`, `xhigh`, and
   `max`, with no `ultra`. Existing GPT-5.6 choices stay selectable with every
   effort the live model catalog lists for them: `gpt-5.6-sol` and
   `gpt-5.6-terra` take the same six efforts as Astra, and `gpt-5.6-luna` takes
   the same five as `gpt-6-luna`; general `gpt-5.6`, which the live catalog does
   not list, offers `high`. Hermes accepts every listed effort in its config, but
-  the request it sends can be lower: `ultra` goes out as `max` on Astra and the
+  the request it sends can be lower: `ultra` goes out as `max` on `gpt-6-astra` and the
   GPT-5.6 models, and on `gpt-6.1-sol`, `gpt-6-sol` and `gpt-6-luna` current
   Hermes sends `max` and `ultra` as `xhigh`. The live model catalog
   lists no retirement date for these GPT-5.6 values. Ordinary reinstall and

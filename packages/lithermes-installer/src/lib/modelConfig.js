@@ -4,7 +4,7 @@ const { writeFileAtomic } = require("./files");
 const { OPENAI_PROVIDER, RESPONSES_MODE, VERIFIED_CONFIG_VERSION, classifyHostVersion,
   exactHostVersion, parseBoundary, sourceHash } = require("./modelConfigBoundary");
 const {
-  ASTRA_MODEL,
+  ASTRA_MODELS,
   MANAGED_PROVIDER_MODELS,
   MODEL_IDS,
   applyManagedRoute,
@@ -57,7 +57,7 @@ function hasValue(document, path) {
 }
 
 function isManagedAstraRoute(provider, model) {
-  return provider === OPENAI_PROVIDER && model === ASTRA_MODEL;
+  return provider === OPENAI_PROVIDER && ASTRA_MODELS.has(model);
 }
 
 function inspectManagedAstraSampling(document, targetRoute = null, targetWrite = false) {

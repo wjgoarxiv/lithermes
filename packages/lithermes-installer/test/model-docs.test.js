@@ -21,7 +21,7 @@ test("package and plugin docs describe exact Hermes model capability boundaries"
   ].join("\n");
   // When/Then: the operational model/runtime/no-write contract is searched
   for (const required of [
-    "gpt-6-astra", "gpt-6.1-sol", "gpt-6-sol", "gpt-6-luna", "gpt-5.6-sol", "low", "medium", "xhigh", "max", "ultra",
+    "gpt-6.2-astra", "gpt-6.2-sol", "gpt-6-astra", "gpt-6.1-sol", "gpt-6-sol", "gpt-6-luna", "gpt-5.6-sol", "low", "medium", "xhigh", "max", "ultra",
     "global child route", "no per-task model override", "no per-subagent model override",
     "named reviewer route", "litwork-reviewer", "TUI", "execution receipt",
     "delegation.base_url", "delegation.api_mode", "managed child route remains unapplied",
@@ -39,4 +39,6 @@ test("package and plugin docs describe exact Hermes model capability boundaries"
   assert.match(docs, /`gpt-5\.6-luna` takes\s+the same five as `gpt-6-luna`/i);
   // Hermes clamps max and ultra to xhigh on these models, so no doc may promise they reach the model.
   assert.match(docs, /`gpt-6\.1-sol`, `gpt-6-sol` and `gpt-6-luna` current\s+Hermes sends `max` and `ultra` as `xhigh`/);
+  assert.match(docs, /New installs default to the lead route `gpt-6\.2-astra` \/ `xhigh`/);
+  assert.match(docs, /coding-lead alternative is `gpt-6\.2-sol` \/\s+`xhigh`/);
 });

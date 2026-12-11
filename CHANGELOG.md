@@ -6,6 +6,12 @@ identity or source-provenance tokens in tracked files.
 
 ## [Unreleased]
 
+## [1.0.60] - 2026-12-11
+
+- The model picker offers `gpt-6.2-astra` and `gpt-6.2-sol`, each with `low`, `medium`, `high`, `xhigh`, `max` and `ultra`. A new install, or an explicit `--reconfigure-model` reset, now sets the lead route to `gpt-6.2-astra` · `xhigh`, and the coding-lead alternative row is `gpt-6.2-sol` · `xhigh`. Helpers stay on `gpt-6-luna` · `max`, since GPT-6.2 has only Astra and Sol.
+- `gpt-6-astra`, `gpt-6.1-sol` and `gpt-6-sol` stay selectable as previous-generation routes with the same six efforts. Ordinary install and update keep a config that names one of them as it is, and model diagnostics still count it as an approved route.
+- The Astra checks (effort range, and no `temperature`, `top_p` or `top_logprobs` on a managed Astra route) apply to `gpt-6.2-astra` and `gpt-6-astra` alike, in the installer and in the plugin's diagnostics.
+
 ## [1.0.59] - 2026-12-04
 
 ## [1.0.58] - 2026-12-04

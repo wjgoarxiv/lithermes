@@ -22,7 +22,7 @@ const HOST = {
   hostCapabilities: { concurrencyHard: true, delegationRouteHard: true, runtimeHard: true },
   hostVersion: "0.19.0",
 };
-const ASTRA_MODEL = "gpt-6-astra";
+const ASTRA_MODEL = "gpt-6.2-astra";
 const GPT6_LEAD_EFFORTS = ["low", "medium", "high", "xhigh", "max", "ultra"];
 const GPT6_LUNA_EFFORTS = ["low", "medium", "high", "xhigh", "max"];
 
@@ -61,12 +61,14 @@ test("Astra is the fresh parent and supports every fact-sheet lead/child effort"
   }
 });
 
-// Every reasoning effort the host route accepts, per model, checked 2026-10-12. OpenAI rows come from
+// Every reasoning effort the host route accepts, per model, checked 2026-10-12 (GPT-6.2 rows 2026-12-11). OpenAI rows come from
 // the live model catalog that Hermes' OpenAI OAuth route serves (supported_reasoning_levels per slug);
 // Hermes accepts each of these in config, though it may send a lower level. xAI rows come from Hermes
 // agent/reasoning_effort.py, where Grok before 4.6 takes XAI_LEGACY_EFFORTS (low, medium, high).
 const HOST_EFFORTS = {
   [GPT]: new Map([
+    ["gpt-6.2-astra", GPT6_LEAD_EFFORTS],
+    ["gpt-6.2-sol", GPT6_LEAD_EFFORTS],
     ["gpt-6-astra", GPT6_LEAD_EFFORTS],
     ["gpt-6.1-sol", GPT6_LEAD_EFFORTS],
     ["gpt-6-sol", GPT6_LEAD_EFFORTS],
@@ -121,6 +123,8 @@ test("the installer offers every reasoning effort the host accepts for each mode
 
 test("route selection follows the GPT-6 and GPT-5.6 effort sets the host lists", () => {
   const expected = new Map([
+    ["gpt-6.2-astra", GPT6_LEAD_EFFORTS],
+    ["gpt-6.2-sol", GPT6_LEAD_EFFORTS],
     ["gpt-6-astra", GPT6_LEAD_EFFORTS],
     ["gpt-6.1-sol", GPT6_LEAD_EFFORTS],
     ["gpt-6-sol", GPT6_LEAD_EFFORTS],
@@ -143,6 +147,8 @@ test("route selection follows the GPT-6 and GPT-5.6 effort sets the host lists",
   }
 
   for (const [model, effort] of [
+    ["gpt-6.2-astra", "none"],
+    ["gpt-6.2-sol", "none"],
     ["gpt-6-astra", "none"],
     ["gpt-6.1-sol", "none"],
     ["gpt-6-sol", "none"],
@@ -175,7 +181,7 @@ test("route safety accepts every listed effort and blocks the rest", () => {
     GPT,
   );
 
-  for (const model of ["gpt-6-astra", "gpt-6.1-sol", "gpt-6-sol"]) {
+  for (const model of ["gpt-6.2-astra", "gpt-6.2-sol", "gpt-6-astra", "gpt-6.1-sol", "gpt-6-sol"]) {
     for (const effort of GPT6_LEAD_EFFORTS) {
       const request = managedRequest({ model, effort, childModel: "gpt-6-luna", childEffort: "max" });
       assert.equal(safetyFor(request).status, "safe", `${model}/${effort}`);
@@ -248,6 +254,8 @@ test("managedRequest fills the row effort when only a model is given", () => {
   assert.equal(managedRequest({ model: "gpt-5.6-terra" }).effort, "xhigh");
   assert.equal(managedRequest({ childModel: "gpt-5.6-terra" }).childEffort, "max");
   assert.equal(managedRequest({ model: ASTRA_MODEL }).effort, "xhigh");
+  assert.equal(managedRequest({ model: "gpt-6.2-sol" }).effort, "xhigh");
+  assert.equal(managedRequest({ model: "gpt-6-astra" }).effort, "xhigh");
   assert.equal(managedRequest({ childModel: "gpt-5.6" }).childEffort, "high");
 });
 
@@ -383,17 +391,17 @@ test("renderModelRouteCard names the helper provider when it differs from the le
 test("renderModelRouteCard prints one helper row without the provider when it matches the lead", () => {
   const card = renderModelRouteCard(managedRequest(), { configPath: "/tmp/h/config.yaml", env: {} });
   assert.match(card, new RegExp(`^│ Provider   ${GPT}$`, "m"));
-  assert.match(card, /^│ Lead       gpt-6-astra · xhigh$/m);
+  assert.match(card, /^│ Lead       gpt-6\.2-astra · xhigh$/m);
   assert.match(card, /^│ Helpers    gpt-6-luna · max$/m);
   assert.doesNotMatch(card, /Warning/);
 });
 
 test("renderInstallBanner uses the synthwave mark with the version under it", () => {
   const synthwave = require("../src/lib/synthwaveMark");
-  const banner = renderInstallBanner({ version: "1.0.59", color: false, env: { LANG: "en_US.UTF-8" }, stream: { isTTY: true } });
+  const banner = renderInstallBanner({ version: "1.0.60", color: false, env: { LANG: "en_US.UTF-8" }, stream: { isTTY: true } });
   const rows = banner.split("\n");
   assert.deepEqual(rows.slice(0, -1), synthwave.synthwaveRows({ cols: 80, mode: "none" }));
-  assert.equal(rows.at(-1).trim(), "lithermes v1.0.59");
+  assert.equal(rows.at(-1).trim(), "lithermes v1.0.60");
   assert.equal(rows.length, 25);
   assert.doesNotMatch(banner, /\x1b/);
   // Not a terminal: the plain line and the version only.
@@ -424,7 +432,9 @@ test("promptModelRoute walks provider → lead → child provider → child and 
   assert.match(text, /1\. xAI Grok\s+\(xai\)/);
   assert.match(text, /2\. xAI Grok OAuth \(SuperGrok\)\s+\(xai-oauth\)/);
   assert.match(text, /Choose the LEAD model \(plans and reviews\)\./);
-  assert.match(text, /gpt-6-astra\s+· xhigh\s+— .*recommended lead/);
+  assert.match(text, /gpt-6\.2-astra\s+· xhigh\s+— .*recommended lead/);
+  assert.match(text, /gpt-6\.2-sol\s+· xhigh\s+— .*coding lead alternative/);
+  assert.match(text, /gpt-6-astra\s+· xhigh\s+— .*previous-generation Astra lead route/);
   assert.match(text, /Choose the HELPER model \(delegated workers\)\./);
   assert.match(text, /Select 0-2 \[0\]:/);
 });
@@ -569,7 +579,7 @@ test("interactive install on an already-routed home shows the picker and preserv
   assert.equal(threw, null, String(threw));
   assert.match(text, /Model route: currently gpt-5\.6-sol · xhigh/);
   assert.match(text, /MODEL ROUTE/);
-  assert.match(text, /Select 0-40 \[26\]:/);
+  assert.match(text, /Select 0-52 \[38\]:/);
   const after = fs.readFileSync(path.join(home, "config.yaml"));
   assert.equal(crypto.createHash("sha256").update(after).digest("hex"), beforeHash);
   assert.equal(after.toString(), seeded);

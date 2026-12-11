@@ -82,9 +82,12 @@ _SAFE_CHILDREN = {
 _RUNTIME_STEM = "".join(("co", "dex"))
 _OPENAI_PROVIDER = f"openai-{_RUNTIME_STEM}"
 _RESPONSES_MODE = f"{_RUNTIME_STEM}_responses"
-_ASTRA_MODEL = "gpt-6-astra"
-_SOL_MODEL = "gpt-6.1-sol"
-_PREVIOUS_SOL_MODEL = "gpt-6-sol"
+_ASTRA_MODEL = "gpt-6.2-astra"
+_PREVIOUS_ASTRA_MODEL = "gpt-6-astra"
+_ASTRA_MODELS = frozenset((_ASTRA_MODEL, _PREVIOUS_ASTRA_MODEL))
+_SOL_MODEL = "gpt-6.2-sol"
+_PREVIOUS_SOL_MODEL = "gpt-6.1-sol"
+_GPT6_SOL_MODEL = "gpt-6-sol"
 _LUNA_MODEL = "gpt-6-luna"
 _LEGACY_SOL_MODEL = "gpt-5.6-sol"
 _TERRA_MODEL = "gpt-5.6-terra"
@@ -96,8 +99,10 @@ _LEGACY_LUNA_EFFORTS = _GPT6_LUNA_EFFORTS
 _ASTRA_EFFORTS = _GPT6_LEAD_EFFORTS
 _OPENAI_CATALOG_EFFORTS = {
     _ASTRA_MODEL: _ASTRA_EFFORTS,
+    _PREVIOUS_ASTRA_MODEL: _ASTRA_EFFORTS,
     _SOL_MODEL: _GPT6_LEAD_EFFORTS,
     _PREVIOUS_SOL_MODEL: _GPT6_LEAD_EFFORTS,
+    _GPT6_SOL_MODEL: _GPT6_LEAD_EFFORTS,
     _LUNA_MODEL: _GPT6_LUNA_EFFORTS,
     _LEGACY_SOL_MODEL: _GPT6_LEAD_EFFORTS,
     _TERRA_MODEL: _GPT6_LEAD_EFFORTS,
@@ -238,12 +243,12 @@ def _managed_astra_sampling_issue(
     rejected merely because the main model happens to be Astra.
     """
     sections: list[tuple[str, object]] = []
-    if provider == _OPENAI_PROVIDER and model == _ASTRA_MODEL:
+    if provider == _OPENAI_PROVIDER and model in _ASTRA_MODELS:
         sections.extend((
             ("model", config.get("model")),
             ("agent", config.get("agent")),
         ))
-    if child_provider == _OPENAI_PROVIDER and child_model == _ASTRA_MODEL:
+    if child_provider == _OPENAI_PROVIDER and child_model in _ASTRA_MODELS:
         sections.append(("delegation", config.get("delegation")))
     for section_name, section in sections:
         if not isinstance(section, dict):
@@ -334,9 +339,9 @@ def _parse_capabilities(host_version: str) -> CapabilityResult:
     )
     if any(key in delegation_config for key in ("base_url", "api_mode")) or custom_delegation_provider:
         return UnavailableCapabilities("custom global child transport is preserved; managed route unapplied")
-    if provider == _OPENAI_PROVIDER and model == _ASTRA_MODEL and not _effort_is(effort, _ASTRA_EFFORTS):
+    if provider == _OPENAI_PROVIDER and model in _ASTRA_MODELS and not _effort_is(effort, _ASTRA_EFFORTS):
         return UnavailableCapabilities("parent Astra effort is unsupported or missing; choose low, medium, high, xhigh, max, or ultra")
-    if child_provider == _OPENAI_PROVIDER and child_model == _ASTRA_MODEL and not _effort_is(child_effort, _ASTRA_EFFORTS):
+    if child_provider == _OPENAI_PROVIDER and child_model in _ASTRA_MODELS and not _effort_is(child_effort, _ASTRA_EFFORTS):
         return UnavailableCapabilities("global child Astra effort is unsupported or missing; choose low, medium, high, xhigh, max, or ultra")
     if provider == _OPENAI_PROVIDER and model in _OPENAI_CATALOG_EFFORTS and not _cataloged_route(model, effort):
         allowed = ", ".join(sorted(_OPENAI_CATALOG_EFFORTS[model]))
@@ -352,12 +357,12 @@ def _parse_capabilities(host_version: str) -> CapabilityResult:
         return UnavailableCapabilities(sampling_issue)
     astra_parent = (
         provider == _OPENAI_PROVIDER
-        and model == _ASTRA_MODEL
+        and model in _ASTRA_MODELS
         and _effort_is(effort, _ASTRA_EFFORTS)
     )
     astra_child = (
         child_provider == _OPENAI_PROVIDER
-        and child_model == _ASTRA_MODEL
+        and child_model in _ASTRA_MODELS
         and _effort_is(child_effort, _ASTRA_EFFORTS)
     )
     cataloged_parent = provider == _OPENAI_PROVIDER and _cataloged_route(model, effort)
@@ -365,7 +370,7 @@ def _parse_capabilities(host_version: str) -> CapabilityResult:
     astra = (astra_parent or astra_child) and cataloged_parent and cataloged_child
     sol_lead = (
         provider == _OPENAI_PROVIDER
-        and model in (_SOL_MODEL, _PREVIOUS_SOL_MODEL, _LEGACY_SOL_MODEL)
+        and model in (_SOL_MODEL, _PREVIOUS_SOL_MODEL, _GPT6_SOL_MODEL, _LEGACY_SOL_MODEL)
         and _cataloged_route(model, effort)
         and child_model in _LUNA_MODELS
         and _cataloged_route(child_model, child_effort)

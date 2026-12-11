@@ -113,13 +113,13 @@ test("isolated-home install accepts explicit GPT-6 Sol/Luna routes and preserves
   const install = run([
     "install", "--yes", "--offline", "--no-hud", "--no-patch-installed-hermes",
     "--hermes-home", home,
-    "--model", "gpt-6.1-sol", "--effort", "low",
+    "--model", "gpt-6.2-sol", "--effort", "low",
     "--child-model", "gpt-6-luna", "--child-effort", "low",
     "--reconfigure-model",
   ], "0.19.0", {}, env);
   assert.equal(install.status, 0, `${install.stderr}\n${install.stdout}`);
   const installed = fs.readFileSync(path.join(home, "config.yaml"), "utf8");
-  assert.match(installed, /default: gpt-6\.1-sol/);
+  assert.match(installed, /default: gpt-6\.2-sol/);
   assert.match(installed, /reasoning_effort: low/);
   assert.match(installed, /model: gpt-6-luna/);
   assert.doesNotMatch(installed, /context_length|compression:|threshold:/);
@@ -176,7 +176,7 @@ test("install receipt separates configured Astra routes from unsupported reviewe
   const result = run(["install", "--yes", "--offline", "--no-hud", "--hermes-home", home]);
   // Then: the receipt does not imply unsupported role or TUI routing succeeded
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /lead route: configured \(gpt-6-astra, effort xhigh\)/);
+  assert.match(result.stdout, /lead route: configured \(gpt-6\.2-astra, effort xhigh\)/);
   assert.match(result.stdout, /ordinary worker route: configured \(gpt-6-luna, effort max/);
   assert.match(result.stdout, new RegExp(`${unavailableReviewerRoute} route: unavailable .*per-subagent model override`, "i"));
   assert.match(result.stdout, /litwork-reviewer route: unavailable .*per-subagent model override/i);
@@ -193,7 +193,7 @@ test("install dry-run previews requested defaults without claiming discovered ca
   // Then: requested defaults and targets remain visible without discovered-state claims or writes
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Hermes CLI discovery: skipped/);
-  assert.match(result.stdout, /requested model \(unapplied\): gpt-6-astra/);
+  assert.match(result.stdout, /requested model \(unapplied\): gpt-6\.2-astra/);
   assert.match(result.stdout, /requested effort \(unapplied\): xhigh/);
   assert.match(result.stdout, /model config: fallback/);
   assert.match(result.stdout, /concurrency: unavailable/i);
@@ -220,7 +220,7 @@ test("install dry-run reports unapplied routes and unsupported reviewer/TUI surf
   const result = run(["install", "--dry-run", "--offline", "--hermes-home", home]);
   // Then: planned routes are marked unapplied and unsupported surfaces stay unavailable
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /lead route: requested \(gpt-6-astra, effort xhigh; unapplied\)/);
+  assert.match(result.stdout, /lead route: requested \(gpt-6\.2-astra, effort xhigh; unapplied\)/);
   assert.match(result.stdout, /ordinary worker route: requested \(gpt-6-luna, effort max; unapplied\)/);
   assert.match(result.stdout, new RegExp(`${unavailableReviewerRoute} route: unavailable \\(Hermes exposes no per-subagent model override`, "i"));
   assert.match(result.stdout, /litwork-reviewer route: unavailable \(Hermes exposes no per-subagent model override/i);
@@ -242,7 +242,7 @@ test("fresh install writes lead Astra xhigh, global child Luna max, and the full
   const file = path.join(home, "config.yaml");
   const config = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
   assert.match(config, new RegExp(`provider: ${openaiProvider}`));
-  assert.match(config, /default: gpt-6-astra/);
+  assert.match(config, /default: gpt-6\.2-astra/);
   assert.match(config, /agent:\n  reasoning_effort: xhigh/);
   assert.match(config, new RegExp(`delegation:\\n  provider: ${openaiProvider}\\n  model: gpt-6-luna\\n  reasoning_effort: max`));
   assert.match(config, /max_concurrent_children: 20/);
@@ -276,10 +276,10 @@ test("schema-45 install and doctor report the shared background cap", () => {
   ], "0.21.3", {}, env);
   assert.equal(install.status, 0, install.stderr);
   const config = fs.readFileSync(path.join(home, "config.yaml"), "utf8");
-  assert.match(config, /default: gpt-6-astra/);
+  assert.match(config, /default: gpt-6\.2-astra/);
   assert.match(config, /model: gpt-6-luna/);
   assert.match(install.stdout, /model config: updated/);
-  assert.match(install.stdout, /lead route: configured \(gpt-6-astra, effort xhigh\)/);
+  assert.match(install.stdout, /lead route: configured \(gpt-6\.2-astra, effort xhigh\)/);
   assert.match(install.stdout, /concurrency: hard \(per batch 20; background cap 20; potential children 20\)/);
 
   const doctor = run(["doctor", "--offline", "--hermes-home", home], "0.21.3", {}, env);

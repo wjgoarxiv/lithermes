@@ -412,12 +412,13 @@ interactive session start prints `helper agents: type /agents`.
 
 ## Model routing
 
-New installs default to `gpt-6-astra` with `xhigh` for planning, review, and
+New installs default to `gpt-6.2-astra` with `xhigh` for planning, review, and
 other lead roles. An intentional `--reconfigure-model` reset uses the same
-defaults. `gpt-6-astra` and the coding-lead alternative `gpt-6.1-sol` each
+defaults. `gpt-6.2-astra` and the coding-lead alternative `gpt-6.2-sol` each
 support `low`, `medium`, `high`, `xhigh`, `max`, and `ultra`; the Sol lead
-choice defaults to `xhigh`. The previous generation `gpt-6-sol` stays
-selectable with the same efforts, so existing configs keep working. Hermes sends helpers and ordinary workers through
+choice defaults to `xhigh`. The previous generation `gpt-6-astra`, `gpt-6.1-sol`
+and `gpt-6-sol` stay selectable with the same efforts, so existing configs keep
+working as they are. Hermes sends helpers and ordinary workers through
 the global child route, which defaults to `gpt-6-luna` with `max`. Luna
 supports `low`, `medium`, `high`, `xhigh`, and `max`, with no `ultra` effort.
 Existing GPT-5.6 choices stay selectable with every effort the live model
@@ -425,7 +426,7 @@ catalog lists for them: `gpt-5.6-sol` and `gpt-5.6-terra` take the same six
 efforts as Astra, and `gpt-5.6-luna` takes the same five as `gpt-6-luna`.
 General `gpt-5.6`, which the live catalog does not list, offers `high`. Hermes
 accepts every listed effort in its config, but the request it sends can be
-lower: `ultra` goes out as `max` on Astra and the GPT-5.6 models, and on
+lower: `ultra` goes out as `max` on `gpt-6-astra` and the GPT-5.6 models, and on
 `gpt-6.1-sol`, `gpt-6-sol` and `gpt-6-luna` current Hermes sends `max` and
 `ultra` as `xhigh`. The live
 model catalog lists no retirement date for these GPT-5.6 values. Ordinary

@@ -99,7 +99,7 @@ function modelRouteSafety() {
     name: "dry-run receipt marks requested routes unapplied and unsupported surfaces unavailable",
     expected: "preview+no-write",
     observed: dryRunNoWrite
-      && /lead route: requested \(gpt-6-astra, effort xhigh; unapplied\)/.test(dryRun.stdout)
+      && /lead route: requested \(gpt-6\.2-astra, effort xhigh; unapplied\)/.test(dryRun.stdout)
       && /ordinary worker route: requested \(gpt-6-luna, effort max; unapplied\)/.test(dryRun.stdout)
       && /per-subagent model override/i.test(dryRun.stdout)
       && /TUI route visibility: unavailable/i.test(dryRun.stdout)
@@ -138,7 +138,7 @@ function modelRouteSafety() {
   );
   const installedConfig = fs.readFileSync(path.join(managed, "config.yaml"), "utf8");
   const safeDoctor = installer(["doctor", "--offline", "--hermes-home", managed], { env });
-  const leadConfigured = installedConfig.includes("default: gpt-6-astra")
+  const leadConfigured = installedConfig.includes("default: gpt-6.2-astra")
     && installedConfig.includes("agent:\n  reasoning_effort: xhigh");
   const childConfigured = /delegation:\n  provider: [^\n]+\n  model: gpt-6-luna\n  reasoning_effort: max/.test(installedConfig);
   cases.push({

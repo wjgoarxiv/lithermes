@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-12-04T13:05:03.764Z",
+  "syncedAt": "2026-12-11T07:00:53.166Z",
   "source": "bundled-payload",
-  "sourceHash": "1df9784c5b3f3d33126055f75acbb6f017d558746df6b6c2ea218bbeace23877",
+  "sourceHash": "269538a2c187159e6ccea13432e0b34906b211826ba410839da95f2e7f3fb6eb",
   "files": [
     {
       "path": "NOTICE.md",
@@ -9,7 +9,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "e2437a535f597982a1658a976075d16738a01ee4a96031ca65c8d9dcfbeadfd7"
+      "sha256": "af48bb22887fd4230eaabdbe0838c7f537ca925b55f62dc0b55749b57adbc32d"
     },
     {
       "path": "__init__.py",
@@ -113,7 +113,7 @@
     },
     {
       "path": "diagnostics.py",
-      "sha256": "c65dd4e7cc0152d5b0bc1aa3eaba36dbf225e67af1836ee3e942c0f1ffdf28d2"
+      "sha256": "3ee640bb15616b6932957f048f0440192ba76054e3c88426203eb6d68f288932"
     },
     {
       "path": "followup.py",
@@ -257,7 +257,7 @@
     },
     {
       "path": "plugin.yaml",
-      "sha256": "1a0b4b8436a3b0c4a3b583ccdfb481afccb8cd10edd70c15a5dd09f313ef8597"
+      "sha256": "6f4052cd89ca764f3d291ba95c2056f0afcb9a9b38949e08cad206cf6ee135ff"
     },
     {
       "path": "provider_metrics.py",

@@ -4,7 +4,7 @@ const { inspectHermesCapabilities, planModelConfig } = require("../src/lib/confi
 
 const RUNTIME_STEM = ["co", "dex"].join("");
 const OPENAI_PROVIDER = `openai-${RUNTIME_STEM}`;
-const ASTRA_MODEL = "gpt-6-astra";
+const ASTRA_MODEL = "gpt-6.2-astra";
 const VERIFIED = {
   hostCapabilities: { concurrencyHard: true, delegationRouteHard: true, runtimeHard: true },
   hostVersion: "0.17.0",
@@ -65,7 +65,7 @@ test("Astra reconfiguration does not invent missing context or compression limit
   });
   // Then: the managed route is written without guessing a legacy host limit
   assert.equal(plan.action, "write");
-  assert.match(plan.text, /default: gpt-6-astra/);
+  assert.match(plan.text, /default: gpt-6\.2-astra/);
   assert.doesNotMatch(plan.text, /context_length|compression:|threshold:/);
 });
 
@@ -75,7 +75,7 @@ test("GPT-6 Sol/Luna reconfiguration leaves absent legacy context limits absent"
   // When: the user explicitly selects the GPT-6 Sol/Luna pair
   const plan = planModelConfig(before, {
     ...VERIFIED,
-    model: "gpt-6.1-sol",
+    model: "gpt-6.2-sol",
     effort: "xhigh",
     childModel: "gpt-6-luna",
     childEffort: "max",
@@ -83,7 +83,7 @@ test("GPT-6 Sol/Luna reconfiguration leaves absent legacy context limits absent"
   });
   // Then: only the selected model/effort routes change; legacy-only limits are not invented
   assert.equal(plan.action, "write");
-  assert.match(plan.text, /default: gpt-6\.1-sol/);
+  assert.match(plan.text, /default: gpt-6\.2-sol/);
   assert.match(plan.text, /model: gpt-6-luna/);
   assert.doesNotMatch(plan.text, /context_length|compression:|threshold:/);
 });
