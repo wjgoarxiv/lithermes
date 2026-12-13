@@ -6,6 +6,8 @@ identity or source-provenance tokens in tracked files.
 
 ## [Unreleased]
 
+## [1.0.61] - 2026-12-13
+
 - `lit-xlsx` (Excel workbooks with live formulas) joins the LitFamily extensions as a same-name stub for the `sheets` family on the `wjgoarxiv-skills` shelf. `/lit-xlsx`, a bare `lit` with spreadsheet or 엑셀 wording, the skill index, the doctor and `lithermes extensions` reach it like the other nine, and its stub gives the Hermes install lines.
 
 ## [1.0.60] - 2026-12-11
