@@ -6,6 +6,8 @@ identity or source-provenance tokens in tracked files.
 
 ## [Unreleased]
 
+- `lit-xlsx` (Excel workbooks with live formulas) joins the LitFamily extensions as a same-name stub for the `sheets` family on the `wjgoarxiv-skills` shelf. `/lit-xlsx`, a bare `lit` with spreadsheet or 엑셀 wording, the skill index, the doctor and `lithermes extensions` reach it like the other nine, and its stub gives the Hermes install lines.
+
 ## [1.0.60] - 2026-12-11
 
 - The model picker offers `gpt-6.2-astra` and `gpt-6.2-sol`, each with `low`, `medium`, `high`, `xhigh`, `max` and `ultra`. A new install, or an explicit `--reconfigure-model` reset, now sets the lead route to `gpt-6.2-astra` · `xhigh`, and the coding-lead alternative row is `gpt-6.2-sol` · `xhigh`. Helpers stay on `gpt-6-luna` · `max`, since GPT-6.2 has only Astra and Sol.

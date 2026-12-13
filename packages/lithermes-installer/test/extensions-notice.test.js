@@ -50,7 +50,7 @@ test("a fresh install prints the LitFamily extensions notice and leaves it for t
   const result = install(h);
   assert.equal(result.status, 0, result.stderr);
   for (const line of NOTICE_LINES) assert.ok(result.stdout.includes(line), `missing: ${line}\n${result.stdout}`);
-  for (const id of ["lit-pptx", "lit-docx", "lit-diagram-drawer", "lit-schematic", "lit-scientific-visualization",
+  for (const id of ["lit-pptx", "lit-docx", "lit-xlsx", "lit-diagram-drawer", "lit-schematic", "lit-scientific-visualization",
     "frontend-ui-ux", "visual-qa", "lit-typographic-motion", "readme-studio"]) {
     assert.ok(result.stdout.includes(id), id);
   }

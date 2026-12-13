@@ -57,6 +57,7 @@ _NATIVE_COMMANDS = frozenset(
         "lit-schematic",
         "lit-pptx",
         "lit-docx",
+        "lit-xlsx",
         "lit-hijack",
         "lit-adhd",
         "ultra-brainstorm",
@@ -131,6 +132,10 @@ PORTED_SKILLS = [
     (
         "lit-docx",
         "LitFamily extension for Word documents (wjgoarxiv-skills); the stub gives the Hermes install line.",
+    ),
+    (
+        "lit-xlsx",
+        "LitFamily extension for Excel; the stub gives the Hermes install line (wjgoarxiv-skills).",
     ),
     (
         "lit-hijack",
@@ -737,7 +742,7 @@ def _setup_lithermes_cli(parser) -> None:
         "slash commands: /lit /lit-loop /lit-plan /litgoal /review-work /review-plan /start-work /deep-interview "
         "/lit-humanizer (legacy aliases: /lit-korean /text-naturalization /text-neutralization "
         "/korean-ai-slop-remover) /lit-recap (alias of /lit-adhd recap) "
-        "/lit-handoff /lit-accept-tests /lit-scientific-visualization /lit-diagram-drawer /lit-schematic /lit-pptx /lit-docx /lit-hijack /lit-adhd /ultra-brainstorm /lit-team /lit-typographic-motion\n"
+        "/lit-handoff /lit-accept-tests /lit-scientific-visualization /lit-diagram-drawer /lit-schematic /lit-pptx /lit-docx /lit-xlsx /lit-hijack /lit-adhd /ultra-brainstorm /lit-team /lit-typographic-motion\n"
         f"skills: {len(PORTED_SKILLS)} lithermes:* skills — `hermes lithermes status` lists them\n"
         "contract schema: lithermes_llm_contract/v1 headings include #contract.activation, "
         "#contract.inputs, #contract.outputs, #contract.evidence, and #contract.hard_stops\n"
@@ -1301,7 +1306,7 @@ def register(ctx) -> None:
         description="LitFamily extension (wjgoarxiv-skills): show how to install the schematic skill",
         args_hint="<schematic brief>",
     )
-    for name in ("lit-pptx", "lit-docx"):
+    for name in ("lit-pptx", "lit-docx", "lit-xlsx"):
         ctx.register_command(
             name,
             _command_handler(ctx, lambda raw, skill=name: core.command_office_skill(raw, skill), name),

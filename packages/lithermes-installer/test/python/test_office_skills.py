@@ -1,4 +1,4 @@
-"""Native Hermes Office routes and commands, which now reach the lit-pptx and lit-docx stubs."""
+"""Native Hermes Office routes and commands, which now reach the lit-pptx, lit-docx and lit-xlsx stubs."""
 
 from natural_routing_test_support import NaturalRoutingCase
 from plugin_register_test_support import _FakeCtx
@@ -15,6 +15,9 @@ class OfficeSkillRoutes(NaturalRoutingCase):
             "사진 10장 보정해줘 lit": "litwork",
             "신제품 기획서 써줘 lit": "lit-docx",
             "lit Write a report on the safety study": "lit-docx",
+            "엑셀로 간단한 가계부 만들어 줘 lit": "lit-xlsx",
+            "lit make a budget spreadsheet for the team": "lit-xlsx",
+            "lit make results.xlsx readable in the parser": "litwork",
             "lit build a dashboard": "frontend-ui-ux",
             "lit build a data parser": "litwork",
             "lit draw a deployment diagram": "lit-diagram-drawer",
@@ -23,7 +26,7 @@ class OfficeSkillRoutes(NaturalRoutingCase):
             with self.subTest(prompt=prompt):
                 context = self._hook(prompt, session=f"office-{len(prompt)}")["context"]
                 self.assertIn('mode: litwork' if expected == 'litwork' else f'mode="{expected}"', context)
-                if expected in {"lit-pptx", "lit-docx"}:
+                if expected in {"lit-pptx", "lit-docx", "lit-xlsx"}:
                     self.assertIn(f"skills/{expected}/SKILL.md", context)
                     self.assertIn(f"lithermes extensions install {expected} --yes", context)
 
@@ -46,7 +49,7 @@ class OfficeSkillRoutes(NaturalRoutingCase):
     def test_native_commands_and_skill_registry(self):
         ctx = _FakeCtx()
         self.pkg.register(ctx)
-        for name in ("lit-pptx", "lit-docx"):
+        for name in ("lit-pptx", "lit-docx", "lit-xlsx"):
             self.assertIn(name, ctx.commands)
             self.assertIn(name, [value for value, _ in ctx.skills])
             message = ctx.command_handlers[name]("Quarterly results")
@@ -56,3 +59,4 @@ class OfficeSkillRoutes(NaturalRoutingCase):
         status = self.pkg.core.status_report()
         self.assertIn("lit-pptx", status)
         self.assertIn("lit-docx", status)
+        self.assertIn("lit-xlsx", status)

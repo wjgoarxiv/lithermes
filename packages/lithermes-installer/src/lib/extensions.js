@@ -22,6 +22,7 @@ const { EXTENSION_CLI, EXTENSION_IDS, SHELF_URL, leftoverPaths } = require("./se
 const EXTENSION_FAMILIES = {
   "lit-pptx": "decks",
   "lit-docx": "documents",
+  "lit-xlsx": "sheets",
   "lit-diagram-drawer": "figures",
   "lit-schematic": "figures",
   "lit-scientific-visualization": "figures",

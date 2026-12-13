@@ -44,6 +44,11 @@ class SkillPlan(NaturalRoutingCase):
         self.assertTrue(line.startswith("Skill plan: 1 litwork (primary) → 2 lit-pptx"), line)
         self.assertIn("3 lit-docx", line)
 
+    def test_spreadsheet_prompt_and_alias_name_the_workbook_skill(self):
+        line = _plan_line(self._context("lit 보고서 작성하고 엑셀 가계부도 만들어줘"))
+        self.assertIn("lit-xlsx", line)
+        self.assertIn("lit-xlsx", _plan_line(self._context("lit +xlsx fix the typo in README.md")))
+
     def test_plain_prompt_keeps_one_route_and_no_plan(self):
         for message in ("lit fix the typo in README.md", "lit README.md 오타를 고쳐줘", "lit adhd"):
             with self.subTest(message=message):

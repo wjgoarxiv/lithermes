@@ -1,4 +1,4 @@
-"""The five moved families: every route and command still reaches a same-name stub."""
+"""The six moved families: every route and command still reaches a same-name stub."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from plugin_register_test_support import _FakeCtx
 MOVED = {
     "lit-pptx": "decks",
     "lit-docx": "documents",
+    "lit-xlsx": "sheets",
     "lit-diagram-drawer": "figures",
     "lit-schematic": "figures",
     "lit-scientific-visualization": "figures",
@@ -39,6 +40,7 @@ STALE_BODY_LINES = (
 SLASH = {
     "lit-pptx": "Quarterly results deck",
     "lit-docx": "Safety study report",
+    "lit-xlsx": "Household budget workbook",
     "lit-diagram-drawer": "Billing request flow",
     "lit-schematic": "Heat exchanger P&ID",
     "lit-scientific-visualization": "Isotherm plot",
@@ -47,6 +49,7 @@ SLASH = {
 BARE = {
     "lit-pptx": "lit make a 10-slide deck for the launch",
     "lit-docx": "lit Write a report on the safety study",
+    "lit-xlsx": "엑셀로 간단한 가계부 만들어 줘 lit",
     "lit-diagram-drawer": "lit draw a deployment diagram",
     "lit-schematic": "lit-schematic draw a shell and tube heat exchanger",
     "frontend-ui-ux": "frontend-ui-ux build a pricing page",
@@ -168,7 +171,7 @@ class MovedSkillStubs(NaturalRoutingCase):
     def test_doctor_keeps_the_entrypoint_lines_and_drops_the_runtime_lines(self):
         lines, _code = self.pkg.core.doctor_report()
         report = "\n".join(lines)
-        for name in ("lit-diagram-drawer", "lit-schematic", "lit-pptx", "lit-docx", "lit-typographic-motion"):
+        for name in ("lit-diagram-drawer", "lit-schematic", "lit-pptx", "lit-docx", "lit-xlsx", "lit-typographic-motion"):
             with self.subTest(skill=name):
                 self.assertIn(f"[OK] {name} entrypoint present", report)
         for gone in ("Office runtime", "motion Chrome", "motion pre-warm", "scientific visualization: "):

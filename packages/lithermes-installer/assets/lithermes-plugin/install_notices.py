@@ -120,7 +120,7 @@ def extensions_text(record: dict[str, Any], *, korean: bool = False) -> str:
         lines = [
             "LIT · LitFamily 확장",
             "LitHermes의 코어는 그 자체로 완성되어 있고, 혼자서도 제대로 돌아갑니다. "
-            "파일을 만드는 스킬 아홉 개(발표자료, 문서, 그림, 디자인, 영상 커버)는 이제 LitFamily 확장이 되어 "
+            "파일을 만드는 스킬 열 개(발표자료, 문서, 스프레드시트, 그림, 디자인, 영상 커버)는 이제 LitFamily 확장이 되어 "
             f"확장 선반 {SHELF_URL} 에 있습니다. 쓰는 것만 골라 LitHermes 옆에 설치하면 LitFamily를 온전히 쓸 수 있습니다. "
             "아래 명령 한 줄이 스킬 하나를 넣고, 새 Hermes 세션을 열면 잡힙니다. lit-pptx 자리에 다른 이름을 넣어도 되고, "
             "같은 이름의 예전 폴더는 프로필의 extension-backups/ 로 통째로 옮겨 두므로 새 복사본에 섞이지 않습니다. "
@@ -134,8 +134,8 @@ def extensions_text(record: dict[str, Any], *, korean: bool = False) -> str:
     else:
         lines = [
             "LIT · LitFamily extensions",
-            "LitHermes's core is complete and works on its own. Nine skills that make files (decks, documents, "
-            "figures, design and video covers) are now LitFamily extensions, kept on the extension shelf at "
+            "LitHermes's core is complete and works on its own. Ten skills that make files (decks, documents, "
+            "sheets, figures, design and video covers) are now LitFamily extensions, kept on the extension shelf at "
             f"{SHELF_URL}. Install the ones you use alongside LitHermes to get the full LitFamily experience. "
             "The command below installs one, and a new Hermes session picks it up; put another name in place of lit-pptx. "
             "An old folder of that name moves whole into extension-backups/ in the profile, so nothing old mixes into the copy. "

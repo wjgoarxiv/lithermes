@@ -44,6 +44,7 @@ def installed_web_probe_command() -> str:
 MOVED_SKILL_FAMILIES = {
     "lit-pptx": "decks",
     "lit-docx": "documents",
+    "lit-xlsx": "sheets",
     "lit-diagram-drawer": "figures",
     "lit-schematic": "figures",
     "lit-scientific-visualization": "figures",

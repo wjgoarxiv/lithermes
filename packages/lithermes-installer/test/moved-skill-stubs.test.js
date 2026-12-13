@@ -6,11 +6,12 @@ const { test } = require("node:test");
 const { requiredSkills } = require("../src/lib/skillPayload");
 const { readLock } = require("../scripts/sync-skills-lock");
 
-// The five content families moved to wjgoarxiv-skills; each id keeps a same-name stub here. The family is
+// The six content families moved to wjgoarxiv-skills; each id keeps a same-name stub here. The family is
 // where the generic body sits in that repository; Hermes installs the Hermes edition, variants/lithermes/<id>.
 const MOVED = {
   "lit-pptx": "decks",
   "lit-docx": "documents",
+  "lit-xlsx": "sheets",
   "lit-diagram-drawer": "figures",
   "lit-schematic": "figures",
   "lit-scientific-visualization": "figures",

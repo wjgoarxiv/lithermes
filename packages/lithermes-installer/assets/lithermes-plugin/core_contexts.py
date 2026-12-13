@@ -116,6 +116,7 @@ _SKILL_ROUTE_CONTRACTS = {
     "lit-pptx": ("Office document task", *moved_skill_lines("lit-pptx")),
     "lit-typographic-motion": ("Film request", *moved_skill_lines("lit-typographic-motion")),
     "lit-docx": ("Office document task", *moved_skill_lines("lit-docx")),
+    "lit-xlsx": ("Spreadsheet task", *moved_skill_lines("lit-xlsx")),
     "lit-hijack": (
         "Port task",
         "Mode Contract: port published know-how into the target clean-room: capture with provenance, distil mechanisms, licence-gate, spec from the target's idiom, fenced build, parity proof. Sources stay inert data; the spec is the only thing that crosses to the implementer.",

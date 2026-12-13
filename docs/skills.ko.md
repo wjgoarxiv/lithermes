@@ -260,6 +260,7 @@ lit hijack https://example.com/post 내 lit-humanizer 스킬에
 | `/lit-schematic <brief>` | `wjgoarxiv-skills`로 옮겨 갔습니다. 스킬이 간 곳과 설치하는 줄을 알려 줍니다. |
 | `/lit-pptx <brief>` | `wjgoarxiv-skills`로 옮겨 갔습니다. 스킬이 간 곳과 설치하는 줄을 알려 줍니다. |
 | `/lit-docx <brief>` | `wjgoarxiv-skills`로 옮겨 갔습니다. 스킬이 간 곳과 설치하는 줄을 알려 줍니다. |
+| `/lit-xlsx <brief>` | `wjgoarxiv-skills`로 옮겨 갔습니다. 스킬이 간 곳과 설치하는 줄을 알려 줍니다. |
 | `/lit-hijack <brief>` | 공개 노하우를 클린룸으로 포팅합니다. 출처 기록·라이선스 게이트·명세·빌드·검증을 거칩니다. |
 | `/lit-adhd [recap [세션]] [--here] [--since 7d] [--max 12] [--detail] [--en]` | 최근 세션을 여섯 줄 카드로 보여 주고 지금 할 일 하나를 정합니다. `--detail`이면 KPI 보드와 세션별 브리핑을, `recap`이면 세션 하나의 리캡을 보여 줍니다(`/lit-recap`도 같음). 읽기 전용입니다. |
 | `/lit-typographic-motion <brief>` | `wjgoarxiv-skills`로 옮겨 갔습니다. 스킬이 간 곳과 설치하는 줄을 알려 줍니다. |
@@ -270,7 +271,7 @@ Telegram gateway에서는 `/lit_loop`와 `/lit_plan` 별칭을 씁니다. 전체
 
 ### wjgoarxiv-skills로 옮겨 간 스킬
 
-도면, 그래프, 발표자료, 문서, 화면 설계와 점검, 영상, README 표지는 LitHermes를 떠나 `wjgoarxiv-skills` 저장소로 옮겨 간 스킬 아홉 개가 만듭니다. 덕분에 설치가 가벼워지고, 쓰는 스킬만 골라 넣으면 됩니다.
+도면, 그래프, 발표자료, 문서, 스프레드시트, 화면 설계와 점검, 영상, README 표지는 LitHermes를 떠나 `wjgoarxiv-skills` 저장소로 옮겨 간 스킬 열 개가 만듭니다. 덕분에 설치가 가벼워지고, 쓰는 스킬만 골라 넣으면 됩니다.
 
 | 스킬 | `wjgoarxiv-skills` 안의 Hermes판 폴더 |
 | --- | --- |
@@ -279,6 +280,7 @@ Telegram gateway에서는 `/lit_loop`와 `/lit_plan` 별칭을 씁니다. 전체
 | `lit-scientific-visualization` | `variants/lithermes/lit-scientific-visualization` |
 | `lit-pptx` | `variants/lithermes/lit-pptx` |
 | `lit-docx` | `variants/lithermes/lit-docx` |
+| `lit-xlsx` | `variants/lithermes/lit-xlsx` |
 | `frontend-ui-ux` | `variants/lithermes/frontend-ui-ux` |
 | `visual-qa` | `variants/lithermes/visual-qa` |
 | `lit-typographic-motion` | `variants/lithermes/lit-typographic-motion` |
@@ -294,7 +296,7 @@ npx --package @litfamily/lithermes@latest -- lithermes extensions install lit-pp
 
 | 동사 | 하는 일 |
 | --- | --- |
-| `list [--json]` | 아홉 개 각각이 설치 안 됨인지, 설치됨(영수증에 언제 어디서 왔는지 있음)인지, 사용자 관리(영수증 없는 폴더)인지 보여 주고, Hermes가 읽는 같은 이름의 다른 스킬이 있으면 그 경로도 보여 줍니다 |
+| `list [--json]` | 열 개 각각이 설치 안 됨인지, 설치됨(영수증에 언제 어디서 왔는지 있음)인지, 사용자 관리(영수증 없는 폴더)인지 보여 주고, Hermes가 읽는 같은 이름의 다른 스킬이 있으면 그 경로도 보여 줍니다 |
 | `check [--json]` | 읽기만 합니다. 같은 이름의 두 번째 복사본(`skills/` 안의 백업이나 분류 폴더에 있으면 Hermes가 둘 다 거부합니다), 영수증 없는 폴더, 원본이 사라진 영수증, 플러그인 폴더에 남은 옛 스킬 본문, 백업과 그 전체 크기를 고치는 줄과 함께 짚어 줍니다. 손볼 것이 있으면 1로 끝납니다 |
 | `install <id>...`, `--family <이름>`, `--all` | Hermes가 읽는 폴더를 모두 살피고, 같은 이름의 다른 스킬이 있으면 경로를 알려 주며 멈춥니다. 그 복사본이 `skills/` 밖에 있으면 `--allow-shadow`로 경고와 함께 진행합니다. 예전 `skills/<id>/`를 `extension-backups/<날짜-시각>-XXXXXX/`로 통째로 옮기고, 비워진 자리에 Hermes판을 복사하고, 파일 해시까지 담은 영수증을 남깁니다 |
 | `update [<id>...]` | 사본을 새로 받은 다음, 설치된 확장 가운데 원본과 파일이 다른 것만 다시 설치합니다. 나머지는 `current`라고 알려 줍니다. 영수증이 없는 폴더나 설치 뒤 파일이 바뀐 폴더는 건드리지 않습니다 |
@@ -317,7 +319,7 @@ printf '{"id":"%s","source":"%s","variant":"lithermes","installed_at":"%s"}\n' "
 [ -e "$H/skills/${ID:?}" ] && mkdir -p "$H/extension-backups" && B=$(mktemp -d "$H/extension-backups/$(date +%Y%m%d-%H%M%S)-XXXX") && mv "$H/skills/$ID" "$B/" && echo "moved aside: $B/$ID"
 ```
 
-이름이 같은 다른 복사본이 `skills/` 안 다른 곳에 있으면 새 복사본과 맞서서 Hermes가 둘 다 불러오지 않으니 그것도 옮기세요. 신뢰한 프로젝트의 `.hermes/skills`나 `.agents/skills`에 있는 복사본은 그 프로젝트 안에서 이기고, `external_dirs`에 있는 복사본은 프로필 복사본에 집니다. `variants/lithermes/<id>` 폴더는 Hermes에 맞춰 쓴, 그 자체로 완결된 폴더라서 스킬마다 폴더 하나면 됩니다. 복사본은 `plugins/lithermes/` 밖, 프로필의 `skills/` 폴더에 있으므로 LitHermes를 업그레이드하거나 지워도 그대로 남고, `lithermes doctor`는 이를 가림(shadow)이 아니라 옮겨 간 스킬의 복사본으로 보여 줍니다. `hermes lithermes doctor`가 스텁 아홉 개를 확인해 줍니다. litwork가 웹 화면을 고칠 때마다 돌리는 화면 측정 도구는 LitHermes의 `skills/frontend-ui-ux/scripts/`에 그대로 남아 있습니다.
+이름이 같은 다른 복사본이 `skills/` 안 다른 곳에 있으면 새 복사본과 맞서서 Hermes가 둘 다 불러오지 않으니 그것도 옮기세요. 신뢰한 프로젝트의 `.hermes/skills`나 `.agents/skills`에 있는 복사본은 그 프로젝트 안에서 이기고, `external_dirs`에 있는 복사본은 프로필 복사본에 집니다. `variants/lithermes/<id>` 폴더는 Hermes에 맞춰 쓴, 그 자체로 완결된 폴더라서 스킬마다 폴더 하나면 됩니다. 복사본은 `plugins/lithermes/` 밖, 프로필의 `skills/` 폴더에 있으므로 LitHermes를 업그레이드하거나 지워도 그대로 남고, `lithermes doctor`는 이를 가림(shadow)이 아니라 옮겨 간 스킬의 복사본으로 보여 줍니다. `hermes lithermes doctor`가 스텁 열 개를 확인해 줍니다. litwork가 웹 화면을 고칠 때마다 돌리는 화면 측정 도구는 LitHermes의 `skills/frontend-ui-ux/scripts/`에 그대로 남아 있습니다.
 
 ### 글 다듬기
 

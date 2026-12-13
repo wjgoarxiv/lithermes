@@ -39,6 +39,7 @@ const workflowSkills = [
   "lit-schematic",
   "lit-pptx",
   "lit-docx",
+  "lit-xlsx",
   "lit-hijack",
   "lit-adhd",
   "lit-typographic-motion",
@@ -215,7 +216,7 @@ test("every bundled skill declares a valid output channel contract", () => {
   const referenceDeclarations = new Map();
   const docs = bundledSkillDocs();
 
-  assert.equal(docs.length, 63, `expected 63 bundled SKILL.md files, found ${docs.length}`);
+  assert.equal(docs.length, 64, `expected 64 bundled SKILL.md files, found ${docs.length}`);
   for (const file of docs) {
     const relative = path.relative(skillsRoot, file).split(path.sep).join("/");
     let declaration = outputChannelDeclaration(fs.readFileSync(file, "utf8"));

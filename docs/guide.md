@@ -103,10 +103,10 @@ flowchart LR
     end
     PY --> CORE --> LEDGER
     CORE --> GOAL --> LEDGER
-        LH --> S["41 skills"]
+        LH --> S["42 skills"]
 ```
 
-> **The host boundary in one view:** Hermes supplies the Python plugin host, while LitHermes routes commands through its contracts and ledger and adds the 41-skill workflow catalog. Restarting Hermes after installation loads this connection into the host.
+> **The host boundary in one view:** Hermes supplies the Python plugin host, while LitHermes routes commands through its contracts and ledger and adds the 42-skill workflow catalog. Restarting Hermes after installation loads this connection into the host.
 
 ## Core commands
 
@@ -151,7 +151,7 @@ The complete skill catalog is `lit-burnoff-file`, `autoconference`, `autoresearc
 `comment-checker`, `lit-comprehend`, `structural-search`, `browser-drive`, `debugging`,
 `deep-interview`, `frontend-ui-ux`, `readme-studio`, `lit-commit`, `lit-crucible`, `lit-init`,
 `lit-brainstorm`, `ultra-brainstorm`, `lit-team`, `lit-humanizer`, `lit-handoff`,
-`lit-scientific-visualization`, `lit-diagram-drawer`, `lit-schematic`, `lit-pptx`, `lit-docx`,
+`lit-scientific-visualization`, `lit-diagram-drawer`, `lit-schematic`, `lit-pptx`, `lit-docx`, `lit-xlsx`,
 `lit-hijack`, `lit-adhd`, `lit-typographic-motion`, `lsp`, `lsp-setup`, `litresearch`, `lit-code`,
 `refactor`, `lit-burnoff`, `review-work`, `rules`, `start-work`, `visual-qa`,
 `wikify`, `lit-plan`, `litgoal`, and `litwork`.
@@ -563,7 +563,7 @@ The current skill ids are `lit-crucible`, `lit-init`, `lit-commit`, `lit-burnoff
 
 ## Moved skills
 
-`frontend-ui-ux`, `visual-qa`, `readme-studio`, `lit-pptx`, `lit-docx`, `lit-diagram-drawer`, `lit-schematic`,
+`frontend-ui-ux`, `visual-qa`, `readme-studio`, `lit-pptx`, `lit-docx`, `lit-xlsx`, `lit-diagram-drawer`, `lit-schematic`,
 `lit-scientific-visualization` and `lit-typographic-motion` moved to the `wjgoarxiv-skills` repository. Each keeps a
 same-name stub here, so every command and natural route still answers: the stub names the folder the skill moved to
 and the line that copies it into `${HERMES_HOME:-$HOME/.hermes}/skills/`, and once that copy exists it loads the real

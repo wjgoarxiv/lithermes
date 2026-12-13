@@ -49,6 +49,8 @@ SKILL_ALIASES = {
     "pptx": "lit-pptx",
     "doc": "lit-docx",
     "docx": "lit-docx",
+    "xlsx": "lit-xlsx",
+    "excel": "lit-xlsx",
     "diagram": "lit-diagram-drawer",
     "schematic": "lit-schematic",
     "motion": "lit-typographic-motion",
@@ -79,6 +81,7 @@ CATALOG = {
     "browser-drive": "drive a browser",
     "lit-pptx": ".pptx deck",
     "lit-docx": ".docx document",
+    "lit-xlsx": ".xlsx workbook",
     "lit-diagram-drawer": "concept diagram",
     "lit-schematic": "P&ID or apparatus drawing",
     "lit-scientific-visualization": "data figure",
@@ -107,7 +110,7 @@ _EXPLAIN = re.compile(r"\b(?:explain|describe|summari[sz]e|what\s+is)\b|설명|�
 # Drawing a design is not changing one: an architecture diagram asks for no crucible.
 _DRAWING = re.compile(r"\b(?:diagram|flowchart|schematic|chart|figure)s?\b|다이어그램|도식|흐름도|그림", re.IGNORECASE)
 _DELIVERABLES = frozenset({
-    "lit-pptx", "lit-docx", "frontend-ui-ux", "lit-scientific-visualization", "lit-diagram-drawer",
+    "lit-pptx", "lit-docx", "lit-xlsx", "frontend-ui-ux", "lit-scientific-visualization", "lit-diagram-drawer",
     "lit-schematic", "lit-typographic-motion", "readme-studio",
 })
 

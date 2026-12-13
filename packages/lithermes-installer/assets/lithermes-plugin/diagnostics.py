@@ -60,7 +60,7 @@ SLASH_COMMANDS = (
     "lit-scientific-visualization",
     "lit-diagram-drawer",
     "lit-schematic",
-    "lit-pptx", "lit-docx", "lit-hijack", "lit-adhd", "ultra-brainstorm", "lit-team", "lit-typographic-motion",
+    "lit-pptx", "lit-docx", "lit-xlsx", "lit-hijack", "lit-adhd", "ultra-brainstorm", "lit-team", "lit-typographic-motion",
 )
 GOAL_TOOLS = (
     "goal_set", "goal_status", "goal_add_criterion", "goal_evidence",
@@ -535,7 +535,7 @@ def doctor_report(host_version: str | None = None) -> tuple[list[str], int]:
     else:
         lines.append("[WARN] lit-diagram-drawer entrypoint missing")
         healthy = False
-    for name in ("lit-schematic", "lit-pptx", "lit-docx", "lit-typographic-motion"):
+    for name in ("lit-schematic", "lit-pptx", "lit-docx", "lit-xlsx", "lit-typographic-motion"):
         entrypoint = PLUGIN_ROOT / "skills" / name / "SKILL.md"
         if entrypoint.is_file():
             lines.append(f"[OK] {name} entrypoint present")

@@ -79,15 +79,16 @@ Both start from the one install line under [Install](#install).
 | `/lit-schematic <brief>` | `lit-schematic` | A LitFamily extension on `wjgoarxiv-skills`: names the folder and the copy line |
 | `/lit-pptx <brief>` | `lit-pptx` | A LitFamily extension on `wjgoarxiv-skills`: names the folder and the copy line |
 | `/lit-docx <brief>` | `lit-docx` | A LitFamily extension on `wjgoarxiv-skills`: names the folder and the copy line |
+| `/lit-xlsx <brief>` | `lit-xlsx` | A LitFamily extension on `wjgoarxiv-skills`: names the folder and the copy line |
 | `/lit-hijack <brief>` | `lit-hijack` | A clean-room port of published know-how, licence-gated with parity proof |
 | `/lit-adhd [recap [session]] [--here] [--since 7d] [--max 12] [--detail] [--en]` | `lit-adhd` | A six-line card across sessions: what changed, the one thing to do and what to type; `--detail` shows the KPI board, `recap` recaps one session (`/lit-recap` still works). Read-only |
 | `/lit-typographic-motion <brief>` | `lit-typographic-motion` | A LitFamily extension on `wjgoarxiv-skills`: names the folder and the copy line |
 
-On a Telegram gateway, use `/lit_loop` and `/lit_plan`. Every skill also loads by name as `lithermes:<name>`, for example `lithermes:review-work` or `lithermes:lit-humanizer`. [Skills and commands](https://github.com/wjgoarxiv/lithermes/blob/main/docs/skills.md) lists all 41; nine are stubs for the LitFamily extensions on `wjgoarxiv-skills`.
+On a Telegram gateway, use `/lit_loop` and `/lit_plan`. Every skill also loads by name as `lithermes:<name>`, for example `lithermes:review-work` or `lithermes:lit-humanizer`. [Skills and commands](https://github.com/wjgoarxiv/lithermes/blob/main/docs/skills.md) lists all 42; ten are stubs for the LitFamily extensions on `wjgoarxiv-skills`.
 
 ## Extensions
 
-LitHermes's core is complete and works on its own. Nine skills that make files (decks, documents, figures, design and video covers) are LitFamily extensions, kept on the extension shelf [`wjgoarxiv-skills`](https://github.com/wjgoarxiv/wjgoarxiv-skills). Install the ones you use alongside LitHermes to get the full LitFamily experience. Each one has a Hermes edition, a single folder that goes into your profile before you start a new Hermes session. One command does it:
+LitHermes's core is complete and works on its own. Ten skills that make files (decks, documents, sheets, figures, design and video covers) are LitFamily extensions, kept on the extension shelf [`wjgoarxiv-skills`](https://github.com/wjgoarxiv/wjgoarxiv-skills). Install the ones you use alongside LitHermes to get the full LitFamily experience. Each one has a Hermes edition, a single folder that goes into your profile before you start a new Hermes session. One command does it:
 
 ```sh
 npx --package @litfamily/lithermes@latest -- lithermes extensions install lit-pptx --yes
@@ -104,7 +105,7 @@ if [ -e "$H/skills/${ID:?}" ]; then echo "stopped: $H/skills/$ID is still there"
 printf '{"id":"%s","source":"%s","variant":"lithermes","installed_at":"%s"}\n' "${ID:?}" "$(printf %s "$SRC" | sed 's/[\\"]/\\&/g')" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$H/skills/$ID/.litfamily-extension.json"
 ```
 
-Run `extensions update --yes`, or paste the last five lines again, to update. The installer prints this after an install or an upgrade, and the first Hermes reply after it shows it once. [The nine extensions and what each one makes](https://github.com/wjgoarxiv/lithermes/blob/main/docs/skills.md#moved-to-wjgoarxiv-skills).
+Run `extensions update --yes`, or paste the last five lines again, to update. The installer prints this after an install or an upgrade, and the first Hermes reply after it shows it once. [The ten extensions and what each one makes](https://github.com/wjgoarxiv/lithermes/blob/main/docs/skills.md#moved-to-wjgoarxiv-skills).
 
 ## Check, update, remove
 

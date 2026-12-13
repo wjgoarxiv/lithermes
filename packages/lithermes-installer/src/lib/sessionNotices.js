@@ -4,10 +4,10 @@ const path = require("node:path");
 const { writeFileAtomic } = require("./files");
 const { assertStateParent } = require("./hermesDiscovery");
 
-// The nine skills that left LitHermes for the extension shelf. The plugin's own list is
+// The ten skills that left LitHermes for the extension shelf. The plugin's own list is
 // core_contract.MOVED_SKILL_FAMILIES; a test keeps the two in step.
 const EXTENSION_IDS = [
-  "lit-pptx", "lit-docx", "lit-diagram-drawer", "lit-schematic", "lit-scientific-visualization",
+  "lit-pptx", "lit-docx", "lit-xlsx", "lit-diagram-drawer", "lit-schematic", "lit-scientific-visualization",
   "frontend-ui-ux", "visual-qa", "lit-typographic-motion", "readme-studio",
 ];
 const SHELF_URL = "https://github.com/wjgoarxiv/wjgoarxiv-skills";
@@ -106,8 +106,8 @@ function extensionsNoticeLines({ upgradedFrom = null, leftovers = [], needsActio
   const lines = [
     "",
     "LitFamily extensions",
-    "  LitHermes's core is complete and works on its own. Nine skills that make files (decks, documents,",
-    "  figures, design and video covers) are now LitFamily extensions, kept on the extension shelf at",
+    "  LitHermes's core is complete and works on its own. Ten skills that make files (decks, documents,",
+    "  sheets, figures, design and video covers) are now LitFamily extensions, kept on the extension shelf at",
     `  ${SHELF_URL}. Install the ones you use alongside LitHermes to get`,
     "  the full LitFamily experience. This line installs one (an old folder of that name moves into",
     "  extension-backups/ first), then a new Hermes session picks it up:",

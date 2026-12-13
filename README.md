@@ -86,7 +86,7 @@ A run keeps going when a call is not covered by its grants: the step is parked, 
 
 ### Drawings, decks, documents, interfaces and films
 
-The nine skills that make those things are LitFamily extensions on the `wjgoarxiv-skills` shelf, so you add the ones you use beside LitHermes; [Extensions](#extensions) names them and shows how. [Skills and commands](./docs/skills.md#moved-to-wjgoarxiv-skills) has the list.
+The ten skills that make those things are LitFamily extensions on the `wjgoarxiv-skills` shelf, so you add the ones you use beside LitHermes; [Extensions](#extensions) names them and shows how. [Skills and commands](./docs/skills.md#moved-to-wjgoarxiv-skills) has the list.
 
 ## Why LitHermes
 
@@ -123,16 +123,17 @@ Then restart the Hermes CLI and any running gateway, because Hermes loads a new 
 
 ## Extensions
 
-LitHermes's core is complete and works on its own: planning, loops, goals, reviews, research, handoffs and prose cleanup all ship in this package. Nine skills that make files are LitFamily extensions, kept on the extension shelf [`wjgoarxiv-skills`](https://github.com/wjgoarxiv/wjgoarxiv-skills). Install the ones you use alongside LitHermes to get the full LitFamily experience:
+LitHermes's core is complete and works on its own: planning, loops, goals, reviews, research, handoffs and prose cleanup all ship in this package. Ten skills that make files are LitFamily extensions, kept on the extension shelf [`wjgoarxiv-skills`](https://github.com/wjgoarxiv/wjgoarxiv-skills). Install the ones you use alongside LitHermes to get the full LitFamily experience:
 
 | For | Extensions |
 | --- | --- |
 | Decks and documents | `lit-pptx`, `lit-docx` |
+| Spreadsheets | `lit-xlsx` |
 | Figures | `lit-diagram-drawer`, `lit-schematic`, `lit-scientific-visualization` |
 | Design | `frontend-ui-ux`, `visual-qa` |
 | Video covers | `lit-typographic-motion`, `readme-studio` |
 
-Inside the package are 32 core skills, from `litwork` and `lit-plan` to `review-work`, `lit-handoff` and `lit-humanizer`, and every `lit` route runs on them; each of the nine extensions left only a stub with its name. The picture shows both parts, the five families on the shelf, and the four steps `lithermes extensions install` takes to bring one extension into your profile: check, move aside, copy, receipt.
+Inside the package are 32 core skills, from `litwork` and `lit-plan` to `review-work`, `lit-handoff` and `lit-humanizer`, and every `lit` route runs on them; each of the ten extensions left only a stub with its name. The picture shows both parts, the families on the shelf, and the four steps `lithermes extensions install` takes to bring one extension into your profile: check, move aside, copy, receipt.
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/diagrams/core-extensions.en.dark.png" /><img src="./docs/assets/readme/diagrams/core-extensions.en.light.png" width="960" alt="The LitHermes package holds 32 core skills in five groups (run the work, check it, think and research, carry it on, prose and code tools) and nine extension stubs. The stubs point to variants/lithermes/&lt;id&gt; on the wjgoarxiv-skills shelf, where the nine skills sit in five families: decks, documents, figures, design and video-covers. lithermes extensions install &lt;id&gt; --yes brings one in with four steps: check for a same-name skill in the folders Hermes reads (and stop if one competes), move an old skills/&lt;id&gt; whole into extension-backups/, copy the Hermes edition into the empty folder, write the receipt .litfamily-extension.json. The other verbs are list, check, update, remove and prune-backups." /></picture></p>
 
@@ -242,7 +243,7 @@ A `/start-work` run names each parked step in one line under the reply; that is 
 
 ## What you get
 
-LitHermes installs 41 skills (32 core skills and the nine extension stubs), their slash commands and the `goal_*` work tools. Most days you will use a handful, each started with a word or two; [Everyday routes](./docs/skills.md#everyday-routes) walks through each one. A request without `lit` gets a light touch: when it asks for a plot of your data or for a diagram, LitHermes adds a short note offering `lit-scientific-visualization` or `lit-diagram-drawer`, or neither, and the model decides. Nothing loads by itself, and both are extensions, so until you add one its stub gives you the install line.
+LitHermes installs 42 skills (32 core skills and the ten extension stubs), their slash commands and the `goal_*` work tools. Most days you will use a handful, each started with a word or two; [Everyday routes](./docs/skills.md#everyday-routes) walks through each one. A request without `lit` gets a light touch: when it asks for a plot of your data or for a diagram, LitHermes adds a short note offering `lit-scientific-visualization` or `lit-diagram-drawer`, or neither, and the model decides. Nothing loads by itself, and both are extensions, so until you add one its stub gives you the install line.
 
 | Start with | What you get |
 | --- | --- |
@@ -259,7 +260,7 @@ LitHermes installs 41 skills (32 core skills and the nine extension stubs), thei
 
 Every route also works through a Hermes gateway such as Telegram or Discord, so you can start a plan at your desk and check on it from a phone. A gateway loads a new or updated plugin only when it restarts, and `lithermes doctor` tells you when the running one is older than your last install.
 
-[All routes](./docs/guide.md#core-commands) and [all 41 skills, with a picture of each](./docs/skills.md).
+[All routes](./docs/guide.md#core-commands) and [all 42 skills, with a picture of each](./docs/skills.md).
 
 ## How it works
 
@@ -311,7 +312,7 @@ In an offline doctor run, `loaded plugin` reads PARTIAL, because offline it cann
 
 - [Install, update and remove](./docs/install.md): every install option, how updates work, troubleshooting and limits
 - [A tour of LitHermes](./docs/tour.md): screens from a first run, the short film, the Ignition skin and the LIT marks
-- [Skills and commands](./docs/skills.md): all 41 skills with pictures, the command list, and what the document, film and prose skills make
+- [Skills and commands](./docs/skills.md): all 42 skills with pictures, the command list, and what the document, film and prose skills make
 - [Automatic handoff](./docs/automatic-handoff.md): handing work across a compaction, step by step
 - <a href="./docs/guide.md"><img src="./docs/assets/readme/lucide-book-open.svg" width="16" alt="" /> Operating guide</a>: commands, natural routing, bounded work, models, skins and safety in full
 - [Python plugin contract](./packages/lithermes-installer/assets/lithermes-plugin/README.md) · [npm package page](./packages/lithermes-installer/README.md) · [Changelog](./CHANGELOG.md) · [Privacy](./docs/privacy.md) · [Migration](./docs/migration.md)

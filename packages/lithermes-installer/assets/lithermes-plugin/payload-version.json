@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-12-11T07:00:53.166Z",
+  "syncedAt": "2026-12-13T12:06:08.907Z",
   "source": "bundled-payload",
-  "sourceHash": "269538a2c187159e6ccea13432e0b34906b211826ba410839da95f2e7f3fb6eb",
+  "sourceHash": "450bea8a522234f1fc745904d62d2c919b5495da942faefca50e4868cb55e0ab",
   "files": [
     {
       "path": "NOTICE.md",
@@ -9,11 +9,11 @@
     },
     {
       "path": "README.md",
-      "sha256": "af48bb22887fd4230eaabdbe0838c7f537ca925b55f62dc0b55749b57adbc32d"
+      "sha256": "db8b1577fc0003e0b8fa589a98dc2e7fdac35d6b2efec550de127ebff81d4471"
     },
     {
       "path": "__init__.py",
-      "sha256": "f8aec4c934278528954d3bbb95dea178417e427fe7578d4cdda3d347b8d4b07e"
+      "sha256": "2b6ad809dd4451b82d18d791f19b62b5bb77ed647472ad16d9a709f269474ddf"
     },
     {
       "path": "adhd_stack.py",
@@ -49,15 +49,15 @@
     },
     {
       "path": "core_commands.py",
-      "sha256": "710d587b7d6e2e41b4c22543b60eb906b36ee96a256fbe61df653d1efeb02a78"
+      "sha256": "f4a41edbae7ff93b277490a8a4b670f62b1632225e57111f073d7685dd09bfbb"
     },
     {
       "path": "core_contexts.py",
-      "sha256": "4697f6499f0ecf6944e8ea895f0fd21ab5fd76eb15568a3d1449d7e6b145e5b8"
+      "sha256": "097afbf90007335b2fc7317c33acbdaada102110550c1007f6844142d3f450e4"
     },
     {
       "path": "core_contract.py",
-      "sha256": "8cb72433e9a74d24d561296d617b7687bcc8a6e5b9738f357537991cd9b11dfc"
+      "sha256": "10e36ac85c02674474208de64020cea1de9ccad46f8f6b3558d6a6c8f62bb9a5"
     },
     {
       "path": "core_plans.py",
@@ -81,7 +81,7 @@
     },
     {
       "path": "core_routing.py",
-      "sha256": "ec5c72ef96d3248588fafc2c5b1f75250ab043eae7b3f2024f94c08e85919693"
+      "sha256": "ba7d8000840e14c5c9128072709c6486e21329e7401db5cf9ef3b183d1336203"
     },
     {
       "path": "core_runs.py",
@@ -113,7 +113,7 @@
     },
     {
       "path": "diagnostics.py",
-      "sha256": "3ee640bb15616b6932957f048f0440192ba76054e3c88426203eb6d68f288932"
+      "sha256": "25d82aa550c394dc358c09cf4ab9fb914f1d95efed60932fa772d46ad46fb98d"
     },
     {
       "path": "followup.py",
@@ -161,7 +161,7 @@
     },
     {
       "path": "install_notices.py",
-      "sha256": "69242075f18e22acec391c354c9d5e9f519a1bbacde91302aaa0865da333c942"
+      "sha256": "2a2b9a96c4f7eb4291289684c012fe0ff70c1f89942cc97d0d6d0aa4b6eefe8a"
     },
     {
       "path": "knowledge.py",
@@ -325,7 +325,7 @@
     },
     {
       "path": "skill_plan.py",
-      "sha256": "2a1905cf59e9b2214c421290c658c0e3ccaede5d235758b5f01817504f0d4acb"
+      "sha256": "b804d24badf25a56e0fe4d92a8f8dc59273d8e1cd3519bae1d793c480e9b96f1"
     },
     {
       "path": "skills/autoconference/LICENSE",
@@ -1414,6 +1414,10 @@
     {
       "path": "skills/lit-typographic-motion/SKILL.md",
       "sha256": "52911ce14cb5dc34bdc78eea4aa456025f6313ed45b73f199cea2945a23a88c9"
+    },
+    {
+      "path": "skills/lit-xlsx/SKILL.md",
+      "sha256": "ff519ae160cf65128900e23dcc45d12b0b22c5b6f46ff31c7aab536c683a8fef"
     },
     {
       "path": "skills/litgoal/.gitkeep",

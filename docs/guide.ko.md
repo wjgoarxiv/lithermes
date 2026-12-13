@@ -103,7 +103,7 @@ flowchart LR
     end
     PY --> CORE --> LEDGER
     CORE --> GOAL --> LEDGER
-    LH --> S["41 skills"]
+    LH --> S["42 skills"]
 ```
 
 > **host 연결을 한눈에 보면:** Hermes Agent가 Python plugin host를 제공하고, LitHermes의 core routing과 contract, goal/ledger runtime이 그 위에서 명령을 이어 줍니다. 설치 후 CLI 또는 gateway를 재시작하면 이 연결과 39개 skill catalog가 실제 host에 로드됩니다.
@@ -151,7 +151,7 @@ receipt를 반환하고 parent가 merge 또는 batch completion을 추적합니�
 `comment-checker`, `lit-comprehend`, `structural-search`, `browser-drive`, `debugging`,
 `deep-interview`, `frontend-ui-ux`, `readme-studio`, `lit-commit`, `lit-crucible`, `lit-init`,
 `lit-brainstorm`, `ultra-brainstorm`, `lit-team`, `lit-humanizer`, `lit-handoff`,
-`lit-scientific-visualization`, `lit-diagram-drawer`, `lit-schematic`, `lit-pptx`, `lit-docx`,
+`lit-scientific-visualization`, `lit-diagram-drawer`, `lit-schematic`, `lit-pptx`, `lit-docx`, `lit-xlsx`,
 `lit-hijack`, `lit-adhd`,
 `lit-typographic-motion`, `lsp`, `lsp-setup`, `litresearch`, `lit-code`,
 `refactor`, `lit-burnoff`, `review-work`, `rules`, `start-work`, `visual-qa`,
@@ -523,7 +523,7 @@ MIT
 
 ## 옮겨 간 스킬
 
-`frontend-ui-ux`, `visual-qa`, `readme-studio`, `lit-pptx`, `lit-docx`, `lit-diagram-drawer`, `lit-schematic`,
+`frontend-ui-ux`, `visual-qa`, `readme-studio`, `lit-pptx`, `lit-docx`, `lit-xlsx`, `lit-diagram-drawer`, `lit-schematic`,
 `lit-scientific-visualization`, `lit-typographic-motion`은 `wjgoarxiv-skills` 저장소로 옮겨 갔습니다. 여기에는 같은
 이름의 스텁이 남아 있어 모든 명령과 자연어 경로가 그대로 응답합니다. 스텁은 스킬이 옮겨 간 폴더와
 `${HERMES_HOME:-$HOME/.hermes}/skills/`로 복사하는 줄을 알려 주고, 복사본이 생기면 `skill_view`로 진짜 스킬을

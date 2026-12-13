@@ -260,6 +260,7 @@ Every route above also works through a Hermes gateway such as Telegram or Discor
 | `/lit-schematic <brief>` | Moved to `wjgoarxiv-skills`: says where the skill went and gives the line that installs it. |
 | `/lit-pptx <brief>` | Moved to `wjgoarxiv-skills`: says where the skill went and gives the line that installs it. |
 | `/lit-docx <brief>` | Moved to `wjgoarxiv-skills`: says where the skill went and gives the line that installs it. |
+| `/lit-xlsx <brief>` | Moved to `wjgoarxiv-skills`: says where the skill went and gives the line that installs it. |
 | `/lit-hijack <brief>` | Port published know-how into your own skill, clean-room: capture, licence gate, spec, build, parity. |
 | `/lit-adhd [recap [session]] [--here] [--since 7d] [--max 12] [--detail] [--en]` | A six-line card of recent sessions with the one thing to do now; `--detail` shows the KPI board and the per-session brief; `recap` recaps one session (also `/lit-recap`). Read-only. |
 | `/lit-typographic-motion <brief>` | Moved to `wjgoarxiv-skills`: says where the skill went and gives the line that installs it. |
@@ -270,7 +271,7 @@ On a Telegram gateway, use `/lit_loop` and `/lit_plan`. The [operating guide](./
 
 ### Moved to wjgoarxiv-skills
 
-Drawings, plots, decks, documents, interface design and review, films and README covers come from nine skills that left LitHermes for the `wjgoarxiv-skills` repository. Keeping them out makes the install small, and you copy in only the ones you use.
+Drawings, plots, decks, documents, spreadsheets, interface design and review, films and README covers come from ten skills that left LitHermes for the `wjgoarxiv-skills` repository. Keeping them out makes the install small, and you copy in only the ones you use.
 
 | Skill | Hermes edition in `wjgoarxiv-skills` |
 | --- | --- |
@@ -279,6 +280,7 @@ Drawings, plots, decks, documents, interface design and review, films and README
 | `lit-scientific-visualization` | `variants/lithermes/lit-scientific-visualization` |
 | `lit-pptx` | `variants/lithermes/lit-pptx` |
 | `lit-docx` | `variants/lithermes/lit-docx` |
+| `lit-xlsx` | `variants/lithermes/lit-xlsx` |
 | `frontend-ui-ux` | `variants/lithermes/frontend-ui-ux` |
 | `visual-qa` | `variants/lithermes/visual-qa` |
 | `lit-typographic-motion` | `variants/lithermes/lit-typographic-motion` |
@@ -294,7 +296,7 @@ npx --package @litfamily/lithermes@latest -- lithermes extensions install lit-pp
 
 | Verb | What it does |
 | --- | --- |
-| `list [--json]` | Each of the nine: not installed, installed (its receipt says when and from where), user-managed (a folder without a receipt), and any other skill of that name Hermes reads, with its path |
+| `list [--json]` | Each of the ten: not installed, installed (its receipt says when and from where), user-managed (a folder without a receipt), and any other skill of that name Hermes reads, with its path |
 | `check [--json]` | Reads only. Names second copies of a name (a backup or a category folder inside `skills/` makes Hermes refuse both), folders without a receipt, receipts whose source is gone, old full skill bodies left in the plugin folder, and the backups with their total size, each with the line that fixes it. Exits 1 when something needs a hand |
 | `install <id>...`, `--family <name>`, `--all` | Looks through every folder Hermes reads and stops, naming the path, when another skill of that name is there; `--allow-shadow` goes ahead with a warning when that copy is outside `skills/`. Moves an old `skills/<id>/` whole into `extension-backups/<date-time>-XXXXXX/`, copies the Hermes edition into the empty folder and writes the receipt, which also holds a hash of the files |
 | `update [<id>...]` | Refreshes the clone, then reinstalls each installed extension whose files differ from the source; the rest say `current`. A folder without a receipt, or one whose files changed since the install, is left alone |
@@ -317,7 +319,7 @@ Start a new Hermes session after copying. To update, paste the same lines again;
 [ -e "$H/skills/${ID:?}" ] && mkdir -p "$H/extension-backups" && B=$(mktemp -d "$H/extension-backups/$(date +%Y%m%d-%H%M%S)-XXXX") && mv "$H/skills/$ID" "$B/" && echo "moved aside: $B/$ID"
 ```
 
-A second, different copy of the same name elsewhere under `skills/` ties with the new one and Hermes loads neither, so move it out as well; a copy in a trusted project's `.hermes/skills` or `.agents/skills` wins inside that project; one in `external_dirs` loses to the profile copy. Each `variants/lithermes/<id>` folder is self-contained and written for Hermes, so one folder is all a skill needs. The copy sits in the profile's `skills/` folder, outside `plugins/lithermes/`, so a LitHermes upgrade or uninstall leaves it alone, and `lithermes doctor` lists it as a moved skill copy rather than a shadow. `hermes lithermes doctor` confirms the nine stubs. The interface probe that litwork runs on every web edit stays in LitHermes, under `skills/frontend-ui-ux/scripts/`.
+A second, different copy of the same name elsewhere under `skills/` ties with the new one and Hermes loads neither, so move it out as well; a copy in a trusted project's `.hermes/skills` or `.agents/skills` wins inside that project; one in `external_dirs` loses to the profile copy. Each `variants/lithermes/<id>` folder is self-contained and written for Hermes, so one folder is all a skill needs. The copy sits in the profile's `skills/` folder, outside `plugins/lithermes/`, so a LitHermes upgrade or uninstall leaves it alone, and `lithermes doctor` lists it as a moved skill copy rather than a shadow. `hermes lithermes doctor` confirms the ten stubs. The interface probe that litwork runs on every web edit stays in LitHermes, under `skills/frontend-ui-ux/scripts/`.
 
 ### Rewriting prose
 

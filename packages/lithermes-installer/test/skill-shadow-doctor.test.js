@@ -121,7 +121,7 @@ test("doctor prints no skill shadow warning and keeps its status when there is n
 // A moved id's bundled SKILL.md is a stub that hands over to the bare-name copy the user installs from
 // wjgoarxiv-skills (variants/lithermes/<id>), so that copy is the expected install, not a shadow.
 const { pluginDest } = require("../src/lib/install");
-const MOVED_IDS = ["lit-pptx", "lit-docx", "lit-diagram-drawer", "lit-schematic", "lit-scientific-visualization",
+const MOVED_IDS = ["lit-pptx", "lit-docx", "lit-xlsx", "lit-diagram-drawer", "lit-schematic", "lit-scientific-visualization",
   "frontend-ui-ux", "visual-qa", "lit-typographic-motion", "readme-studio"];
 
 function placeMovedCopy(home, id) {
@@ -154,7 +154,7 @@ test("doctor reports a moved skill's copy as installed, keeps the shadow check P
   assert.match(result.stdout, /skill shadow check: PASS/);
   assert.doesNotMatch(result.stdout, /WARNING: skill "lit-pptx"/);
   assert.ok(result.stdout.includes(`moved skill copy: lit-pptx at ${skill} (local skills; no receipt: user-managed); the lithermes:lit-pptx stub hands over to it`), result.stdout);
-  assert.match(result.stdout, /extensions: 0 of 9 installed; 1 thing needs action \(run npx --package @litfamily\/lithermes@latest -- lithermes extensions check --hermes-home /);
+  assert.match(result.stdout, /extensions: 0 of 10 installed; 1 thing needs action \(run npx --package @litfamily\/lithermes@latest -- lithermes extensions check --hermes-home /);
 });
 
 test("an upgrade and an uninstall leave the installed copy of a moved skill byte for byte", (t) => {

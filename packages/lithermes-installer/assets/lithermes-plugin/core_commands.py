@@ -474,8 +474,8 @@ def command_lit_adhd(raw_args: str, route: str = "/lit-adhd") -> dict[str, str]:
 
 
 def command_office_skill(raw_args: str, skill: str) -> dict[str, str]:
-    """/lit-pptx and /lit-docx: both moved, both answered by their stubs."""
-    if skill not in {"lit-pptx", "lit-docx"}:
+    """/lit-pptx, /lit-docx and /lit-xlsx: all moved, all answered by their stubs."""
+    if skill not in {"lit-pptx", "lit-docx", "lit-xlsx"}:
         raise ValueError("unknown Office skill")
     return moved_skill_command(skill, raw_args)
 

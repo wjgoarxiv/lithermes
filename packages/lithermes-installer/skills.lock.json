@@ -204,6 +204,13 @@
       "maxFiles": 1,
       "maxBytes": 9000
     },
+    "lit-xlsx": {
+      "minSkillBytes": 7900,
+      "maxSkillBytes": 12000,
+      "minFiles": 1,
+      "maxFiles": 2,
+      "maxBytes": 12000
+    },
     "litgoal": {
       "minSkillBytes": 28200,
       "maxSkillBytes": 43000,
@@ -546,6 +553,15 @@
       "files": 1,
       "bytes": 8376,
       "sha256": "6c3b6891aec567d4a87697cf6327d488670ef353e08988f7fbdd63dff19da66c"
+    },
+    "lit-xlsx": {
+      "skillMd": {
+        "bytes": 7929,
+        "sha256": "ff519ae160cf65128900e23dcc45d12b0b22c5b6f46ff31c7aab536c683a8fef"
+      },
+      "files": 1,
+      "bytes": 7929,
+      "sha256": "4b37d6c6848ebd5001efee5c539b09fc801306c78f8dd5240af2744eb8758872"
     },
     "litgoal": {
       "skillMd": {
@@ -1032,6 +1048,7 @@
     "assets/lithermes-plugin/skills/lit-team/SKILL.md",
     "assets/lithermes-plugin/skills/lit-team/references/briefs.md",
     "assets/lithermes-plugin/skills/lit-typographic-motion/SKILL.md",
+    "assets/lithermes-plugin/skills/lit-xlsx/SKILL.md",
     "assets/lithermes-plugin/skills/litgoal/.gitkeep",
     "assets/lithermes-plugin/skills/litgoal/SKILL.md",
     "assets/lithermes-plugin/skills/litresearch/ATTRIBUTION.md",

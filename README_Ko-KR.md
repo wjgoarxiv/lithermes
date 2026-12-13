@@ -86,7 +86,7 @@ LitHermes의 목표에는 기준이 있고, 기준마다 서명된 테스트 실
 
 ### 도면, 발표자료, 문서, 화면, 영상
 
-이런 것을 만드는 스킬 아홉 개는 `wjgoarxiv-skills` 선반에 있는 LitFamily 확장이라, 쓰는 것만 골라 LitHermes 옆에 설치하면 됩니다. 이름과 설치 방법은 [확장](#확장)에, 목록은 [스킬과 명령](./docs/skills.ko.md#wjgoarxiv-skills로-옮겨-간-스킬)에 있습니다.
+이런 것을 만드는 스킬 열 개는 `wjgoarxiv-skills` 선반에 있는 LitFamily 확장이라, 쓰는 것만 골라 LitHermes 옆에 설치하면 됩니다. 이름과 설치 방법은 [확장](#확장)에, 목록은 [스킬과 명령](./docs/skills.ko.md#wjgoarxiv-skills로-옮겨-간-스킬)에 있습니다.
 
 ## 왜 LitHermes인가요
 
@@ -123,16 +123,17 @@ npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes --no-
 
 ## 확장
 
-LitHermes의 코어는 그 자체로 완성되어 있고, 혼자서도 제대로 돌아갑니다. 계획, 루프, 목표, 검토, 조사, 핸드오프, 문장 다듬기가 모두 이 패키지에 들어 있고, 파일을 만드는 스킬 아홉 개는 LitFamily 확장이 되어 확장 선반 [`wjgoarxiv-skills`](https://github.com/wjgoarxiv/wjgoarxiv-skills)에 있습니다. 쓰는 것만 골라 LitHermes 옆에 설치하면 LitFamily를 온전히 쓸 수 있습니다.
+LitHermes의 코어는 그 자체로 완성되어 있고, 혼자서도 제대로 돌아갑니다. 계획, 루프, 목표, 검토, 조사, 핸드오프, 문장 다듬기가 모두 이 패키지에 들어 있고, 파일을 만드는 스킬 열 개는 LitFamily 확장이 되어 확장 선반 [`wjgoarxiv-skills`](https://github.com/wjgoarxiv/wjgoarxiv-skills)에 있습니다. 쓰는 것만 골라 LitHermes 옆에 설치하면 LitFamily를 온전히 쓸 수 있습니다.
 
 | 용도 | 확장 |
 | --- | --- |
 | 발표자료와 문서 | `lit-pptx`, `lit-docx` |
+| 스프레드시트 | `lit-xlsx` |
 | 그림 | `lit-diagram-drawer`, `lit-schematic`, `lit-scientific-visualization` |
 | 디자인 | `frontend-ui-ux`, `visual-qa` |
 | 영상 커버 | `lit-typographic-motion`, `readme-studio` |
 
-패키지 안에는 `litwork`, `lit-plan`부터 `review-work`, `lit-handoff`, `lit-humanizer`까지 코어 스킬 32개가 들어 있고, `lit`으로 여는 모든 경로가 이 스킬들 위에서 돕니다. 확장 아홉 개는 패키지에 같은 이름의 스텁만 남겼습니다. 아래 그림에는 이 두 부분과 선반의 다섯 패밀리, 그리고 `lithermes extensions install`이 확장 하나를 프로필에 들이는 네 단계(확인, 옮겨 두기, 복사, 영수증)가 함께 있습니다.
+패키지 안에는 `litwork`, `lit-plan`부터 `review-work`, `lit-handoff`, `lit-humanizer`까지 코어 스킬 32개가 들어 있고, `lit`으로 여는 모든 경로가 이 스킬들 위에서 돕니다. 확장 열 개는 패키지에 같은 이름의 스텁만 남겼습니다. 아래 그림에는 이 두 부분과 선반의 패밀리, 그리고 `lithermes extensions install`이 확장 하나를 프로필에 들이는 네 단계(확인, 옮겨 두기, 복사, 영수증)가 함께 있습니다.
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/diagrams/core-extensions.ko.dark.png" /><img src="./docs/assets/readme/diagrams/core-extensions.ko.light.png" width="960" alt="LitHermes 패키지에는 다섯 묶음(일 굴리기, 검토하기, 생각하고 조사하기, 이어 가기, 문장과 코드 도구)으로 나눈 코어 스킬 32개와 확장 스텁 9개가 들어 있다. 스텁은 wjgoarxiv-skills 선반의 variants/lithermes/&lt;id&gt;를 가리키고, 선반에는 decks, documents, figures, design, video-covers 다섯 패밀리에 아홉 스킬이 있다. lithermes extensions install &lt;id&gt; --yes는 네 단계로 하나를 들인다. Hermes가 스킬을 읽는 폴더에 같은 이름의 스킬이 있는지 보고 겹치면 멈추고, 예전 skills/&lt;id&gt;를 extension-backups/로 통째로 옮기고, 비워진 자리에 Hermes판을 복사하고, 영수증 .litfamily-extension.json을 남긴다. 나머지 동사는 list, check, update, remove, prune-backups다." /></picture></p>
 
@@ -242,7 +243,7 @@ LitHermes는 프로젝트에 저장된 계획, 실행 기록, litgoal 기준을 
 
 ## 할 수 있는 일
 
-LitHermes는 스킬 41개(코어 스킬 32개와 확장 스텁 9개)와 그 슬래시 명령, `goal_*` 작업 도구를 설치합니다. 평소에는 그중 몇 가지만 쓰게 되고 하나하나 한두 단어로 시작하며, 경로마다 자세한 설명은 [자주 쓰는 경로](./docs/skills.ko.md#자주-쓰는-경로)에 있습니다. `lit` 없이 한 요청에는 거의 손대지 않습니다. 다만 데이터로 그래프를 그려 달라거나 다이어그램을 만들어 달라는 요청이면, LitHermes가 `lit-scientific-visualization`이나 `lit-diagram-drawer`를 권하는 짧은 메모를 붙이고, 쓸지 말지는 모델이 정합니다. 저절로 불러오는 스킬은 없습니다. 두 스킬 모두 확장이라, 설치하기 전에는 스텁이 설치 줄을 알려 줍니다.
+LitHermes는 스킬 42개(코어 스킬 32개와 확장 스텁 10개)와 그 슬래시 명령, `goal_*` 작업 도구를 설치합니다. 평소에는 그중 몇 가지만 쓰게 되고 하나하나 한두 단어로 시작하며, 경로마다 자세한 설명은 [자주 쓰는 경로](./docs/skills.ko.md#자주-쓰는-경로)에 있습니다. `lit` 없이 한 요청에는 거의 손대지 않습니다. 다만 데이터로 그래프를 그려 달라거나 다이어그램을 만들어 달라는 요청이면, LitHermes가 `lit-scientific-visualization`이나 `lit-diagram-drawer`를 권하는 짧은 메모를 붙이고, 쓸지 말지는 모델이 정합니다. 저절로 불러오는 스킬은 없습니다. 두 스킬 모두 확장이라, 설치하기 전에는 스텁이 설치 줄을 알려 줍니다.
 
 | 이렇게 시작하면 | 얻는 것 |
 | --- | --- |
@@ -259,7 +260,7 @@ LitHermes는 스킬 41개(코어 스킬 32개와 확장 스텁 9개)와 그 슬�
 
 위의 모든 경로는 Telegram이나 Discord 같은 Hermes gateway에서도 동작해서, 책상에서 계획을 시작하고 휴대폰으로 확인할 수 있습니다. gateway는 다시 시작해야 새로 설치하거나 업데이트한 플러그인을 불러오고, 실행 중인 gateway가 마지막 설치보다 오래됐으면 `lithermes doctor`가 알려 줍니다.
 
-[모든 경로](./docs/guide.ko.md#핵심-명령)와 [그림이 붙은 스킬 41개 전체](./docs/skills.ko.md).
+[모든 경로](./docs/guide.ko.md#핵심-명령)와 [그림이 붙은 스킬 42개 전체](./docs/skills.ko.md).
 
 ## 작동 방식
 
@@ -311,7 +312,7 @@ npx --yes --package @litfamily/lithermes@latest -- lithermes uninstall --yes
 
 - [설치, 업데이트, 삭제](./docs/install.ko.md): 설치 옵션 전부, 업데이트가 움직이는 방식, 문제 해결과 한계
 - [LitHermes 둘러보기](./docs/tour.ko.md): 처음 실행했을 때의 화면, 짧은 영상, Ignition 스킨, LIT 마크
-- [스킬과 명령](./docs/skills.ko.md): 그림이 붙은 스킬 41개 전체, 명령 목록, 문서·영상·글 스킬이 만드는 결과물
+- [스킬과 명령](./docs/skills.ko.md): 그림이 붙은 스킬 42개 전체, 명령 목록, 문서·영상·글 스킬이 만드는 결과물
 - [자동 핸드오프](./docs/automatic-handoff.ko.md): 압축을 사이에 두고 작업을 넘기는 과정을 단계별로
 - <a href="./docs/guide.ko.md"><img src="./docs/assets/readme/lucide-book-open.svg" width="16" alt="" /> 사용 안내</a>: 명령, 자연어 routing, bounded work, 모델, 스킨, 안전 모델 전체
 - [Python 플러그인 계약](./packages/lithermes-installer/assets/lithermes-plugin/README.md) · [npm 패키지 안내](./packages/lithermes-installer/README_Ko-KR.md) · [변경 기록](./CHANGELOG.md) · [개인정보](./docs/privacy.md) · [이전 안내](./docs/migration.md)

@@ -98,16 +98,16 @@ CLI/plugin name, not the npm package name.
   `🔥 **LIT IGNITED · lit-handoff** 🔥` as its exact first line, once, before
   any other reply content.
 - Moved skills. `lithermes:lit-pptx`, `lithermes:lit-docx`,
-  `lithermes:lit-diagram-drawer`, `lithermes:lit-schematic`,
+  `lithermes:lit-xlsx`, `lithermes:lit-diagram-drawer`, `lithermes:lit-schematic`,
   `lithermes:lit-scientific-visualization`, `lithermes:frontend-ui-ux`,
   `lithermes:visual-qa`, `lithermes:lit-typographic-motion` and
   `lithermes:readme-studio` moved to the `wjgoarxiv-skills`
   repository, which keeps a self-contained Hermes edition of each at
   `variants/lithermes/<id>`. Each keeps a same-name stub under
   `skills/`, and every route that opened the full skill still lands on it:
-  `/lit-pptx`, `/lit-docx`, `/lit-diagram-drawer`, `/lit-schematic`,
+  `/lit-pptx`, `/lit-docx`, `/lit-xlsx`, `/lit-diagram-drawer`, `/lit-schematic`,
   `/lit-scientific-visualization` and `/lit-typographic-motion`, the exact names,
-  and bare `lit` with deck, report, diagram, schematic, film, README or interface
+  and bare `lit` with deck, report, spreadsheet, diagram, schematic, film, README or interface
   wording. The route context names the folder and the one-skill copy line into
   `${HERMES_HOME:-$HOME/.hermes}/skills/`, and the stub loads the installed copy
   with `skill_view("<id>")`. Without that copy it builds nothing. The vendored

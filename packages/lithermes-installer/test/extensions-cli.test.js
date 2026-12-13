@@ -431,7 +431,7 @@ test("help, doctor and the families table name the verbs and stay in step with t
   assert.equal(run(b, ["install", "lit-pptx", "--from", b.clone, "--yes"]).status, 0);
   const doctor = spawnSync(process.execPath, [bin, "doctor", "--offline", "--hermes-home", b.home], { cwd: b.root, encoding: "utf8", env });
   assert.match(doctor.stdout, /moved skill copy: lit-pptx at .* \(local skills; receipt: installed \d{4}-[\d-]+T[\d:]+Z from .*\); the lithermes:lit-pptx stub hands over to it/);
-  assert.match(doctor.stdout, /^extensions: 1 of 9 installed, check clean$/m);
+  assert.match(doctor.stdout, /^extensions: 1 of 10 installed, check clean$/m);
 });
 
 test("an upgrade's notice points at extensions check when the profile needs a hand", () => {

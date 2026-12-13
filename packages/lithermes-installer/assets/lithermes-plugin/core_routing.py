@@ -109,6 +109,7 @@ _BARE_SKILL_PREFIXES = (
     ("lit-schematic", "lit-schematic"),
     ("lit-pptx", "lit-pptx"),
     ("lit-docx", "lit-docx"),
+    ("lit-xlsx", "lit-xlsx"),
     ("lit-hijack", "lit-hijack"),
     ("lit-adhd", "lit-adhd"),
     ("lit-rewind", "lit-adhd"),
@@ -169,6 +170,7 @@ _LIT_SKILL_SUFFIXES = (
     ("lit-schematic", "lit-schematic"),
     ("lit-pptx", "lit-pptx"),
     ("lit-docx", "lit-docx"),
+    ("lit-xlsx", "lit-xlsx"),
     ("lit-hijack", "lit-hijack"),
     ("hijack", "lit-hijack"),
     ("hijacking", "lit-hijack"),
@@ -744,6 +746,8 @@ def bare_lit_modes(objective: str) -> list[str]:
 
 _SLIDE_NOUN = r"발표자료|발표|슬라이드|피피티|(?:^|[^A-Za-z])(?:slides?|deck|presentation|pptx?)(?![A-Za-z])"
 _DOCUMENT_NOUN = r"보고서|리포트|기획서|제안서|문서|워드|(?:^|[^A-Za-z])(?:report|docx?|word)(?![A-Za-z])"
+# A bare "xlsx" stays out: it names input files ("results.xlsx") as often as a deliverable.
+_SHEET_NOUN = r"엑셀|스프레드\s*시트|가계부|예산표|재무\s*모델|(?:^|[^A-Za-z])(?:spreadsheets?|workbooks?|excel(?:\s+(?:file|sheet|workbook))?)(?![A-Za-z])"
 # "~하고 싶어", "~면 좋겠어" and "피피티로 표현" ask for a deliverable without a making verb.
 _REQUEST_CUE = r"싶어|싶다|싶습니다|좋겠|표현|(?:^|[^A-Za-z])(?:want|need|would\s+like|i'd\s+like)(?![A-Za-z])"
 _QUOTED = re.compile(r"\"[^\"\n]*\"|“[^”\n]*”|「[^」\n]*」|『[^』\n]*』")
@@ -798,6 +802,8 @@ def _content_modes(first: str) -> list[str]:
         found.append("lit-pptx")
     if authoring and document:
         found.append("lit-docx")
+    if authoring and not _ASKED.search(first) and _wanted(_SHEET_NOUN, first):
+        found.append("lit-xlsx")
     english = re.match(
         r"^(?:(?:please|can you|could you|then|and|also)\s+)?(?:draw|create|make|design|render|generate)\s+"
         r"(?P<lead>.{0,120}?)\b(?:diagram|flowchart|flow chart)\b(?P<tail>.*)",
@@ -842,6 +848,8 @@ def _bare_lit_mode(objective: str) -> str:
         return "lit-pptx"
     if authoring and document:
         return "lit-docx"
+    if authoring and not _ASKED.search(first) and _wanted(_SHEET_NOUN, first):
+        return "lit-xlsx"
     english = re.match(
         r"^(?:(?:please|can you|could you)\s+)?(?:draw|create|make|design|render|generate)\s+"
         r"(?P<lead>.{0,120}?)\b(?:diagram|flowchart|flow chart)\b(?P<tail>.*)",
