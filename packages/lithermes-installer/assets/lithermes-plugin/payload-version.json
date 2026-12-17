@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-12-17T01:37:06.653Z",
+  "syncedAt": "2026-12-17T09:47:51.092Z",
   "source": "bundled-payload",
-  "sourceHash": "7de56367abc43d4050d06aff7415512ffa7f6d28bc743f78c5c52d9ab23bd1dd",
+  "sourceHash": "b359cc7bfd6ba26dc3b9b402df75d014e1ddd086cc4eb8984e40a18c56503db5",
   "files": [
     {
       "path": "NOTICE.md",
@@ -29,7 +29,7 @@
     },
     {
       "path": "auto_handoff.py",
-      "sha256": "472c34b329d200d7b1a145b56843a656c698d20e164975f6deea12b06c7d796a"
+      "sha256": "426c985db36a5f8cf0242e3791adafb015f93f41a719b74deae014dba4c3d5c3"
     },
     {
       "path": "autopilot.py",
@@ -273,7 +273,7 @@
     },
     {
       "path": "plugin.yaml",
-      "sha256": "df387c9100501796292096ff93ff31a936d6844b40e3a4bc5bcb05c98bf1f971"
+      "sha256": "b8b1383bdcaa2b57e10477a25d70d883afc9b6b1d14e7c440b9f5c14803669fd"
     },
     {
       "path": "provider_metrics.py",
@@ -1729,11 +1729,11 @@
     },
     {
       "path": "tui-widgets/lit-card.mjs",
-      "sha256": "850530fe6e0db8a75fb467ae098140dad830a911a6afe9a23c8b2394382990d9"
+      "sha256": "4dfb96c86ae3f3224b3c19bbe16efa61705988f0cd4287f5b3caf2bad9871fc4"
     },
     {
       "path": "tui_card.py",
-      "sha256": "472e0249507f5eced3b455ab6b28ea149db01fbb9f1a2cd23f4ca72e7d93fe07"
+      "sha256": "c1bf483334020afe9a26cf271dc932792c10ab31aefeed4023cb998e4525ae4d"
     },
     {
       "path": "vendor/NOTICE.md",

@@ -237,9 +237,14 @@ def _screen(session_id: str, turn: dict[str, Any]) -> dict[str, Any]:
     try:
         auto_handoff = _sibling("auto_handoff")
         setting = auto_handoff.resolve()
-        mark = screen_facts.handoff_mark(setting.enabled, setting.percent, "; ".join(setting.warnings))
+        # A warning shows only when the switch was asked for; an off switch stays silent.
+        warning = "; ".join(setting.warnings) if setting.requested else ""
+        mark = screen_facts.handoff_mark(setting.on, setting.percent, warning)
         if mark:
             bits["handoff"] = mark
+        # The card's ctx readout warns ten points before this percent and turns bad at it.
+        if mark and mark.startswith("handoff@"):
+            bits["handoff_at"] = setting.percent
     except Exception:  # noqa: BLE001 - the mark is optional
         pass
     chip = screen_facts.restart_chip(_loaded_version(), _disk_version())

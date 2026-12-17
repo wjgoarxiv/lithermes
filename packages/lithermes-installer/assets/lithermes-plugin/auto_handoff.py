@@ -162,6 +162,7 @@ class Setting:
     flag_source: str
     percent_source: str
     warnings: tuple[str, ...]
+    requested: bool = False  # the switch was asked for, even when no valid percent made it effective
 
 
 def _reset_for_tests() -> None:
@@ -273,7 +274,7 @@ def resolve(env: Mapping[str, str] | None = None) -> Setting:
 
     if enabled and percent is None and not warnings:
         warnings.append(f"it is switched on but no percent is chosen; run {ROUTE} on <percent>")
-    return Setting(enabled and percent is not None, percent, flag_source, percent_source, tuple(warnings))
+    return Setting(enabled and percent is not None, percent, flag_source, percent_source, tuple(warnings), enabled)
 
 
 def save_enabled(env: Mapping[str, str] | None = None) -> bool:

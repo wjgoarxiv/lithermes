@@ -4,6 +4,12 @@ All notable changes to LitHermes are documented here. Older entries are kept as
 neutral summaries so release history remains useful without carrying retired
 identity or source-provenance tokens in tracked files.
 
+## [1.1.1] - 2026-12-17
+
+- **The ctx readout follows automatic handoff.** With `lit-handoff auto on <N>`, the card's ctx percent and gauge turn yellow from N-10 and red from N. With it off, nothing changes.
+- **A narrow card keeps ctx.** When the card is too narrow for both, the handoff badge still gives way first, and a test now holds that order.
+- **The handoff mark shows again.** The card read a field that does not exist, so its handoff mark never appeared. An off switch with a bad percent no longer shows a warning mark.
+
 ## [1.1.0] - 2026-12-16
 
 LitHermes 1.1.0 asks you less and does more on its own. The biggest changes come first, and the lists after them hold the rest.

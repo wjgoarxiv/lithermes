@@ -19,7 +19,7 @@ test("the card shows the turn, the wait, the quiet row, the chip and the handoff
     turn: "turn +1.7k · cache 91%",
     wait: "2 parked",
     handoff: "handoff@60%",
-    restart: "restart to 1.1.1",
+    restart: "restart to 9.9.9",
     model: "gpt-6.3",
     window: "1m",
     limits: "5h 20% · 1w 60%",
@@ -34,7 +34,7 @@ test("the card shows the turn, the wait, the quiet row, the chip and the handoff
   assert.match(drawn, /2 parked/);
   assert.match(drawn, /quiet for 12m/);
   assert.match(drawn, /wake it\?/);
-  assert.match(drawn, /restart to 1\.1\.1/);
+  assert.match(drawn, /restart to 9\.9\.9/);
   assert.match(drawn, /handoff@60%/);
   assert.match(drawn, /gpt-6\.3/);
   assert.match(drawn, /lit-loop 2\/5/);

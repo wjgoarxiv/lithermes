@@ -267,6 +267,23 @@ class LiveFacts(RecordsCase):
         self.card.turn_started(self.ws, "s-1", "tui")
         self.assertNotIn("context", self.record())
 
+    def test_the_handoff_mark_and_its_percent_reach_the_record(self):
+        saved = mock.patch.object(self.pkg.auto_handoff, "settings_path", lambda: self.home / "auto-handoff.json")
+        saved.start()
+        self.addCleanup(saved.stop)
+        self.goal()
+        cases = (
+            ({"LITHERMES_AUTO_HANDOFF": "1", "LITHERMES_AUTO_HANDOFF_PERCENT": "40"}, "handoff@40%", 40),
+            ({"LITHERMES_AUTO_HANDOFF": "0", "LITHERMES_AUTO_HANDOFF_PERCENT": "40"}, None, None),
+            ({"LITHERMES_AUTO_HANDOFF": "1", "LITHERMES_AUTO_HANDOFF_PERCENT": "150"}, "handoff ⚠", None),
+            ({"LITHERMES_AUTO_HANDOFF": "0", "LITHERMES_AUTO_HANDOFF_PERCENT": "150"}, None, None),
+        )
+        for env, mark, percent in cases:
+            with mock.patch.dict(os.environ, env):
+                self.card.turn_started(self.ws, "s-1", "tui")
+            record = self.record()
+            self.assertEqual((record.get("handoff"), record.get("handoff_at")), (mark, percent), env)
+
     def test_lanes_follow_the_delegated_children(self):
         self.goal()
         self.card.turn_started(self.ws, "s-1", "tui")

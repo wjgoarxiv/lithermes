@@ -131,7 +131,7 @@ test("CHANGELOG documents the 0.8.14 hyperplan release prep", () => {
 test("CHANGELOG assigns the notifier and skill integrity fixes to 0.8.31", () => {
   const text = read("CHANGELOG.md");
   const unreleasedStart = text.indexOf("## [Unreleased]");
-  const currentReleaseStart = text.indexOf("## [1.1.0]");
+  const currentReleaseStart = text.indexOf("## [1.1.1]");
   const releaseStart = text.indexOf("## [0.8.31]");
   const nextReleaseStart = text.indexOf("## [0.8.30]");
   // Once a release is cut, its notes hold what was Unreleased; an Unreleased block, if one is open again, must still come first.

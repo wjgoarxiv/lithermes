@@ -448,7 +448,9 @@ const richRows = (model, { width, t, now, caps, rows }) => {
     return cells;
   };
   const route = model.spinner || model.route || "goal";
-  const heat = model.context === null ? null : model.context >= 85 ? TONES.bad : model.context >= 65 ? TONES.warn : ACCENT;
+  // With automatic handoff on, ctx warns ten points before its percent and is bad from it; else 65 and 85.
+  const [warnAt, badAt] = model.handoffAt ? [model.handoffAt - 10, model.handoffAt] : [65, 85];
+  const heat = model.context === null ? null : model.context >= badAt ? TONES.bad : model.context >= warnAt ? TONES.warn : ACCENT;
   const kept = new Set(readoutsFor(width));
   const parts = [
     ...(heat && kept.has("context") ? [[words("ctx ", DIM), words(`${model.context}% `, heat, true), ...fineGauge(model.context / 100, 8, caps, heat === ACCENT ? [VIOLET, ACCENT] : [heat, heat])]] : []),
@@ -587,6 +589,7 @@ export const toModel = (record, now = Date.now(), isAlive = alive) => {
     runOut: typeof record.run_out === "string" ? clip(plainText(record.run_out), 40) : "",
     turn: typeof record.turn === "string" && record.turn.startsWith("turn +") ? clip(record.turn, 40) : "",
     handoff: typeof record.handoff === "string" && record.handoff.startsWith("handoff") ? clip(record.handoff, 24) : "",
+    handoffAt: Number.isInteger(record.handoff_at) && record.handoff_at >= 1 && record.handoff_at <= 99 ? record.handoff_at : null,
     restart: typeof record.restart === "string" && record.restart.startsWith("restart to ") ? clip(record.restart, 52) : "",
     wait: typeof record.wait === "string" ? clip(plainText(record.wait), 40) : "",
     waitAmber: record.wait_amber === true,
