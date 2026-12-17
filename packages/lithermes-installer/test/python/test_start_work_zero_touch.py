@@ -396,6 +396,10 @@ class DenylistGuard(ZeroTouchCase):
         self.start()
         refused = []
         for command in HARMLESS:
+            # Judge each command on its own. `cd /tmp && pytest` would otherwise leave the session shell in /tmp, and
+            # where the system temp folder is /tmp (Linux CI) that folder holds this test's HOME, so a later `find .`
+            # is rightly refused there as a recursive search above a home.
+            autopilot._SHELL_DIRS.pop(self.sid, None)
             decided = self.term(command)
             if decided is not None:
                 refused.append(f"{command!r} => {decided['message'][:160]}")
