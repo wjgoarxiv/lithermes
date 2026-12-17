@@ -286,7 +286,7 @@ progress for this project. A missing block is never itself a reason to stop.
 
 | Hook | What it does in a run |
 | --- | --- |
-| `pre_tool_call` | Lets readers (`cat`, `rg`, `git status`, ...), a bare in-project `node <file>`, `node --test`, pytest, and `write_file`/`patch` inside the project run. Parks every other `terminal` call with its exact text and folder, and parks writes outside the project as a path boundary. Refuses secrets, host homes, `.git` internals and the run's own `autopilot.json` outright, and refuses `execute_code` (use `terminal`). A reader with a writing or program-starting flag (`sed w`/`e`, `git branch -D`, `--output`, `--pre`) counts as any other call and is parked. The repo's own `npm test` / `npm run test|check|lint|build|typecheck` run unparked; every other verb parks. The same checks spelled `npm --prefix <dir> ...` (or `--prefix=<dir>`) for a plain folder inside the project that holds its own `package.json`, a `<check>:<name>` script such as `run test:python` or `run check:lock` (not `:fix`, `:write`, `:update` or `:sync`), a `run pack:dry` whose script is `npm pack --dry-run`, and a bare `bash|sh|zsh <file>` for one existing script file inside the project also run unparked; so to run code, write a script inside the project and run it with node or bash, and never hand the user a step you can run that way. Plain reads also run: `git grep` with `-n -i -w -v -E -F -l -c -A/-B/-C -e --cached` and the pattern before the first `--`; `git -C <dir> <reader>` and `cd <dir> && <reader>` for a folder in the project, the charter repo or a granted folder (A plain reader may read any unprotected absolute path, such as `cat` given a full path; the folder rule covers `cd <dir> &&` and `git -C <dir>`, so `cd <other folder> && cat log.txt` is refused while `cat <other folder>/log.txt` runs); `gh api <path>` as a GET, `gh pr list`, `gh pr view` and `gh run view` with `--json`, `--jq` and `-R`, in the owner session only; and an unquoted `--include=*.mjs` style filter on `grep` or `rg`. A filter or pathspec that names a secret once its glob is set aside (`--include=.env*`, `-- '*.pem'`) is refused, and so is a `git grep` over a revision (`HEAD`, `HEAD~5`): history can hold a secret the files no longer do, so search the working tree. A read the guard will not run (another folder, a `git grep -O`, a child's GitHub read) is refused with its reason and never parked, because a stored read would run later in the user's shell where you never see its output. Writes naming the run folder, `.git/hooks` or `.git/config` are refused, and so are moves or removals of a folder holding the run folder (`mv .hermes x`, `rm -rf .hermes`). |
+| `pre_tool_call` | Lets readers (`cat`, `rg`, `git status`, ...), a bare in-project `node <file>`, `node --test`, pytest, and `write_file`/`patch` inside the project run. Parks every other `terminal` call with its exact text and folder, and parks writes outside the project as a path boundary. Refuses secrets, host homes, `.git` internals and the run's own `autopilot.json` outright, and refuses `execute_code` (use `terminal`). A reader with a writing or program-starting flag (`sed w`/`e`, `git branch -D`, `--output`, `--pre`) counts as any other call and is parked. The repo's own `npm test` / `npm run test|check|lint|build|typecheck` run unparked; every other verb parks. The same checks spelled `npm --prefix <dir> ...` (or `--prefix=<dir>`) for a plain folder inside the project that holds its own `package.json`, a `<check>:<name>` script such as `run test:python` or `run check:lock` (not `:fix`, `:write`, `:update` or `:sync`), a `run pack:dry` whose script is `npm pack --dry-run`, and a bare `bash|sh|zsh <file>` for one existing script file inside the project also run unparked; so to run code, write a script inside the project and run it with node or bash, and never hand the user a step you can run that way. Plain reads also run: `git grep` with `-n -i -w -v -E -F -l -c -A/-B/-C -e --cached` and the pattern before the first `--`; `git -C <dir> <reader>` and `cd <dir> && <reader>` for a folder in the project, the charter repo or a granted folder (A plain reader may read any unprotected absolute path, such as `cat` given a full path; the folder rule covers `cd <dir> &&` and `git -C <dir>`, so `cd <other folder> && cat log.txt` is refused while `cat <other folder>/log.txt` runs); `gh api <path>` as a GET, `gh pr list`, `gh pr view` and `gh run view` with `--json`, `--jq` and `-R`, in the owner session only; and an unquoted `--include=*.mjs` style filter on `grep` or `rg`. A filter or pathspec that names a secret once its glob is set aside (an `--include` glob that reaches a dotenv file, `-- '*.pem'`) is refused, and so is a `git grep` over a revision (`HEAD`, `HEAD~5`): history can hold a secret the files no longer do, so search the working tree. A read the guard will not run (another folder, a `git grep -O`, a child's GitHub read) is refused with its reason and never parked, because a stored read would run later in the user's shell where you never see its output. Writes naming the run folder, `.git/hooks` or `.git/config` are refused, and so are moves or removals of a folder holding the run folder (`mv .hermes x`, `rm -rf .hermes`). |
 | `pre_verify` | On a turn that edited code, keeps the turn going while rows are open: at most two holds per plan state, then the wrap-up list. |
 | `transform_llm_output` | At the end of each reply: closes the run when every row is ticked and the `## Done when` check passes, or appends one "still open" note, or the one wrap-up list. |
 | `pre_llm_call` | Answers the approval words, hands you the nudge from the last turn end, and closes a finished run if the turn end missed it. |
@@ -325,8 +325,8 @@ shell splits it, its loops unrolled and its globs expanded on disk, and it runs
 when every command in it would run on its own: a reader or project check, or a
 command with no file effect (`echo`, `date`, `ps`, `docker ps`, `test`,
 `node --check <file>`). A `cd` is followed only through `&&`. Each expanded name
-is checked again, so `cat .e*` that reaches `.env` is refused. `$(...)`, backticks,
-`${...}`, here-docs, subshells, `&`, `~`, `if`/`while` and a variable no loop set
+is checked again, so `cat .e*` that reaches a dotenv file is refused. `$(...)`,
+backticks, `${...}`, here-docs, subshells, `&`, `~`, `if`/`while` and a variable no loop set
 keep the old verdict.
 
 Local steps onto a new path inside the project run at once, without a list:
@@ -347,8 +347,9 @@ The tiers the user sees in the wrap-up list:
 - `[X]`: everything else (script runners with arguments, package scripts, push,
   publish, tag, reset, deletes, network). Only the exact whole prompt
   `lit approve x` runs them.
-- held: a prefix verb (`time`, `nice`, `sudo`, ...), an assignment, a glob or
-  redirect the meaning reader could not clear, an expansion or a nested shell.
+- held: a prefix verb (`time`, `nice`, a run-as-root wrapper, ...), an
+  assignment, a glob or redirect the meaning reader could not clear, an
+  expansion or a nested shell.
   Never replayed. The list counts held
   steps on one line with their reasons; their full text stays in the run's
   `autopilot.json`. Held steps have their own cap of 32 and never fill the [B] 32
@@ -454,8 +455,8 @@ as that command, and a program or verb built from expansion (`$g push`,
 `git $x`) is refused.
 
 A credential printer (`gh auth token`, `git credential fill`, `git var -l`,
-`git config --list`, `printenv`, a bare `env` or `set`, `export -p`,
-`declare -x`) is refused in both modes, never parked, and checked
+`git config --list`, a whole-environment printer such as a bare `env` or
+`set`, `export -p`, `declare -x`) is refused in both modes, never parked, and checked
 again before `lit approve x` runs a step. A Done-when check LitHermes does not
 run is handed to you once: run it yourself and report; the run then closes and
 says the check was not run.

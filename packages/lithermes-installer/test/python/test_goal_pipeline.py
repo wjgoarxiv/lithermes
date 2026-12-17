@@ -268,6 +268,26 @@ class GoalPipeline(unittest.TestCase):
         self.assertFalse((gp.goal_dir(self.ws) / "intent.json").exists())
         self.assertEqual(gp.take_result_line(self.ws), "")
 
+    def test_check_commands_get_the_scrubbed_environment(self):
+        secret = {"OPENAI_API_KEY": "sk-lithermes-test", "LITHERMES_PROBE_TOKEN": "t0ken", "PATH": "/usr/bin:/bin"}
+        with patch.dict(os.environ, secret):
+            run, calls = _ran(1)
+            self._ask(run)
+            gp.answer_consent(self.ws, "yes goal", session_id="s1", now=1.0, start=self._starter()[0])
+            self.plan.write_text(PLAN.replace("- [ ] 2.", "- [x] 2.").replace("- [ ] F1.", "- [x] F1."), encoding="utf-8")
+            calls.clear()
+            gp.falsify(self.ws, PLAN, "npm test", run=run)
+            gp.falsify_loop(self.ws, "npm test", run=run)
+            gp.turn_end_check(self.ws, run=run)
+        self.assertEqual(len(calls), 3)
+        for _argv, kwargs in calls:
+            env = kwargs.get("env")
+            self.assertIsInstance(env, dict)
+            self.assertNotIn("OPENAI_API_KEY", env)
+            self.assertNotIn("LITHERMES_PROBE_TOKEN", env)
+            self.assertEqual(env.get("PATH"), "/usr/bin:/bin")
+            self.assertEqual(env.get("HERMES_HOME"), os.environ["HERMES_HOME"])
+
 
 class GoalHook(NaturalRoutingCase):
     def test_yes_goal_is_answered_by_the_hook_and_never_arms_native_goal(self):

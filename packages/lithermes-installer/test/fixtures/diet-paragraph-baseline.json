@@ -198,10 +198,10 @@
       "file": "packages/lithermes-installer/assets/lithermes-plugin/skills/start-work/SKILL.md",
       "baseline": "- held: a prefix verb (`time`, `nice`, `sudo`, ...), an assignment, a glob, a redirect, an expansion or a nested shell.",
       "now": [
-        "- held: a prefix verb (`time`, `nice`, `sudo`, ...), an assignment, a glob or redirect the meaning reader could not clear, an expansion or a nested shell.",
+        "- held: a prefix verb (`time`, `nice`, a run-as-root wrapper, ...), an assignment, a glob or redirect the meaning reader could not clear, an expansion or a nested shell.",
         "its loops unrolled and its globs expanded on disk, and it runs when every command in it would run on its own:"
       ],
-      "reason": "the guard now reads globs and redirects by meaning; only those it cannot clear stay held"
+      "reason": "the guard now reads globs and redirects by meaning; only those it cannot clear stay held; the run-as-root example is named by what it does instead of by command"
     },
     {
       "file": "packages/lithermes-installer/assets/lithermes-plugin/skills/start-work/SKILL.md",

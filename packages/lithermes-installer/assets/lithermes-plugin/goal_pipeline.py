@@ -40,8 +40,10 @@ from pathlib import Path
 from typing import Any
 
 try:
+    from .child_env import scrubbed_env
     from .redaction import redact_text
 except (ImportError, ModuleNotFoundError):
+    from child_env import scrubbed_env  # type: ignore
     from redaction import redact_text  # type: ignore
 
 GOAL_MAX_CHARS = 500
@@ -247,7 +249,7 @@ def falsify(workspace: Path, plan_text: str, check: str, *, timeout: int = FALSI
     try:
         result = run(
             argv, cwd=str(workspace), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL, timeout=timeout, check=False, shell=False,
+            stderr=subprocess.DEVNULL, timeout=timeout, check=False, shell=False, env=scrubbed_env(),
         )
     except subprocess.TimeoutExpired:
         return {"ok": False, "reason": f"`{check}` did not finish within {timeout} s"}
@@ -321,7 +323,7 @@ def falsify_loop(workspace: Path, check: str, *, timeout: int = FALSIFY_TIMEOUT_
     try:
         result = run(
             shlex.split(check), cwd=str(workspace), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL, timeout=timeout, check=False, shell=False,
+            stderr=subprocess.DEVNULL, timeout=timeout, check=False, shell=False, env=scrubbed_env(),
         )
     except subprocess.TimeoutExpired:
         return {"ok": False, "reason": f"`{check}` did not finish within {timeout} s"}
@@ -684,7 +686,7 @@ def turn_end_check(workspace: Path, *, timeout: int = FALSIFY_TIMEOUT_SECONDS, r
     try:
         result = run(
             shlex.split(intent["check"]), cwd=str(workspace), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL, timeout=timeout, check=False, shell=False,
+            stderr=subprocess.DEVNULL, timeout=timeout, check=False, shell=False, env=scrubbed_env(),
         )
         code = result.returncode
     except subprocess.TimeoutExpired:

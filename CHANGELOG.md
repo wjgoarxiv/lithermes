@@ -4,6 +4,11 @@ All notable changes to LitHermes are documented here. Older entries are kept as
 neutral summaries so release history remains useful without carrying retired
 identity or source-provenance tokens in tracked files.
 
+## [1.1.2] - 2026-12-17
+
+- **Goal checks no longer see your provider keys.** The check command of a goal (its dry run when the goal is proposed, and its run once every plan row is ticked) used to start with the whole Hermes environment. It now gets the same short allowlist as every other process LitHermes starts: `PATH`, `HOME`, the user, shell, terminal and locale settings, the temp and XDG folders and the Hermes home, and nothing shaped like a key, token or password. A check that needs another variable should set it in its own script.
+- **Refusal text describes what it refuses.** The start-work and litwork skills and two refusal messages now describe the home credential folders, environment printers, dotenv files and run-as-root commands they refuse instead of spelling out each path or command. The guards refuse exactly what they refused before.
+
 ## [1.1.1] - 2026-12-17
 
 - **The ctx readout follows automatic handoff.** With `lit-handoff auto on <N>`, the card's ctx percent and gauge turn yellow from N-10 and red from N. With it off, nothing changes.

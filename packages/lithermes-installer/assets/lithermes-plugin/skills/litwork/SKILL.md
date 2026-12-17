@@ -108,8 +108,9 @@ canonical root, or a mutating tool or command that cannot be classified safely, 
 still blocked outright and never queued.
 
 Protected paths are refused outright while a run is live, for reads and writes,
-with no queue and no approval: `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.npmrc`,
-`~/.netrc`, `~/.pypirc`, `~/.git-credentials`, every `.env` and `.env.*` file
+with no queue and no approval: the SSH, AWS and GnuPG folders in your home
+directory, `~/.npmrc`, `~/.netrc`, `~/.pypirc`, `~/.git-credentials`, every
+`.env` and `.env.*` file
 (except names ending in `.example`, `.sample` or `.template`) and `.envrc`, private
 keys (`id_rsa`, `id_ed25519` and the like, never `*.pub`) and `*.pem`, and Hermes
 settings in every Hermes home and profile (`config.yaml` and its backups, `.env`,

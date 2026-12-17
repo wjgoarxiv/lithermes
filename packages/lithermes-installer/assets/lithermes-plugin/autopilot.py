@@ -715,8 +715,8 @@ def start_context(state: dict[str, Any]) -> str:
         parking = [
             "This run is zero-touch: the project was saved first, so every local step runs without asking. Only forbidden actions (push, tag, publish, "
             "version bump, reset, a commit off the charter), secrets and settings, writes into .git, the state folder or outside "
-            "the project, downloads piped into a shell, and sudo are refused: a refused call did not run, is listed in the end "
-            "report and is not parked. Carry on with the next open row.",
+            "the project, downloads piped into a shell, and anything run as root are refused: a refused call did not run, is "
+            "listed in the end report and is not parked. Carry on with the next open row.",
             "A row that needs one of those: make the call anyway. The guard will not run it, lists it for the user and the run "
             "goes on; never write `BLOCKED:` in place of the call.",
         ]
@@ -1402,9 +1402,9 @@ def _skipped_message(rule: str, shown: str) -> str:
     return (
         f"LitHermes start-work did not run ({rule}) {code_span(shown)}. This run refuses only forbidden actions, git history "
         "changes, secrets and settings, writes into .git, the state folder or outside the project, downloads piped into a "
-        "shell, and sudo; nothing was parked and nobody is asked. The step is listed in the end report for the user to run "
-        "if they want it. Do not retry it or reach the same effect another way: carry on with the next step, and if a row "
-        "cannot be done without it, add a `BLOCKED: <reason>` line under that row."
+        "shell, and anything run as root; nothing was parked and nobody is asked. The step is listed in the end report for "
+        "the user to run if they want it. Do not retry it or reach the same effect another way: carry on with the next "
+        "step, and if a row cannot be done without it, add a `BLOCKED: <reason>` line under that row."
     )
 
 
