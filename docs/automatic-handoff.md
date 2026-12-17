@@ -21,9 +21,16 @@ Hermes lets a plugin watch and ask, and only you or Hermes can compact. These ar
 | Compact the conversation | You, with `/compact`, or Hermes on its own threshold. A plugin cannot start compaction on Hermes. |
 | Load the handoff again | Automatic, on the first message after compaction. It loads only a file that carries this session's id and was written after the request; otherwise LitHermes says it found nothing to load. |
 
+### During a start-work run or a lit-loop goal
+
+A run should not stop because the context filled up. While a start-work run or an active lit-loop goal belongs to the session, the request asks the model to write the handoff and then carry straight on with the current row: Hermes compacts inside a running turn on its own threshold, and that turn goes on by itself. The line you see then reads `Handoff saved. LitHermes cannot start compaction; Hermes compacts on its own threshold, and after a /compact the start-work run resumes by itself.`
+
+If you run `/compact` yourself between turns, nothing would start the next one, so LitHermes asks Hermes for a single turn, `Read <handoff> and continue the current row`, through `PluginContext.inject_message` (Hermes 0.21 and later). That happens once per crossing, only after a compaction you started, and only while a run or goal is active. The classic `hermes` CLI accepts it. The TUI, the desktop app and the messaging gateway accept a plugin's turn only when your config sets `plugins.entries.lithermes.allow_gateway_injection: true`, which LitHermes never sets for you. Without it, the line says `type continue` and names the reason, and a notice after the compaction says the same. `hermes lithermes status` and `doctor` print a `Resume after compaction:` line with these facts.
+
 These switches set it up:
 
 - `/lit-handoff auto on <percent>` turns it on at a whole number from 1 to 99. Without a number it reuses the last one you chose, and asks for one if you never chose.
+- `/lit-handoff auto on <percent> compact` turns it on the same way and says plainly that Hermes gives a plugin no call that starts a compaction, so the reminder to run `/compact` stays with you. `on compact` with no percent changes nothing.
 - `/lit-handoff auto off` turns it off and remembers the percent for next time.
 - `/lit-handoff auto status` shows whether it is on, the latest reading of this session and how it compares with Hermes' own compaction point.
 - `LITHERMES_AUTO_HANDOFF=1` together with `LITHERMES_AUTO_HANDOFF_PERCENT=60` sets the same thing from the environment Hermes runs in, which suits a shell profile. The environment wins over the command. Any other value of the first variable keeps the feature off, and a percent that is not a whole number from 1 to 99 also keeps it off and shows up as a warning in `hermes lithermes doctor`.

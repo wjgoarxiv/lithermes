@@ -1,0 +1,16 @@
+{
+  "autonomy": {"choices": ["zero-touch", "ask"], "default": "zero-touch", "file": "config.json", "env": "LITHERMES_AUTONOMY"},
+  "receiptGate": {"choices": ["off", "shadow", "enforce"], "default": "shadow", "file": "config.json", "env": "LITHERMES_RECEIPT_GATE"},
+  "verifyNudge": {"choices": ["on", "off"], "default": "off", "file": "config.json", "env": "LITHERMES_VERIFY_NUDGE"},
+  "mark": {"choices": ["on", "meta", "off"], "default": "on", "file": "config.json", "env": "LITHERMES_MARK"},
+  "look": {"choices": ["on", "still", "off"], "default": "on", "file": "tui-card.json"},
+  "glyphs": {"choices": ["auto", "round", "square"], "default": "auto", "file": "tui-card.json"},
+  "notice": {"choices": ["on", "off"], "default": "on", "file": "park-ping.json", "env": "LITHERMES_PARK_PING"},
+  "autoHandoff": {"choices": ["off", "1-99"], "default": "off", "file": "auto-handoff.json", "env": "LITHERMES_AUTO_HANDOFF"},
+  "club": {"choices": ["on", "off"], "default": "on", "file": "config.json"},
+  "agentFile": {"choices": ["on", "off"], "default": "off", "file": "config.json"},
+  "autoUpdate": {"choices": ["on", "off"], "default": "on", "file": "config.json"},
+  "permissionMode": {"choices": ["safe", "balanced", "yolo"], "default": "safe", "file": "config.json"},
+  "bell": {"choices": ["on", "off"], "default": "off", "file": "config.yaml"},
+  "attribution": {"hostNo": "LitHermes knows no Hermes setting for a co-author line; lit-commit adds no AI trailer"}
+}

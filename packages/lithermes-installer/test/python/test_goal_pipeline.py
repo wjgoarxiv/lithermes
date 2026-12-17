@@ -219,6 +219,12 @@ class GoalPipeline(unittest.TestCase):
         self.assertFalse(gp.bind_consent(self.ws, "s1", since=None))
         self.assertTrue(gp.bind_consent(self.ws, "s1", since=10.0))
 
+    def test_a_question_the_reply_never_showed_is_not_bound(self):
+        run, _ = _ran(1)
+        gp.propose(self.ws, "plans/p.md", run=run, now=10.0)
+        self.assertFalse(gp.bind_consent(self.ws, "s1", since=10.0, reply="I saved plans/p.md. Should the port be 8080?"))
+        self.assertTrue(gp.bind_consent(self.ws, "s1", since=10.0, reply="계획을 승인할까요? yes를 입력하세요."))
+
     def test_the_workspace_holds_no_approval_record(self):
         run, _ = _ran(1)
         self._ask(run)

@@ -169,6 +169,9 @@ def should_auto_update(*, kwargs: dict[str, Any] | None = None, env: dict[str, s
             return False
     requested_home = payload.get("hermes_home") or payload.get("hermes-home") or flags.get("hermes_home") or flags.get("hermes-home")
     home = resolve_hermes_home(requested_home)
+    # `lithermes config autoUpdate off` (or `hermes lithermes config autoUpdate off`) is the saved off switch.
+    if (_read_state_json(home, "config.json") or {}).get("autoUpdate") == "off":
+        return False
     return home.is_dir()
 
 

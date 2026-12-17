@@ -419,6 +419,16 @@ class Lanes(RulesTestCase):
         self.assertIn("plugin-bundled", block)
         self.assertIn("Baseline discipline", block)
 
+    def test_quiet_no_lit_s3_static_lane_leaves_the_humanizer_rule_out_without_lit(self):
+        _write(self.root / ".cursor" / "rules" / "always.mdc",
+               "---\nalwaysApply: true\n---\nAlways body.\n")
+        quiet = self.rules.static_rules_block(self.root, "q", lit_session=False)
+        self.assertNotIn("Reader-facing writing rule", quiet)
+        self.assertIn("Always body.", quiet, "the project's own rules still arrive")
+        self.assertIn("Baseline discipline", quiet)
+        self.rules.engine._SESSION_STATE.clear()
+        self.assertIn("Reader-facing writing rule", self.rules.static_rules_block(self.root, "q"))
+
     def test_no_paths_means_no_dynamic_block(self):
         self.assertEqual(self.rules.dynamic_rules_block([], "a"), "")
         self.assertEqual(self.rules.dynamic_rules_block(None, "a"), "")
@@ -573,10 +583,33 @@ class Compaction(RulesTestCase):
         self.assertFalse(self.rules.history_was_compacted([]))
         self.assertFalse(self.rules.history_was_compacted(None))
 
-    def test_reinjection_budget_is_one_shot(self):
-        self.assertTrue(self.rules.consume_compaction_budget("s"))
-        self.assertFalse(self.rules.consume_compaction_budget("s"))
-        self.assertFalse(self.rules.consume_compaction_budget("s"))
+    def test_a_marker_inside_a_tool_output_or_a_sentence_is_not_a_compaction(self):
+        for message in (
+            {"role": "tool", "content": "log: error context_length_exceeded at line 4"},
+            {"role": "tool", "content": "[context summary] is the marker this file greps for"},
+            {"role": "user", "content": "why does the log say context compacted?"},
+            {"role": "assistant", "content": "The API returned context_too_large."},
+        ):
+            with self.subTest(message=message):
+                self.assertFalse(self.rules.history_was_compacted([message]))
+                self.assertEqual(self.rules.compaction_stamp([message]), "")
+
+    def test_a_host_note_about_compressed_turns_is_still_detected_without_metadata(self):
+        note = "[Note: Some earlier turns have been compressed to save context space.]\nGoal: ship"
+        self.assertTrue(self.rules.history_was_compacted([{"role": "user", "content": note}]))
+
+    def test_each_compaction_reopens_the_rules_once(self):
+        def reopen(text):
+            return self.rules.consume_compaction(
+                "s", [{"role": "user", "_compressed_summary": True, "content": text}, {"role": "user", "content": "go on"}]
+            )
+
+        self.assertFalse(self.rules.consume_compaction("s", [{"role": "user", "content": "normal"}]))
+        self.assertTrue(reopen("first summary"))
+        self.assertFalse(reopen("first summary"))
+        self.assertTrue(reopen("second summary"))
+        self.assertFalse(reopen("second summary"))
+        self.assertTrue(reopen("third summary"))
 
     def test_compaction_reopens_the_static_lane_once_at_a_reduced_budget(self):
         _write(self.root / ".cursor" / "rules" / "always.mdc",
@@ -584,7 +617,7 @@ class Compaction(RulesTestCase):
         first = self.rules.static_rules_block(self.root, "s")
         self.assertIn("Always body.", first)
         self.assertEqual(self.rules.static_rules_block(self.root, "s"), "")
-        self.assertTrue(self.rules.consume_compaction_budget("s"))
+        self.assertTrue(self.rules.consume_compaction("s", [{"role": "user", "_compressed_summary": True, "content": "x"}]))
         reopened = self.rules.static_rules_block(self.root, "s", compacted=True)
         self.assertIn("Always body.", reopened)
         self.assertLessEqual(len(reopened), self.rules.POST_COMPACT_MAX_RESULT_CHARS + 2000)
@@ -902,6 +935,47 @@ class HookDelivery(RulesTestCase):
         second = self.pkg._pre_llm_call(user_message="still going", session_id="s",
                                         platform="cli", conversation_history=history)
         self.assertIsNone(second)
+
+    def test_a_second_compaction_brings_the_rules_back_once_more(self):
+        _write(self.root / ".cursor" / "rules" / "always.mdc",
+               "---\nalwaysApply: true\n---\nAlways body.\n")
+        self.pkg._pre_llm_call(user_message="hello", session_id="s", platform="cli", is_first_turn=True)
+        for text in ("summary one", "summary two", "summary three"):
+            history = [{"role": "user", "_compressed_summary": True, "content": text}]
+            with self.subTest(summary=text):
+                out = self.pkg._pre_llm_call(user_message="go on", session_id="s", platform="cli", conversation_history=history)
+                self.assertIn("Always body.", (out or {}).get("context", ""))
+                self.assertIn("baseline-discipline", out["context"])
+                self.assertIsNone(self.pkg._pre_llm_call(user_message="go on", session_id="s", platform="cli",
+                                                         conversation_history=history))
+
+    def test_quiet_no_lit_s3_humanizer_rule_waits_for_the_first_lit_prompt(self):
+        _write(self.root / ".cursor" / "rules" / "always.mdc",
+               "---\nalwaysApply: true\n---\nAlways body.\n")
+        first = self.pkg._pre_llm_call(user_message="hello", session_id="quiet",
+                                       platform="cli", is_first_turn=True)
+        self.assertIn("Always body.", first["context"])
+        self.assertNotIn("lit-humanizer.md", first["context"])
+        self.assertIsNone(self.pkg._pre_llm_call(user_message="rename the variable", session_id="quiet",
+                                                 platform="cli"))
+        lit = self.pkg._pre_llm_call(user_message="lit keep going", session_id="quiet", platform="cli")
+        self.assertIn("lit-humanizer.md", lit["context"])
+        self.assertNotIn("Always body.", lit["context"], "the static lane is not repeated")
+        again = self.pkg._pre_llm_call(user_message="lit keep going", session_id="quiet", platform="cli")
+        self.assertNotIn("lit-humanizer.md", (again or {}).get("context", ""))
+
+    def test_quiet_no_lit_s3_a_lit_first_turn_keeps_the_humanizer_rule(self):
+        out = self.pkg._pre_llm_call(user_message="lit keep going", session_id="lit-first",
+                                     platform="cli", is_first_turn=True)
+        self.assertIn("lit-humanizer.md", out["context"])
+
+    def test_quiet_no_lit_s3_compaction_in_a_lit_session_brings_the_rule_back(self):
+        self.pkg._pre_llm_call(user_message="lit keep going", session_id="lit-compact",
+                               platform="cli", is_first_turn=True)
+        history = [{"role": "user", "_compressed_summary": True, "content": "summary"}]
+        after = self.pkg._pre_llm_call(user_message="still going", session_id="lit-compact",
+                                       platform="cli", conversation_history=history)
+        self.assertIn("lit-humanizer.md", after["context"])
 
     def test_delegate_child_never_receives_rules(self):
         _write(self.root / ".cursor" / "rules" / "always.mdc",

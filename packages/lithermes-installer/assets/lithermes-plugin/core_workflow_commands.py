@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+import re
 from pathlib import Path
 
 try:
@@ -10,7 +12,8 @@ try:
         reader_facing_contract_block,
     )
     from .core_plans import (
-        _outside_fence_lines, plan_placeholder_issues, plan_structure_issues, scope_root_issues, unchecked_items,
+        _outside_fence_lines, plan_orchestration_issues, plan_placeholder_issues, plan_structure_issues, scope_root_issues,
+        scaffold_plan, unchecked_items,
     )
     from .core_reader_args import parse_reader_facing_command_args
     from .core_routing import bind_goal_marker
@@ -24,7 +27,8 @@ except (ImportError, ModuleNotFoundError):
         reader_facing_contract_block,
     )
     from core_plans import (
-        _outside_fence_lines, plan_placeholder_issues, plan_structure_issues, scope_root_issues, unchecked_items,
+        _outside_fence_lines, plan_orchestration_issues, plan_placeholder_issues, plan_structure_issues, scope_root_issues,
+        scaffold_plan, unchecked_items,
     )
     from core_reader_args import parse_reader_facing_command_args
     from core_routing import bind_goal_marker
@@ -56,7 +60,7 @@ def command_litgoal(raw_args: str) -> dict[str, str]:
         "- goal_steer to redirect, goal_checkpoint to snapshot for resume;",
         "- goal_complete only succeeds once the quality gate passes (every criterion has green + scenario",
         "  evidence and no unresolved review blocker). Inspect anytime with: hermes lithermes goal status.",
-        "Load the lithermes:litgoal skill for the full discipline.",
+        "The litgoal skill follows; it is already loaded.",
         _skill_body_block("litgoal"),
         "</lithermes-litgoal-command>",
         reader_facing_contract_block(
@@ -124,6 +128,71 @@ def command_deep_interview(raw_args: str) -> dict[str, str]:
     }
 
 
+def open_plans(workspace: Path) -> list[Path]:
+    """Plan files (regular, not links) with at least one unticked row, by name."""
+    folder = plan_dir(workspace)
+    found = []
+    try:
+        for path in sorted(folder.glob("*.md")):
+            if path.is_symlink() or not path.is_file():
+                continue
+            try:
+                if unchecked_items(path.read_text(encoding="utf-8")):
+                    found.append(path)
+            except (OSError, UnicodeDecodeError):
+                continue
+    except OSError:
+        return []
+    return found
+
+
+_PLAN_NOTICE_BYTES = 262144
+_PLAN_SLUG = re.compile(r"^[a-z0-9][a-z0-9._-]{0,120}\.md$")
+_NOTICED: set[str] = set()
+
+
+def project_root(start: Path) -> Path | None:
+    """The nearest folder at or above ``start`` that holds `plans/` or `.git`."""
+    for folder in (start, *start.parents):
+        if (folder / "plans").is_dir() or (folder / ".git").exists():
+            return folder
+    return None
+
+
+def newest_plan_notice(session_id: str, start: Path, running_plan: str = "") -> str:
+    """One line naming the newest valid plan with open rows, for a session's first turn; "" otherwise.
+
+    A valid plan is a regular file `plans/<slug>.md` under the size cap that passes the plan structure check.
+    A session already running a plan is not pointed at another one. Any read failure gives no notice."""
+    if not session_id or session_id in _NOTICED:
+        return ""
+    _NOTICED.add(session_id)
+    try:
+        root = project_root(start.resolve())
+        if root is None:
+            return ""
+        best: tuple[float, Path, int] | None = None
+        for path in (root / "plans").glob("*.md"):
+            if not _PLAN_SLUG.match(path.name) or path.is_symlink() or not path.is_file():
+                continue
+            if path.stat().st_size > _PLAN_NOTICE_BYTES:
+                continue
+            text = path.read_text(encoding="utf-8")
+            rows = len(unchecked_items(text))
+            if not rows or plan_structure_issues(text) or plan_placeholder_issues(text):
+                continue
+            if best is None or path.stat().st_mtime > best[0]:
+                best = (path.stat().st_mtime, path, rows)
+        if best is None or (running_plan and Path(running_plan).name != best[1].name):
+            return ""
+        return (
+            f"Newest plan in this project: plans/{best[1].name} ({best[2]} open row{'s' if best[2] != 1 else ''}). "
+            "If the user says to go on, that is the plan; `/start-work` runs it."
+        )
+    except (OSError, UnicodeDecodeError, ValueError):
+        return ""
+
+
 def command_start_work(raw_args: str) -> str | dict[str, str]:
     reader_args = parse_reader_facing_command_args(raw_args)
     args = parse_args(reader_args.command_args)
@@ -131,10 +200,26 @@ def command_start_work(raw_args: str) -> str | dict[str, str]:
     plan_name = _join_positional(args.positional)
     dry_run = bool(args.options.get("dry-run"))
     resume = bool(args.options.get("resume"))
-    plan = find_plan(plan_name, workspace)
+    if plan_name.strip():
+        plan = find_plan(plan_name, workspace)
+    else:
+        # No plan named: only the one open plan may start; with several the user picks, never the newest.
+        opened = open_plans(workspace)
+        if len(opened) != 1:
+            msg = (
+                "BLOCKED: /start-work names no plan and " + (
+                    f"{len(opened)} plans are open: " + ", ".join(f"plans/{path.name}" for path in opened[:12])
+                    + ". Ask the user which one to run, then `/start-work <plan>`; nothing was started."
+                    if opened else f"there is no open plan in {plan_dir(workspace)} (no plan with an unticked row)."
+                )
+            )
+            if dry_run:
+                return msg
+            raise ValueError(msg)
+        plan = opened[0]
 
     if plan is None:
-        target = plan_name or "(latest plan)"
+        target = plan_name
         msg = (
             f"BLOCKED: /start-work is execution-only for approved plans. No plan named "
             f"'{target}' was found in {plan_dir(workspace)}. Run /lit-plan first, approve "
@@ -156,7 +241,7 @@ def command_start_work(raw_args: str) -> str | dict[str, str]:
     open_items = unchecked_items(text)
     outside = scope_root_issues(text, workspace)
     scope_note = (
-        "\nScope roots advisory (Hermes grants nothing outside the worktree; settle these "
+        "\nScope roots advisory (a todo path no `Scope roots:` line covers is not granted; add the line or settle it "
         "with the user before the todos reach them):\n" + "\n".join(f"- {issue}" for issue in outside[:8])
         if outside else ""
     )
@@ -251,7 +336,7 @@ def plan_check_report(plan_name: str, workspace: Path) -> tuple[str, int]:
     info = autopilot.parse_plan(text, workspace)
     todo = [row for row in info.rows if not row.label.startswith("F")]
     final = [row for row in info.rows if row.label.startswith("F")]
-    issues = plan_placeholder_issues(text) + plan_structure_issues(text)
+    issues = plan_placeholder_issues(text) + plan_structure_issues(text) + plan_orchestration_issues(text)
     charters: list[str] = []
     for number, raw in _outside_fence_lines(text):
         stripped = raw.strip()
@@ -273,6 +358,20 @@ def plan_check_report(plan_name: str, workspace: Path) -> tuple[str, int]:
 
 
 def plan_check_cli(args) -> int:
+    if getattr(args, "plan_cmd", None) == "scaffold":
+        workspace = Path(str(getattr(args, "worktree", ".") or ".")).expanduser().resolve()
+        try:
+            result = scaffold_plan(
+                str(getattr(args, "slug", "") or ""), workspace,
+                intent="clear" if getattr(args, "clear", False) else "unclear",
+                review_required=bool(getattr(args, "review_required", False)),
+                reset=bool(getattr(args, "reset", False)), force=bool(getattr(args, "force", False)),
+            )
+        except ValueError as exc:
+            print(f"PLAN SCAFFOLD: {exc}")
+            return 1
+        print(json.dumps(result, sort_keys=True))
+        return 0
     if getattr(args, "plan_cmd", None) != "check":
         print(PLAN_CHECK_USAGE)
         return 2

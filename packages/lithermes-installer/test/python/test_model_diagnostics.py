@@ -65,7 +65,11 @@ class ModelDiagnostics(unittest.TestCase):
         # Given: every model/effort pair from the GPT-6 fact sheet
         lead_efforts = ("low", "medium", "high", "xhigh", "max", "ultra")
         luna_efforts = ("low", "medium", "high", "xhigh", "max")
+        astra_efforts = ("low", "medium", "high", "xhigh", "max")
         cases = [
+            ("gpt-6.3-astra", effort, "gpt-6-luna", "max")
+            for effort in astra_efforts
+        ] + [
             ("gpt-6.2-astra", effort, "gpt-6-luna", "max")
             for effort in lead_efforts
         ] + [
@@ -476,8 +480,15 @@ class ModelDiagnostics(unittest.TestCase):
         )
         astra_cases = [
             (astra_model, *case)
-            for astra_model in ("gpt-6.2-astra", "gpt-6-astra")
+            for astra_model in ("gpt-6.3-astra", "gpt-6.2-astra", "gpt-6-astra")
             for case in cases
+        ] + [
+            (
+                "gpt-6.3-astra",
+                "ultra is not listed",
+                "agent:\n  reasoning_effort: ultra\n",
+                "parent Astra effort is unsupported or missing; choose low, medium, high, xhigh, or max",
+            ),
         ]
         for astra_model, label, agent_block, expected in astra_cases:
             config = (

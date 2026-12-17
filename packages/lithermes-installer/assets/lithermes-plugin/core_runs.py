@@ -287,7 +287,7 @@ def build_run_agent_message(
             "and answer the user with the result instead of stopping after run creation.",
             "Loop each criterion RED->GREEN->manual-QA->cleanup-receipt; when the work is risky, spans 3+",
             "files, or the user demanded rigour, run the reviewer gate (delegate_task a strict reviewer)",
-            "and loop until UNCONDITIONAL approval before declaring done.",
+            "before declaring done: fix what it finds, re-submit at most twice, and after two identical rejections ask the user.",
             _skill_body_block("start-work" if state.get("command") == "start-work" else "litwork"),
             *([reader_contract] if include_reader_contract else []),
             "</lithermes-run-context>",

@@ -1,8 +1,9 @@
-const ASTRA_MODEL = "gpt-6.2-astra";
-const PREVIOUS_ASTRA_MODEL = "gpt-6-astra";
-const ASTRA_MODELS = new Set([ASTRA_MODEL, PREVIOUS_ASTRA_MODEL]);
+const ASTRA_MODEL = "gpt-6.3-astra";
+const PREVIOUS_ASTRA_MODEL = "gpt-6.2-astra";
+const GPT6_ASTRA_MODEL = "gpt-6-astra";
+const ASTRA_MODELS = new Set([ASTRA_MODEL, PREVIOUS_ASTRA_MODEL, GPT6_ASTRA_MODEL]);
 const GPT6_LEAD_EFFORTS = new Set(["low", "medium", "high", "xhigh", "max", "ultra"]);
-const ASTRA_EFFORTS = GPT6_LEAD_EFFORTS;
+const ASTRA_EFFORTS = new Set(["low", "medium", "high", "xhigh", "max"]);
 const PARENT_MODEL = ASTRA_MODEL;
 const PARENT_EFFORT = "xhigh";
 const SOL_MODEL = "gpt-6.2-sol";
@@ -18,8 +19,9 @@ const LUNA_EFFORTS = LEGACY_LUNA_EFFORTS;
 const LUNA_MODELS = new Set([CHILD_MODEL, LEGACY_CHILD_MODEL]);
 const TERRA_MODEL = "gpt-5.6-terra";
 const MODEL_EFFORTS = new Map([
-  [ASTRA_MODEL, GPT6_LEAD_EFFORTS],
+  [ASTRA_MODEL, ASTRA_EFFORTS],
   [PREVIOUS_ASTRA_MODEL, GPT6_LEAD_EFFORTS],
+  [GPT6_ASTRA_MODEL, GPT6_LEAD_EFFORTS],
   [SOL_MODEL, GPT6_LEAD_EFFORTS],
   [PREVIOUS_SOL_MODEL, GPT6_LEAD_EFFORTS],
   [GPT6_SOL_MODEL, GPT6_LEAD_EFFORTS],
@@ -59,8 +61,9 @@ function canonicalProvider(provider) {
 // OpenAI rows offer every effort the live model catalog lists for each model
 // (supported_reasoning_levels), including the selectable legacy GPT-5.6 routes. Hermes
 // accepts each of them in config but may send a lower level (ultra as max; max and ultra
-// as xhigh on gpt-6.1-sol, gpt-6-sol and gpt-6-luna). The GPT-6.2 Astra and Sol rows list the
-// six efforts the live catalog lists for them. xAI rows use the reasoning-capable models
+// as xhigh on gpt-6.1-sol, gpt-6-sol and gpt-6-luna). The GPT-6.3 Astra row lists the five
+// efforts its model page lists (no ultra); the GPT-6.2 Astra and Sol rows list the six efforts
+// the live catalog lists for them. xAI rows use the reasoning-capable models
 // of the Hermes 0.19 catalog (hermes_cli/models.py `_XAI_STATIC_FALLBACK`), newest first,
 // with the efforts Hermes sends to Grok before 4.6 (agent/reasoning_effort.py XAI_LEGACY_EFFORTS).
 const ROUTE_CATALOG = {
@@ -68,10 +71,10 @@ const ROUTE_CATALOG = {
     credentialEnv: null,
     label: "OpenAI OAuth Responses (Astra + Sol + Luna)",
     rows: [
-      ...["low", "medium", "high", "xhigh", "max", "ultra"].map((effort) => ({
+      ...[...ASTRA_EFFORTS].map((effort) => ({
         effort,
         model: ASTRA_MODEL,
-        note: effort === "ultra"
+        note: effort === "max"
           ? "deepest Astra reasoning"
           : effort === PARENT_EFFORT
             ? "recommended lead"
@@ -82,11 +85,11 @@ const ROUTE_CATALOG = {
         model: SOL_MODEL,
         note: effort === PARENT_EFFORT ? "coding lead alternative" : "Sol Responses effort",
       })),
-      ...[...GPT6_LEAD_EFFORTS].map((effort) => ({
+      ...[PREVIOUS_ASTRA_MODEL, GPT6_ASTRA_MODEL].flatMap((model) => [...GPT6_LEAD_EFFORTS].map((effort) => ({
         effort,
-        model: PREVIOUS_ASTRA_MODEL,
+        model,
         note: "previous-generation Astra lead route",
-      })),
+      }))),
       ...[PREVIOUS_SOL_MODEL, GPT6_SOL_MODEL].flatMap((model) => [...GPT6_LEAD_EFFORTS].map((effort) => ({
         effort,
         model,
@@ -445,6 +448,7 @@ module.exports = {
   ASTRA_MODEL,
   ASTRA_MODELS,
   CHILD_MODEL,
+  GPT6_ASTRA_MODEL,
   GPT6_SOL_MODEL,
   GPT6_LEAD_EFFORTS,
   GPT6_LUNA_EFFORTS,

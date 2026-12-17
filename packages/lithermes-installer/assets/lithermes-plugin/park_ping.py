@@ -1,4 +1,4 @@
-"""One message to the user when a bounded run parks a step (off by default).
+"""One message to the user when a run parks a step (on by default; one switch for bounded work and start-work).
 
 When a call outside the run's grants is parked (``bounded_work._park_step``) or the model asks for a
 step the grants do not cover (``record_bounded_progress``), the run keeps going and the step waits for
@@ -7,9 +7,10 @@ switch on, the hook call that parks the step also posts one line through Hermes'
 ``ctx.post_message``: into the chat on a messaging gateway (Telegram, Slack and the rest), or as a
 notification in a local TUI or Desktop session. The line names what waits and the words to type.
 
-- Off unless the user turns it on: ``/lit-loop ping on`` (saved in Hermes home
-  ``lithermes/park-ping.json``) or ``LITHERMES_PARK_PING=1``; ``LITHERMES_PARK_PING=0`` wins over a saved on.
-  A damaged settings file leaves it off.
+- On unless the user turns it off: ``/lit-loop ping off`` (saved in Hermes home
+  ``lithermes/park-ping.json``) or ``LITHERMES_PARK_PING=0`` (also ``off``, ``false``, ``no``); the variable
+  wins over the saved switch. A damaged settings file counts as no setting. start-work's line under the
+  reply (``autopilot.park_ping_enabled``) reads this same switch, so the flag has one default.
 - One message per parked step. A retry of the same call only counts hits on the step that is already
   parked, so it never posts again.
 - It only tells. It never approves, denies or resumes anything; the user still types the word.
@@ -36,6 +37,8 @@ except (ImportError, ModuleNotFoundError):
     from core_runtime import assert_within_isolation, get_hermes_home, utc_now  # type: ignore
 
 FLAG = "LITHERMES_PARK_PING"
+_OFF = frozenset({"0", "off", "false", "no"})
+_ON = frozenset({"1", "on", "true", "yes"})
 SETTINGS_FILE = "park-ping.json"
 ROUTE = "/lit-loop ping"
 USAGE = f"Usage: {ROUTE} on | off | status"
@@ -74,11 +77,11 @@ def _saved() -> bool | None:
 def enabled(env: Any = None) -> tuple[bool, str]:
     """Whether a park posts a message, and where that answer came from."""
     values = os.environ if env is None else env
-    raw = str(values.get(FLAG) or "").strip()
-    if raw in ("0", "1"):
-        return raw == "1", "environment"
+    raw = str(values.get(FLAG) or "").strip().lower()
+    if raw in _OFF or raw in _ON:
+        return raw in _ON, "environment"
     saved = _saved()
-    return (bool(saved), "saved") if saved is not None else (False, "default")
+    return (bool(saved), "saved") if saved is not None else (True, "default")
 
 
 def _write(on: bool) -> None:
@@ -125,7 +128,7 @@ def run_command(command_args: str, env: Any = None) -> str | None:
     else:
         line = "Ping on a parked step is off. A parked step waits quietly until you look."
     flag = str(values.get(FLAG) or "").strip()
-    if flag in ("0", "1") and (flag == "1") != (sub == "on"):
+    if (flag.lower() in _OFF or flag.lower() in _ON) and (flag.lower() in _ON) != (sub == "on"):
         line += f" {FLAG}={flag} is set in your environment and wins until you unset that variable."
     return line
 

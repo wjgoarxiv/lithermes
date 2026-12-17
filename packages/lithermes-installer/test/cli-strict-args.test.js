@@ -90,7 +90,7 @@ function assertUnchanged(box, args, { refused }) {
   assert.deepEqual(snapshot(box.dir), beforeTree, `${label} must not change any file`);
   if (refused) {
     assert.notEqual(result.status, 0, `${label} must exit non-zero`);
-    assert.match(result.stderr, /unknown option|unexpected argument|needs a value|expects true or false|unknown command/i, `${label} must say what it refused: ${result.stderr}`);
+    assert.match(result.stderr, /unknown option|unexpected argument|needs a value|expects true or false|is not supported|unknown command/i, `${label} must say what it refused: ${result.stderr}`);
     assert.match(result.stderr, /lithermes help/, `${label} must point at the help`);
   } else {
     assert.equal(result.status, 0, `${label}: ${result.stderr}`);
@@ -116,13 +116,15 @@ test("install --dry-run=true previews and --dry-run=false installs", () => {
 
 test("uninstall refuses unknown options and has a real dry run in every spelling", () => {
   const box = installed();
-  for (const extra of [["-n"], ["--bogus"], ["--dry-run=yes"], ["everything"]]) {
+  for (const extra of [["-n"], ["--bogus"], ["--dry-run=maybe"], ["everything"]]) {
     assertUnchanged(box, ["uninstall", "--yes", ...SAFE(box), ...extra], { refused: true });
   }
   for (const args of [
     ["uninstall", "--yes", "--dry-run", ...SAFE(box)],
     ["--dry-run", "uninstall", "--yes", ...SAFE(box)],
     ["uninstall", "--yes", "--dry-run=true", ...SAFE(box)],
+    ["uninstall", "--yes", "--dry-run=yes", ...SAFE(box)],
+    ["uninstall", "--yes", "--dry-run=1", ...SAFE(box)],
     ["uninstall", "--dry-run", ...SAFE(box)],
     ["uninstall", "--yes", "--rollback-patches", "--dry-run", ...SAFE(box)],
   ]) {

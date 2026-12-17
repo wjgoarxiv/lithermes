@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
+import importlib
 import json
 import os
 import re
@@ -34,15 +35,23 @@ from pathlib import Path
 from typing import Any
 
 try:
-    from . import hud_card, lit_reentry, redaction
+    from . import hud_card, lit_reentry, redaction, screen_facts
     from .core_runtime import assert_within_isolation, get_hermes_home
     from .litgoal import gate_snapshot, runtime, store
 except ImportError:  # standalone import (tests load modules from the payload folder)
     import hud_card  # type: ignore
     import lit_reentry  # type: ignore
     import redaction  # type: ignore
+    import screen_facts  # type: ignore
     from core_runtime import assert_within_isolation, get_hermes_home  # type: ignore
     from litgoal import gate_snapshot, runtime, store  # type: ignore
+
+
+def _sibling(name: str) -> Any:
+    """A payload module, imported the way this one was: inside the plugin package under Hermes, flat in tests."""
+    if __package__:
+        return importlib.import_module(f".{name}", __package__)
+    return importlib.import_module(name)
 
 SETTINGS_FILE = "tui-card.json"
 RECORDS_DIR = "tui-card"
@@ -60,13 +69,23 @@ _TURNS: dict[str, dict[str, Any]] = {}
 _CHILDREN: dict[str, tuple[str, dict[str, Any]]] = {}
 # session id -> context percent of its last model call
 _CONTEXT: dict[str, float] = {}
+# session id -> host facts for this turn (model, prompt, usage rows). Cleared when the turn starts.
+_FACTS: dict[str, dict[str, Any]] = {}
+_TOASTS = screen_facts.ToastBook()
+# The version this process loaded. Read once, at import, so an update that lands before the first
+# card still compares against the code that is running.
+_LOADED_VERSION = screen_facts.read_version(Path(__file__).resolve().parent / "plugin.yaml") or "0"
 
 
 def reset() -> None:
+    """Drop session card state. The loaded plugin version stays the one this process started with."""
+    global _TOASTS
     with _LOCK:
         _TURNS.clear()
         _CHILDREN.clear()
         _CONTEXT.clear()
+        _FACTS.clear()
+    _TOASTS = screen_facts.ToastBook()
 
 
 def _home() -> Path:
@@ -176,6 +195,101 @@ def _branch(workspace: Path) -> str:
     return head.removeprefix("ref: refs/heads/") if head.startswith("ref: refs/heads/") else ""
 
 
+def _screen(session_id: str, turn: dict[str, Any]) -> dict[str, Any]:
+    """Optional card fields. A missing host value is left out, and a failure costs the field only."""
+    stored = _FACTS.get(session_id) or {}
+    host = {
+        "model": stored.get("model"),
+        "prompt_tokens": stored.get("prompt_tokens"),
+        "context_length": stored.get("context_length"),
+        "five_hour": stored.get("five_hour"),
+        "weekly": stored.get("weekly"),
+        "five_hour_elapsed_s": stored.get("five_hour_elapsed_s"),
+        "five_hour_window_s": stored.get("five_hour_window_s"),
+        "branch": turn.get("branch") or "",
+        "last_prompt": stored.get("prompt", ""),
+        "usages": stored.get("usages") or [],
+    }
+    if "prompt" not in stored:
+        host.pop("last_prompt")
+    for key in ("five_hour", "weekly", "five_hour_elapsed_s", "five_hour_window_s"):
+        if key not in stored:
+            host.pop(key, None)
+    bits = screen_facts.card_bits(host)
+    wait = stored.get("wait") or {}
+    if wait.get("text"):
+        bits["wait"] = wait["text"]
+        bits["wait_amber"] = bool(wait.get("amber"))
+    sessions = stored.get("sessions") or _project_rows(turn, session_id)
+    if sessions:
+        bits["sessions"] = sessions
+    note_status(session_id, {
+        "discipline": lit_reentry.active_discipline(session_id) or "",
+        "stage": (_spinner(session_id, turn) or "").split(" ")[0],
+        "lanes": len(turn.get("lanes") or []),
+    }, time.time())
+    toast = (_FACTS.get(session_id) or {}).get("toast")
+    if toast:
+        bits["toast"] = toast
+    spinner = stored.get("spinner") or _spinner(session_id, turn)
+    if spinner:
+        bits["spinner"] = spinner
+    try:
+        auto_handoff = _sibling("auto_handoff")
+        setting = auto_handoff.resolve()
+        mark = screen_facts.handoff_mark(setting.enabled, setting.percent, "; ".join(setting.warnings))
+        if mark:
+            bits["handoff"] = mark
+    except Exception:  # noqa: BLE001 - the mark is optional
+        pass
+    chip = screen_facts.restart_chip(_loaded_version(), _disk_version())
+    if chip:
+        bits["restart"] = chip
+    return bits
+
+
+def _project_rows(turn: dict[str, Any], session_id: str) -> list[dict[str, str]]:
+    """Other sessions of this project, plus panes named in this Hermes home. Unknown states are dropped."""
+    items: list[dict[str, Any]] = []
+    try:
+        workflow_cmds = _sibling("workflow_cmds")
+        items.extend(workflow_cmds.session_rows(turn["workspace"], include_ended=True))
+    except Exception:  # noqa: BLE001 - the rows are optional
+        pass
+    try:
+        path = Path(turn["home"]) / "lithermes" / "herdr-panes.json"
+        if path.is_file() and not path.is_symlink() and path.stat().st_size <= 20_000:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            panes = data.get("panes") if isinstance(data, dict) else data
+            if isinstance(panes, list):
+                items.extend(item for item in panes if isinstance(item, dict))
+    except (OSError, ValueError):
+        pass
+    return screen_facts.other_sessions(items, session_id)[:6]
+
+
+def _spinner(session_id: str, turn: dict[str, Any]) -> str | None:
+    try:
+        workflow_map = _sibling("workflow_map")
+        path = workflow_map.stage_path(turn["workspace"], session_id)
+        if not path.is_file() or path.is_symlink() or path.stat().st_size > 4000:
+            return None
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return None
+    if not isinstance(data, dict):
+        return None
+    return screen_facts.spinner_line(data.get("family"), data.get("n"), data.get("total"))
+
+
+def _loaded_version() -> str:
+    return _LOADED_VERSION
+
+
+def _disk_version() -> str:
+    return screen_facts.read_version(Path(__file__).resolve().parent / "plugin.yaml")
+
+
 def _live(session_id: str, turn: dict[str, Any]) -> dict[str, Any]:
     route = lit_reentry.active_discipline(session_id)
     facts = {
@@ -188,6 +302,7 @@ def _live(session_id: str, turn: dict[str, Any]) -> dict[str, Any]:
         "skills": turn["skills"],
         "lanes": turn["lanes"],
         "lane_count": turn.get("lane_count", 0) if turn["lanes"] else None,
+        **_screen(session_id, turn),
     }
     return {key: value for key, value in facts.items() if value not in (None, "", [])}
 
@@ -218,6 +333,11 @@ def turn_started(workspace: Path | None, session_id: Any, platform: Any) -> None
     try:
         session = str(session_id or "")
         home = _home()
+        if session:
+            with _LOCK:
+                bucket = _FACTS.get(session)
+                if bucket is not None:
+                    bucket.pop("usages", None)
         if not session or workspace is None or str(platform or "").strip().lower() != "tui" or mode(home) == "off":
             return
         goal, finished = _goal(workspace, session)
@@ -250,6 +370,7 @@ def tool_started(session_id: Any, tool_name: Any, args: Any = None) -> None:
             return
         if lane is not None:
             lane["calls"] += 1
+            lane["touched"] = time.time()
             _publish_live(parent, turn, every=1.0)
             return
         if not turn["working"]:
@@ -264,14 +385,115 @@ def tool_started(session_id: Any, tool_name: Any, args: Any = None) -> None:
         return
 
 
-def note_usage(session_id: Any, usage: Any, context_length: Any) -> None:
-    """After a model call: what share of the model's context the host says it used."""
+def _bucket(session: str) -> dict[str, Any]:
+    if len(_FACTS) >= _MAX_TRACKED and session not in _FACTS:
+        _FACTS.pop(next(iter(_FACTS)))
+    return _FACTS.setdefault(session, {})
+
+
+def note_status(session_id: Any, status: dict[str, Any] | None, now: float | None = None) -> str | None:
+    """One folded toast for a real change of discipline, stage or lanes. The first reading is silent."""
+    try:
+        session = str(session_id or "")
+        if not session:
+            return None
+        text = _TOASTS.push(session, status, time.time() if now is None else now)
+        if not text:
+            return None
+        with _LOCK:
+            _bucket(session)["toast"] = text
+        try:
+            gate_toasts = _sibling("gate_toasts")
+            ctx = getattr(gate_toasts, "_CTX", None)
+            if ctx is not None:
+                ctx.post_message(text)
+        except Exception:  # noqa: BLE001 - the card line is enough when the host has no toast
+            pass
+        return text
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def note_prompt(session_id: Any, text: Any) -> None:
+    """Keep a clipped, redacted copy of the last prompt. The full text is not stored."""
+    try:
+        session = str(session_id or "")
+        if not session:
+            return
+        with _LOCK:
+            _bucket(session)["prompt"] = screen_facts.clip_prompt(redaction.redact_text(str(text or "")))
+            turn = _TURNS.get(session)
+        if turn is not None:
+            _publish_live(session, turn)
+    except Exception:  # noqa: BLE001
+        return
+
+
+def note_reply(session_id: Any, text: Any) -> None:
+    """Read the run's parked steps and this reply into the card's wait line."""
+    try:
+        session = str(session_id or "")
+        if not session:
+            return
+        state = None
+        try:
+            autopilot = _sibling("autopilot")
+            run = autopilot.run_for_session(session)
+            state = autopilot.load(run) if run is not None else None
+        except Exception:  # noqa: BLE001 - no run is a card with no wait line
+            state = None
+        label = screen_facts.from_run(state if isinstance(state, dict) else None, str(text or ""))
+        with _LOCK:
+            bucket = _bucket(session)
+            if label["text"]:
+                bucket["wait"] = label
+            else:
+                bucket.pop("wait", None)
+            turn = _TURNS.get(session)
+        if turn is not None:
+            _publish_live(session, turn)
+    except Exception:  # noqa: BLE001
+        return
+
+
+def note_usage(session_id: Any, usage: Any, context_length: Any, model: Any = None) -> None:
+    """After a model call: what share of the model's context the host says it used.
+
+    Cache and limit fields are kept only when the host sent them. ``model`` is the
+    name the host reported for this call.
+    """
     try:
         session = str(session_id or "")
         with _LOCK:
             turn = _TURNS.get(session)
         used = usage.get("prompt_tokens") if isinstance(usage, dict) else getattr(usage, "prompt_tokens", None)
+        if isinstance(model, str) and model.strip() and session:
+            with _LOCK:
+                _bucket(session)["model"] = model.strip()[:40]
+        if isinstance(usage, dict) and session:
+            row = {}
+            for key in ("input", "input_tokens", "prompt_tokens", "read", "created", "cache_read_tokens", "cache_write_tokens"):
+                if key in usage:
+                    row[key] = usage.get(key)
+            with _LOCK:
+                bucket = _bucket(session)
+                if row:
+                    bucket.setdefault("usages", []).append(row)
+                    bucket["usages"] = bucket["usages"][-8:]
+                for key in ("five_hour", "weekly", "five_hour_elapsed_s", "five_hour_window_s"):
+                    if key in usage:
+                        bucket[key] = usage.get(key)
+                pair = (
+                    isinstance(used, int) and not isinstance(used, bool) and used >= 0
+                    and isinstance(context_length, int) and not isinstance(context_length, bool)
+                    and context_length > 0
+                )
+                if pair:
+                    bucket["prompt_tokens"] = used
+                    bucket["context_length"] = context_length
         if turn is None or isinstance(context_length, bool) or not isinstance(used, int) or not isinstance(context_length, int) or context_length <= 0:
+            if turn is not None and session:
+                _publish_live(session, turn)
             return
         if len(_CONTEXT) >= _MAX_TRACKED and session not in _CONTEXT:
             _CONTEXT.pop(next(iter(_CONTEXT)))
@@ -377,6 +599,7 @@ def forget(session_id: Any) -> None:
         with _LOCK:
             turn = _TURNS.pop(session, None)
             _CONTEXT.pop(session, None)
+            _FACTS.pop(session, None)
             for child in [key for key, (parent, _) in _CHILDREN.items() if parent == session]:
                 _CHILDREN.pop(child)
         if session:

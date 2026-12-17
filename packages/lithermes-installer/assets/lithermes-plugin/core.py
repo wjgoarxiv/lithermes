@@ -105,6 +105,11 @@ except (ImportError, ModuleNotFoundError):
     import lit_reentry as _lit_reentry
 
 try:
+    from . import quality_gates as _quality_gates
+except (ImportError, ModuleNotFoundError):
+    import quality_gates as _quality_gates
+
+try:
     from . import hud_card as _hud_card
 except (ImportError, ModuleNotFoundError):
     import hud_card as _hud_card
@@ -115,10 +120,17 @@ except (ImportError, ModuleNotFoundError):
     import adhd_stack as _adhd_stack
 
 try:
+    from . import autopilot as _autopilot
+except (ImportError, ModuleNotFoundError):
+    import autopilot as _autopilot
+
+try:
     from . import goal_pipeline as _goal_pipeline
+    from . import route_ladder as _route_ladder
     from . import skill_plan as _skill_plan
 except (ImportError, ModuleNotFoundError):
     import goal_pipeline as _goal_pipeline  # type: ignore
+    import route_ladder as _route_ladder  # type: ignore
     import skill_plan as _skill_plan
 
 # Current-turn state stays in the compatibility facade because tests and the
@@ -129,7 +141,7 @@ _PENDING_DISCIPLINE: dict[str, str] = {}
 _PENDING_RECAP_VIEW: set[str] = set()
 _PENDING_BLOCK: dict[str, str] = {}
 # The lit-loop goal question the hook asked this turn; it is drawn under the reply, once.
-_PENDING_GOAL_ROW: dict[str, str] = {}
+_PENDING_GOAL_ROW: dict[str, tuple[str, Path]] = {}
 # Mutated paths observed by post_tool_call, keyed by session, drained by the next
 # pre_llm_call. Bounded so an abandoned or delegate-child session cannot grow it.
 _PENDING_POST_EDIT: dict[str, list[str]] = {}
@@ -215,17 +227,21 @@ def consume_post_edit_skill_context(session_id: Any) -> str:
     return conditional_post_edit_skill_blocks(paths) if paths else ""
 
 
-def consume_post_edit_context(session_id: Any, compacted: bool = False) -> str:
+def consume_post_edit_context(session_id: Any, compacted: bool = False, lit_session: bool = True) -> str:
     """Drain buffered mutations into BOTH event-shaped lanes.
 
     The skill route and the dynamic rules lane read the same buffer, so it is
-    popped exactly once here rather than by each consumer.
+    popped exactly once here rather than by each consumer. Outside a `lit`
+    session the skill route names only extensions this profile holds.
     """
     paths = _PENDING_POST_EDIT.pop(str(session_id or ""), None)
+    comments = _quality_gates.take_comment_block(session_id)
     if not paths:
-        return ""
+        return comments
+    installed = None if lit_session else _skill_plan.installed_extensions()
     blocks = [
-        conditional_post_edit_skill_blocks(paths),
+        conditional_post_edit_skill_blocks(paths, installed),
+        comments,
         _rules.dynamic_rules_block(paths, session_id, compacted=compacted),
     ]
     return "\n\n".join(block for block in blocks if block)
@@ -245,7 +261,31 @@ def on_session_start(**kwargs: Any) -> None:
     _rules.begin_session(str(kwargs.get("session_id") or ""))
     _auto_handoff.begin_session(kwargs.get("session_id"))
     _print_agents_nudge(str(kwargs.get("platform") or ""))
+    _archive_stale_sessions_quietly(kwargs.get("session_id"))
     return None
+
+
+def _archive_stale_sessions_quietly(session_id: Any) -> None:
+    """Session-start upkeep: self-ignore the state folder, archive stale sessions.
+
+    Best-effort by design: a failure here must never break session start, and
+    the state writers proceed exactly as before when it does nothing.
+    """
+    try:
+        workspace = resolve_workspace(session_id=session_id)
+    except Exception:
+        return
+    if workspace is None:
+        return
+    try:
+        try:
+            from .litgoal import store as _litgoal_store
+        except (ImportError, ModuleNotFoundError):
+            from litgoal import store as _litgoal_store  # type: ignore
+        _litgoal_store.ensure_state_ignore(workspace)
+        _litgoal_store.archive_stale_sessions(workspace, current_session_id=session_id)
+    except Exception:
+        return
 
 
 def _print_agents_nudge(platform: str) -> None:
@@ -269,25 +309,27 @@ def consume_rules_context(**kwargs: Any) -> str:
     """Render both rule lanes plus the post-edit skill route for this turn.
 
     One owner, because all three share state that must be consumed exactly once:
-    the compaction budget and the mutated-path buffer.
+    the last compaction seen and the mutated-path buffer.
 
-    Static lane runs on the first turn of a session and once more after a context
+    Static lane runs on the first turn of a session and once more after each context
     compaction. Hermes stamps its compaction summary message with
     `_compressed_summary`, so the reopen is detected structurally rather than
     guessed from token counts. The reopen also shrinks both budgets and clears the
     dedup ledger, since the compacted history no longer holds the earlier copy.
     """
     session_id = str(kwargs.get("session_id") or "")
-    reopened = False
-    if _rules.history_was_compacted(kwargs.get("conversation_history")):
-        reopened = _rules.consume_compaction_budget(session_id)
+    reopened = _rules.consume_compaction(session_id, kwargs.get("conversation_history"))
+    lit = _lit_session(session_id, str(kwargs.get("user_message") or ""))
 
     blocks = []
     if kwargs.get("is_first_turn") or reopened:
         try:
             blocks.append(
                 _rules.static_rules_block(
-                    locate_workspace(session_id=session_id, task_id=kwargs.get("task_id")), session_id, compacted=reopened
+                    locate_workspace(session_id=session_id, task_id=kwargs.get("task_id")),
+                    session_id,
+                    compacted=reopened,
+                    lit_session=lit,
                 )
             )
         except OSError:
@@ -295,9 +337,26 @@ def consume_rules_context(**kwargs: Any) -> str:
         style_block = _output_styles.output_style_block()
         if style_block:
             blocks.append(style_block)
+    if lit:
+        try:
+            blocks.append(
+                _rules.lit_rules_block(
+                    locate_workspace(session_id=session_id, task_id=kwargs.get("task_id")), session_id, compacted=reopened
+                )
+            )
+        except OSError:
+            pass
     blocks.append(_deliverable_hedges.consume_context(session_id))
-    blocks.append(consume_post_edit_context(session_id, compacted=reopened))
+    blocks.append(consume_post_edit_context(session_id, compacted=reopened, lit_session=lit))
     return "\n\n".join(block for block in blocks if block)
+
+
+def _lit_session(session_id: str, message: str) -> bool:
+    """`lit` has fired in this session, this prompt included; a session without it gets no lit-only context."""
+    if "<lithermes-run-context>" in message or detect_lit_mode(message) is not None:
+        _rules.note_lit(session_id)
+        return True
+    return _rules.lit_fired(session_id)
 
 
 def release_rules_session(session_id: Any) -> None:
@@ -1658,7 +1717,7 @@ def browser_drive_tool_guard(
                 "action": "block",
                 "message": (
                     f"{_BLOCKER_STATE}: the browser-drive route state exceeded its bounded session limit. "
-                    "Release the tracked session before retrieving a page."
+                    "Report BLOCKED and ask the user to start a new session to retrieve a page."
                 ),
             }
         return None
@@ -1743,7 +1802,8 @@ def _npm_channel_pre_llm(kwargs: dict[str, Any]) -> None:
 
 
 def pre_llm_call(**kwargs: Any) -> dict[str, str] | None:
-    """Route this turn, then add the skill plan when a `lit` prompt matched more than one skill.
+    """Route this turn, then add the skill plan when a `lit` prompt matched more than one skill, and the
+    orchestration `Route:` line when a `lit` work prompt's wording shows a helper shape (route_ladder).
 
     `lit +viz +ui <task>` is read first and cut out of the prompt, so the route below sees
     `lit <task>` and the hatch only names the plan.
@@ -1770,16 +1830,42 @@ def pre_llm_call(**kwargs: Any) -> dict[str, str] | None:
     if not isinstance(result, dict) or not result.get("context"):
         return result
     message = str(kwargs.get("user_message") or "")
+    route_line = route_ladder_line(message)
+    # The Route line outranks the plan's optional parts (a review rung is required work): the plan fits around it.
+    reserved = len(route_line.encode("utf-8")) + 2 if route_line else 0
     plan = skill_plan_for(message, hatch)
-    if plan is None:
+    if plan is not None:
+        for compact in range(6):
+            block, shown = _skill_plan.skill_plan_block(plan, compact=compact)
+            combined = f"{result['context'].rstrip()}\n\n{block}"
+            if len(combined.encode("utf-8")) + reserved <= _HOST_CONTEXT_CAP:
+                # Only the plan the turn really received, after any cut, is owed at its end.
+                _skill_plan.remember(kwargs.get("session_id"), shown)
+                result = {**result, "context": combined}
+                break
+    return _with_route_line(result, route_line)
+
+
+def route_ladder_line(message: str) -> str:
+    """The `Route:` line of a typed `lit` prompt on a work route, or "" (single, plain or another route)."""
+    visible = strip_markdown_code(message, preserve_offsets=True)
+    if not LIT_PATTERN.search(visible) or detect_recap(message) is not None:
+        return ""
+    route = detect_lit_mode(message)
+    if route is None or route.blocked or route.mode not in _route_ladder.LADDER_MODES:
+        return ""
+    return _route_ladder.route_line(_route_ladder.route_rung(visible.strip())) or ""
+
+
+def _with_route_line(result: dict[str, str], line: str) -> dict[str, str]:
+    """Append the Route line last. It never pushes a capped turn past the cap; a turn already over it (a later
+    turn that carries a whole skill body) keeps the line at its end."""
+    if not line:
         return result
-    for compact in range(6):
-        block, shown = _skill_plan.skill_plan_block(plan, compact=compact)
-        combined = f"{result['context'].rstrip()}\n\n{block}"
-        if len(combined.encode("utf-8")) <= _HOST_CONTEXT_CAP:
-            # Only the plan the turn really received, after any cut, is owed at its end.
-            _skill_plan.remember(kwargs.get("session_id"), shown)
-            return {**result, "context": combined}
+    context = result["context"].rstrip()
+    combined = f"{context}\n\n{line}"
+    if len(combined.encode("utf-8")) <= _HOST_CONTEXT_CAP or len(context.encode("utf-8")) > _HOST_CONTEXT_CAP:
+        return {**result, "context": combined}
     return result
 
 
@@ -1821,13 +1907,15 @@ def goal_status_lines(**kwargs: Any) -> tuple[str, str]:
 
     A consent answer is the whole turn; the check result rides on top of whatever the turn routes to.
     """
+    message = str(kwargs.get("user_message") or "")
+    session_id = str(kwargs.get("session_id") or "")
     try:
         workspace = resolve_workspace(session_id=kwargs.get("session_id"), task_id=kwargs.get("task_id"))
         if workspace is None:
             return "", ""
         answer = _goal_pipeline.answer_consent(
-            workspace, str(kwargs.get("user_message") or ""),
-            session_id=str(kwargs.get("session_id") or ""), start=_start_plan_from_consent,
+            workspace, message, session_id=session_id, start=_start_plan_from_consent,
+            go=_adhd_stack.match_go_word(message), parent_session_id=str(kwargs.get("parent_session_id") or ""),
         )
         result = "" if answer else _goal_pipeline.take_result_line(workspace)
     except Exception:  # noqa: BLE001 - the goal note is advisory; never cost the turn
@@ -1837,13 +1925,57 @@ def goal_status_lines(**kwargs: Any) -> tuple[str, str]:
     if answer.get("note"):
         consent = f"{consent}\n\n{_escape_goal_line(answer['note'])}"
     if answer.get("context"):
-        session_id = str(kwargs.get("session_id") or "")
         if session_id:
             _PENDING_IGNITE.add(session_id)
             _PENDING_DISCIPLINE[session_id] = "start-work"
             _evict_pending_browser_state()
-        consent = f"{consent}\n\n{answer['context']}"
+        consent = f"{consent}\n\n{_bind_started_run(answer['context'], session_id)}"
     return consent, block(result)
+
+
+def _bind_started_run(context: str, session_id: str) -> str:
+    """The run an answered plan question started belongs to the session that answered it.
+
+    The start returns the same start token a typed `/start-work` sends; binding it here gives the run its guard and
+    its answer words in this session at once, and the token never reaches the model.
+    """
+    if not session_id:
+        return context
+    try:
+        bound = _autopilot.bind(context, session_id)
+    except Exception:  # noqa: BLE001 - an unbound run still guards by folder; never cost the turn
+        bound = None
+    if not bound:
+        return context
+    try:
+        run_dir = _autopilot.run_for_session(session_id)
+        state = _autopilot.load(run_dir) if run_dir is not None else None
+        if state and state.get("plan"):
+            # As for a typed /start-work: the lit-plan record of this plan ends, so no later turn says planning-only.
+            _lit_reentry.close_plan(session_id, state["plan"])
+    except Exception:  # noqa: BLE001 - advisory bookkeeping; never cost the turn
+        pass
+    kept = "\n".join(line for line in context.splitlines() if not _autopilot._ENVELOPE_RE.fullmatch(line))
+    return f"{kept.rstrip()}\n\n{bound}"
+
+
+def go_hint(workspace: Path | None, session_id: str) -> str:
+    """The note a `go` that answered no question gets: the newest open plan to type, or how to get one.
+
+    A session with its own start-work run gets none: there `go` is the user saying carry on.
+    """
+    if not session_id or workspace is None or _autopilot.run_for_session(session_id) is not None:
+        return ""
+    plan = _goal_pipeline.newest_open_plan(workspace)
+    line = (
+        f"LitHermes go: no plan is waiting for approval in this session; type `/start-work {plan}` to start it."
+        if plan
+        else "LitHermes go: no plan is waiting for approval in this session; write one with lit-plan, then answer its question with `go` or `yes`."
+    )
+    return (
+        f"{line}\nIf `go` answers a question you asked in your last reply, carry on with that; "
+        "otherwise say this line to the user once and start nothing."
+    )
 
 
 def _start_plan_from_consent(workspace: Path, plan: str) -> tuple[bool, str]:
@@ -1865,8 +1997,8 @@ def _escape_goal_line(line: str) -> str:
 # Short on purpose: the litwork route already fills 3952 of the host's 4096 bytes on a first turn.
 _LOOP_GOAL_SHOWN = "Goal: LitHermes shows the user a goal question below your reply; do not ask it."
 _LOOP_GOAL_FALLBACK = (
-    'Goal: after RED run `hermes lithermes goal propose --loop --check "<cmd>" <objective>`; '
-    "end your reply with its line."
+    'Goal if existing test is RED: `hermes lithermes goal propose --loop --check "<cmd>" <objective>`; '
+    "end with its line."
 )
 
 
@@ -1882,6 +2014,9 @@ def _loop_goal_context(workspace: Path, session_id: str, platform: str, objectiv
     # A bare `lit continue` / `lit resume` names no new objective, even when nothing is active to resume.
     if re.fullmatch(r"(?:continue|resume)\W*", objective.strip(), re.IGNORECASE):
         return ""
+    # An explain, review, research or plan request has nothing to finish, so it gets no goal question.
+    if _goal_pipeline.read_only_request(objective):
+        return ""
     try:
         offer = _goal_pipeline.offer_loop(workspace, session_id, objective) if session_id else None
     except Exception:  # noqa: BLE001 - the goal question is advisory; never cost the turn
@@ -1889,14 +2024,20 @@ def _loop_goal_context(workspace: Path, session_id: str, platform: str, objectiv
     if offer is None:
         return _LOOP_GOAL_FALLBACK
     guide = _goal_pipeline.answer_guide("loop_asked", plain=True)
-    _PENDING_GOAL_ROW[session_id] = f"{offer['line']}  \n{guide}"
+    _PENDING_GOAL_ROW[session_id] = (f"{offer['line']}  \n{guide}", workspace)
     _evict_pending_browser_state()
     return _LOOP_GOAL_SHOWN
 
 
 def take_goal_row(session_id: object) -> str:
     """The lit-loop goal question to draw under this turn's reply, once; "" when there is none."""
-    return _PENDING_GOAL_ROW.pop(str(session_id or ""), "")
+    row, workspace = _PENDING_GOAL_ROW.pop(str(session_id or ""), ("", None))
+    if row:
+        try:
+            _goal_pipeline.mark_shown(workspace, str(session_id or ""))
+        except OSError:
+            return ""
+    return row
 
 
 def goal_turn_end(**kwargs: Any) -> None:
@@ -1908,7 +2049,10 @@ def goal_turn_end(**kwargs: Any) -> None:
         session_id = str(kwargs.get("session_id") or "")
         try:
             # The approval question this turn asked belongs to this session only.
-            _goal_pipeline.bind_consent(workspace, session_id, since=_TURN_STARTED.get(session_id))
+            reply = kwargs.get("assistant_response")
+            _goal_pipeline.bind_consent(
+                workspace, session_id, since=_TURN_STARTED.get(session_id), reply=reply if reply and isinstance(reply, str) else None
+            )
         except (OSError, ValueError):
             pass
         _goal_pipeline.turn_end_check(workspace)
@@ -2017,6 +2161,7 @@ def _route_pre_llm_call(**kwargs: Any) -> dict[str, str] | None:
     # the word and injects the next-step record; it never runs a command.
     # Hermes has no typed `go`, so nothing else can collide with this match.
     if _adhd_stack.match_go_word(user_message):
+        # A `go` that answered the plan question never reaches here (goal_status_lines took the turn).
         try:
             note = _adhd_stack.go_note(locate_workspace(session_id=session_id, task_id=kwargs.get("task_id")), session_id)
         except Exception:
@@ -2024,7 +2169,11 @@ def _route_pre_llm_call(**kwargs: Any) -> dict[str, str] | None:
                 "The user typed `go` but the next-step record could not be read. "
                 "Offer `lit adhd` for a fresh brief instead of inventing a step."
             )
-        return {"context": note}
+        try:
+            hint = go_hint(workspace, session_id)
+        except Exception:  # noqa: BLE001 - the hint is advisory; never cost the turn
+            hint = ""
+        return {"context": f"{hint}\n\n{note}" if hint else note}
     # /lit and /lit-loop inject a run-context message. Durable run state already
     # exists, so skip re-injecting context without touching native /goal state.
     if "<lithermes-run-context>" in user_message:
@@ -2048,6 +2197,9 @@ def _route_pre_llm_call(**kwargs: Any) -> dict[str, str] | None:
         return {"context": command_lit_recap(recap_args, moved=recap_alias_used(user_message))["agent_message"]}
     route = detect_lit_mode(user_message)
     if route is None:
+        return None
+    if route.blocked and session_id and _autopilot.run_for_session(session_id) is not None:
+        # "lit start work" typed while this session already works a plan: the run context answers, not "BLOCKED".
         return None
     restart_rest = _lit_reentry.restart_rest(route.objective) if route.mode == "litwork" else None
     if restart_rest is not None:

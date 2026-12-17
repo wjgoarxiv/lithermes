@@ -116,8 +116,9 @@ test("a changed plugin folder blocks the install, names each file and the --forc
   const refused = install(h);
   assert.equal(refused.status, 5);
   const text = refused.stdout + refused.stderr;
+  assert.match(text, /INSTALL_OWNERSHIP_CONFLICT:/);
   assert.match(text, /not manifest-owned: skills\/lit-pptx\/my-template-notes\.md \(added\), skills\/lit-pptx\/SKILL\.md \(changed\)\./);
-  assert.match(text, /Nothing was changed\. To replace it anyway, run the same install with --force; it first keeps a copy of those files under /);
+  assert.match(text, /Nothing was changed\. Keep those files elsewhere or remove them, then rerun; or run the same install with --force, which first keeps a copy of them under /);
   assert.ok(text.includes(path.join(h, "lithermes", "replaced-files")), text);
   assert.ok(text.includes(`Skills of your own belong in ${path.join(h, "skills")}`), text);
   assert.deepEqual(fs.readFileSync(edited), editedBytes, "a refusal leaves the edited file alone");

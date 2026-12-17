@@ -143,7 +143,13 @@ limitations_channel: inline
 <percent>`, `auto off` and `auto status` answer in plain text without a model
 call, and `status` and `doctor` print an `Automatic handoff` line. A plugin
 cannot start compaction on Hermes, so the user runs the compact command, or
-Hermes compacts on its own threshold.
+Hermes compacts on its own threshold. During a start-work run or an active
+lit-loop goal, write the handoff and go straight on with the current row:
+Hermes compacts inside the running turn. After a manual compaction the plugin
+asks Hermes for one `Read <handoff> and continue the current row` turn. The
+classic CLI takes it; elsewhere Hermes needs the operator's
+`allow_gateway_injection` opt-in, and the line you show then says to type
+`continue`.
 
 `handoff.py` resolves the installed source root at runtime, reads the source
 without rewriting it, and injects it as authoritative bundled guidance. The

@@ -14,7 +14,8 @@ A moved extension skill (MOVED_SKILL_FAMILIES) is offered only when the Hermes p
 under skills/<id>/SKILL.md; otherwise the plan names it once with its install command. Read-only
 primaries (lit-adhd, review-work, litresearch, the brainstorms) never gain a companion that can
 write. Pure apart from `installed_extensions`, which looks at the profile's skills folder, and the
-in-memory turn-end check at the bottom (`remember`, `note_load`, `hold`, `turn_end`).
+in-memory turn-end check at the bottom (`remember`, `note_load`, `hold`, `turn_end`, `write_reminder`).
+A plan whose companions ship a core (SKILL_CORES) inlines it and asks for one `Skills: <id> use` line.
 """
 
 from __future__ import annotations
@@ -113,6 +114,83 @@ _DELIVERABLES = frozenset({
     "lit-pptx", "lit-docx", "lit-xlsx", "frontend-ui-ux", "lit-scientific-visualization", "lit-diagram-drawer",
     "lit-schematic", "lit-typographic-motion", "readme-studio",
 })
+
+
+# The working core of each skill a `lit` plan can name as a companion: the few steps that decide the
+# outcome, inlined into the plan block so the model has them without a skill_view step (a skill that is
+# only named is easily skipped). The full skill stays the source for
+# depth. Factual wording on purpose: out-of-band text that shouts reads like prompt injection.
+CORE_MAX_BYTES = 900
+CORES_MAX_BYTES = 2400
+
+SKILL_CORES = {
+    "debugging": "\n".join((
+        "1. Reproduce the failure with the smallest terminal command that shows it, and keep that command.",
+        "2. List at least three causes that would explain it, each with the observation that tells them apart.",
+        "3. Observe runtime values (print, debugger, test output) rather than reasoning from the code alone.",
+        "4. A cause is confirmed when changing it turns the failure on and off.",
+        "5. A test that fails before the fix, then the smallest fix; rerun the reproduction and nearby tests.",
+        "6. Prints and temporary files added while debugging come out before the end.",
+    )),
+    "refactor": "\n".join((
+        "1. Run the tests that cover the code before moving it; add a characterization test when output is not pinned.",
+        "2. Public names, signatures and outputs stay the same; callers outside the change do not notice it.",
+        "3. Small steps (extract, rename, inline), the same tests after each one.",
+        "4. Done when the tests that passed before still pass and the diff changes structure only.",
+    )),
+    "review-work": "\n".join((
+        "1. Read the whole diff and the code around it before judging.",
+        "2. Five lanes: scope, tests and evidence, packaging, security, whether the real surface works.",
+        "3. Findings first, most severe first, each with file:line, what goes wrong and when.",
+        "4. A finding is real only when the failing input or state can be named; otherwise it is a question.",
+        "5. Fixes come after the findings and only when asked.",
+    )),
+    "litresearch": "\n".join((
+        "1. Split the question into sub-questions and note which source answers each (code, docs, papers, web).",
+        "2. Primary sources first: official docs, source at a pinned version, the paper itself.",
+        "3. Follow each strong lead one step to its origin; a claim seen only in a summary stays unverified.",
+        "4. Claims the sources disagree on are checked before use.",
+        "5. The answer leads with the recommendation, then the evidence, a link or file:line per material claim.",
+    )),
+    "structural-search": "\n".join((
+        "1. Search by syntax (ast-grep patterns, language-server references) when text search would hit comments, strings or look-alikes.",
+        "2. One exact pattern first, a few hits checked by hand, then widen.",
+        "3. A rewrite is previewed before it is applied, then the tests run.",
+    )),
+    "lit-humanizer": "\n".join((
+        "1. The writer's meaning, facts, numbers, names and stated uncertainty stay exactly as they are.",
+        "2. Template scaffolding goes: status labels, stacked disclaimers, chatbot closers, filler transitions.",
+        "3. What something is comes before its caveat, and each caveat appears once.",
+        "4. The writer's register and language stay; the result is read for rhythm.",
+    )),
+    "lit-crucible": "\n".join((
+        "1. Before planning, restate the goal, scope, non-goals and the evidence that would prove it done.",
+        "2. Look for the risks a first plan misses: data loss, hidden coupling, compatibility, rollback, security.",
+        "3. Name, for each risk, the check that would catch it (a test, a dry run, a backup).",
+        "4. Keep only constraints backed by a file, a command or the user's words, and carry them into the plan.",
+    )),
+}
+
+# review-work is a step at the end, not a way of working: its core rides along, but it is not asked for
+# in the decision line nor held at the first file change.
+_NOT_DECIDED_UP_FRONT = frozenset({"review-work"})
+
+
+def cores_for(ids) -> list[str]:
+    """The inlined cores for these skills, in order, within CORES_MAX_BYTES in all."""
+    out: list[str] = []
+    used = 0
+    for skill in ids:
+        core = SKILL_CORES.get(skill)
+        if not core:
+            continue
+        block = f"Core of {skill}:\n{core}"
+        size = len(block.encode("utf-8")) + (1 if out else 0)
+        if used + size > CORES_MAX_BYTES:
+            break
+        out.append(block)
+        used += size
+    return out
 
 
 @dataclass(frozen=True)
@@ -312,6 +390,22 @@ def skill_plan_block(plan: SkillPlan, *, compact: int = 0) -> tuple[str, SkillPl
     return block, plan
 
 
+def _cored(plan: SkillPlan) -> list[str]:
+    """Companions of a litwork plan that ship a core here, in plan order."""
+    if not plan.entries or plan.entries[0].id != "litwork":
+        return []
+    return [entry.id for entry in plan.entries[1:] if not entry.moved and entry.id in SKILL_CORES]
+
+
+def _decision_text(ids: list[str]) -> str:
+    uses = " | ".join(f"{skill} use" for skill in ids)
+    return (
+        f"Before the first file change, write one line `Skills: {uses}` (or `<id> skip: <reason>` for one that "
+        "does not fit). `use` means following its core below. Reading and checks may come first. "
+        "Repeat the line in the final reply: LitHermes reads only that reply."
+    )
+
+
 def _render(plan: SkillPlan, compact: int) -> str:
     if compact >= 5:
         return "<lithermes-skill-plan>\n" + plan_line(plan, marks=False) + "\n</lithermes-skill-plan>"
@@ -327,11 +421,17 @@ def _render(plan: SkillPlan, compact: int) -> str:
             lines.append("Ignored unknown plan names: " + " ".join(f"+{name}" for name in plan.unknown) + ".")
     elif compact < 2:
         lines.append(
-            "Load each planned skill when its part starts, or write `SKIP <skill>: <reason>` for one that does not fit "
-            "this request; add at most one skill from the catalog below when the work clearly needs it."
+            "Load each planned skill without a core below when its part starts, or write `SKIP <skill>: <reason>` for one "
+            "that does not fit; add at most one skill from the catalog below when the work clearly needs it."
         )
     elif compact < 5:
-        lines.append("Load each planned skill when its part starts, or write `SKIP <skill>: <reason>`.")
+        lines.append("Load each planned skill without a core below when its part starts, or write `SKIP <skill>: <reason>`.")
+    # The cores stay through every compact level but the last: they are the part of the plan the work uses.
+    cored = _cored(plan)
+    decided = [skill for skill in cored if skill not in _NOT_DECIDED_UP_FRONT]
+    if decided:
+        lines.append(_decision_text(decided))
+    lines.extend(cores_for(cored))
     if compact < 4:
         lines.extend(f"Left out: {skill} ({why})." for skill, why in plan.dropped)
     if compact < 2:
@@ -362,11 +462,30 @@ _SKIP_LINE = re.compile(
 )
 
 
+# The decision line: `Skills: debugging use | refactor skip: <reason>`, one entry per planned companion.
+_DECISION_LINE = re.compile(r"(?m)^[ \t]*[`*_]{0,3}Skills:[`*_]{0,3}[ \t]*([^\n]+)")
+_DECISION_ENTRY = re.compile(r"^[`*_]{0,3}(?:lithermes:)?([a-z][a-z0-9-]{0,63})[`*_]{0,3}[ \t]+(use|skip)\b")
+
+
+def _decided(text: str, cored: frozenset[str]) -> set[str]:
+    """Ids the decision line settles: any `skip`, but a `use` only for a skill whose core the plan block carried."""
+    found = set()
+    for line in _DECISION_LINE.findall(text):
+        for entry in line.split("|"):
+            match = _DECISION_ENTRY.match(entry.strip())
+            if match and (match.group(2) == "skip" or match.group(1) in cored):
+                found.add(match.group(1))
+    return found
+
+
 @dataclass
 class _Watch:
     required: tuple[str, ...]
     moved: frozenset[str]
+    # The companions `Skills: <id> use` can settle: cored, shipped here, and decided up front (not review-work).
+    cored: frozenset[str] = frozenset()
     loaded: set[str] = field(default_factory=set)
+    write_reminded: bool = False
 
 
 _WATCH: dict[str, _Watch] = {}
@@ -382,7 +501,11 @@ def remember(session_id: object, plan: SkillPlan | None) -> None:
     if not required:
         _WATCH.pop(sid, None)
         return
-    _WATCH[sid] = _Watch(required, frozenset(entry.id for entry in plan.entries if entry.moved))
+    _WATCH[sid] = _Watch(
+        required,
+        frozenset(entry.id for entry in plan.entries if entry.moved),
+        frozenset(_cored(plan)) - _NOT_DECIDED_UP_FRONT,
+    )
 
 
 def forget(session_id: object) -> None:
@@ -414,8 +537,57 @@ def missing(session_id: object, reply: object) -> list[str] | None:
     if text.endswith(("?", "？")):
         return None
     del _WATCH[sid]
-    skipped = set(_SKIP_LINE.findall(text))
-    return [skill for skill in watch.required if not _loaded(watch, skill) and skill not in skipped]
+    settled = set(_SKIP_LINE.findall(text)) | _decided(text, watch.cored)
+    if watch.write_reminded:
+        # The plan block carried these cores and the first-write reminder named them: loading the whole skill after
+        # the work is done only costs a turn.
+        settled |= watch.cored
+    return [skill for skill in watch.required if not _loaded(watch, skill) and skill not in settled]
+
+
+# The first-write reminder. The turn-end check above fires only after the work is done, so a skill it names
+# arrives too late to shape the work. Hermes' pre_tool_call can only allow or block, and a block read as a
+# stall to the user, so the first file-changing call of a planned turn runs and its result (through
+# transform_tool_result) carries one reminder naming the companions not yet loaded. Hooks see no assistant
+# text mid-turn, so a `Skills:` line written before that call cannot be seen; the reminder comes once.
+_WRITE_TOOLS = frozenset({"write_file", "patch"})
+_EDITING_SHELL = re.compile(
+    r"(?:^|[\s;&|])(?:sed\s+-i|perl\s+-[a-z]*i|tee\b|mv\b|cp\b|rm\b|patch\b|git\s+(?:apply|checkout\s+--|restore)\b)"
+    r"|>{1,2}\s*[^\s&>]"
+)
+_DISCARDED_OUTPUT = re.compile(r"[12]?>\s*/dev/null|2>&1")
+# Quoted text is data: `grep "=>"` or `--format="%h -> %s"` writes nothing.
+_QUOTED = re.compile(r"""'[^']*'|"(?:\\.|[^"\\])*\"""")
+
+
+def changes_files(tool_name: object, args: object) -> bool:
+    name = str(tool_name or "")
+    if name in _WRITE_TOOLS:
+        return True
+    command = args.get("command") if isinstance(args, dict) else None
+    if name != "terminal" or not isinstance(command, str):
+        return False
+    return bool(_EDITING_SHELL.search(_DISCARDED_OUTPUT.sub("", _QUOTED.sub("''", command))))
+
+
+def write_reminder(session_id: object, tool_name: object, args: object) -> str:
+    """The one-time reminder for this turn's first file change, or ""; the call itself always runs."""
+    watch = _WATCH.get(str(session_id or ""))
+    if watch is None or watch.write_reminded or not changes_files(tool_name, args):
+        return ""
+    # Only a cored skill can be settled by the one line the reminder asks for.
+    open_ids = [skill for skill in watch.required if skill in watch.cored and not _loaded(watch, skill)]
+    if not open_ids:
+        return ""
+    watch.write_reminded = True
+    uses = " | ".join(f"{skill} use" for skill in open_ids)
+    verb = "is" if len(open_ids) == 1 else "are"
+    return (
+        f"LitHermes skill plan: this first file change went through, but {', '.join(open_ids)} {verb} not decided "
+        f"yet. Before the next change, write one line `Skills: {uses}` (or `<id> skip: <reason>`) and follow the "
+        "core in the plan block; load the full skill with skill_view when its part needs more. If the line is "
+        "already written, carry on."
+    )
 
 
 def _owed_line(names: list[str]) -> str:

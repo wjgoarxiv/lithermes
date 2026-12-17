@@ -31,7 +31,7 @@ const EXTENSION_FAMILIES = {
   "lit-typographic-motion": "video-covers",
   "readme-studio": "video-covers",
 };
-const VERBS = ["list", "check", "install", "update", "remove", "prune-backups"];
+const VERBS = ["list", "check", "install", "update", "remove", "prune-backups", "prune-versions"];
 const VERB_FLAGS = {
   list: ["json"],
   check: ["json"],
@@ -39,6 +39,7 @@ const VERB_FLAGS = {
   update: ["from", "all", "yes", "dry-run", "allow-shadow"],
   remove: ["yes", "dry-run"],
   "prune-backups": ["older-than", "yes", "dry-run"],
+  "prune-versions": ["yes", "dry-run"],
 };
 const RECEIPT = ".litfamily-extension.json";
 const VARIANT = "lithermes";
@@ -776,6 +777,20 @@ function pruneBackups(flags, runtime) {
   return { ok: true, message: lines.join("\n") };
 }
 
+// Hermes keeps one installed copy of each extension in the profile's skills/ folder; an install or update moves the
+// copy it replaces into extension-backups/. There are no old versions beside the installed one, so this verb only
+// says so and points at the backups. It never deletes anything, with or without --yes.
+function pruneVersions(flags, runtime) {
+  const { root, folders } = listBackups(context(flags, runtime).home);
+  return {
+    ok: true,
+    message: [
+      "Hermes keeps one installed copy of each extension, so there are no old versions to prune; nothing was changed.",
+      `Replaced copies are kept as backups (${folders.length} in ${root}); ${cliLine(flags, "prune-backups")} lists them and deletes only with --yes.`,
+    ].join("\n"),
+  };
+}
+
 function validateVerbFlags(verb, flags) {
   const allowed = new Set([...VERB_FLAGS[verb], "hermes-home"]);
   const extra = Object.keys(flags).filter((key) => !allowed.has(key));
@@ -786,7 +801,7 @@ function validateVerbFlags(verb, flags) {
 
 function runExtensions(verb, ids, flags = {}, runtime = {}) {
   validateVerbFlags(verb, flags);
-  if ((verb === "list" || verb === "check" || verb === "prune-backups") && ids.length) {
+  if ((verb === "list" || verb === "check" || verb === "prune-backups" || verb === "prune-versions") && ids.length) {
     throw fail(`lithermes extensions ${verb}: takes no extension names.`, 2);
   }
   if (verb === "list") {
@@ -799,6 +814,7 @@ function runExtensions(verb, ids, flags = {}, runtime = {}) {
   }
   if (verb === "install" || verb === "update") return installOrUpdate(verb, flags, ids, runtime);
   if (verb === "remove") return removeExtensions(flags, ids, runtime);
+  if (verb === "prune-versions") return pruneVersions(flags, runtime);
   return pruneBackups(flags, runtime);
 }
 

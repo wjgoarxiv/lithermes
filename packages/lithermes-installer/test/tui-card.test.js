@@ -130,7 +130,7 @@ test("round is round everywhere and square is square everywhere", async () => {
       assert.equal(joined(round).replace(/[▏▎▍▌▋▊▉]/gu, " ").replace(/[]/gu, " "), joined(square), "caps take the padding cells and move nothing");
       // Every filled run of the round card starts after a left cap and ends before a right one.
       for (const row of round) {
-        const cells = row.flatMap((span) => [...span.text].map((ch) => ({ ch, filled: Boolean(span.bg) && span.bg !== "#1a1030" })));
+        const cells = row.flatMap((span) => [...span.text].map((ch) => ({ ch, filled: Boolean(span.bg) && span.bg !== "#1a1b26" })));
         cells.forEach((cell, i) => {
           if (cell.filled && !cells[i - 1].filled) assert.equal(cells[i - 1].ch, "", `${name}: ${text(row)}`);
           if (cell.filled && !cells[i + 1].filled) assert.equal(cells[i + 1].ch, "", `${name}: ${text(row)}`);
@@ -162,18 +162,40 @@ test("one rule for round caps, the same in the widget and in Python", async (t) 
   assert.equal(asked, 0, "the folders are not read when the answer is known");
 });
 
+test("the brand pill runs the Tokyo Night stops with tone-on-tone letters at 4.5:1 or better, and no version", async () => {
+  const card = await load();
+  for (const caps of [false, true]) {
+    const rows = card.cardRows(card.toModel(record(FULL), NOW), { width: 100, t: 2, now: NOW, caps });
+    const compact = card.compactRow(card.toModel(record(FULL), NOW), { width: 100, now: NOW, caps });
+    for (const spans of [rows[0], compact]) {
+      const letters = spans.flatMap((span) => [...span.text].map((ch) => ({ ch, fg: span.fg, bg: span.bg }))).filter(({ ch, bg }) => bg && /[LIT]/u.test(ch));
+      assert.deepEqual(letters.slice(0, 3).map(({ ch }) => ch), ["L", "I", "T"]);
+      for (const { ch, fg, bg } of letters.slice(0, 3)) {
+        assert.ok(card.contrast(fg, bg) >= 4.5, `${ch} ${fg} on ${bg}`);
+        assert.notEqual(fg, "#16161e", "brand letters take their cell's hue, not the flat ink");
+      }
+      assert.doesNotMatch(text(spans), /LIT v\d/u, "cards show no version");
+    }
+    const pillBgs = rows[0].filter((span) => span.bg).map((span) => span.bg);
+    assert.equal(pillBgs[0], "#7dcfff");
+  }
+  for (const bg of ["#7dcfff", "#7aa2f7", "#bb9af7", "#f7768e", "#9ab8fb"]) {
+    for (const ch of ["L", "."]) assert.ok(card.contrast(card.toneInk(bg, ch), bg) >= 4.5, `${ch} on ${bg}`);
+  }
+});
+
 test("the card shows what the record holds and leaves out what it does not", async () => {
   const card = await load();
   const show = (over, t = 2) => joined(card.cardRows(card.toModel(record(over), NOW), { width: 100, t, now: NOW, caps: false }));
   const full = show(FULL);
   for (const part of [/🔥 LIT {2}· lit-loop/, /● 1 lane 0:17/, /terminal · 0:04/, /┬ 3 lanes in parallel +2\/3 done/, /├─ ● review the rounding/,
-    /└─ ✓ run the CLI on sample.*done 0:31 · 1 call/, /├─ ✗ 한국어 보고서 문장 확인.*stopped 0:37/, /skills +⚡ lit-loop +⚡ debugging/, /ctx 31% +· gate CLOSED · ⎇ fix\/totals/]) assert.match(full, part);
+    /└─ ✓ run the CLI on sample.*done 0:31 · 1 call/, /├─ ✗ 한국어 보고서 문장 확인.*stopped 0:37/, /skills +lit-loop +debugging/, /ctx 31% +· gate CLOSED · ⎇ fix\/totals/]) assert.match(full, part);
   assert.match(full, /━━━━━━ running 0:40 · 6 calls/, "a lane without a known end is a line, not a gauge");
   const bare = show({});
   assert.doesNotMatch(bare, /ctx|⎇|skills|lanes|terminal/);
   assert.match(bare, /· goal/);
   assert.match(joined(card.cardRows(card.toModel(record({ ...FULL, lanes: Array(9).fill(LANES[0]) }), NOW), { width: 100, t: 1, now: NOW, rows: 40 })), /└─ \+5 more/);
-  assert.doesNotMatch(show({ ...FULL, skills: ["a".repeat(30), "b".repeat(20)] }), /⚡/, "no room for the mark: the names stay");
+  assert.doesNotMatch(full, /⚡/, "skill chips carry no bolt");
   const rest = show({ ...FULL, working: false }, null);
   assert.doesNotMatch(rest, /terminal|0:40/, "a finished turn runs no tool, and at rest no clock stands still");
   const gone = card.toModel(record(FULL), NOW, () => false);

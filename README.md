@@ -14,7 +14,7 @@ LitHermes is an add-on for [Hermes Agent](https://github.com/NousResearch/hermes
 </p>
 
 You ask Hermes for a feature. It writes the code and says it is finished, and a day later you find the tests never ran. You open a new session and explain the whole project again. With LitHermes you add `lit` to the same request. Hermes first writes down what "finished" means for this task, adds a test that fails, makes it pass, and ends by telling you what it checked and what it could not. When the session closes, it leaves a handoff note, and the next session in that project reads it and carries on. Four pieces make that hold:
-- **A "done" that has to be earned.** When a reply says it is done while the goal's checks are still open, it ends with `⛔ LIT: not done — <reason>` and the goal will not close. A `lit` session that says done without ever opening a goal gets the same line, with that reason.
+- **A "done" that has to be earned.** When a reply says it is done while the goal's checks are still open, it ends with `⛔ LIT: not done — <reason>` and the goal will not close. A `lit` session that says done with no goal opened and no passing check of its own gets the same line, with that reason.
 - **Tests you can trust.** A green counts only when the plugin watched that test command finish with exit 0 and signed a receipt for it. Change the code afterwards and the receipt goes stale until the tests run again. Delete a test, drop an assertion or add a skip, and the goal stays closed until you accept the change yourself with `/lit-accept-tests <reason>`; the model has no way to do that.
 - **A note for tomorrow.** When a session that held a goal closes, a handoff card is written under `.hermes/lithermes/handoff/`. The next session in that project offers the unfinished goal, and a bare `lit` picks it up.
 - **A pane in Hermes Desktop.** The goal, whether its gate is open and a six-step timeline sit in a right-hand pane. It is Off by default: in Hermes Desktop 0.23 or later, switch LitHermes on under Capabilities > Plugins.<br /><br /><img src="./docs/assets/desktop-pane.webp" width="360" alt="The LitHermes pane in Hermes Desktop for the goal Month-end export CI green. Timeline: Plan, 3 criteria; Runs, R003, R004 and R005 each marked stale; Review, no blockers; Gate, CLOSED with 9 reasons; Handoff, not written yet; Resume, fresh session. Three criteria are pending, the three evidence rows citing run R005 read stale, and the first reason says C001 evidence R005 is stale because tally/export.py changed after the run." />
@@ -25,7 +25,7 @@ You ask Hermes for a feature. It writes the code and says it is finished, and a 
 
 ### Two ways to use it
 
-**The easy way.** Write your request as usual and put `lit` at the start or at the end. Hermes sets the goal, writes a failing test, fixes the code, checks the result and tells you what it checked. The word works the same at either end: when it comes last, the words before it become the objective, so `fix the login redirect lit` gets the same goal question as `lit fix the login redirect` in a project with a test command. `lit-loop` and `litwork` work at the end too, and `lit continue` on its own carries on without asking for a new goal. Most tasks need nothing more:
+**The easy way.** Write your request as usual and put `lit` at the start or at the end. Hermes sets the goal, writes a failing test, fixes the code, checks the result and tells you what it checked. The word works the same at either end: when it comes last, the words before it become the objective, so `fix the login redirect lit` gets the same goal question as `lit fix the login redirect` in a project with a test command. `lit-loop` and `litwork` work at the end too, and `lit continue` on its own carries on without asking for a new goal. A request without `lit` is left alone ([what still applies](#skills-and-helpers-on-their-own)). Most tasks need nothing more:
 
 ```text
 fix the date parsing bug in src/dates.py lit
@@ -53,7 +53,7 @@ What LitHermes shows is the work itself: a goal whose state you can see, a gate 
 The installer asks one card at a time and keeps a default on each. Nothing is written before you confirm the model route, and it closes with a receipt of what it set and what the host does not offer.
 
 <table>
-<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/install-lead.webp" width="400" alt="Terminal showing the LIT sunset mark, then the installer's Lead model card with gpt-6-astra at xhigh marked as the default." /><br /><b>The installer asks before it writes</b><br /><sub>Question 2 of 8, with the default marked.</sub></td><td width="50%" valign="top"><img src="./docs/assets/showcase/install-receipt.webp" width="400" alt="Terminal showing the install receipt card: plugin path, model config updated, routes, settings the host does not offer, and a restart step." /><br /><b>The receipt it closes with</b><br /><sub>What was installed, what is unavailable on this host, and the one step left.</sub></td></tr>
+<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/install-lead.webp" width="400" alt="Terminal showing the LIT sunset mark, then the installer's Lead model card with gpt-6.3-astra at xhigh marked as the default." /><br /><b>The installer asks before it writes</b><br /><sub>The Lead model card, with its default marked. A new install leads on <code>gpt-6.3-astra</code> at <code>xhigh</code>, marked here as the default.</sub></td><td width="50%" valign="top"><img src="./docs/assets/showcase/install-receipt.webp" width="400" alt="Terminal showing the install receipt card: plugin path, model config updated, routes, settings the host does not offer, and a restart step." /><br /><b>The receipt it closes with</b><br /><sub>What was installed, what is unavailable on this host, and the one step left.</sub></td></tr>
 </table>
 
 ### Keep a goal honest
@@ -75,13 +75,21 @@ A goal in LitHermes has criteria, and "done" waits until each has a signed test 
 <tr><td width="50%" valign="top"><img src="./docs/assets/showcase/adhd-board.webp" width="400" alt="Terminal showing lit adhd detail --en and the board: do this now, at a glance, milestones, done lately, still to do, don't forget and the roadmap." /><br /><b>lit adhd detail --en</b><br /><sub>Milestones, what is left, what not to forget, plan gauges.</sub></td><td width="50%" valign="top"></td></tr>
 </table>
 
-### Risky steps wait for you, in one list
+### A plan runs without asking questions
 
-A run keeps going when a call is not covered by its grants: the step is parked, not run. In a bounded `lit-loop` run, `/lit-loop ping on` sends you one message per parked step. A `/start-work` run collects its parked steps in one list at the end of the run.
+`/start-work <plan file>` runs a plan row by row and asks you nothing on the way. So does `yes` or `go` to the question that `lit plan` ends with. Before the first row, LitHermes saves a copy of your project in a private store, `.hermes/lithermes/snapshots.git`, and leaves your own git alone. The copy skips `.git`, `node_modules`, `.env*`, `*.pem`, `*.key`, `id_*` and any file over 5 MB. A project over 500 MB or 50,000 files gets no copy, and the last five runs are kept. The run then does every local step itself and refuses only a short list: a push, tag, publish, version bump or release; git commands that rewrite history; a commit outside the plan's `Run charter:` line; secrets and settings files; writes into `.git`, into LitHermes's own state folder or outside the project; a download piped into a shell; and `sudo`. A refused step is not parked and nobody is asked. It lands in one report when the run closes, together with the rows done, the rows marked `BLOCKED:` or `IMPOSSIBLE:`, the skipped steps written as commands you can run yourself, and the way back.
+
+**The restore point.** The way back is `hermes lithermes restore <run id>`, run in the project folder. The report prints it with the real id. It writes the saved files back and keeps the files the run created; add `--exact` to remove those too. Secret files were never saved, so a restore never touches them.
+
+**Switching.** The no-question run is the default for a run you start. `hermes lithermes config autonomy ask` makes your runs ask instead, `config autonomy zero-touch` brings the default back, and `hermes lithermes autonomy` shows which one is in force. The value lives in `config.json` under `lithermes/` in your Hermes home, `LITHERMES_AUTONOMY` overrides it in one shell, and a change applies from the next run. When the copy cannot be made, for example because there is no git or the project is too big, the run says so once and asks as before.
+
+**The asking run.** With `ask`, a call outside the run's grants is parked and does not run, and the run goes on with the rows it can do. When it ends, one list shows each parked command in full. A local step you can undo is marked `[B]` and everything else `[X]`. You answer with the whole prompt: `lit approve` runs the `[B]` steps, `lit approve x` the `[X]` ones, `lit deny` drops them, and `lit skip-row [N]` ticks off a row that waits for you. A bounded `/lit-loop` run always asks this way, and `/lit-loop ping on` sends one message per parked step. The first three pictures below show the asking run; the last is the no-question run's end report.
+
+In both runs, secrets and Hermes settings are refused and never parked, `pause` (or `lit pause`) stops the driving and `continue` (or `lit resume`) restarts it, and `lit cancel` ends the run. Nothing starts unless you type `lit` or a slash command.
 
 <table>
 <tr><td width="50%" valign="top"><img src="./docs/assets/showcase/park-ping.webp" width="400" alt="A gateway message naming a parked write and the words lit approve, lit deny and lit cancel." /><br /><b>A parked step pings you</b><br /><sub>With <code>/lit-loop ping on</code>: one message per parked step, naming what waits and the words to type.</sub></td><td width="50%" valign="top"><img src="./docs/assets/showcase/ap-inbox.webp" width="400" alt="The end-of-run list: release steps as X, local steps as B, each in full, with the five answers." /><br /><b>The end-of-run list</b><br /><sub>A <code>/start-work</code> run: release steps wait as [X], two local steps as [B], each in full, with the answers that settle them.</sub></td></tr>
-<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/ap-approve.webp" width="400" alt="lit approve runs the two B steps and lists the three X steps again." /><br /><b>lit approve</b><br /><sub>Runs the two [B] steps and lists the [X] release steps again.</sub></td><td width="50%" valign="top"></td></tr>
+<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/ap-approve.webp" width="400" alt="lit approve runs the two B steps and lists the three X steps again." /><br /><b>lit approve</b><br /><sub>Runs the two [B] steps and lists the [X] release steps again.</sub></td><td width="50%" valign="top"><img src="./docs/assets/showcase/ap-end-report.webp" width="400" alt="The no-question run's end report: rows done, a blocked row, the refused commands listed as skipped steps to run by hand, and the restore command." /><br /><b>The no-question end report</b><br /><sub>Nothing waits for an answer: done rows, the blocked row, refused steps listed to run yourself, and the way back.</sub></td></tr>
 </table>
 
 ### Drawings, decks, documents, interfaces and films
@@ -98,7 +106,7 @@ It suits people who already use Hermes on work that has to hold up: code that mu
 
 ## Install
 
-You need Hermes Agent, Node.js 18 or later, and write access to your Hermes home (normally `~/.hermes`). This page describes `@litfamily/lithermes@1.0.61`. Run this in any terminal:
+You need Hermes Agent, Node.js 18 or later, and write access to your Hermes home (normally `~/.hermes`). This page describes `@litfamily/lithermes@1.1.0`. Run this in any terminal:
 
 ```sh
 npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes --no-style
@@ -135,7 +143,7 @@ LitHermes's core is complete and works on its own: planning, loops, goals, revie
 
 Inside the package are 32 core skills, from `litwork` and `lit-plan` to `review-work`, `lit-handoff` and `lit-humanizer`, and every `lit` route runs on them; each of the ten extensions left only a stub with its name. The picture shows both parts, the families on the shelf, and the four steps `lithermes extensions install` takes to bring one extension into your profile: check, move aside, copy, receipt.
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/diagrams/core-extensions.en.dark.png" /><img src="./docs/assets/readme/diagrams/core-extensions.en.light.png" width="960" alt="The LitHermes package holds 32 core skills in five groups (run the work, check it, think and research, carry it on, prose and code tools) and nine extension stubs. The stubs point to variants/lithermes/&lt;id&gt; on the wjgoarxiv-skills shelf, where the nine skills sit in five families: decks, documents, figures, design and video-covers. lithermes extensions install &lt;id&gt; --yes brings one in with four steps: check for a same-name skill in the folders Hermes reads (and stop if one competes), move an old skills/&lt;id&gt; whole into extension-backups/, copy the Hermes edition into the empty folder, write the receipt .litfamily-extension.json. The other verbs are list, check, update, remove and prune-backups." /></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/diagrams/core-extensions.en.dark.png" /><img src="./docs/assets/readme/diagrams/core-extensions.en.light.png" width="960" alt="The LitHermes package holds 32 core skills in five groups (run the work, check it, think and research, carry it on, prose and code tools) and ten extension stubs. The stubs point to variants/lithermes/&lt;id&gt; on the wjgoarxiv-skills shelf, where the ten skills sit in five families: decks, documents (lit-docx and lit-xlsx), figures, design and video-covers. lithermes extensions install &lt;id&gt; --yes brings one in with four steps: check for a same-name skill in the folders Hermes reads (and stop if one competes), move an old skills/&lt;id&gt; whole into extension-backups/, copy the Hermes edition into the empty folder, write the receipt .litfamily-extension.json. The other verbs are list, check, update, remove and prune-backups." /></picture></p>
 
 **Install one with the command.** Each extension has a Hermes edition, one self-contained folder under `variants/lithermes/`. This line brings it into your profile, and a new Hermes session picks it up; without `--yes` it only prints the plan:
 
@@ -236,19 +244,19 @@ To have it on in every session, set `LITHERMES_AUTO_HANDOFF=1` and `LITHERMES_AU
 
 ### While you are away
 
-A `/start-work` run names each parked step in one line under the reply; that is on by default, and `LITHERMES_PARK_PING=0` turns it off. Two more helpers tell you when a long run needs you. Both stay off until you turn them on.
+Two helpers tell you when a long run needs you.
 
-- **A message when a step parks.** Type `/lit-loop ping on` (or set `LITHERMES_PARK_PING=1`). When a bounded run parks a step, Hermes posts one line: the run, the step, and that `lit approve` allows it and `lit deny` refuses it. On a messaging gateway it lands in the chat; in the TUI or Desktop it is a notification. Approving stays with you. `/lit-loop ping off` turns it off.
+- **A message when a step parks.** In the asking run, a `/start-work` run names each parked step in one line under the reply. When a bounded run parks a step, Hermes posts one line: the run, the step, and that `lit approve` allows it and `lit deny` refuses it. On a messaging gateway it lands in the chat; in the TUI or Desktop it is a notification. Approving stays with you. Both are on by default and read one switch: `/lit-loop ping off` (or `LITHERMES_PARK_PING=0`) turns both off, `/lit-loop ping on` turns them back on.
 - **A follow-up report.** `hermes lithermes followup --every "every 2h"` prints a job for Hermes' cron scheduler and creates nothing itself; add it with the `hermes cron create` line it shows. Each time the job fires, LitHermes reads the plan rows, bounded runs and parked steps, and sends one report only when something changed. That cron session can only read.
 
 ## What you get
 
-LitHermes installs 42 skills (32 core skills and the ten extension stubs), their slash commands and the `goal_*` work tools. Most days you will use a handful, each started with a word or two; [Everyday routes](./docs/skills.md#everyday-routes) walks through each one. A request without `lit` gets a light touch: when it asks for a plot of your data or for a diagram, LitHermes adds a short note offering `lit-scientific-visualization` or `lit-diagram-drawer`, or neither, and the model decides. Nothing loads by itself, and both are extensions, so until you add one its stub gives you the install line.
+LitHermes installs 42 skills (32 core skills and the ten extension stubs), their slash commands and the `goal_*` work tools. Most days you will use a handful, each started with a word or two; [Everyday routes](./docs/skills.md#everyday-routes) walks through each one. A request without `lit` gets a light touch: when it asks for a plot of your data or for a diagram, and the matching extension is installed in your profile, LitHermes adds a short note offering `lit-scientific-visualization` or `lit-diagram-drawer`, or neither, and the model decides. Nothing loads by itself. An extension you have not installed is not offered; it names its install line only when you type `lit` or its slash command.
 
 | Start with | What you get |
 | --- | --- |
 | `lit fix the failing login test` | Each criterion taken from a failing test to a passing one and a check of the running result, then a list of what was verified |
-| `lit plan add CSV export to the reports page` | A plan file and no code change, ending in one test command that decides when it is done; answer `yes` to start the work, or `yes goal` to start it and get the `/goal` lines to paste. Typing `/start-work <the plan file it wrote>` starts the same run. It goes row by row and closes itself when the check passes. A step that needs you, such as a push, waits in one list you answer once: `lit approve` runs the local, undoable steps and only `lit approve x` runs the rest ([autopilot](./docs/guide.md#start-work-autopilot); BLOCKED: Hermes has no turn-end hook that can continue a turn without a code edit, so an open run goes on with your next message) |
+| `lit plan add CSV export to the reports page` | A plan file and no code change, ending in one test command that decides when it is done; answer `yes` to start the work, or `yes goal` to start it and get the `/goal` lines to paste. Typing `/start-work <the plan file it wrote>` starts the same run. It saves a restore point, goes row by row without asking and closes itself when the check passes. A step it must never take for you, such as a push, is skipped and listed in one report ([how the run works](#a-plan-runs-without-asking-questions), [autopilot](./docs/guide.md#start-work-autopilot); BLOCKED: Hermes has no turn-end hook that can continue a turn without a code edit, so an open run goes on with your next message) |
 | `lit review the changes on this branch` | A plan review, or five reviewers who read the finished change separately and lead with what they found; `/review-plan plans/<file>.md` asks for the read-only plan review, which ends in `PASS`, `ITERATE` or `NEEDS-CONTEXT` |
 | `lit research how do popular CLIs migrate old config files?` | An answer whose every claim carries its source; it stops at logins and paywalls |
 | `humanizer 이 문단을 자연스러운 한국어로 다듬어줘: …` | Stiff Korean or English prose rewritten with facts, hedges and register kept, and your files left alone |
@@ -261,6 +269,36 @@ LitHermes installs 42 skills (32 core skills and the ten extension stubs), their
 Every route also works through a Hermes gateway such as Telegram or Discord, so you can start a plan at your desk and check on it from a phone. A gateway loads a new or updated plugin only when it restarts, and `lithermes doctor` tells you when the running one is older than your last install.
 
 [All routes](./docs/guide.md#core-commands) and [all 42 skills, with a picture of each](./docs/skills.md).
+
+### Skills and helpers, on their own
+
+Start a prompt with `lit` and LitHermes reads your wording, picks the skills that fit and decides whether helpers would pay off. Seven skills ship their key steps: `debugging`, `refactor`, `review-work`, `litresearch`, `structural-search`, `lit-humanizer` and `lit-crucible`. Their steps go straight into the turn, so Hermes does not have to find the skill file first. Hermes names its choice in one line, such as `Skills: debugging use | refactor skip: nothing to restructure`, and repeats that line in its final reply. Any other skill is loaded with `skill_view`. To pick the skills yourself, type them after `lit`: `lit +viz +review build the results page` (up to eight beside the lead).
+
+Helpers follow the shape of the task, on a ladder of five rungs. `single` is the default, so coupled edits and small tasks stay with Hermes. `explore` hands a read across many files to one read-only helper that returns a short list of files and lines. `parallel` gives each independent unit, such as a named package, service or module, its own helper in its own git worktree, and Hermes merges the results and runs every test. `fan-out` covers dozens of similar items and asks you in one line before anything starts. `review` adds one fresh reviewer before a risky change counts as done, with a limit of about five minutes and the likeliest failures first. The `Route:` line that a `lit` work prompt gets tells Hermes which rung applies.
+
+**Nothing happens without `lit`.** A prompt without the word starts no workflow, loads no skill steps and calls no helpers. Only three things reach it. A run that is already open keeps its guard on, an open goal keeps its gate, and a plain request to plot data or draw a diagram can carry one short note that offers an installed skill and "none". A host older than Hermes 0.21 also adds one line that lists the skills you can load.
+
+### Commands and settings
+
+One command shows and changes every setting. `hermes lithermes config` lists each key with its value and choices and writes nothing, and `config <key> <value>` changes one. The installer's `lithermes config` reads and writes the same files. A wrong key or value changes nothing and exits 64. The keys are `autonomy`, `receiptGate`, `verifyNudge`, `mark`, `look`, `glyphs`, `notice`, `autoHandoff`, `club`, `agentFile`, `autoUpdate`, `permissionMode`, `bell` and `attribution` (Hermes has no such setting, so it only says so), and [the guide](./docs/guide.md#core-commands) says what each one does. A value you set survives an uninstall.
+
+| Command | What it does |
+| --- | --- |
+| `hermes lithermes autonomy [zero-touch\|ask]` | Shows or sets the mode of the next plan run |
+| `hermes lithermes restore <run id> [--exact]` | Puts the project back as it was when a plan run began |
+| `hermes lithermes why "<prompt>"` | Shows the route, the rule that chose it, the runner-up and the skill plan a prompt would get; changes nothing |
+| `hermes lithermes prune`, or `lit prune` | Reports the text Hermes loads every session (`AGENTS.md`, `.cursorrules`, `SOUL.md`, memory files) and the lines a test or lint would hold better; changes no file |
+| `hermes lithermes sessions` | Lists this project's sessions of the last seven days |
+| `hermes lithermes evidence`, or `/lit-evidence` | Prints criteria and evidence, helper lanes and gates; writes nothing |
+| `hermes lithermes start-work-next` | Prints the line that continues the newest open plan |
+| `hermes lithermes public-read <url>` | Reads one public page with no cookies and says whether it passed or why it stopped |
+| `hermes lithermes invite @id`, or `lit invite @id` | Records who invited you, on this machine only; nothing is sent |
+| `hermes lithermes agent-file project` | Writes the LitHermes block into this project's `AGENTS.md`; `config agentFile on` does the same for an existing profile `SOUL.md` |
+| `hermes lithermes workflow-check`, `workflow-stage <family> <stage>` | Reports whether this Hermes has native `/goal`, `delegate_task` and `pre_verify`; moves a row of the workflow map (outside a Hermes session add `--session <id>`) |
+| `lithermes update` | Asks npm now and installs the newest version with your saved choices; `--dry-run` only prints the line |
+| `lithermes install --permission-mode safe\|balanced\|yolo` | Stores your pick and prints the Hermes line for it, such as `hermes --yolo`; Hermes takes the mode per run |
+| `lithermes path`, `lithermes run -- <args>` | Prints the installed plugin folder; starts `hermes` with your arguments |
+| `lithermes extensions prune-versions` | Explains that Hermes keeps one installed copy of each extension and points at `prune-backups` |
 
 ## How it works
 
@@ -287,6 +325,8 @@ LitHermes needs Hermes Agent 0.21.3 or later, Node.js 18 or later, and write acc
 | Hermes home | The plugin folder, the switch in `config.yaml` (after a backup), the skins, the install record, update cache and backups | The installer writes only here |
 | Project `.hermes/lithermes/` | Goals, plans, evidence, signed run notes and handoff cards | Once you work in the project |
 | Profile `skills/` | Extensions you copied, beside the plugin | Upgrades and uninstalls leave them alone |
+
+**The app.** Hermes Desktop has no separate edition of LitHermes. The same plugin runs there and adds the goal pane that the bullet near the top describes. The pane shows criteria, helper lanes and gates, and its look follows the `look` setting. It has no editor for the card options, so change them from a terminal with `hermes lithermes config`; the next session follows. The pane has not been tried in the live app, so treat it as untested. A restore after a plan run is also a terminal command.
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/diagrams/install-map.en.dark.png" /><img src="./docs/assets/readme/diagrams/install-map.en.light.png" width="960" alt="lithermes install --yes --no-style copies plugins/lithermes/ into the Hermes home (~/.hermes or $HERMES_HOME), switches the plugin on in config.yaml, adds skins/lithermes-*.yaml and records itself under lithermes/. Extensions copied into skills/&lt;id&gt; are left alone. At work the plugin writes .hermes/lithermes/ in the project; lit-plan writes plans/ and /lit-handoff writes HANDOFF.md. The automatic update asks npm, backs up into auto-update/&lt;id&gt;/backup/, runs install --yes --no-hud, then doctor --offline: on a pass you restart Hermes, on a failure the backup goes back." /></picture></p>
 

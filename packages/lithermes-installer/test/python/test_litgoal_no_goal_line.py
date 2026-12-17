@@ -105,6 +105,49 @@ class NoGoalLine(NoGoalBase):
         self.assertIsNone(self.reply("All done."))
 
 
+class SmallTaskWithItsOwnCheck(NoGoalBase):
+    """The lit route tells a small task to skip the goal and run one check; doing exactly that is not "not done"."""
+
+    def setUp(self):
+        super().setUp()
+        self.write("export.py", "rows = ['a']\n")
+        self.activate()
+
+    def test_a_passing_check_after_the_last_change_keeps_the_reply_clean(self):
+        for command in ("pytest -q", "cd tests && python3 -m pytest -q 2>&1", "npm test", "node check.mjs", "grep -q rows export.py"):
+            with self.subTest(command=command):
+                self.terminal(command)
+                self.assertIsNone(self.reply("Fixed the export. Done."))
+
+    def test_an_edit_after_the_check_brings_the_line_back(self):
+        self.terminal("pytest -q")
+        self.write("export.py", "rows = ['a', 'b', 'c']\n")
+        self.assertIn(NO_GOAL, self.reply("All done.") or "")
+
+    def test_a_failed_check_brings_the_line_back(self):
+        self.terminal("pytest -q")
+        self.terminal("pytest -q", exit_code=1)
+        self.assertIn(NO_GOAL, self.reply("All done.") or "")
+
+    def test_a_command_whose_exit_code_proves_nothing_is_not_a_check(self):
+        for command in ("ls", "cat export.py", "git status", "touch x", "sleep 1", "pytest -q | tail -5", "pytest -q || true",
+                        "pytest -q; echo done", "pytest -q &", "echo pytest"):
+            with self.subTest(command=command):
+                self.terminal(command)
+                self.assertIn(NO_GOAL, self.reply("All done.") or "")
+
+    def test_another_session_s_check_does_not_count(self):
+        self.terminal("pytest -q", session_id="other")
+        self.assertIn(NO_GOAL, self.reply("All done.") or "")
+
+    def test_routes_that_must_open_a_goal_keep_the_line(self):
+        for discipline in ("lit-loop", "start-work"):
+            with self.subTest(discipline=discipline):
+                self.activate(discipline)
+                self.terminal("pytest -q")
+                self.assertIn(NO_GOAL, self.reply("All done.") or "")
+
+
 class NoGoalLineYieldsToTheGoalGate(NoGoalBase):
     def test_an_open_goal_gets_the_gate_line_not_the_no_goal_line(self):
         self.write("export.py", "rows = ['a']\n")

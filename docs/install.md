@@ -64,6 +64,7 @@ Install LitHermes, the lit workflow plugin for Hermes Agent, on this machine.
    - HUD accent: the skin stays as it is; --hud <accent>
    - Output style: the reply style stays as it is; --style ID
    - Finish bell: no bell; --bell
+   - Permission mode: none recorded; --permission-mode safe|balanced|yolo (Hermes takes it per run, for example hermes --yolo)
    A different route for a Hermes that already has one also needs --reconfigure-model.
    Icon font: --round adds SymbolsNerdFontMono-Regular.ttf and its licence to ~/Library/Fonts on macOS or
    ${XDG_DATA_HOME:-~/.local/share}/fonts on Linux, only when no icon font is here.
@@ -92,6 +93,8 @@ Install LitHermes, the lit workflow plugin for Hermes Agent, on this machine.
 LitHermes updates itself, and it does so carefully. Here is what actually happens.
 
 It looks for a newer version in two situations: when you run `lithermes install`, `check` or `doctor` in a terminal, and when you send the first message of an interactive Hermes CLI session. It asks the npm registry for the latest stable release and waits up to 3 seconds. If that release is newer than yours, LitHermes installs it right then, and your command (or your first reply) waits until it finishes. Inside Hermes that wait is capped at 90 seconds.
+
+You can also ask for it yourself. `lithermes update` asks npm now and installs the newest version with your saved choices; with `--dry-run` it only prints what it would do. `lithermes run -- <args>` starts `hermes` with your arguments.
 
 The install is built so that it can be undone:
 
@@ -135,6 +138,10 @@ If Lit skills seem to be missing, ask Hermes to call its `skills_list` tool and 
 A skill with the same name somewhere else can win over the LitHermes one. When you ask for a skill by its plain name, Hermes looks in the folders listed under `skills.external_dirs` in its `config.yaml` and in `<HERMES_HOME>/skills` before it reaches the plugin. The prefixed form, `lithermes:<name>`, skips that search. `lithermes doctor` spots the clash and prints a `skill shadow check: WARNING` line with the skill and the path that hides it. Load the LitHermes copy as `lithermes:<name>`, or remove or rename the other one. The warning is informational and leaves doctor's pass/fail exit status as it was.
 
 An install or update can stop with `LitHermes install lock already exists at <path> (held by …)`. The lock keeps two installs from writing the plugin at once, and the message names its holder: a pid with the lock's age, or `no owner record`. A lock left behind by a crashed run clears itself. The next run takes it over when the holder's process is gone, when the lock has had no owner record for 30 seconds, or when it is more than 10 minutes old, even if its pid now belongs to another program. The automatic update and the update check recover their own locks too. If you still see the message, let the other install finish; if none is running, close every `lithermes` command and delete the file the message names.
+
+An install or update can also stop with `INSTALL_OWNERSHIP_CONFLICT: <path>; lithermes stopped and changed nothing`. It means files inside the installed plugin folder were added or edited by hand, and LitHermes never overwrites those. Keep your changes somewhere else or remove them, then run the install again. An uninstall in the same situation removes only the files whose bytes still match the install record and leaves yours alone. `lithermes doctor` prints an `OFFICIAL_BUILD:` line with the package name, the repository it comes from and the copy you run, read from the package on disk with no network call. A line that starts `OFFICIAL_BUILD_WARNING:` means the name or the repository differs from the official one.
+
+A global `npm install -g @litfamily/lithermes` only downloads the package. Its postinstall prints the install line and writes nothing, but current npm hides that output, so run the install line yourself afterwards. `lithermes path` prints the installed plugin folder and says so when nothing is installed.
 
 An import error in the Hermes log means the plugin failed to load. Resist installing pip packages on a guess; keep the message and check the [operating guide](./guide.md).
 

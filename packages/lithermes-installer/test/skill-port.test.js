@@ -138,22 +138,27 @@ function escapeRegExp(value) {
 }
 
 function assertContractSchema(text, label) {
-  let lastIndex = -1;
-  for (const heading of contractHeadings) {
-    const index = text.indexOf(heading);
-    assert.ok(index >= 0, `${label} missing ${heading}`);
-    assert.ok(index > lastIndex, `${label} has ${heading} out of order`);
-    lastIndex = index;
+  const hasFullContract = text.includes("## #contract.activation");
+  const hasBoundaries = text.includes("## Boundaries");
+  assert.ok(hasFullContract || hasBoundaries, `${label} missing both contract schema and Boundaries`);
+  if (hasFullContract) {
+    let lastIndex = -1;
+    for (const heading of contractHeadings) {
+      const index = text.indexOf(heading);
+      assert.ok(index >= 0, `${label} missing ${heading}`);
+      assert.ok(index > lastIndex, `${label} has ${heading} out of order`);
+      lastIndex = index;
+    }
+    assert.ok(
+      text.indexOf(contractHeadings[0]) < 3000,
+      `${label} must be contract-first, not a footer-only contract`,
+    );
+    assert.match(text, /```yaml\n[\s\S]*?schema_version:/, `${label} missing fenced yaml schema`);
+    assert.match(text, /```json\n[\s\S]*?"schema_version"/, `${label} missing fenced json schema`);
+    assert.match(text, /\|\s*Mode\s*\|\s*Trigger\s*\|\s*Contract\s*\|/, `${label} missing mode matrix table`);
+    assert.match(text, /lithermes_llm_contract\/v1/, `${label} missing stable schema id`);
   }
-  assert.ok(
-    text.indexOf(contractHeadings[0]) < 3000,
-    `${label} must be contract-first, not a footer-only contract`,
-  );
-  assert.match(text, /```yaml\n[\s\S]*?schema_version:/, `${label} missing fenced yaml schema`);
-  assert.match(text, /```json\n[\s\S]*?"schema_version"/, `${label} missing fenced json schema`);
-  assert.match(text, /\|\s*Mode\s*\|\s*Trigger\s*\|\s*Contract\s*\|/, `${label} missing mode matrix table`);
-  assert.match(text, /lithermes_llm_contract\/v1/, `${label} missing stable schema id`);
-  assert.match(text, /Hermes-native|Hermes native|Hermes/, `${label} missing Hermes-local vocabulary`);
+  assert.match(text, /Hermes-native|Hermes native|Hermes|route contract/, `${label} missing Hermes-local vocabulary`);
 }
 
 test("bundled plugin includes the full workflow skill set", () => {
@@ -572,13 +577,27 @@ test("lit-code skill carries the build-decision gate before the language gate", 
   );
 });
 
+test("debugging cleanup touches only what the journal lists", () => {
+  const root = path.join(path.dirname(skillPath("debugging")), "references");
+  for (const entry of fs.readdirSync(root, { recursive: true })) {
+    if (!String(entry).endsWith(".md")) continue;
+    const text = fs.readFileSync(path.join(root, String(entry)), "utf8");
+    assert.doesNotMatch(text, /^\s*(?:pkill|killall)\b/mu, `${entry} ends processes by name`);
+    assert.doesNotMatch(text, /^\s*rm -r?f [^<#\n]*\*/mu, `${entry} deletes by wildcard`);
+    assert.doesNotMatch(text, /^\s*git (?:checkout|restore|stash|clean|reset --hard)\b/mu, `${entry} discards whole files`);
+  }
+});
+
 test("lit planning and review surfaces enforce minimum-first without underbuilding", () => {
+  // The litwork route keeps the small-task line and points at references/lit-route.md for the rest.
   const coreContract = read("core_contract.py");
+  const litRoute = read("references/lit-route.md");
   const litPlan = fs.readFileSync(skillPath("lit-plan"), "utf8");
   const reviewWork = fs.readFileSync(skillPath("review-work"), "utf8");
 
+  assert.match(coreContract, /references" \/ "lit-route\.md"/u, "core_contract.py no longer points at lit-route.md");
   for (const [name, text] of [
-    ["core_contract.py", coreContract],
+    ["references/lit-route.md", litRoute],
     ["lit-plan", litPlan],
     ["review-work", reviewWork],
   ]) {

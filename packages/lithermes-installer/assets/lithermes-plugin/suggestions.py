@@ -9,12 +9,22 @@ without that section it gets one compact catalog line instead.
 A rule ships only after it reaches recall >= 0.85 and near-miss false positives
 <= 0.10 on the sealed held-out half of ``test/fixtures/routing-eval``. Rules that
 missed the gate are kept out of ``RULES`` and recorded in ``DROPPED``.
+
+Without ``lit`` the user asked for no skill, so a LitFamily extension this profile
+does not hold is neither suggested nor listed; a ``lit`` route may still name it
+with its install line.
 """
 
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from typing import AbstractSet
+
+try:
+    from .core_contract import MOVED_SKILL_FAMILIES
+except (ImportError, ModuleNotFoundError):
+    from core_contract import MOVED_SKILL_FAMILIES
 
 MAX_SUGGESTION_BYTES = 520
 MAX_CATALOG_BYTES = 520
@@ -144,10 +154,15 @@ def eligible(prompt: str) -> bool:
     return not (_LIT.search(visible_text(text)) or _SLASH.search(text))
 
 
-def suggestion(prompt: str) -> str:
+def loadable(skills, installed: AbstractSet[str] = frozenset()) -> list[str]:
+    """The skills the user can load now: core skills, plus the extensions ``installed`` holds."""
+    return [skill for skill in skills if skill not in MOVED_SKILL_FAMILIES or skill in installed]
+
+
+def suggestion(prompt: str, installed: AbstractSet[str] = frozenset()) -> str:
     if not eligible(prompt):
         return ""
-    hits = fired(prompt)
+    hits = loadable(fired(prompt), installed)
     if not hits:
         return ""
     glosses = {rule.skill: rule.gloss for rule in RULES}
@@ -161,8 +176,10 @@ def suggestion(prompt: str) -> str:
     )
 
 
-def catalog_line() -> str:
+def catalog_line(installed: AbstractSet[str] = frozenset()) -> str:
     return (
         "<lithermes-skill-catalog>LitHermes skills you can load with "
-        'skill_view("lithermes:<name>") when one fits: ' + ", ".join(CATALOG_SKILLS) + ".</lithermes-skill-catalog>"
+        'skill_view("lithermes:<name>") when one fits: '
+        + ", ".join(loadable(CATALOG_SKILLS, installed))
+        + ".</lithermes-skill-catalog>"
     )

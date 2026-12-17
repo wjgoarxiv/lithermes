@@ -279,7 +279,7 @@ class LitworkBase(NaturalRoutingCase):
 
     def test_context_asks_for_load_or_skip(self):
         context = self._plan("lit make a 10-slide deck. Then draw a flowchart of the release steps.")
-        self.assertIn("Load each planned skill when its part starts, or write `SKIP <skill>: <reason>`", context)
+        self.assertIn("Load each planned skill without a core below when its part starts, or write `SKIP <skill>: <reason>`", context)
         self.assertNotIn("confirm or drop", context)
 
 

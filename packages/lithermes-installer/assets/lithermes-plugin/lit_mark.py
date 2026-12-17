@@ -1,6 +1,7 @@
 """Canonical LIT rows, terminal policy, and native Hermes ignition surfaces."""
 from __future__ import annotations
 
+import colorsys
 import json
 import os
 import re
@@ -221,11 +222,45 @@ def _paint_activation(text: str, mode: str) -> str:
     return "".join(painted)
 
 
-# The status badge: the label on a sunset running from orange to pink, in bold dark
-# ink. Truecolor only; every other depth keeps its old text.
-_PILL_STOPS = ((0xFF, 0xA0, 0x33), (0xFF, 0x6A, 0x55), (0xFF, 0x33, 0x88))
-_PILL_INK = (0x0B, 0x0E, 0x14)
+# The LIT brand pill: Tokyo Night stops from cyan through blue and magenta to red, each letter
+# tone-on-tone (its cell's own hue, deep enough to read at 4.5:1 or better). Truecolor only;
+# every other depth keeps its old text.
+PILL_STOPS = ((0x7D, 0xCF, 0xFF), (0x7A, 0xA2, 0xF7), (0xBB, 0x9A, 0xF7), (0xF7, 0x76, 0x8E))
 PILL_LABEL = " 🔥 LIT "
+
+
+def pill_stop(t: float) -> tuple[int, int, int]:
+    """The pill's colour at ``t`` (0..1) along ``PILL_STOPS``."""
+    at = max(0.0, min(1.0, t)) * (len(PILL_STOPS) - 1)
+    i = min(len(PILL_STOPS) - 2, int(at))
+    return tuple(round(a + (b - a) * (at - i)) for a, b in zip(PILL_STOPS[i], PILL_STOPS[i + 1]))
+
+
+def _luminance(rgb) -> float:
+    def channel(value: int) -> float:
+        c = value / 255
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+
+    r, g, b = (channel(v) for v in rgb)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contrast(a, b) -> float:
+    """WCAG 2 contrast ratio between two RGB colours."""
+    high, low = sorted((_luminance(a), _luminance(b)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+def tone_ink(bg, char: str = "") -> tuple[int, int, int]:
+    """A letter's ink on ``bg``: the same hue at saturation 0.95, its lightness stepped down from 0.40
+    (0.48 for a dot) until it reads at 4.5:1 or better; black when no lightness does."""
+    hue = colorsys.rgb_to_hls(*(v / 255 for v in bg))[0]
+    start = 0.48 if char == "." else 0.40
+    for step in range(41):
+        ink = tuple(round(v * 255) for v in colorsys.hls_to_rgb(hue, max(0.0, start - step * 0.01), 0.95))
+        if contrast(ink, bg) >= 4.5:
+            return ink
+    return (0, 0, 0)
 
 
 def lit_pill(mode: str, label: str = PILL_LABEL) -> str | None:
@@ -234,12 +269,10 @@ def lit_pill(mode: str, label: str = PILL_LABEL) -> str | None:
         return None
     chars = list(label)
     last = len(chars) - 1
-    out = ["\x1b[0m\x1b[1m\x1b[38;2;" + ";".join(map(str, _PILL_INK)) + "m"]
+    out = ["\x1b[0m\x1b[1m"]
     for index, char in enumerate(chars):
-        t = (index / last if last else 0) * (len(_PILL_STOPS) - 1)
-        stop = min(len(_PILL_STOPS) - 2, int(t))
-        bg = (round(a + (b - a) * (t - stop)) for a, b in zip(_PILL_STOPS[stop], _PILL_STOPS[stop + 1]))
-        out.append("\x1b[48;2;" + ";".join(map(str, bg)) + "m" + char)
+        bg = pill_stop(index / last if last else 0)
+        out.append("\x1b[38;2;" + ";".join(map(str, tone_ink(bg, char))) + "m\x1b[48;2;" + ";".join(map(str, bg)) + "m" + char)
     return "".join(out) + "\x1b[0m"
 
 

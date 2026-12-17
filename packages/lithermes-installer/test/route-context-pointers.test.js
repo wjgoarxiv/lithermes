@@ -15,6 +15,8 @@ test("every skill a pre_llm_call route defers to ships in the package", () => {
     .readdirSync(payloadRoot)
     .filter((name) => name.endsWith(".py"))
     .map((name) => fs.readFileSync(path.join(payloadRoot, name), "utf8"))
+    // The litwork route points at references/lit-route.md, which carries the skill pointers.
+    .concat(fs.readFileSync(path.join(payloadRoot, "references", "lit-route.md"), "utf8"))
     .join("\n");
   const named = new Set(
     [...sources.matchAll(/skill_view\(\\?"lithermes:([a-z0-9-]+)\\?"\)/g)].map((match) => match[1]),

@@ -23,6 +23,7 @@ const QUESTIONS = Object.freeze([
   { title: "HUD accent", flags: ["hud"], text: "the skin stays as it is; another: --hud <accent> (cyan, rose, ignition and more; `lithermes hud` lists them)" },
   { title: "Output style", flags: ["style"], text: "the reply style stays as it is; another: --style ID (asd-ste100, asd-ste100-ko, eli5, eli5-ko)" },
   { title: "Finish bell", flags: ["bell"], text: "no bell when a turn finishes; on: --bell" },
+  { title: "Permission mode", flags: ["permission-mode"], text: "nothing is recorded; another: --permission-mode safe|balanced|yolo (stored for LitHermes; Hermes takes it per run, for example hermes --yolo)" },
 ]);
 
 function agentGuide() {

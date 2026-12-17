@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import os
 import re
 from pathlib import Path
 
@@ -33,7 +35,7 @@ def build_goal_instruction(
             "- LitHermes performs no automatic native-goal update, clear, or resume.",
             "",
             "Authoritative durable litgoal layer (criteria + evidence + gate) — drive via the lithermes goal tools:",
-            "- goal_set to declare the objective and 3+ upfront success criteria (happy/edge/regression);",
+            "- goal_set to declare the objective and the success criteria that prove it (usually happy/edge/regression);",
             "- goal_add_criterion / goal_evidence(kind=red|green|scenario|cleanup) / goal_criterion_status as you work;",
             "- goal_steer to redirect, goal_checkpoint to snapshot; inspect via `hermes lithermes goal status`;",
             "- goal_complete is REFUSED until every criterion has green + scenario evidence and no blocker is open.",
@@ -233,6 +235,7 @@ def scaffold_plan(
     review_required: bool = False,
     draft_only: bool = True,
     reset: bool = False,
+    force: bool = False,
 ) -> dict[str, Any]:
     """Create the compaction-safe draft resume point. Resume-safe by construction.
 
@@ -257,7 +260,22 @@ def scaffold_plan(
         result = {"draft": str(target), "created": False, "slug": slug}
     else:
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(_draft_template(slug, intent, review_required), encoding="utf-8")
+        lock = target.with_name(target.name + ".lock")
+        try:
+            os.close(os.open(lock, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
+        except FileExistsError:
+            raise ValueError(f"{target.name} is busy: another session is writing it; try again once it is done") from None
+        try:
+            if target.exists() and not force and _hand_edited(target):
+                raise ValueError(
+                    f"{target.name} was edited by hand after it was generated; `--reset` keeps it. "
+                    "Add `--force` to discard those edits."
+                )
+            content = _draft_template(slug, intent, review_required)
+            target.write_text(content, encoding="utf-8")
+            target.with_name(target.name + ".sha256").write_text(_sha(content), encoding="utf-8")
+        finally:
+            lock.unlink(missing_ok=True)
         created = True
         result = {"draft": str(target), "created": True, "slug": slug}
     result["intent"] = intent
@@ -276,6 +294,19 @@ def scaffold_plan(
         created=created,
     )
     return result
+
+
+def _sha(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _hand_edited(target: Path) -> bool:
+    """True unless the file still equals what the scaffold last wrote (a draft with no record counts as edited)."""
+    try:
+        recorded = target.with_name(target.name + ".sha256").read_text(encoding="utf-8").strip()
+        return _sha(target.read_text(encoding="utf-8")) != recorded
+    except (OSError, UnicodeDecodeError):
+        return True
 
 
 def _draft_template(slug: str, intent: str, review_required: bool) -> str:

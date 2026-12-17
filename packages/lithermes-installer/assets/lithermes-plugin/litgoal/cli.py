@@ -7,10 +7,18 @@ setup_fn receives an argparse subparser; handler_fn(args) dispatches.
 from __future__ import annotations
 
 import json
+import re
+import shlex
+import subprocess
 from pathlib import Path
 
-from . import model, runtime, store
+from . import model, runtime, store, unknowns
 from .tools import NATIVE_GOAL_CAPABILITY
+
+try:
+    from ..child_env import scrubbed_env
+except ImportError:  # standalone litgoal tests import this package at top level
+    from child_env import scrubbed_env  # type: ignore
 
 
 def _ws(args) -> Path:
@@ -91,6 +99,27 @@ def setup(parser) -> None:
     p_rb.add_argument("blocker_id")
 
     sub.add_parser("complete", help="attempt to complete the goal (gated)")
+
+    p_unk = sub.add_parser("unknown", help="the unknown register: add, resolve, list")
+    unk = p_unk.add_subparsers(dest="unknown_cmd")
+    p_ua = unk.add_parser("add", help="record an open question (KU/UK/UU need --probe or --ask-user)")
+    p_ua.add_argument("--kind", required=True)
+    p_ua.add_argument("--question", required=True)
+    p_ua.add_argument("--probe", default="", help="the deterministic check that answers it")
+    p_ua.add_argument("--critical", action="store_true", help="an open critical item blocks completion")
+    p_ua.add_argument("--ask-user", action="store_true", help="only the user can answer it")
+    p_ur = unk.add_parser("resolve", help="close an item with the evidence that answered it")
+    p_ur.add_argument("item_id")
+    p_ur.add_argument("--evidence", default="")
+    unk.add_parser("list", help="list the register")
+
+    p_nw = sub.add_parser(
+        "native-worker", help="print (default) or, with --execute, start a separate Hermes session on a /goal"
+    )
+    p_nw.add_argument("--condition", required=True, help="one line: the goal condition")
+    p_nw.add_argument("--mode", choices=["print", "bg"], default="print")
+    p_nw.add_argument("--name", default="", help="required with --mode bg: the worker's log name")
+    p_nw.add_argument("--execute", action="store_true", help="really start it; without this only the command is printed")
 
     p_prop = sub.add_parser(
         "propose",
@@ -180,11 +209,88 @@ def handle(args) -> int:
             out = goal_pipeline.propose(ws, args.words[0] if args.words else "")
         print(out["line"] + (f"\n\n{out['guide']}" if out.get("guide") else ""))
         return 0
+    if cmd == "unknown":
+        return _handle_unknown(args, ws, sid)
+    if cmd == "native-worker":
+        return native_worker(args, ws)
     if cmd == "complete":
         result = runtime.complete_goal(ws, session_id=sid, force=force)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0 if result.get("completed") else 1
     return _print_status(ws, sid)
+
+
+def _handle_unknown(args, ws: Path, sid: str) -> int:
+    sub = getattr(args, "unknown_cmd", None)
+    try:
+        if sub == "add":
+            item = unknowns.add(ws, sid, kind=args.kind, question=args.question, probe=args.probe,
+                                critical=args.critical, ask_user=args.ask_user)
+            print(f"{item['id']} {item['kind']} open{' critical' if item['critical'] else ''}: {item['question']}")
+            if unknowns.only_user_questions(ws, sid) and runtime.get_active(ws, sid) is not None:
+                runtime.set_goal_status(ws, "needs_user_decision", session_id=sid)
+                print("goal status: needs_user_decision (only the user can answer the open critical questions)")
+            return 0
+        if sub == "resolve":
+            item = unknowns.resolve(ws, sid, args.item_id, args.evidence)
+            print(f"{item['id']} closed: {item['evidence']}")
+            return 0
+    except ValueError as exc:
+        print(f"refused: {exc}")
+        return 2
+    entries = unknowns.items(ws, sid)
+    for item in entries:
+        print(f"{item['id']} {item['kind']} {item['status']}{' critical' if item.get('critical') else ''}: {item['question']}")
+    if not entries:
+        print("no unknowns recorded")
+    return 0
+
+
+_SECRET_LIKE = re.compile(
+    r"(?i)\b(?:api[_-]?key|token|secret|passw(?:or)?d|bearer|authorization)\b\s*[:=]|\bsk-[A-Za-z0-9]{8,}|\bgh[pousr]_[A-Za-z0-9]{8,}"
+)
+EX_USAGE = 64
+
+
+def native_worker(args, ws: Path) -> int:
+    """`goal native-worker`: a separate Hermes session on `/goal <condition>`; a dry run unless --execute."""
+    condition = str(getattr(args, "condition", "") or "")
+    mode = getattr(args, "mode", "print") or "print"
+    name = str(getattr(args, "name", "") or "")
+    problem = (
+        "--condition must not be empty" if not condition.strip()
+        else "--condition must be one line" if "\n" in condition or "\r" in condition
+        else "--condition must not start with a slash command" if condition.strip().startswith("/")
+        else "--condition carries secret-like text" if _SECRET_LIKE.search(condition)
+        else "--name is required with --mode bg" if mode == "bg" and not re.fullmatch(r"[A-Za-z0-9_.-]{1,40}", name)
+        else ""
+    )
+    if problem:
+        print(f"refused: {problem}")
+        return EX_USAGE
+    command = ["hermes", "-z", f"/goal {condition.strip()}"]
+    shown = " ".join(shlex.quote(part) for part in command)
+    if not getattr(args, "execute", False):
+        print(f"DRY_RUN: would launch native /goal worker ({mode}).")
+        print(f"command: {shown}")
+        print("note: a one-shot Hermes run auto-answers clarifying questions, so the worker decides alone.")
+        return 0
+    try:
+        if mode == "bg":
+            log = ws / ".hermes" / "lithermes" / "workers" / f"{name}.log"
+            log.parent.mkdir(parents=True, exist_ok=True)
+            with open(log, "ab") as handle:
+                subprocess.Popen(command, cwd=ws, env=scrubbed_env(), stdin=subprocess.DEVNULL, stdout=handle, stderr=handle,
+                                 start_new_session=True)
+            print(f"Native /goal worker launched ({mode}). Log: {log}")
+            return 0
+        result = subprocess.run(command, cwd=ws, env=scrubbed_env(), stdin=subprocess.DEVNULL, check=False)
+    except OSError as exc:
+        print(f"Native /goal worker failed ({mode}): {type(exc).__name__}")
+        return 1
+    code = int(getattr(result, "returncode", 1) or 0)
+    print(f"Native /goal worker {'launched' if code == 0 else 'failed'} ({mode}). exit {code}")
+    return 0 if code == 0 else 1
 
 
 def _print_status(ws: Path, session_id: str = "") -> int:

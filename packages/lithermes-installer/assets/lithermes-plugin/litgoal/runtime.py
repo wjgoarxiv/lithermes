@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from . import fingerprint, gate_snapshot, model, runs, store, testguard
+from . import fingerprint, gate_snapshot, model, runs, store, testguard, unknowns
 
 try:
     from ..redaction import redact_text
@@ -599,6 +599,7 @@ def _evaluate_gate(
             (urgent if blocker.source == testguard.SOURCE else reasons).append(line)
     if goal.status in model.GOAL_STALLED_STATUSES:
         reasons.append(f"goal status is '{goal.status}' — resolve it before completing")
+    reasons += unknowns.gate_reasons(workspace, session_id)
     reasons = urgent + reasons
     gate = {
         "passed": len(reasons) == 0,

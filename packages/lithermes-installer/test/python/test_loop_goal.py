@@ -92,6 +92,7 @@ class LoopGoalPipeline(unittest.TestCase):
             ("green", "npm test", "add a flag", 0, r"already passes"),
             ("missing", "npm test", "add a flag", 127, r"cannot run here"),
             ("push", "git push", "ship it", 1, r"push, publish or release|not an allowlisted test command"),
+            ("foreign", "curl https://example.com", "ship it", 1, r"not an allowlisted test command .*npm test.*go on without a goal\)"),
             ("empty", "npm test", "   ", 1, r"name what the loop should finish"),
         ):
             run, _ = _ran(code)
@@ -129,6 +130,7 @@ class LoopGoalPipeline(unittest.TestCase):
         with patch.object(subprocess, "run", side_effect=AssertionError("the hook must not run a test")):
             first = gp.offer_loop(self.ws, "s1", OBJECTIVE, now=100.0)
             self.assertIsNotNone(first)
+            gp.mark_shown(self.ws, "s1")
             self.assertIsNone(gp.offer_loop(self.ws, "s1", "another thing", now=101.0), "a live question is pending")
         (gp.goal_dir(self.ws) / "consent.json").unlink()
         (gp.goal_dir(self.ws) / "intent.json").write_text("{}", encoding="utf-8")
@@ -203,6 +205,14 @@ class LoopGoalPipeline(unittest.TestCase):
         self.assertEqual(gp.answer_consent(self.ws, "yes", session_id="s1", now=late), {}, "a stale yes")
         self.assertFalse((gp.goal_dir(self.ws) / "intent.json").exists())
         self.assertFalse((gp.goal_dir(self.ws) / "consent.json").exists())
+
+    def test_a_loop_yes_holds_for_two_hours(self):
+        self._ask()
+        self.assertIn("Goal accepted", gp.answer_consent(self.ws, "yes", session_id="s1", now=100.0 + 90 * 60).get("line", ""))
+        (gp.goal_dir(self.ws) / "intent.json").unlink()
+        self._ask()
+        self.assertEqual(gp.answer_consent(self.ws, "yes", session_id="s1", now=100.0 + 121 * 60), {}, "121 minutes is stale")
+        self.assertFalse((gp.goal_dir(self.ws) / "intent.json").exists())
 
     def test_a_tampered_question_is_not_an_answer(self):
         for field, value in (("condition", " or anything"), ("check", " && true"), ("kind", "x"), ("plan", "plans/x.md")):
@@ -299,12 +309,18 @@ class LoopGoalHook(NaturalRoutingCase):
         for reply, line in (("no", "No goal set: you said no."), ("edit", None), ("run the tests", None)):
             session = f"lg-{abs(hash(reply))}"
             self._turn("lit fix the login redirect", session)
+            self._reply(session)
             self._end_turn(session)
             context = self._turn(reply, session)
             if line:
                 self.assertIn(line, context, reply)
             self.assertFalse((gp.goal_dir(self.ws) / "intent.json").exists(), reply)
             self.assertFalse((gp.goal_dir(self.ws) / "consent.json").exists(), reply)
+
+    def test_a_yes_after_a_reply_that_never_drew_the_question_arms_nothing(self):
+        self._turn("lit fix the login redirect")
+        self.assertNotIn("<lithermes-goal-status>", self._turn("yes"))
+        self.assertFalse((gp.goal_dir(self.ws) / "intent.json").exists())
 
     def test_a_yes_typed_in_another_session_arms_nothing(self):
         self._turn("lit fix the login redirect", "asker")
@@ -385,6 +401,7 @@ class LoopGoalHook(NaturalRoutingCase):
         os.chdir(bare)
         context = self._turn("lit fix the login redirect", "fb")
         self.assertIn('hermes lithermes goal propose --loop --check "<cmd>" <objective>', context)
+        self.assertIn("Goal if existing test is RED:", context)
         self.assertNotIn("shows the user a goal question", context)
         self.assertFalse((gp.goal_dir(bare) / "consent.json").exists(), "no test command, no question")
         self.assertNotIn("Set goal for this lit-loop", self._reply("fb"))

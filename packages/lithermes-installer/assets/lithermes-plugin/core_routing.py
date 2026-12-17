@@ -19,6 +19,22 @@ except (ImportError, ModuleNotFoundError):
 # slash tokens elsewhere in the prompt do not suppress a valid standalone token.
 LIT_PATTERN = re.compile(r"(?<![\w/-])(?:litwork|lit)(?![\w/-])", re.IGNORECASE)
 DIRECT_LIT_PATTERN = re.compile(r"^\s*(?:lit|litwork)(?![\w-])\s+(?P<task>.+?)\s*$", re.IGNORECASE | re.DOTALL)
+# The product named in prose is not the activation word (backlog 9.174): a quoted "lit" ('"lit" vs. vanilla') or
+# `lit` used as a modifier of the Korean word after it ("lit 바른게 좋네", "lit 켠게 더 빠르네").
+_PRODUCT_MENTION = re.compile(
+    r"(?<=[\"'“‘「『])(?:litwork|lit)(?=[\"'”’」』])"
+    r"|(?<!\S)lit(?=\s+(?:바른|발린|켠|켜진|깐|깔린|입힌|붙인|적용한|적용된|설치한|설치된|넣은)\s?(?:게|거|것|건|쪽|버전)"
+    r"(?:$|[\s.,!?ㅋㅎ]))",
+    re.IGNORECASE,
+)
+_ONLY_QUOTED_LIT = re.compile(r"[\s\"'“”‘’「」『』]*(?:litwork|lit)[\s\"'“”‘’「」『』]*", re.IGNORECASE)
+
+
+def _product_mentions(visible: str) -> frozenset[int]:
+    """Start offsets of the `lit` tokens that name the product in prose rather than activate it."""
+    if _ONLY_QUOTED_LIT.fullmatch(visible):
+        return frozenset()
+    return frozenset(match.start() for match in _PRODUCT_MENTION.finditer(visible))
 
 @dataclass(frozen=True)
 class NaturalLitRoute:
@@ -28,6 +44,8 @@ class NaturalLitRoute:
     blocked: bool = False
     block_message: str = ""
     deprecation_note: str = ""
+    # True when no `lit` and no skill name chose the route: it was guessed from the prompt's wording.
+    wording_only: bool = False
 
 
 # One-release compatibility only; remove these aliases in the next minor.
@@ -500,12 +518,50 @@ def detect_ui_mode(text: str) -> str | None:
     if re.search(r"\b(?:audit|review(?: this page)? read.only|just check|don't fix)\b|점검|검토만|수정.{0,8}하지", value, re.IGNORECASE):
         if not re.search(r"(?<!don't )\bfix\b|고쳐|수정해", value, re.IGNORECASE):
             return "audit"
-    if re.search(r"\b(?:harden|stress.test|hold up under|robust to)\b|튼튼하게|견고하게", value, re.IGNORECASE):
+    harden = r"\b(?:harden|stress.test|hold up under|robust to)\b|튼튼하게|견고하게"
+    negated = r"\b(?:don'?t|do not|no need to|without|never)\s+(?:\w+\s+){0,2}?(?:harden|stress.test)\b|튼튼하게\s*(?:말고|하지)"
+    if re.search(harden, value, re.IGNORECASE) and not re.search(negated, value, re.IGNORECASE):
         return "harden"
     if re.search(r"\b(?:polish|clean up the styling|tighten up)\b|다듬", value, re.IGNORECASE):
-        if not re.search(r"\b(?:redesign|brand.new|add a|create|build|implement)\b|새로|추가해|다시 짜", value, re.IGNORECASE):
+        if not re.search(
+            r"\b(?:redesign|brand.new|add a|create|build|implement|rebuild|restructure|new layout|re-?layout)\b|새로|추가해|다시 짜|레이아웃.{0,4}바꿔",
+            value, re.IGNORECASE,
+        ):
             return "polish"
+        return "build"
     return "build" if detect_ui_intent(value) else None
+
+
+# Without a typed `lit` the interface route is a guess from wording alone, so the plain conjunction is too wide:
+# "create a file /app/out.html that fires when the page loads" (R6) has a making verb and a page word, far apart.
+# There a page word must sit within three words of a plain making verb (after it in English, before it in Korean),
+# or the prompt uses design or polish wording; audit, harden and polish requests keep their own wording.
+_UI_DESIGN_WORDING = re.compile(
+    _term_alternation(("design", "redesign", "restyle", "revamp", "polish", r"lay\s+out", r"mock\s+up", "style"))
+    + r"|디자인[하해할했함]|리디자인|재디자인|설계[하해할했함]|개선[하해할했함]|다듬|꾸미|리뉴얼",
+    re.IGNORECASE,
+)
+_UI_BUILD_VERB_EN = re.compile(_term_alternation(("build", "create", "make", "implement")), re.IGNORECASE)
+_UI_BUILD_VERB_KO = re.compile(r"만들|만드|제작[하해할했함]|구현[하해할했함]")
+
+
+def _ui_noun(text: str) -> bool:
+    return bool(_UI_INTENT_NOUN_RE.search(text)) or bool(_UI_INTENT_NOUN_KO_RE.search(text))
+
+
+def detect_ui_wording(text: str) -> str | None:
+    """`detect_ui_mode` for a prompt with no `lit`: the same modes, but a build needs the page word near its verb."""
+    value = str(text or "")
+    mode = detect_ui_mode(value)
+    if mode != "build" or _UI_DESIGN_WORDING.search(value):
+        return mode
+    for verb in _UI_BUILD_VERB_EN.finditer(value):
+        if _ui_noun(" ".join(value[verb.end():].split()[:3])):
+            return mode
+    for verb in _UI_BUILD_VERB_KO.finditer(value):
+        if _ui_noun(" ".join(value[:verb.start()].split()[-3:])):
+            return mode
+    return None
 
 
 # SCHEMATIC route: drawings of real equipment (P&ID, PFD, apparatus figure,
@@ -741,6 +797,9 @@ def bare_lit_modes(objective: str) -> list[str]:
         for mode in _content_modes(sentence):
             if mode not in found:
                 found.append(mode)
+    # The code-task check reads the whole prompt: the sentence that names the report rarely names the source file.
+    if _code_task_without_word_file(prose):
+        found = [mode for mode in found if mode != "lit-docx"]
     return found
 
 
@@ -765,6 +824,20 @@ _LEFT_BEFORE = re.compile(
     re.IGNORECASE,
 )
 _LEFT_AFTER = re.compile(r"^\s*(?:은|는|이|가|을|를|도)?\s*(?:말고|빼고|없이|필요\s*없|제외)")
+# A code task names source files, calls, a test command or a bug number. There "the report" is program output
+# ("fix the report generator in src/report.mjs", "bug #12 where the monthly report total is wrong"), so a Word
+# document needs its own format word before lit-docx may join (backlog 9.169).
+_CODE_TASK = re.compile(
+    # The file-name branch starts only at a token start and spans at most 200 characters: linear on a pasted blob.
+    r"(?<![\w./-])[\w./-]{1,200}\.(?:m?[jt]sx?|cjs|py|go|rs|java|rb|php|c|cc|cpp|h|hpp|cs|kt|swift|sh|sql)\b|\b[a-z_]\w*\([^()\n]{0,40}\)"
+    r"|\bnpm\s+(?:test|run)\b|\bpytest\b|\b(?:regression|unit)\s+tests?\b|\bbug\s*#\d+",
+    re.IGNORECASE,
+)
+_EXPLICIT_WORD_FILE = re.compile(r"\bword\s+(?:document|file|doc)\b|워드\s?(?:파일|문서|로)|\bdocx\b", re.IGNORECASE)
+
+
+def _code_task_without_word_file(text: str) -> bool:
+    return bool(_CODE_TASK.search(text)) and not _EXPLICIT_WORD_FILE.search(text)
 
 
 def _wanted(pattern: str, text: str) -> re.Match[str] | None:
@@ -846,7 +919,7 @@ def _bare_lit_mode(objective: str) -> str:
         return "lit-pptx"
     if authoring and slide:
         return "lit-pptx"
-    if authoring and document:
+    if authoring and document and not _code_task_without_word_file(prose):
         return "lit-docx"
     if authoring and not _ASKED.search(first) and _wanted(_SHEET_NOUN, first):
         return "lit-xlsx"
@@ -923,7 +996,10 @@ def detect_lit_mode(message: str) -> NaturalLitRoute | None:
         if rest is not None:
             return NaturalLitRoute(mode=mode, objective=_clamp_task(rest), visible_message=visible)
 
+    mentions = _product_mentions(visible)
     for match in LIT_PATTERN.finditer(visible):
+        if match.start() in mentions:
+            continue
         token = match.group(0).lower()
         lead = _MODE_LEAD_RE.match(visible[match.end():])
         after_offset = match.end() + (lead.end() if lead else 0)
@@ -956,7 +1032,7 @@ def detect_lit_mode(message: str) -> NaturalLitRoute | None:
             if rest is not None:
                 return NaturalLitRoute(mode=mode, objective=_clamp_task(rest), visible_message=visible)
 
-        for word in ("workflow", "kanban"):
+        for word in ("workflow", "ultracode", "kanban"):
             rest = _after_mode_word(after, word)
             if rest is not None:
                 return NaturalLitRoute(mode="durable-workflow", objective=_clamp_task(rest), visible_message=visible)
@@ -1036,9 +1112,9 @@ def detect_lit_mode(message: str) -> NaturalLitRoute | None:
     # Lowest precedence, deliberately: an explicit `lit` token or a named skill
     # always wins. Only when nothing else matched does the UI intent conjunction
     # get a say.
-    if detect_ui_mode(visible) is not None:
+    if detect_ui_wording(visible) is not None:
         return NaturalLitRoute(
-            mode="frontend-ui-ux", objective=_clamp_task(visible), visible_message=visible
+            mode="frontend-ui-ux", objective=_clamp_task(visible), visible_message=visible, wording_only=True
         )
     # Placed AFTER the UI conjunction deliberately. The two term sets are
     # disjoint in practice, but on a sentence that satisfied both, the shipped

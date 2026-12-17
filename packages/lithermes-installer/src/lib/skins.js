@@ -226,6 +226,7 @@ const TOOL_EMOJIS = Object.freeze({
   goal_complete: "🔥",
   lithermes_work_progress: "🔁",
   lithermes_knowledge_capture: "📚",
+  lithermes_public_read: "🔎",
 });
 const HELP_HEADER = "(🔥 lit) Available Commands · type lit <task>";
 const HERO_STEPS = Object.freeze([

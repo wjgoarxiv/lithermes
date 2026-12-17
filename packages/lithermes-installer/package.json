@@ -1,6 +1,6 @@
 {
   "name": "@litfamily/lithermes",
-  "version": "1.0.61",
+  "version": "1.1.0",
   "description": "Hermes Agent plugin that plans, builds, checks and hands off your work when you add one word, lit, to a request.",
   "keywords": [
     "hermes-agent",
@@ -45,11 +45,12 @@
     "!assets/**/upstream/**",
     "README.md",
     "README_Ko-KR.md",
-    "readme-assets"
+    "readme-assets",
+    "postinstall.mjs"
   ],
   "scripts": {
     "pretest": "npm run clean:payload",
-    "test": "node --test test/*.test.js",
+    "test": "node --test --require ./test/support/suite-temp-dir.js test/*.test.js",
     "check:version": "node scripts/check-version-lockstep.js",
     "test:python": "node scripts/test-python.js",
     "qa:negative-matrix": "node qa/negative-gate-matrix.js",
@@ -62,6 +63,7 @@
     "check:lock": "node scripts/sync-skills-lock.js --check",
     "pack:dry": "npm run clean:payload && npm pack --dry-run --ignore-scripts --json",
     "clean:payload": "find assets -name __pycache__ -type d -prune -exec rm -rf {} + && find assets -name '*.py[co]' -delete",
+    "postinstall": "node postinstall.mjs",
     "prepublishOnly": "node scripts/prepublish-guard.js",
     "prepack": "npm run clean:payload"
   },

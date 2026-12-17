@@ -133,6 +133,48 @@ def _signature(paths: list[Path]) -> tuple:
     return tuple(found)
 
 
+def _screen_facts():
+    """The screen module, loaded by path: the gateway imports this file alone."""
+    return _load_by_path("_lithermes_screen_facts", "screen_facts.py")
+
+
+def _hermes_home() -> Path:
+    """The home the host resolved, the same one the TUI card uses."""
+    try:
+        from ..core_runtime import get_hermes_home
+    except ImportError:
+        sys.modules.setdefault("redaction", _load_by_path("_lithermes_dashboard_redaction", "redaction.py"))
+        sys.modules.setdefault("workspace", _load_by_path("_lithermes_dashboard_workspace", "workspace.py"))
+        get_hermes_home = _load_by_path("_lithermes_core_runtime", "core_runtime.py").get_hermes_home
+    return Path(get_hermes_home())
+
+
+def _look_decision(look: str) -> dict[str, bool]:
+    return _screen_facts().app_look(look, "desktop")
+
+
+def _with_look(payload: dict[str, Any]) -> dict[str, Any]:
+    """Stamp the saved card look. A missing file stays ``on``, so today's pane keeps its motion."""
+    look = "on"
+    try:
+        import json
+        path = _hermes_home() / "lithermes" / "tui-card.json"
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > 4096:
+            raise OSError
+        data = json.loads(path.read_text(encoding="utf-8"))
+        saved = data.get("mode") if isinstance(data, dict) else None
+        if saved in ("on", "still", "off"):
+            look = saved
+    except (OSError, ValueError):
+        look = "on"
+    decision = _look_decision(look)
+    stamped = dict(payload)
+    stamped["look"] = look
+    stamped["theme"] = decision["theme"]
+    stamped["motion"] = decision["motion"]
+    return stamped
+
+
 def _empty(error: str = "") -> dict[str, Any]:
     snapshot: dict[str, Any] = {
         "goal": None,
@@ -144,7 +186,7 @@ def _empty(error: str = "") -> dict[str, Any]:
     }
     if error:
         snapshot["error"] = error
-    return snapshot
+    return _with_look(snapshot)
 
 
 def _newest_state(store, workspace: Path) -> str | None:
@@ -258,7 +300,7 @@ def workspace_snapshot(workspace: Path, session_id: str | None = None) -> dict[s
         key = (str(workspace), session_id)
         cached = _SNAPSHOTS.get(key)
         if cached is not None and _signature(cached[0]) == cached[1]:
-            return copy.deepcopy(cached[2])
+            return _with_look(copy.deepcopy(cached[2]))
         own_card = _load_by_path("_lithermes_dashboard_handoff_card", "handoff_card.py").card_path(workspace, session_id)
         base = [store.goals_path(workspace, session_id), store.state_dir(workspace, session_id) / "gate.json"]
         if own_card is not None:
@@ -316,13 +358,28 @@ def workspace_snapshot(workspace: Path, session_id: str | None = None) -> dict[s
         "gate": shown["gate"],
         "stages": shown["stages"],
         "receipts": _receipts(shown["runs"], cited, clean),
+        "lanes": [],
+        "gates": [],
     }
+    try:
+        view = _screen_facts().load_view(workspace)
+    except (OSError, ValueError):
+        view = {}
+    if isinstance(view, dict):
+        payload["lanes"] = [
+            {"name": clean(row.get("name"), 40), "state": clean(row.get("state"), 24)}
+            for row in (view.get("lanes") or []) if isinstance(row, dict)
+        ][:8]
+        payload["gates"] = [
+            {"name": clean(row.get("name"), 40), "outcome": clean(row.get("outcome"), 200)}
+            for row in (view.get("gates") or []) if isinstance(row, dict)
+        ][:8]
     if shown["gate"].get("source") == "session" and _signature(base) == before:
         watched = base + shown["source_card"]
         if len(_SNAPSHOTS) >= _MAX_SNAPSHOTS:
             _SNAPSHOTS.pop(next(iter(_SNAPSHOTS)))
         _SNAPSHOTS[key] = (watched, _signature(watched), copy.deepcopy(payload))
-    return payload
+    return _with_look(payload)
 
 
 def get_goal(cwd: str = "") -> dict[str, Any]:

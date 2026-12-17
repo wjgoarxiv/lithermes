@@ -204,11 +204,11 @@ def pick_review_mode(
 
 
 REVIEW_LANES = [
-    ("goal", "Goal & constraint verification — does the diff achieve the stated goal within every constraint; flag missed requirements, over-engineering, edge cases. Verdict PASS/FAIL + confidence."),
-    ("qa", "QA by execution — brainstorm 15+ scenarios (happy/boundary/error/regression), then actually run the app/surface and capture evidence; tests alone are insufficient. Verdict PASS/FAIL with per-scenario results."),
-    ("code-quality", "Code quality — staff-engineer review across correctness, patterns, naming, error handling, types, perf, tests, API design. Severity CRITICAL/MAJOR/MINOR/NITPICK. Verdict PASS/FAIL."),
-    ("security", "Security/safety (supplementary) — input validation, authz, secrets, data exposure, deps/CVEs, path/file ops, destructive actions. Severity CRITICAL/HIGH/MEDIUM/LOW. Verdict PASS/FAIL."),
-    ("context", "Context/docs/package readiness — git history, issues/PRs, docs, changelog/release checklist, package dry-run/payload guard, cleanup receipts, TODO/warnings the diff may have missed. Verdict PASS/FAIL + discovered context."),
+    ("goal", "Goal & constraint verification — does the diff achieve the stated goal within every constraint; flag missed requirements, over-engineering, edge cases. Verdict PASS/FAIL/BLOCKED + confidence."),
+    ("qa", "QA by execution — brainstorm 15+ scenarios (happy/boundary/error/regression), then actually run the app/surface and capture evidence; tests alone are insufficient. Verdict PASS/FAIL/BLOCKED with per-scenario results."),
+    ("code-quality", "Code quality — staff-engineer review across correctness, patterns, naming, error handling, types, perf, tests, API design. Severity CRITICAL/MAJOR/MINOR/NITPICK. Verdict PASS/FAIL/BLOCKED."),
+    ("security", "Security/safety (supplementary) — input validation, authz, secrets, data exposure, deps/CVEs, path/file ops, destructive actions. Severity CRITICAL/HIGH/MEDIUM/LOW. Verdict PASS/FAIL/BLOCKED."),
+    ("context", "Context/docs/package readiness — git history, issues/PRs, docs, changelog/release checklist, package dry-run/payload guard, cleanup receipts, TODO/warnings the diff may have missed. Verdict PASS/FAIL/BLOCKED + discovered context."),
 ]
 
 
@@ -263,7 +263,7 @@ def _plan_or_ask_review(mode, mode_line, target, workspace, reader_args) -> dict
         *(f"- lane[{key}]: {brief}" for key, brief in PLAN_REVIEW_LANES),
         "",
         "Any NEEDS-CONTEXT controls the aggregate, then any ITERATE; all lanes must PASS for PLAN REVIEW PASS.",
-        "Name the mode on the first line of the report. Load the lithermes:review-work skill for the plan verdict contract.",
+        "Name the mode on the first line of the report. The review-work skill follows with the plan verdict contract; it is already loaded.",
         _skill_body_block("review-work"),
         "The audit child-return packet stays detailed for review; it cannot elevate the parent response:",
         child_return_contract,
@@ -354,12 +354,12 @@ def command_review_work(raw_args: str) -> dict[str, str]:
         "immediately; per-child re-entry receipts then arrive as separate messages:",
         *lane_lines,
         "",
-        "Each lane returns: verdict (PASS|FAIL), confidence, and findings with file:line.",
+        "Each lane returns: verdict (PASS|FAIL|BLOCKED), confidence, and findings with file:line.",
         "Do not synthesize in the dispatching turn. The parent tracks and merges each receipt; there is no combined wait.",
         "Decide batch completion only after all five lanes are returned, failed, timed out, or unavailable; then dedupe findings. Gate is ALL-OR-NOTHING:",
-        "ANY lane FAIL => REVIEW FAILED (list blocking issues, prioritised by severity);",
+        "ANY lane FAIL or BLOCKED => REVIEW FAILED (list blocking issues, prioritised by severity);",
         "all five PASS => REVIEW PASSED (non-blocking suggestions only).",
-        "Load the lithermes:review-work skill for the full lane prompts and output contract.",
+        "The review-work skill follows with the full lane prompts and output contract; it is already loaded.",
         _skill_body_block("review-work"),
         conditional_uiux,
         "",

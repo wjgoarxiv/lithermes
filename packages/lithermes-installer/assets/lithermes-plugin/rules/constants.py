@@ -50,6 +50,8 @@ HERMES_HOME_RULES = "rules"
 BUNDLED_RULE_SUBDIR = "bundled-rules"
 # Discovered only when the host platform is Windows (reference: win32 filter).
 WINDOWS_ONLY_BUNDLED_RULE = "windows-git-bash.md"
+# Lit rules: they join a session only once `lit` has fired in it, so a session without `lit` stays quiet.
+LIT_GATED_BUNDLED_RULES = frozenset({"lit-humanizer.md"})
 RULE_FILE_EXTENSIONS = (".md", ".mdc")
 
 SOURCE_LITHERMES_RULES = ".lithermes/rules"

@@ -119,6 +119,16 @@ class OffByDefault(AutoHandoffCase):
         self.assertEqual(self.ah.status_line({}), "Automatic handoff: off")
 
 
+class CompactionMarker(AutoHandoffCase):
+    def test_a_tool_output_that_quotes_a_marker_is_not_a_compaction(self):
+        quoted = {"role": "tool", "content": "src/api.py: raise Error('context_length_exceeded')"}
+        self.assertEqual(self.ah._summary_fingerprint([quoted]), "")
+        first = self.ah._summary_fingerprint([self.summary("one")])
+        self.assertTrue(first)
+        self.assertEqual(self.ah._summary_fingerprint([self.summary("one"), quoted]), first)
+        self.assertNotEqual(self.ah._summary_fingerprint([self.summary("two")]), first)
+
+
 class EnvironmentSwitch(AutoHandoffCase):
     def test_flag_and_percent_turn_it_on(self):
         setting = self.ah.resolve({"LITHERMES_AUTO_HANDOFF": "1", "LITHERMES_AUTO_HANDOFF_PERCENT": "55"})
@@ -339,6 +349,17 @@ class Crossing(AutoHandoffCase):
             self.observe(190_000)
             self.assertEqual(self.ask(), "")
             self.assertIn("unavailable", self.ah.run_command("status", session_id=self.sid))
+
+    def test_the_window_is_the_one_hermes_reports_with_the_call(self):
+        # Hermes sends the window its own compressor uses; the config lookup (200,000 here) can differ from it.
+        self.turn_on(60)
+        self.observe(70_000, context_length=100_000)
+        self.assertIn("70% (70,000 of 100,000 tokens)", self.ah.run_command("status", session_id=self.sid))
+        self.assertIn('used="70%"', self.ask())
+        for odd in (None, 0, True):
+            with self.subTest(context_length=odd):
+                self.observe(70_000, sid="lookup", context_length=odd)
+                self.assertIn("35% (70,000 of 200,000 tokens)", self.ah.run_command("status", session_id="lookup"))
 
     def test_prompt_tokens_fall_back_to_the_three_input_buckets(self):
         self.turn_on(60)

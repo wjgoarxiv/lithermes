@@ -4,7 +4,14 @@ import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import assert_never
+try:
+    from typing import assert_never  # Python 3.11+
+except ImportError:
+    # Python 3.10 fallback: assert_never was added to typing in 3.11.
+    from typing import NoReturn as _NoReturn
+
+    def assert_never(x: object) -> _NoReturn:  # type: ignore[misc]
+        raise AssertionError(f"unhandled variant: {x!r}")
 
 try:
     from .core_contract import MOVED_SKILL_EDITION, MOVED_SKILL_FAMILIES
@@ -61,6 +68,7 @@ SLASH_COMMANDS = (
     "lit-diagram-drawer",
     "lit-schematic",
     "lit-pptx", "lit-docx", "lit-xlsx", "lit-hijack", "lit-adhd", "ultra-brainstorm", "lit-team", "lit-typographic-motion",
+    "lit-evidence",
 )
 GOAL_TOOLS = (
     "goal_set", "goal_status", "goal_add_criterion", "goal_evidence",
@@ -68,6 +76,7 @@ GOAL_TOOLS = (
 )
 WORK_TOOLS = ("lithermes_work_progress",)
 KNOWLEDGE_TOOLS = ("lithermes_knowledge_capture",)
+RESEARCH_TOOLS = ("lithermes_public_read",)
 _VERSION_RE = re.compile(r"^version:\s*(.+)$", re.MULTILINE)
 _CREDENTIAL_KEY_RE = re.compile(
     r"(^|[_-])(api[_-]?key|client[_-]?secret|auth[_-]?token|(?:aws[_-]?)?access[_-]?key(?:[_-]?id)?|(?:ssh[_-]?)?private[_-]?key|token|password|passphrase|secret|credential|authorization)([_-]|$)",
@@ -82,9 +91,10 @@ _SAFE_CHILDREN = {
 _RUNTIME_STEM = "".join(("co", "dex"))
 _OPENAI_PROVIDER = f"openai-{_RUNTIME_STEM}"
 _RESPONSES_MODE = f"{_RUNTIME_STEM}_responses"
-_ASTRA_MODEL = "gpt-6.2-astra"
-_PREVIOUS_ASTRA_MODEL = "gpt-6-astra"
-_ASTRA_MODELS = frozenset((_ASTRA_MODEL, _PREVIOUS_ASTRA_MODEL))
+_ASTRA_MODEL = "gpt-6.3-astra"
+_PREVIOUS_ASTRA_MODEL = "gpt-6.2-astra"
+_GPT6_ASTRA_MODEL = "gpt-6-astra"
+_ASTRA_MODELS = frozenset((_ASTRA_MODEL, _PREVIOUS_ASTRA_MODEL, _GPT6_ASTRA_MODEL))
 _SOL_MODEL = "gpt-6.2-sol"
 _PREVIOUS_SOL_MODEL = "gpt-6.1-sol"
 _GPT6_SOL_MODEL = "gpt-6-sol"
@@ -96,10 +106,12 @@ _LUNA_MODELS = frozenset((_LUNA_MODEL, _LEGACY_LUNA_MODEL))
 _GPT6_LEAD_EFFORTS = frozenset(("low", "medium", "high", "xhigh", "max", "ultra"))
 _GPT6_LUNA_EFFORTS = frozenset(("low", "medium", "high", "xhigh", "max"))
 _LEGACY_LUNA_EFFORTS = _GPT6_LUNA_EFFORTS
-_ASTRA_EFFORTS = _GPT6_LEAD_EFFORTS
+_ASTRA_EFFORTS = frozenset(("low", "medium", "high", "xhigh", "max"))
+_EFFORT_ORDER = ("low", "medium", "high", "xhigh", "max", "ultra")
 _OPENAI_CATALOG_EFFORTS = {
     _ASTRA_MODEL: _ASTRA_EFFORTS,
-    _PREVIOUS_ASTRA_MODEL: _ASTRA_EFFORTS,
+    _PREVIOUS_ASTRA_MODEL: _GPT6_LEAD_EFFORTS,
+    _GPT6_ASTRA_MODEL: _GPT6_LEAD_EFFORTS,
     _SOL_MODEL: _GPT6_LEAD_EFFORTS,
     _PREVIOUS_SOL_MODEL: _GPT6_LEAD_EFFORTS,
     _GPT6_SOL_MODEL: _GPT6_LEAD_EFFORTS,
@@ -272,6 +284,11 @@ def _cataloged_route(model: object, effort: object) -> bool:
     return allowed is not None and _effort_is(effort, allowed)
 
 
+def _astra_effort_choices(model: str) -> str:
+    choices = [effort for effort in _EFFORT_ORDER if effort in _OPENAI_CATALOG_EFFORTS[model]]
+    return ", ".join(choices[:-1]) + ", or " + choices[-1]
+
+
 def _parse_capabilities(host_version: str) -> CapabilityResult:
     if _classify_hermes_host_version(host_version) == "unsupported":
         return UnavailableCapabilities("unsupported Hermes host version")
@@ -339,10 +356,10 @@ def _parse_capabilities(host_version: str) -> CapabilityResult:
     )
     if any(key in delegation_config for key in ("base_url", "api_mode")) or custom_delegation_provider:
         return UnavailableCapabilities("custom global child transport is preserved; managed route unapplied")
-    if provider == _OPENAI_PROVIDER and model in _ASTRA_MODELS and not _effort_is(effort, _ASTRA_EFFORTS):
-        return UnavailableCapabilities("parent Astra effort is unsupported or missing; choose low, medium, high, xhigh, max, or ultra")
-    if child_provider == _OPENAI_PROVIDER and child_model in _ASTRA_MODELS and not _effort_is(child_effort, _ASTRA_EFFORTS):
-        return UnavailableCapabilities("global child Astra effort is unsupported or missing; choose low, medium, high, xhigh, max, or ultra")
+    if provider == _OPENAI_PROVIDER and model in _ASTRA_MODELS and not _cataloged_route(model, effort):
+        return UnavailableCapabilities(f"parent Astra effort is unsupported or missing; choose {_astra_effort_choices(model)}")
+    if child_provider == _OPENAI_PROVIDER and child_model in _ASTRA_MODELS and not _cataloged_route(child_model, child_effort):
+        return UnavailableCapabilities(f"global child Astra effort is unsupported or missing; choose {_astra_effort_choices(child_model)}")
     if provider == _OPENAI_PROVIDER and model in _OPENAI_CATALOG_EFFORTS and not _cataloged_route(model, effort):
         allowed = ", ".join(sorted(_OPENAI_CATALOG_EFFORTS[model]))
         return UnavailableCapabilities(f"parent {model} effort is unsupported or missing; choose {allowed}")
@@ -358,12 +375,12 @@ def _parse_capabilities(host_version: str) -> CapabilityResult:
     astra_parent = (
         provider == _OPENAI_PROVIDER
         and model in _ASTRA_MODELS
-        and _effort_is(effort, _ASTRA_EFFORTS)
+        and _cataloged_route(model, effort)
     )
     astra_child = (
         child_provider == _OPENAI_PROVIDER
         and child_model in _ASTRA_MODELS
-        and _effort_is(child_effort, _ASTRA_EFFORTS)
+        and _cataloged_route(child_model, child_effort)
     )
     cataloged_parent = provider == _OPENAI_PROVIDER and _cataloged_route(model, effort)
     cataloged_child = child_provider == _OPENAI_PROVIDER and _cataloged_route(child_model, child_effort)
@@ -490,12 +507,14 @@ def status_report(host_version: str | None = None) -> str:
         f"goal tools ({len(GOAL_TOOLS)}): {', '.join(GOAL_TOOLS)}",
         f"bounded work tools ({len(WORK_TOOLS)}): {', '.join(WORK_TOOLS)}",
         f"knowledge tools ({len(KNOWLEDGE_TOOLS)}): {', '.join(KNOWLEDGE_TOOLS)}",
+        f"research tools ({len(RESEARCH_TOOLS)}): {', '.join(RESEARCH_TOOLS)}",
         "bounded work schema: 3   (/lit-loop init|status|resume|cancel|complete; lit cancel|approve|deny)",
         "litgoal state: .hermes/lithermes/litgoal/   (drive via: hermes lithermes goal status)",
         _knowledge.status_line(_locate_workspace() or Path.cwd()),
         _provider_metrics.capability_line(),
         _auto_handoff.status_line(),
         _auto_handoff.save_status_line(),
+        _auto_handoff.resume_status_line(),
         f"litgoal evidence kinds: {', '.join(_evidence_kinds())}",
         f"LitFamily extensions on the wjgoarxiv-skills shelf ({len(MOVED_SKILL_FAMILIES)} same-name stubs): {', '.join(MOVED_SKILL_FAMILIES)}",
         *_capability_status_lines(version),
@@ -566,6 +585,7 @@ def doctor_report(host_version: str | None = None) -> tuple[list[str], int]:
     lines.append(f"[NOTE] {_provider_metrics.capability_line()}")
     handoff_tag, handoff_text = _auto_handoff.doctor_line()
     lines.append(f"[{handoff_tag}] {handoff_text}")
+    lines.append(f"[NOTE] {_auto_handoff.resume_status_line()}")
     if version != "unknown":
         lines.append(f"[OK] Hermes host detected (v{version})")
     else:

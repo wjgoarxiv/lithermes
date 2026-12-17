@@ -63,7 +63,7 @@ class UiIntentRoute(unittest.TestCase):
         self.assertEqual(route.mode, "frontend-ui-ux")
         context = self.core.build_natural_mode_context(route)
         self.assertIn("lithermes:frontend-ui-ux", context)
-        self.assertIn("skills/frontend-ui-ux/SKILL.md", context)
+        self.assertIn('skill_view("lithermes:frontend-ui-ux")', context)
         self.assertIn("variants/lithermes/frontend-ui-ux", context)
 
     def test_ui_route_points_at_the_moved_skill_instead_of_building(self):

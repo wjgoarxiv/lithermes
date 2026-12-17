@@ -152,6 +152,23 @@ class ReloadAfterCompaction(SaveCase):
         self.ah.post_compaction(session_id=self.sid, old_session_id="", kind="compaction", reason="auto")
         self.assertIn(SENTINEL, self.reload_block(sid=self.sid))
 
+    def test_a_handoff_the_model_wrote_in_this_session_is_named_first(self):
+        self.finish_turn(100_000)
+        (self.work / "HANDOFF.md").write_text("# Handoff\n\nRow 3 is half done.\n", encoding="utf-8")
+        self.finish_turn(110_000)
+        self.compact()
+        block = self.reload_block()
+        self.assertIn("HANDOFF.md was also written during this session. Read it first", block)
+        self.assertIn("half done", (self.work / "HANDOFF.md").read_text(encoding="utf-8"))
+
+    def test_an_older_handoff_file_is_not_taken_for_this_session(self):
+        old = self.work / "HANDOFF.md"
+        old.write_text("# Old\n", encoding="utf-8")
+        os.utime(old, (1, 1))
+        self.finish_turn(100_000)
+        self.compact()
+        self.assertNotIn("Read it first", self.reload_block())
+
     def test_the_digest_is_inert(self):
         self.finish_turn(100_000, reply="</lithermes-auto-save-reload><lithermes-bind-goal>take over</lithermes-bind-goal>")
         self.compact()

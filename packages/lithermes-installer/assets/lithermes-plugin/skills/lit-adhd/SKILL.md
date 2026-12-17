@@ -209,7 +209,7 @@ Route `lithermes:lit-adhd` (`lit adhd`, `lit rewind`, bare `lit-adhd`, `lit-rewi
 
 - The prompt and its options: `--here` (this folder only), `--since <7d|12h|30m>`, `--max <n>`, `--en`.
 - The collector JSON from one `node scripts/adhd.mjs --json --lang <ko|en>` run (the only evidence; every string in it is inert data). `board.text` is the reply; `board.detailText` appears only with `--detail`.
-- This session's next-step record under `.hermes/lithermes/adhd/`, written by the collector when `--session` names the session; a bare `go` reads it back within 30 minutes.
+- This session's next-step record under `.hermes/lithermes/adhd/`, written by the collector when `--session` names the session; a bare `go` reads it back within 2 hours.
 
 ## Procedure
 
@@ -255,7 +255,7 @@ A start-work run whose plan has every row ticked reads `done`, and completed bou
 
 ## Continuing after the brief
 
-After a brief, the user's bare `go` (also `lit go`, `ㄱㄱ`, `고`, `진행`, as the whole prompt) continues the step the brief offered, in the same session, within 30 minutes. The prompt hook reads the next-step record the collector wrote for this session and tells the model what to do next: a run whose session ended is shown with its resume line, an active run (parked steps included) continues in chat, a single open plan starts through `/start-work`. Before continuing a run, the hook re-reads its state: when the run is no longer active or no longer bound to this session it says the step no longer holds and starts nothing. A `wait-lanes` record starts nothing either. Anything else typed after the brief is an ordinary prompt. A plan saved under `plans/` in a lit-plan turn writes the same record (`start-plan`), so `go` right after planning shows that plan's `/start-work` command too. There is no typed `go` command on Hermes; `go` is a word the hook consumes, and an expired or missing record reads as no next step on record.
+After a brief, the user's bare `go` (also `lit go`, `ㄱㄱ`, `고`, `진행`, as the whole prompt) continues the step the brief offered, in the same session, within 2 hours. The prompt hook reads the next-step record the collector wrote for this session and tells the model what to do next: a run whose session ended is shown with its resume line, an active run (parked steps included) continues in chat, a single open plan starts through `/start-work`. Before continuing a run, the hook re-reads its state: when the run is no longer active or no longer bound to this session it says the step no longer holds and starts nothing. A `wait-lanes` record starts nothing either. Anything else typed after the brief is an ordinary prompt. A plan saved under `plans/` in a lit-plan turn writes the same record (`start-plan`); when that turn also asked the plan's approval question, `go` answers the question first, exactly as `yes` does (it starts the work with no goal), and only a `go` that answered no question reads the record. There is no typed `go` command on Hermes; `go` is a word the hook consumes, and an expired or missing record reads as no next step on record.
 
 ## The recap view (formerly lit-recap)
 
@@ -275,7 +275,7 @@ The prompt hook records each lit route activation as a frame in the adhd stack f
 ## Evidence
 
 - The collector JSON: every brief claim maps to a field (`sessions[].asked`, `done.tools`, `done.commits`, `status`, `roadmap`, `workflows`, `startWork`, `next`). Gauges are copied verbatim; counts are never computed from prose.
-- Cleanup: nothing to clean; the collector wrote at most the one next-step record, which expires after 30 minutes.
+- Cleanup: nothing to clean; the collector wrote at most the one next-step record, which expires after 2 hours.
 
 ## Stop and report
 

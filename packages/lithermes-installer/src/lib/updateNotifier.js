@@ -605,6 +605,18 @@ function isInteractiveStreams(streams = {}) {
   return Boolean(streams.stdin?.isTTY && streams.stdout?.isTTY && streams.stderr?.isTTY);
 }
 
+// `lithermes config autoUpdate off` (the saved off switch, shared with `hermes lithermes config`).
+function savedAutoUpdateOff(hermesHome) {
+  if (typeof hermesHome !== "string" || !path.isAbsolute(hermesHome)) return false;
+  try {
+    const file = path.join(hermesHome, "lithermes", "config.json");
+    const stat = fs.lstatSync(file);
+    return stat.isFile() && stat.size <= 4096 && JSON.parse(fs.readFileSync(file, "utf8"))?.autoUpdate === "off";
+  } catch {
+    return false;
+  }
+}
+
 function shouldAutoUpdate({
   trigger = "cli",
   command,
@@ -630,6 +642,7 @@ function shouldAutoUpdate({
     return false;
   }
   if (isInteractive === false || (isInteractive !== true && !isInteractiveStreams(streams))) return false;
+  if (savedAutoUpdateOff(hermesHome)) return false;
   return typeof hermesHome === "string" && path.isAbsolute(hermesHome) && hermesHome.length > 1 && existsSync(hermesHome);
 }
 

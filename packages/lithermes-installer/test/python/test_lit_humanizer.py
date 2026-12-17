@@ -297,13 +297,13 @@ class HumanizerNativeHooks(unittest.TestCase):
             is_first_turn=first_turn,
         )
 
-    def test_always_on_rule_is_injected_through_the_native_pre_llm_path(self):
-        result = self._user_turn(first_turn=True)
+    def test_the_rule_is_injected_through_the_native_pre_llm_path_once_lit_fires(self):
+        quiet = self._user_turn(first_turn=True)["context"]
+        self.assertIn('<lithermes-rules lane="static"', quiet)
+        self.assertNotIn("Reader-facing writing rule", quiet, "a session without lit stays quiet")
+        result = self._user_turn(session="humanizer-hook-lit", message="lit keep going", first_turn=True)
         self.assertIsInstance(result, dict)
-        context = result["context"]
-        self.assertIn('<lithermes-rules lane="static"', context)
-        self.assertIn("Reader-facing writing rule", context)
-        self.assertIn("Treat vocabulary, contrast, triads, and rhythm as warnings", context)
+        self.assertIn("lit-humanizer.md", result["context"])
 
     def test_block_tier_denies_before_text_write_without_skill_activation(self):
         self._user_turn()

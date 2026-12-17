@@ -131,14 +131,15 @@ test("CHANGELOG documents the 0.8.14 hyperplan release prep", () => {
 test("CHANGELOG assigns the notifier and skill integrity fixes to 0.8.31", () => {
   const text = read("CHANGELOG.md");
   const unreleasedStart = text.indexOf("## [Unreleased]");
-  const currentReleaseStart = text.indexOf("## [1.0.61]");
+  const currentReleaseStart = text.indexOf("## [1.1.0]");
   const releaseStart = text.indexOf("## [0.8.31]");
   const nextReleaseStart = text.indexOf("## [0.8.30]");
+  // Once a release is cut, its notes hold what was Unreleased; an Unreleased block, if one is open again, must still come first.
   assert.ok(
-    unreleasedStart >= 0 && unreleasedStart < currentReleaseStart && currentReleaseStart < releaseStart,
-    "Unreleased and current release must precede 0.8.31",
+    currentReleaseStart >= 0 && currentReleaseStart < releaseStart && (unreleasedStart < 0 || unreleasedStart < currentReleaseStart),
+    "Unreleased (when present) and current release must precede 0.8.31",
   );
-  const unreleased = text.slice(unreleasedStart, currentReleaseStart);
+  const unreleased = unreleasedStart < 0 ? "" : text.slice(unreleasedStart, currentReleaseStart);
   const published = text.slice(releaseStart, nextReleaseStart);
   assert.doesNotMatch(unreleased, /update notice|skill\s+entrypoint|manifest SHA-256/i);
   assert.match(published, /update notice/i);

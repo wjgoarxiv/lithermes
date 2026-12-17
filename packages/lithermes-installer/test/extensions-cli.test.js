@@ -419,7 +419,7 @@ test("the verbs refuse unknown ids, families and options that belong to another 
 
 test("help, doctor and the families table name the verbs and stay in step with the plugin", () => {
   const help = spawnSync(process.execPath, [bin, "help"], { encoding: "utf8" });
-  assert.match(help.stdout, /extensions list\|check\|install\|update\|remove\|prune-backups \[<id>\.\.\.\]/);
+  assert.match(help.stdout, /extensions list\|check\|install\|update\|remove\|prune-backups\|prune-versions \[<id>\.\.\.\]/);
   const contract = fs.readFileSync(path.join(pkg, "assets", "lithermes-plugin", "core_contract.py"), "utf8");
   const block = /MOVED_SKILL_FAMILIES = \{([^}]*)\}/.exec(contract)[1];
   assert.deepEqual(Object.fromEntries([...block.matchAll(/"([a-z-]+)": "([a-z-]+)"/g)].map((m) => [m[1], m[2]])), EXTENSION_FAMILIES);

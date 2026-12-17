@@ -1,3 +1,4 @@
+const fs = require("node:fs");
 const path = require("node:path");
 const readline = require("node:readline");
 const { pathToFileURL } = require("node:url");
@@ -23,7 +24,15 @@ const {
 } = require("./lib/config");
 const { extensionsNoticeLines, leftoverPaths } = require("./lib/sessionNotices");
 const { VERBS, extensionsSummary, runExtensions } = require("./lib/extensions");
+const { writeProjectAgentFile } = require("./lib/agentFile");
 const {
+  PERMISSION_HINTS, PERMISSION_MODES, current: currentSetting, permissionLine, resolveInstallPermissionMode, runConfig, writeProductConfig,
+} = require("./lib/settings");
+const { spawnSync } = require("node:child_process");
+const {
+  PACKAGE_NAME,
+  compareStableSemver,
+  fetchLatestVersion,
   runAutomaticUpdate,
   scheduleUpdateCheck,
   shouldAutoUpdate,
@@ -32,7 +41,7 @@ const {
 // Every option the CLI understands. A flag is a boolean switch unless it is listed in VALUE_FLAGS.
 const VALUE_FLAGS = new Set([
   "hermes-home", "hermes-repo", "provider", "model", "effort", "child-provider", "child-model", "child-effort",
-  "hud", "style", "glyphs", "installed-version", "from", "family", "older-than",
+  "hud", "style", "glyphs", "installed-version", "from", "family", "older-than", "permission-mode", "dir",
 ]);
 
 const CAPS_USAGE = "auto|round|square";
@@ -47,7 +56,7 @@ const COMMAND_SPECS = {
       yes: "", "dry-run": "", offline: "", json: "", force: "", "reconfigure-model": "",
       provider: "ID", model: "ID", effort: "LEVEL", "child-provider": "ID", "child-model": "ID", "child-effort": "LEVEL",
       spinner: "", "no-spinner": "", hud: "<accent>", "no-hud": "", style: "ID", "no-style": "", bell: "", "no-bell": "",
-      round: "", glyphs: CAPS_USAGE, agent: "",
+      round: "", glyphs: CAPS_USAGE, agent: "", "permission-mode": "MODE", yolo: "",
       "patch-installed-hermes": "", "no-patch-installed-hermes": "", "no-auto-update": "", ...HOME, "hermes-repo": "PATH",
     },
   },
@@ -61,10 +70,28 @@ const COMMAND_SPECS = {
     positionals: [0, 0],
     flags: { offline: "", json: "", "no-auto-update": "", ...HOME, "hermes-repo": "PATH" },
   },
+  update: {
+    usage: "update",
+    positionals: [0, 0],
+    flags: { "dry-run": "", "no-auto-update": "", ...HOME, "hermes-repo": "PATH" },
+    note: "(checks npm now; installs the newest version with your saved choices)",
+  },
   uninstall: {
     usage: "uninstall",
     positionals: [0, 0],
     flags: { yes: "", "dry-run": "", "rollback-patches": "", offline: "", "no-auto-update": "", ...HOME, "hermes-repo": "PATH" },
+  },
+  path: {
+    usage: "path",
+    positionals: [0, 0],
+    flags: { ...HOME },
+    note: "(prints the installed plugin folder; refuses when not installed)",
+  },
+  run: {
+    usage: "run [--dry-run] [--hermes-home PATH] -- <hermes args...>",
+    positionals: [0, Infinity],
+    flags: { "dry-run": "", ...HOME },
+    note: "(starts hermes with the given arguments after the install; --dry-run only prints the command)",
   },
   hud: {
     usage: "hud [<accent>|off|card [on|still|off]|caps [round|square|auto]]",
@@ -73,13 +100,26 @@ const COMMAND_SPECS = {
     note: "(Hermes HUD skin accents and the TUI goal card)",
   },
   extensions: {
-    usage: "extensions list|check|install|update|remove|prune-backups [<id>...]",
+    usage: "extensions list|check|install|update|remove|prune-backups|prune-versions [<id>...]",
     positionals: [1, Infinity],
     actions: VERBS,
     flags: {
       json: "", from: "PATH", family: "NAME", all: "", yes: "", "dry-run": "", "allow-shadow": "", "older-than": "DAYS", ...HOME,
     },
     note: "(LitFamily extensions in the profile's skills/; writes only with --yes)",
+  },
+  config: {
+    usage: "config [<key> [<value>]]",
+    positionals: [0, 2],
+    flags: { ...HOME },
+    note: "(lists every LitHermes setting; one key and value changes it)",
+  },
+  "agent-file": {
+    usage: "agent-file project",
+    positionals: [1, 1],
+    actions: ["project"],
+    flags: { dir: "PATH", ...HOME },
+    note: "(write or refresh the marked LitHermes block in project AGENTS.md)",
   },
   version: { usage: "version", positionals: [0, 0], flags: {} },
   help: { usage: "help", positionals: [0, 1], flags: {}, hidden: true },
@@ -96,6 +136,14 @@ class UsageError extends Error {
   }
 }
 
+// A mistyped --dry-run value must never fall through to the real action.
+class DryRunError extends Error {
+  constructor(message) {
+    super(message);
+    this.exitCode = 64;
+  }
+}
+
 function parseArgs(argv) {
   const flags = {};
   const positionals = [];
@@ -103,6 +151,10 @@ function parseArgs(argv) {
   let helpRequested = false;
   for (let i = 0; i < argv.length; i += 1) {
     const item = argv[i];
+    if (item === "--") {
+      positionals.push(...argv.slice(i + 1));
+      break;
+    }
     if (positionals.length === 0 && COMMAND_ALIASES[item]) {
       positionals.push(COMMAND_ALIASES[item]);
       continue;
@@ -132,6 +184,12 @@ function parseArgs(argv) {
       if (inline === undefined) i += 1;
       continue;
     }
+    if (key === "dry-run" && inline !== undefined) {
+      const word = inline.toLowerCase();
+      if (word === "true" || word === "1" || word === "yes") flags[key] = true;
+      else if (word !== "false") problems.push(`dry-run value '${inline}' is not supported`);
+      continue;
+    }
     if (inline === undefined || inline === "true") flags[key] = true;
     else if (inline !== "false") problems.push(`option '--${key}' expects true or false, not '${inline}'`);
   }
@@ -140,6 +198,10 @@ function parseArgs(argv) {
 
 // Refuse before anything runs: unknown options, options another command owns, and stray words.
 function validateArgs({ command, flags, positionals, problems }) {
+  const dryRunProblem = problems.find((problem) => problem.startsWith("dry-run value "));
+  if (dryRunProblem) {
+    throw new DryRunError(`lithermes: ${dryRunProblem}; nothing was run. Use --dry-run, --dry-run=true, --dry-run=1, --dry-run=yes or --dry-run=false. Run \`lithermes help\` for the options each command accepts.`);
+  }
   const spec = COMMAND_SPECS[command];
   if (!spec) throw new UsageError(`lithermes: unknown command '${command}'.`);
   const issues = [...problems];
@@ -172,7 +234,7 @@ function helpText() {
     if (spec.note && spec.note.includes("MIT")) rows.push(`  ${spec.note}`);
     lines.push(...rows);
   }
-  lines.push("  --dry-run (or --dry-run=true) shows what a command would change and changes nothing; --dry-run=false runs it normally.");
+  lines.push("  --dry-run (or --dry-run=true, --dry-run=1 or --dry-run=yes) shows what a command would change and changes nothing; --dry-run=false runs it normally; any other value stops the command.");
   return lines.join("\n");
 }
 
@@ -187,7 +249,7 @@ function packageVersion() {
 function printCommandBanner(command, flags, runtime = {}) {
   // Keep machine-oriented routes byte-stable: their stdout is consumed as a
   // version line or JSON receipt rather than a human-facing command report.
-  if (flags.json || command === "version" || command === "__auto-update") return;
+  if (flags.json || command === "version" || command === "__auto-update" || command === "path" || command === "run") return;
   const env = runtime.env || process.env;
   const streams = runtime.streams || { stdout: process.stdout };
   const output = streams.stdout || process.stdout;
@@ -391,6 +453,45 @@ async function maybePickHudAccent(flags, runtime = {}, { promptForAccent = false
 // it only on --bell or a "y" to the interactive question, never changes a value
 // the user already chose, and leaves config.yaml alone when the edit is not
 // clean or the file changed while the question was open.
+// C14: the permission mode is recorded only on the user's explicit pick: --permission-mode, --yolo, or a mode picked
+// when an interactive install asks. Keep, Enter, an environment variable or --yes alone writes nothing. Hermes takes
+// the mode per run, so the line names its flag; LitHermes writes no Hermes setting for it.
+async function maybePickPermissionMode(flags, runtime = {}, { prompt = false, cards = null, report = logLine } = {}) {
+  if (flags["dry-run"]) return;
+  const say = flags.json ? () => {} : (text) => report("Permission mode", text);
+  let picked = resolveInstallPermissionMode(flags).mode;
+  if (!picked && prompt) {
+    const env = runtime.env || process.env;
+    const streams = runtime.streams || { stdin: process.stdin, stdout: process.stdout };
+    const input = streams.stdin || process.stdin;
+    const output = streams.stdout || process.stdout;
+    const interactive = runtime.isInteractive ?? Boolean(input.isTTY && output.isTTY);
+    if (!interactive || "CI" in env) return;
+    const now = currentSetting(resolveHome(flags), "permissionMode", env);
+    if (cards) {
+      const index = await cards.pick({
+        title: "Permission mode",
+        note: "Stored for LitHermes; Hermes takes it per run. Keep changes nothing.",
+        choices: [{ label: "Keep", detail: `now ${now}`, folded: "kept as it is" }, ...PERMISSION_MODES.map((mode) => ({ label: mode, detail: PERMISSION_HINTS[mode] }))],
+      });
+      picked = index ? PERMISSION_MODES[index - 1] : null;
+    } else {
+      picked = await new Promise((resolve) => {
+        const rl = readline.createInterface({ input, output, terminal: false });
+        rl.on("close", () => resolve(null));
+        rl.question(`Permission mode: safe, balanced or yolo (Enter keeps ${now}): `, (answer) => {
+          const word = answer.trim().toLowerCase();
+          resolve(PERMISSION_MODES.includes(word) ? word : null);
+          rl.close();
+        });
+      });
+    }
+  }
+  if (!picked) return;
+  writeProductConfig(resolveHome(flags), { permissionMode: picked });
+  say(permissionLine(picked));
+}
+
 async function maybeOfferBell(flags, runtime = {}, { prompt = false, cards = null, report = logLine } = {}) {
   if (flags["dry-run"] || flags["no-bell"]) return;
   const say = flags.json ? console.error : (text) => report("Finish bell", text);
@@ -467,7 +568,7 @@ async function settleRoundEnds(flags, runtime = {}, report = logLine) {
 }
 
 // The cards for this run, or null where the plain prompts stay. The step pill counts the questions
-// the flags and the config leave open: five for the model route, then skin, reply style and bell.
+// the flags and the config leave open: five for the model route, then skin, reply style, bell and permission mode.
 async function installCards(flags, runtime = {}) {
   const env = runtime.env || process.env;
   const streams = runtime.streams || { stdin: process.stdin, stdout: process.stdout };
@@ -479,6 +580,7 @@ async function installCards(flags, runtime = {}) {
     !named("hud") && !flags["no-hud"],
     !named("style") && !flags["no-style"],
     !flags.bell && !flags["no-bell"] && readBellOnCompleteConfig(readConfig(resolveHome(flags))) === null,
+    !named("permission-mode") && !flags.yolo,
   ];
   // Round or square is the TUI card's own answer, so every surface agrees; asked once for the run.
   const { hasRoundCaps, isRich } = await import(pathToFileURL(widgetSource).href);
@@ -521,8 +623,47 @@ async function installWithCards(flags, runtime, cards) {
     await maybePickHudAccent(flags, runtime, { promptForAccent: true, cards, report });
     await maybePickOutputStyle(flags, { prompt: true, cards, report });
     await maybeOfferBell(flags, runtime, { prompt: true, cards, report });
+    await maybePickPermissionMode(flags, runtime, { prompt: true, cards, report });
   } finally {
     close();
+  }
+}
+
+// C13: `lithermes update` asks the npm registry now (no cache). A newer version is installed through npx with the
+// saved choices (`install --yes` keeps them); the same version is reinstalled in place. A registry that cannot be
+// reached changes nothing. --dry-run prints the line and runs nothing.
+async function runUpdate(flags, runtime = {}) {
+  const running = require(path.join(__dirname, "..", "package.json")).version;
+  let latest;
+  try {
+    latest = await (runtime.fetchLatestVersion || fetchLatestVersion)();
+  } catch (error) {
+    console.error(`LitHermes update: the npm registry could not be reached (${error instanceof Error ? error.message : "error"}); nothing changed.`);
+    process.exitCode = 1;
+    return;
+  }
+  const home = resolveHome(flags);
+  const passed = [
+    "--yes", "--hermes-home", home,
+    ...(flags["hermes-repo"] ? ["--hermes-repo", flags["hermes-repo"]] : []),
+    ...(flags["no-auto-update"] ? ["--no-auto-update"] : []),
+  ];
+  if (compareStableSemver(latest, running) <= 0) {
+    console.log(`LitHermes ${running} is the newest on npm (${latest}); ${flags["dry-run"] ? "an update would reinstall it with your saved choices" : "reinstalling it with your saved choices"}.`);
+    if (!flags["dry-run"]) await main(["install", ...passed], runtime);
+    return;
+  }
+  const npx = process.platform === "win32" ? "npx.cmd" : "npx";
+  const argv = ["--yes", "--package", `${PACKAGE_NAME}@${latest}`, "--", "lithermes", "install", ...passed];
+  if (flags["dry-run"]) {
+    console.log(`LitHermes ${latest} is on npm (this is ${running}). An update would run: ${npx} ${argv.join(" ")}`);
+    return;
+  }
+  console.log(`LitHermes ${latest} is on npm (this is ${running}); installing it with your saved choices.`);
+  const result = (runtime.spawnSync || spawnSync)(npx, argv, { stdio: "inherit", shell: process.platform === "win32" });
+  if (!result || result.status !== 0) {
+    console.error(`LitHermes update: installing ${latest} failed; run \`lithermes doctor --offline\` to see the copy in place.`);
+    process.exitCode = 1;
   }
 }
 
@@ -541,6 +682,46 @@ async function main(argv, runtime = {}) {
   printCommandBanner(command, flags, runtime);
   if (command === "version") {
     console.log(packageVersion());
+    return;
+  }
+  if (command === "path" || command === "run") {
+    const dest = path.join(resolveHome(flags), "plugins", "lithermes");
+    const installLine = "Set it up with: npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes";
+    const destStat = fs.lstatSync(dest, { throwIfNoEntry: false });
+    const payloadStat = destStat?.isDirectory() && !destStat.isSymbolicLink()
+      ? fs.lstatSync(path.join(dest, "plugin.yaml"), { throwIfNoEntry: false })
+      : null;
+    const installed = Boolean(payloadStat?.isFile() && !payloadStat.isSymbolicLink());
+    if (command === "path") {
+      if (!installed) {
+        console.error(`LitHermes is not installed. ${installLine}`);
+        process.exitCode = 1;
+        return;
+      }
+      console.log(dest);
+      return;
+    }
+    const hostArgs = positionals.slice(1);
+    if (flags["dry-run"]) {
+      console.log(["hermes", ...hostArgs].join(" "));
+      return;
+    }
+    if (!installed) {
+      console.error(`LitHermes is not installed. ${installLine}`);
+      process.exitCode = 1;
+      return;
+    }
+    const spawn = runtime.spawnSync || spawnSync;
+    const result = spawn("hermes", hostArgs, {
+      stdio: "inherit",
+      env: runtime.env || process.env,
+    });
+    if (result.error) {
+      console.error(`failed to start hermes: ${result.error.message}`);
+      process.exitCode = 127;
+      return;
+    }
+    process.exitCode = result.status ?? 1;
     return;
   }
   if (command === "hud") {
@@ -570,6 +751,25 @@ async function main(argv, runtime = {}) {
     if (!result.ok) process.exitCode = 1;
     return;
   }
+  if (command === "config") {
+    try {
+      for (const line of runConfig(resolveHome(flags), positionals.slice(1), runtime.env || process.env)) console.log(line);
+    } catch (error) {
+      console.error(error.message);
+      process.exitCode = error.exitCode || 1;
+    }
+    return;
+  }
+  if (command === "update") {
+    await runUpdate(flags, runtime);
+    return;
+  }
+  if (command === "agent-file") {
+    const result = writeProjectAgentFile(flags.dir || process.cwd());
+    console.log(result.line);
+    if (!result.ok) process.exitCode = 1;
+    return;
+  }
   const lifecycle = await runLifecycleUpdateSafely(command, flags, runtime);
   if (lifecycle.status === "failed" && (lifecycle.state === "unknown" || lifecycle.rollback?.status === "failed")) {
     console.error("LitHermes automatic update left the Hermes home in an unknown state; run `lithermes doctor --offline --hermes-home PATH` before continuing.");
@@ -590,6 +790,13 @@ async function main(argv, runtime = {}) {
     return;
   }
   if (command === "install") {
+    try {
+      resolveInstallPermissionMode(flags);
+    } catch (error) {
+      console.error(error.message);
+      process.exitCode = error.exitCode || 64;
+      return;
+    }
     const cards = await installCards(flags, runtime);
     const prompted = await maybePromptModelRoute(flags, runtime, cards);
     if (prompted === "aborted") {
@@ -621,6 +828,7 @@ async function main(argv, runtime = {}) {
     await maybePickHudAccent(flags, runtime, { promptForAccent: prompted === "chosen" });
     await maybePickOutputStyle(flags, { prompt: prompted === "chosen" });
     await maybeOfferBell(flags, runtime, { prompt: prompted === "chosen" });
+    await maybePickPermissionMode(flags, runtime, { prompt: prompted === "chosen" });
     const ends = await settleRoundEnds(flags, runtime);
     if (ends) console.log(ends);
     scheduleUpdateSafely(command, flags, runtime);

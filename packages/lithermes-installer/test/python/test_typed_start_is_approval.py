@@ -14,8 +14,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 try:
+    from .autonomy_test_support import pin_ask
     from .plugin_register_test_support import _FakeCtx, _load_plugin_package
 except ImportError:
+    from autonomy_test_support import pin_ask
     from plugin_register_test_support import _FakeCtx, _load_plugin_package
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -81,6 +83,7 @@ class BoundRunContextOpensWithTheTypedStart(unittest.TestCase):
         os.chdir(self.ws)
         self._env = patch.dict(os.environ, {"HERMES_HOME": str(base / "hermes-home")})
         self._env.start()
+        pin_ask(base / "hermes-home")
         self.pkg = _load_plugin_package()
         self.autopilot = self.pkg.autopilot
         self.autopilot.forget_all()

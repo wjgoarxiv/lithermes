@@ -97,7 +97,7 @@ class PlanOrchestrationText(unittest.TestCase):
         self.assertIn("orchestration=<...>", _section(body, "### Plan Verdict Contract"))
 
     def test_work_review_checks_the_run_followed_its_plan(self):
-        lane = _section(_skill_body("review-work"), "## Lane 1 - Scope And Diff")
+        lane = _section(_skill_body("review-work"), "## Lane 1 - goal (scope/diff)")
         for text in ("hand-back", "no lane committed", "carried forward with a date", "took over"):
             self.assertIn(text, lane, text)
 

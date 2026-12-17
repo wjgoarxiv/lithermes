@@ -10,6 +10,7 @@ const { tuiCardStatus } = require("./tuiCard");
 const { autoUpdateDoctorLines } = require("./updateDoctor");
 const { NEXT_STEP, NOT_POSSIBLE, PATCH_COMMAND, nativePluginInjectionAvailable, patchableTargets } = require("./patch");
 const { extensionsSummary, readReceipt } = require("./extensions");
+const { current: currentSetting } = require("./settings");
 const {
   formatSkillPayload,
   inspectSkillPayload,
@@ -19,6 +20,36 @@ const {
 } = require("./skillPayload");
 
 const requiredCommands = ["lit", "lit-loop", "lit-plan"];
+
+const OFFICIAL_NAME = "@litfamily/lithermes";
+const OFFICIAL_REPO = "wjgoarxiv/lithermes";
+
+// Reads only the running copy's package.json: an official name and repository
+// print one line; anything else (a rename, another host, no repository field)
+// prints the warning instead. No network is ever consulted.
+function officialBuildLines(pkg) {
+  const name = typeof pkg?.name === "string" && pkg.name ? pkg.name : "unknown";
+  const version = typeof pkg?.version === "string" && pkg.version ? pkg.version : "unknown";
+  const lines = [`OFFICIAL_BUILD: ${OFFICIAL_NAME} from github.com/${OFFICIAL_REPO} (this copy: ${name} ${version})`];
+  const warnings = [];
+  if (name !== OFFICIAL_NAME) warnings.push(`package name is ${name}, not ${OFFICIAL_NAME}`);
+  const repository = typeof pkg?.repository === "string" ? pkg.repository : pkg?.repository?.url;
+  const parsed = typeof repository === "string"
+    ? /github\.com[:/]([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/.exec(repository) || /^([\w.-]+)\/([\w.-]+)$/.exec(repository)
+    : null;
+  if (!parsed) warnings.push("repository unknown");
+  else if (`${parsed[1]}/${parsed[2]}` !== OFFICIAL_REPO) warnings.push(`repository is ${parsed[1]}/${parsed[2]}, not ${OFFICIAL_REPO}`);
+  if (warnings.length) lines.push(`OFFICIAL_BUILD_WARNING: this copy may not be the official ${OFFICIAL_NAME} (${warnings.join("; ")}); get the official build from github.com/${OFFICIAL_REPO}`);
+  return lines;
+}
+
+function runningOfficialBuildLines() {
+  try {
+    return officialBuildLines(require(path.join(__dirname, "..", "..", "package.json")));
+  } catch {
+    return officialBuildLines(null);
+  }
+}
 
 function readBundledManifest(pluginPath) {
   return readPayloadManifest(path.join(pluginPath, "payload-version.json"));
@@ -329,6 +360,7 @@ function doctorLitHermes(flags = {}) {
     extensionsSummary(flags).line,
     formatStatusBarFields(configText),
     tuiCardStatus(hermesHome),
+    `permission mode: ${currentSetting(hermesHome, "permissionMode")} (stored only; Hermes takes it per run)`,
     `auto-compaction: ${auto.status}${auto.reason ? ` (${auto.reason})` : ""}`,
 		`concurrency: ${formatConcurrencyCapability(concurrency)}`,
 		`recursion: ${recursion.status}${recursion.status === "hard" ? recursion.flatBy === "depth" ? ` (depth ${recursion.limit}, flat)` : ` (configured depth ${recursion.limit}, flat via orchestrator kill switch)` : ` (${recursion.reason})`}`,
@@ -339,6 +371,9 @@ function doctorLitHermes(flags = {}) {
     `tui payload dispatch: ${formatDispatchProblem(tui, false)}`,
     `gateway underscore dispatch: ${formatDispatchProblem(gateway, patchable.gateway)}`,
     ...autoUpdateDoctorLines(hermesHome),
+    ...runningOfficialBuildLines(),
+    "install route: installer only (`hermes plugins install` copies only the plugin folder, without the installer's setup; a second copy would load hooks twice)",
+    "app surfaces: desktop pane built (live app untested); terminal card supported; change options with lithermes config",
   ];
 	return {
 		message: lines.join("\n"),
@@ -362,6 +397,7 @@ module.exports = {
   requiredCommands,
   requiredSkills,
   nativePluginInjectionAvailable,
+  officialBuildLines,
   scanPluginCommands,
   scanPluginSkills,
 };

@@ -14,7 +14,7 @@ LitHermes는 [Hermes Agent](https://github.com/NousResearch/hermes-agent)에 붙
 </p>
 
 Hermes에게 기능 하나를 맡기면 코드를 쓰고 끝났다고 말합니다. 그런데 다음 날 보면 테스트는 한 번도 돌지 않았고, 새 세션을 열면 프로젝트 설명을 처음부터 다시 해야 합니다. LitHermes가 있으면 같은 요청에 `lit`만 붙이면 됩니다. Hermes는 이 작업에서 "끝났다"가 무슨 뜻인지부터 적고, 실패하는 테스트를 추가해 통과시킨 다음, 무엇을 확인했고 무엇은 확인하지 못했는지 알려 줍니다. 세션이 닫힐 때는 핸드오프 메모를 남기고, 같은 프로젝트의 다음 세션이 그 메모를 읽고 이어서 일합니다. 이 흐름을 받쳐 주는 장치는 네 가지입니다.
-- **받아 낸 "끝".** 목표의 확인 항목이 아직 열려 있는데 답변이 끝났다고 하면 답변 끝에 `⛔ LIT: not done — <이유>` 한 줄이 붙고, 목표는 닫히지 않습니다. 목표를 한 번도 열지 않은 `lit` 세션이 끝났다고 말해도 같은 줄이 붙습니다.
+- **받아 낸 "끝".** 목표의 확인 항목이 아직 열려 있는데 답변이 끝났다고 하면 답변 끝에 `⛔ LIT: not done — <이유>` 한 줄이 붙고, 목표는 닫히지 않습니다. 목표를 열지도 않고 스스로 돌린 확인도 통과하지 않은 `lit` 세션이 끝났다고 말해도 같은 줄이 붙습니다.
 - **믿을 수 있는 테스트.** 플러그인이 테스트 명령이 종료 코드 0으로 끝나는 것을 직접 보고 서명한 영수증이 있어야 통과로 칩니다. 그 뒤에 코드를 고치면 테스트를 다시 돌릴 때까지 영수증은 오래된 것으로 표시됩니다. 테스트를 지우거나 단언을 빼거나 skip을 달면, 내가 직접 `/lit-accept-tests <이유>`로 받아들이기 전까지 목표는 닫힌 채로 남고, 모델에게는 이를 풀 방법이 없습니다.
 - **내일을 위한 메모.** 목표가 있던 세션이 닫히면 `.hermes/lithermes/handoff/`에 핸드오프 카드가 만들어집니다. 같은 프로젝트의 다음 세션이 끝나지 않은 목표를 알려 주고, `lit`만 입력하면 그 목표를 이어받습니다.
 - **Hermes Desktop의 패널.** 목표와 게이트가 열렸는지, 여섯 단계 타임라인이 오른쪽 패널에 나타납니다. 기본값은 꺼짐입니다. Hermes Desktop 0.23 이상에서 Capabilities > Plugins로 가서 LitHermes를 켜세요.<br /><br /><img src="./docs/assets/desktop-pane.webp" width="360" alt="Hermes Desktop의 LitHermes 패널. 목표는 Month-end export CI green입니다. 타임라인: Plan은 기준 3개, Runs는 R003, R004, R005가 모두 stale, Review는 막힘 없음, Gate는 이유 9개로 CLOSED, Handoff는 아직 없음, Resume은 새 세션입니다. 기준 세 개는 pending이고, 실행 R005를 인용한 증거 세 줄은 stale로 표시되며, 첫 이유는 실행 뒤에 tally/export.py가 바뀌어 C001 증거 R005가 stale이라고 말합니다." />
@@ -25,7 +25,7 @@ Hermes에게 기능 하나를 맡기면 코드를 쓰고 끝났다고 말합니�
 
 ### 두 가지 사용법
 
-**간단하게.** 평소처럼 요청을 쓰고 앞이나 끝에 `lit`을 붙이세요. Hermes가 목표를 정하고, 실패하는 테스트를 쓰고, 코드를 고친 뒤 결과를 확인하고, 무엇을 확인했는지 알려 줍니다. `lit`은 앞에 붙이든 끝에 붙이든 똑같이 동작합니다. 끝에 붙이면 그 앞의 말이 목표가 되므로, 테스트 명령이 있는 프로젝트에서는 `로그인 버튼 고쳐줘 lit`도 `lit 로그인 버튼 고쳐줘`와 똑같이 목표 질문을 받습니다. `lit-loop`과 `litwork`도 끝에 붙일 수 있고, `lit continue`만 쓰면 새 목표를 묻지 않고 하던 일을 이어 갑니다. 대부분의 일은 이것으로 충분합니다.
+**간단하게.** 평소처럼 요청을 쓰고 앞이나 끝에 `lit`을 붙이세요. Hermes가 목표를 정하고, 실패하는 테스트를 쓰고, 코드를 고친 뒤 결과를 확인하고, 무엇을 확인했는지 알려 줍니다. `lit`은 앞에 붙이든 끝에 붙이든 똑같이 동작합니다. 끝에 붙이면 그 앞의 말이 목표가 되므로, 테스트 명령이 있는 프로젝트에서는 `로그인 버튼 고쳐줘 lit`도 `lit 로그인 버튼 고쳐줘`와 똑같이 목표 질문을 받습니다. `lit-loop`과 `litwork`도 끝에 붙일 수 있고, `lit continue`만 쓰면 새 목표를 묻지 않고 하던 일을 이어 갑니다. `lit` 없는 요청은 그대로 둡니다([그래도 적용되는 것](#스킬과-helper-단독으로)). 대부분의 일은 이것으로 충분합니다.
 
 ```text
 src/dates.py의 날짜 파싱 버그 고쳐줘 lit
@@ -53,7 +53,7 @@ LitHermes가 보여 주는 것은 일 그 자체입니다. 상태가 눈에 보�
 설치 프로그램은 카드를 하나씩 보여 주며 묻고, 카드마다 기본값을 둡니다. 모델 경로를 확인하기 전에는 아무것도 쓰지 않고, 마지막에는 무엇을 설정했고 이 호스트에서 무엇을 쓸 수 없는지 영수증으로 알려 줍니다.
 
 <table>
-<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/install-lead.webp" width="400" alt="LIT 노을 마크 아래, 설치 프로그램의 Lead model 카드가 뜬 터미널. gpt-6-astra xhigh가 기본값으로 표시되어 있습니다." /><br /><b>쓰기 전에 먼저 묻는 설치 프로그램</b><br /><sub>8개 중 2번째 질문, 기본값이 표시되어 있습니다.</sub></td><td width="50%" valign="top"><img src="./docs/assets/showcase/install-receipt.webp" width="400" alt="설치 영수증 카드가 뜬 터미널: 플러그인 경로, 모델 설정 갱신, 경로, 호스트가 제공하지 않는 설정, 다시 시작 단계." /><br /><b>마지막에 남는 영수증</b><br /><sub>설치한 것, 이 호스트에서 쓸 수 없는 것, 남은 단계 하나.</sub></td></tr>
+<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/install-lead.webp" width="400" alt="LIT 노을 마크 아래, 설치 프로그램의 Lead model 카드가 뜬 터미널. gpt-6.3-astra xhigh가 기본값으로 표시되어 있습니다." /><br /><b>쓰기 전에 먼저 묻는 설치 프로그램</b><br /><sub>기본값이 표시된 Lead model 카드. 새로 설치하면 <code>gpt-6.3-astra</code> <code>xhigh</code>가 기본값으로 표시되어 앞섭니다.</sub></td><td width="50%" valign="top"><img src="./docs/assets/showcase/install-receipt.webp" width="400" alt="설치 영수증 카드가 뜬 터미널: 플러그인 경로, 모델 설정 갱신, 경로, 호스트가 제공하지 않는 설정, 다시 시작 단계." /><br /><b>마지막에 남는 영수증</b><br /><sub>설치한 것, 이 호스트에서 쓸 수 없는 것, 남은 단계 하나.</sub></td></tr>
 </table>
 
 ### 목표를 정직하게
@@ -75,13 +75,21 @@ LitHermes의 목표에는 기준이 있고, 기준마다 서명된 테스트 실
 <tr><td width="50%" valign="top"><img src="./docs/assets/showcase/adhd-board.webp" width="400" alt="lit adhd detail --en 입력과 영어 보드가 뜬 터미널: 지금 할 일, 한눈에 보기, 마일스톤, 최근 끝낸 일, 남은 일, 잊지 말 것, 로드맵." /><br /><b>lit adhd detail --en</b><br /><sub>마일스톤, 남은 일, 잊지 말 것, 계획 게이지. 플래그가 없으면 보드도 한국어입니다.</sub></td><td width="50%" valign="top"></td></tr>
 </table>
 
-### 위험한 단계는 목록 하나로 기다립니다
+### 계획은 질문 없이 끝까지 실행됩니다
 
-허락 범위 밖의 호출이 나와도 실행은 멈추지 않고, 그 단계만 실행하지 않고 보류합니다. 범위를 정한 `lit-loop` 실행에서는 `/lit-loop ping on`을 켜 두면 보류된 단계마다 메시지가 하나씩 옵니다. `/start-work` 실행은 보류된 단계를 모아 실행이 끝날 때 목록 하나로 보여 줍니다.
+`/start-work <계획 파일>`은 계획을 한 줄씩 실행하며 도중에 아무것도 묻지 않습니다. `lit plan`이 끝에 던지는 질문에 `yes`나 `go`로 답해도 같습니다. 첫 줄을 시작하기 전에 LitHermes가 프로젝트를 비공개 저장소 `.hermes/lithermes/snapshots.git`에 복사해 두고, 내 git은 건드리지 않습니다. 복사에서는 `.git`, `node_modules`, `.env*`, `*.pem`, `*.key`, `id_*`와 5 MB가 넘는 파일을 뺍니다. 500 MB나 파일 5만 개를 넘는 프로젝트는 복사하지 않고, 마지막 다섯 번의 실행만 남깁니다. 그 뒤 실행은 로컬 단계를 모두 스스로 하고 짧은 목록만 거절합니다. push, 태그, 배포, 버전 올리기, 릴리스, 기록을 고쳐 쓰는 git 명령, 계획의 `Run charter:` 줄 밖의 커밋, 비밀과 설정 파일, `.git`과 LitHermes 자체 상태 폴더와 프로젝트 밖에 쓰기, 내려받은 것을 바로 셸에 넘기기, `sudo`입니다. 거절한 단계는 보류하지 않고 아무에게도 묻지 않습니다. 실행이 닫힐 때 보고 하나에 끝낸 행, `BLOCKED:`나 `IMPOSSIBLE:`로 표시된 행, 건너뛴 단계(직접 실행해 볼 수 있는 명령으로), 되돌리는 방법이 함께 나옵니다.
+
+**되돌리기.** 되돌리는 명령은 프로젝트 폴더에서 실행하는 `hermes lithermes restore <run id>`이고, 보고에 실제 id가 찍혀 있습니다. 저장해 둔 파일을 다시 쓰고, 실행이 만든 파일은 그대로 둡니다. `--exact`를 붙이면 그 파일도 지웁니다. 비밀 파일은 처음부터 저장하지 않았으니 되돌리기도 건드리지 않습니다.
+
+**바꾸는 법.** 직접 시작한 실행은 기본이 질문 없는 실행입니다. `hermes lithermes config autonomy ask`로 바꾸면 내 실행도 묻는 방식이 되고, `config autonomy zero-touch`로 기본값을 되돌리며, `hermes lithermes autonomy`는 지금 적용되는 쪽을 보여 줍니다. 값은 Hermes 홈의 `lithermes/config.json`에 저장되고, 한 셸에서는 `LITHERMES_AUTONOMY`가 우선하며, 바꾼 값은 다음 실행부터 적용됩니다. git이 없거나 프로젝트가 너무 커서 복사할 수 없으면 실행은 그 사실을 한 번 알리고 예전처럼 묻는 방식으로 진행합니다.
+
+**묻는 실행.** `ask`에서는 실행의 허락 범위 밖 호출을 실행하지 않고 보류하며, 실행은 할 수 있는 행을 계속합니다. 끝나면 보류된 명령을 전체 그대로 보여 주는 목록 하나가 나옵니다. 되돌릴 수 있는 로컬 단계는 `[B]`, 나머지는 `[X]`입니다. 답은 프롬프트 전체로 합니다. `lit approve`는 `[B]` 단계를, `lit approve x`는 `[X]` 단계를 실행하고, `lit deny`는 목록을 비우고, `lit skip-row [N]`은 나를 기다리는 행을 건너뜀으로 표시합니다. 범위를 정한 `/lit-loop` 실행은 언제나 이렇게 묻고, `/lit-loop ping on`을 켜면 보류된 단계마다 메시지가 하나씩 옵니다. 아래 그림 중 처음 세 개는 묻는 실행이고, 마지막은 질문 없는 실행의 종료 보고서입니다.
+
+두 방식 모두 비밀과 Hermes 설정은 거절하고 보류하지 않으며, `pause`(또는 `lit pause`)는 진행을 멈추고 `continue`(또는 `lit resume`)는 다시 시작하고 `lit cancel`은 실행을 끝냅니다. `lit`이나 슬래시 명령을 입력하지 않으면 아무것도 시작되지 않습니다.
 
 <table>
 <tr><td width="50%" valign="top"><img src="./docs/assets/showcase/park-ping.webp" width="400" alt="보류된 쓰기를 알리는 gateway 메시지. lit approve, lit deny, lit cancel이라는 답이 적혀 있습니다." /><br /><b>보류된 단계가 알려 옵니다</b><br /><sub><code>/lit-loop ping on</code>을 켜 두면: 보류된 단계마다 메시지 하나, 무엇이 기다리는지와 입력할 말.</sub></td><td width="50%" valign="top"><img src="./docs/assets/showcase/ap-inbox.webp" width="400" alt="실행 끝의 목록: 릴리스 단계는 X, 로컬 단계는 B로, 각각 전체 명령과 다섯 가지 답이 적혀 있습니다." /><br /><b>실행 끝의 목록</b><br /><sub><code>/start-work</code> 실행: 릴리스 단계는 [X], 로컬 단계 두 개는 [B]로, 각각 전체가 보이고 정리할 답이 붙어 있습니다.</sub></td></tr>
-<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/ap-approve.webp" width="400" alt="lit approve가 B 단계 두 개를 실행하고 X 단계 세 개를 다시 나열합니다." /><br /><b>lit approve</b><br /><sub>[B] 단계 두 개를 실행하고 [X] 릴리스 단계를 다시 나열합니다.</sub></td><td width="50%" valign="top"></td></tr>
+<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/ap-approve.webp" width="400" alt="lit approve가 B 단계 두 개를 실행하고 X 단계 세 개를 다시 나열합니다." /><br /><b>lit approve</b><br /><sub>[B] 단계 두 개를 실행하고 [X] 릴리스 단계를 다시 나열합니다.</sub></td><td width="50%" valign="top"><img src="./docs/assets/showcase/ap-end-report.webp" width="400" alt="질문 없는 실행의 종료 보고서입니다. 끝난 행, 막힌 행, 직접 실행하라고 넘긴 거부된 단계, 되돌리는 명령이 보입니다." /><br /><b>질문 없는 실행의 종료 보고서</b><br /><sub>답을 기다리는 것은 없습니다. 끝난 행, 막힌 행, 직접 실행할 단계 목록, 되돌리는 방법이 함께 나옵니다.</sub></td></tr>
 </table>
 
 ### 도면, 발표자료, 문서, 화면, 영상
@@ -98,7 +106,7 @@ LitHermes는 세션마다 따라갈 순서를 주고 그 기록을 남기며, �
 
 ## 설치
 
-Hermes Agent와 Node.js 18 이상, 그리고 Hermes 홈(기본 `~/.hermes`)에 쓸 권한이 필요합니다. 이 문서는 `@litfamily/lithermes@1.0.61` 기준입니다. 아무 터미널에서나 실행하세요.
+Hermes Agent와 Node.js 18 이상, 그리고 Hermes 홈(기본 `~/.hermes`)에 쓸 권한이 필요합니다. 이 문서는 `@litfamily/lithermes@1.1.0` 기준입니다. 아무 터미널에서나 실행하세요.
 
 ```sh
 npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes --no-style
@@ -135,7 +143,7 @@ LitHermes의 코어는 그 자체로 완성되어 있고, 혼자서도 제대로
 
 패키지 안에는 `litwork`, `lit-plan`부터 `review-work`, `lit-handoff`, `lit-humanizer`까지 코어 스킬 32개가 들어 있고, `lit`으로 여는 모든 경로가 이 스킬들 위에서 돕니다. 확장 열 개는 패키지에 같은 이름의 스텁만 남겼습니다. 아래 그림에는 이 두 부분과 선반의 패밀리, 그리고 `lithermes extensions install`이 확장 하나를 프로필에 들이는 네 단계(확인, 옮겨 두기, 복사, 영수증)가 함께 있습니다.
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/diagrams/core-extensions.ko.dark.png" /><img src="./docs/assets/readme/diagrams/core-extensions.ko.light.png" width="960" alt="LitHermes 패키지에는 다섯 묶음(일 굴리기, 검토하기, 생각하고 조사하기, 이어 가기, 문장과 코드 도구)으로 나눈 코어 스킬 32개와 확장 스텁 9개가 들어 있다. 스텁은 wjgoarxiv-skills 선반의 variants/lithermes/&lt;id&gt;를 가리키고, 선반에는 decks, documents, figures, design, video-covers 다섯 패밀리에 아홉 스킬이 있다. lithermes extensions install &lt;id&gt; --yes는 네 단계로 하나를 들인다. Hermes가 스킬을 읽는 폴더에 같은 이름의 스킬이 있는지 보고 겹치면 멈추고, 예전 skills/&lt;id&gt;를 extension-backups/로 통째로 옮기고, 비워진 자리에 Hermes판을 복사하고, 영수증 .litfamily-extension.json을 남긴다. 나머지 동사는 list, check, update, remove, prune-backups다." /></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/diagrams/core-extensions.ko.dark.png" /><img src="./docs/assets/readme/diagrams/core-extensions.ko.light.png" width="960" alt="LitHermes 패키지에는 다섯 묶음(일 굴리기, 검토하기, 생각하고 조사하기, 이어 가기, 문장과 코드 도구)으로 나눈 코어 스킬 32개와 확장 스텁 10개가 들어 있다. 스텁은 wjgoarxiv-skills 선반의 variants/lithermes/&lt;id&gt;를 가리키고, 선반에는 decks, documents(lit-docx와 lit-xlsx), figures, design, video-covers 다섯 패밀리에 열 스킬이 있다. lithermes extensions install &lt;id&gt; --yes는 네 단계로 하나를 들인다. Hermes가 스킬을 읽는 폴더에 같은 이름의 스킬이 있는지 보고 겹치면 멈추고, 예전 skills/&lt;id&gt;를 extension-backups/로 통째로 옮기고, 비워진 자리에 Hermes판을 복사하고, 영수증 .litfamily-extension.json을 남긴다. 나머지 동사는 list, check, update, remove, prune-backups다." /></picture></p>
 
 **명령으로 설치하기.** 확장마다 Hermes판이 있고, `variants/lithermes/` 아래 폴더 하나가 스킬 하나입니다. 아래 한 줄로 프로필에 들이고 새 Hermes 세션을 열면 잡힙니다. `--yes`가 없으면 계획만 보여 줍니다.
 
@@ -236,19 +244,19 @@ LitHermes는 프로젝트에 저장된 계획, 실행 기록, litgoal 기준을 
 
 ### 자리를 비울 때
 
-`/start-work` 실행은 보류된 단계마다 답 아래에 한 줄로 알려 줍니다. 이 알림은 기본으로 켜져 있고, `LITHERMES_PARK_PING=0`으로 끕니다. 긴 작업이 나를 기다릴 때 알려 주는 기능이 두 가지 더 있습니다. 둘 다 직접 켜야 동작합니다.
+긴 작업이 나를 기다릴 때 알려 주는 기능이 두 가지 있습니다.
 
-- **단계가 멈추면 메시지.** `/lit-loop ping on`을 입력하거나 `LITHERMES_PARK_PING=1`을 설정하세요. bounded run이 단계를 세워 두면 Hermes가 한 줄을 보냅니다. 어떤 실행의 어떤 단계인지, `lit approve`로 허용하고 `lit deny`로 거절한다는 내용입니다. 메시징 게이트웨이에서는 채팅으로, TUI나 Desktop에서는 알림으로 옵니다. 승인은 언제나 내가 직접 합니다. 끄려면 `/lit-loop ping off`를 입력하세요.
+- **단계가 멈추면 메시지.** 묻는 실행에서는 `/start-work` 실행이 보류된 단계마다 답 아래에 한 줄로 알려 줍니다. bounded run이 단계를 세워 두면 Hermes가 한 줄을 보냅니다. 어떤 실행의 어떤 단계인지, `lit approve`로 허용하고 `lit deny`로 거절한다는 내용입니다. 메시징 게이트웨이에서는 채팅으로, TUI나 Desktop에서는 알림으로 옵니다. 승인은 언제나 내가 직접 합니다. 둘 다 기본으로 켜져 있고 스위치 하나를 함께 씁니다. `/lit-loop ping off`(또는 `LITHERMES_PARK_PING=0`)면 둘 다 꺼지고, `/lit-loop ping on`이면 다시 켜집니다.
 - **나중에 다시 보고.** `hermes lithermes followup --every "every 2h"`는 Hermes cron 작업을 출력만 합니다. 화면에 나온 `hermes cron create` 줄로 직접 추가하세요. 작업이 돌 때마다 LitHermes가 계획 행, bounded run, 멈춘 단계를 읽고, 바뀐 것이 있을 때만 보고를 한 번 보냅니다. 이 cron 세션은 읽기만 할 수 있습니다.
 
 ## 할 수 있는 일
 
-LitHermes는 스킬 42개(코어 스킬 32개와 확장 스텁 10개)와 그 슬래시 명령, `goal_*` 작업 도구를 설치합니다. 평소에는 그중 몇 가지만 쓰게 되고 하나하나 한두 단어로 시작하며, 경로마다 자세한 설명은 [자주 쓰는 경로](./docs/skills.ko.md#자주-쓰는-경로)에 있습니다. `lit` 없이 한 요청에는 거의 손대지 않습니다. 다만 데이터로 그래프를 그려 달라거나 다이어그램을 만들어 달라는 요청이면, LitHermes가 `lit-scientific-visualization`이나 `lit-diagram-drawer`를 권하는 짧은 메모를 붙이고, 쓸지 말지는 모델이 정합니다. 저절로 불러오는 스킬은 없습니다. 두 스킬 모두 확장이라, 설치하기 전에는 스텁이 설치 줄을 알려 줍니다.
+LitHermes는 스킬 42개(코어 스킬 32개와 확장 스텁 10개)와 그 슬래시 명령, `goal_*` 작업 도구를 설치합니다. 평소에는 그중 몇 가지만 쓰게 되고 하나하나 한두 단어로 시작하며, 경로마다 자세한 설명은 [자주 쓰는 경로](./docs/skills.ko.md#자주-쓰는-경로)에 있습니다. `lit` 없이 한 요청에는 거의 손대지 않습니다. 다만 데이터로 그래프를 그려 달라거나 다이어그램을 만들어 달라는 요청이고 해당 확장이 프로필에 설치되어 있으면, LitHermes가 `lit-scientific-visualization`이나 `lit-diagram-drawer`를 권하는 짧은 메모를 붙이고, 쓸지 말지는 모델이 정합니다. 저절로 불러오는 스킬은 없습니다. 설치하지 않은 확장은 권하지 않으며, `lit`이나 그 슬래시 명령을 입력할 때만 설치 줄을 알려 줍니다.
 
 | 이렇게 시작하면 | 얻는 것 |
 | --- | --- |
 | `lit 실패하는 로그인 테스트를 고쳐줘` | 기준마다 실패하는 테스트에서 통과, 실행 결과 확인까지 거친 변경과 확인한 내용 목록 |
-| `lit plan 보고서 페이지에 CSV 내보내기 추가` | 코드는 그대로 둔 계획 파일. 끝에 완료를 판정할 테스트 명령 하나가 붙고, `yes`라고 답하면 작업을 시작하고, `yes goal`이라고 답하면 작업을 시작하면서 붙여 넣을 `/goal` 줄도 줍니다. `/start-work <방금 쓴 계획 파일>`을 직접 입력해도 같은 실행이 시작됩니다. 실행은 한 줄씩 나아가고, 검사가 통과하면 스스로 닫힙니다. push처럼 내가 정할 단계는 목록 하나에 모여 한 번만 답하면 됩니다. `lit approve`는 되돌릴 수 있는 로컬 단계를, `lit approve x`만 나머지를 실행합니다([자동 진행](./docs/guide.ko.md#start-work-자동-진행). BLOCKED: Hermes에는 코드 수정이 없는 턴을 이어 가게 하는 턴 종료 훅이 없어서, 열린 실행은 다음 메시지에서 이어 갑니다) |
+| `lit plan 보고서 페이지에 CSV 내보내기 추가` | 코드는 그대로 둔 계획 파일. 끝에 완료를 판정할 테스트 명령 하나가 붙고, `yes`라고 답하면 작업을 시작하고, `yes goal`이라고 답하면 작업을 시작하면서 붙여 넣을 `/goal` 줄도 줍니다. `/start-work <방금 쓴 계획 파일>`을 직접 입력해도 같은 실행이 시작됩니다. 실행은 되돌릴 지점을 저장하고, 묻지 않고 한 줄씩 나아가며, 검사가 통과하면 스스로 닫힙니다. push처럼 내 대신 절대 하면 안 되는 단계는 건너뛰고 보고 하나에 모아 줍니다([실행 방식](#계획은-질문-없이-끝까지-실행됩니다), [자동 진행](./docs/guide.ko.md#start-work-자동-진행). BLOCKED: Hermes에는 코드 수정이 없는 턴을 이어 가게 하는 턴 종료 훅이 없어서, 열린 실행은 다음 메시지에서 이어 갑니다) |
 | `lit review 이 브랜치의 변경 사항` | 계획 검토, 또는 리뷰어 다섯이 끝난 변경을 각자 읽고 찾은 문제부터 알려 주는 작업 검토. `/review-plan plans/<file>.md`는 읽기만 하는 계획 검토를 열고 `PASS`, `ITERATE`, `NEEDS-CONTEXT` 중 하나로 끝납니다 |
 | `lit research 널리 쓰이는 CLI들은 오래된 설정 파일을 어떻게 옮길까?` | 주장마다 출처가 붙은 답. 로그인과 유료 벽 앞에서는 멈춥니다 |
 | `humanizer 이 문단을 자연스러운 한국어로 다듬어줘: …` | 사실과 단서, 존댓말과 말투를 지키며 다듬은 한국어나 영어 문장. 파일은 그대로 둡니다 |
@@ -261,6 +269,36 @@ LitHermes는 스킬 42개(코어 스킬 32개와 확장 스텁 10개)와 그 슬
 위의 모든 경로는 Telegram이나 Discord 같은 Hermes gateway에서도 동작해서, 책상에서 계획을 시작하고 휴대폰으로 확인할 수 있습니다. gateway는 다시 시작해야 새로 설치하거나 업데이트한 플러그인을 불러오고, 실행 중인 gateway가 마지막 설치보다 오래됐으면 `lithermes doctor`가 알려 줍니다.
 
 [모든 경로](./docs/guide.ko.md#핵심-명령)와 [그림이 붙은 스킬 42개 전체](./docs/skills.ko.md).
+
+### 스킬과 helper, 단독으로
+
+프롬프트를 `lit`으로 시작하면 LitHermes가 문장을 읽고 맞는 스킬을 고르며 helper가 도움이 될지 정합니다. 스킬 일곱 개는 핵심 단계를 함께 싣고 있습니다. `debugging`, `refactor`, `review-work`, `litresearch`, `structural-search`, `lit-humanizer`, `lit-crucible`입니다. 그 단계가 곧바로 그 턴에 들어가므로 Hermes가 스킬 파일을 먼저 찾을 필요가 없습니다. Hermes는 고른 결과를 `Skills: debugging use | refactor skip: 구조를 바꿀 부분 없음`처럼 한 줄로 밝히고, 마지막 답에서 그 줄을 다시 보여 줍니다. 다른 스킬은 `skill_view`로 불러옵니다. 스킬을 직접 고르려면 `lit` 뒤에 적으세요. `lit +viz +review 결과 페이지 만들어 줘`처럼요(리드 스킬 곁에 최대 여덟 개).
+
+helper는 일의 모양에 따라 다섯 단계 사다리로 붙습니다. `single`이 기본이라 서로 얽힌 수정과 작은 일은 Hermes가 직접 합니다. `explore`는 많은 파일을 읽는 일을 읽기만 하는 helper 하나에게 맡기고, 파일과 줄 번호의 짧은 목록을 받습니다. `parallel`은 서로 독립된 단위(이름을 댄 패키지, 서비스, 모듈)마다 helper를 하나씩 두고 각자 자기 git worktree에서 일하게 하며, Hermes가 결과를 합쳐 모든 테스트를 돌립니다. `fan-out`은 비슷한 항목이 수십 개일 때이며 시작하기 전에 한 줄로 먼저 묻습니다. `review`는 위험한 변경이 끝났다고 하기 전에 새 검토 helper 하나를 더하고, 시간은 5분 안팎, 가장 그럴듯한 실패부터 보게 합니다. `lit` 작업 프롬프트가 받는 `Route:` 줄이 Hermes에게 어느 단계인지 알려 줍니다.
+
+**`lit` 없이는 아무 일도 일어나지 않습니다.** 그 말이 없는 프롬프트는 작업 흐름을 시작하지 않고, 스킬 단계를 싣지 않고, helper를 부르지 않습니다. 닿는 것은 세 가지뿐입니다. 이미 열린 실행은 보호 장치를 계속 켜 두고, 열린 목표는 게이트를 유지하며, 데이터 그래프나 다이어그램을 그려 달라는 평범한 요청에는 설치된 스킬과 "none"을 권하는 짧은 메모가 붙을 수 있습니다. Hermes 0.21보다 오래된 호스트에서는 불러올 수 있는 스킬을 나열한 한 줄도 더 붙습니다.
+
+### 명령과 설정
+
+설정은 명령 하나로 보고 바꿉니다. `hermes lithermes config`는 키마다 지금 값과 고를 수 있는 값을 보여 주고 아무것도 쓰지 않으며, `config <키> <값>`은 하나를 바꿉니다. 설치 프로그램의 `lithermes config`도 같은 파일을 읽고 씁니다. 키나 값이 틀리면 아무것도 바꾸지 않고 64로 끝납니다. 키는 `autonomy`, `receiptGate`, `verifyNudge`, `mark`, `look`, `glyphs`, `notice`, `autoHandoff`, `club`, `agentFile`, `autoUpdate`, `permissionMode`, `bell`, `attribution`(Hermes에 그런 설정이 없어 그렇다고만 알려 줍니다)이고, 각각의 뜻은 [안내서](./docs/guide.ko.md#핵심-명령)에 있습니다. 직접 정한 값은 삭제해도 남습니다.
+
+| 명령 | 하는 일 |
+| --- | --- |
+| `hermes lithermes autonomy [zero-touch\|ask]` | 다음 계획 실행의 방식을 보여 주거나 정합니다 |
+| `hermes lithermes restore <run id> [--exact]` | 계획 실행이 시작될 때의 모습으로 프로젝트를 되돌립니다 |
+| `hermes lithermes why "<프롬프트>"` | 그 프롬프트가 받을 경로, 고른 규칙, 차선책, 스킬 계획을 보여 주고 아무것도 바꾸지 않습니다 |
+| `hermes lithermes prune`, 또는 `lit prune` | Hermes가 세션마다 읽는 글(`AGENTS.md`, `.cursorrules`, `SOUL.md`, 메모리 파일)과 테스트나 린트가 더 잘 지킬 줄을 알려 주며, 파일은 바꾸지 않습니다 |
+| `hermes lithermes sessions` | 이 프로젝트의 최근 7일 세션을 나열합니다 |
+| `hermes lithermes evidence`, 또는 `/lit-evidence` | 기준과 근거, helper 레인, 게이트를 출력하고 아무것도 쓰지 않습니다 |
+| `hermes lithermes start-work-next` | 가장 최근의 열린 계획을 이어 갈 줄을 출력합니다 |
+| `hermes lithermes public-read <url>` | 쿠키 없이 공개 페이지 하나를 읽고 통과했는지, 왜 멈췄는지 알려 줍니다 |
+| `hermes lithermes invite @id`, 또는 `lit invite @id` | 누가 초대했는지 이 컴퓨터에만 기록하고, 아무것도 보내지 않습니다 |
+| `hermes lithermes agent-file project` | 이 프로젝트의 `AGENTS.md`에 LitHermes 블록을 씁니다. `config agentFile on`은 이미 있는 프로필 `SOUL.md`에 같은 일을 합니다 |
+| `hermes lithermes workflow-check`, `workflow-stage <family> <stage>` | 이 Hermes에 네이티브 `/goal`, `delegate_task`, `pre_verify`가 있는지 알려 주고, 워크플로 지도의 한 줄을 옮깁니다(Hermes 세션 밖에서는 `--session <id>`를 붙이세요) |
+| `lithermes update` | 지금 npm에 물어 최신 버전을 저장된 선택 그대로 설치합니다. `--dry-run`은 줄만 출력합니다 |
+| `lithermes install --permission-mode safe\|balanced\|yolo` | 고른 값을 저장하고 그에 맞는 Hermes 줄(`hermes --yolo` 등)을 출력합니다. 모드는 Hermes가 실행마다 받습니다 |
+| `lithermes path`, `lithermes run -- <인자>` | 설치된 플러그인 폴더를 출력하고, 인자를 그대로 넣어 `hermes`를 시작합니다 |
+| `lithermes extensions prune-versions` | Hermes는 확장마다 설치본 하나만 둔다고 설명하고 `prune-backups`를 가리킵니다 |
 
 ## 작동 방식
 
@@ -287,6 +325,8 @@ Hermes Agent 0.21.3 이상과 Node.js 18 이상, 그리고 Hermes 홈에 쓸 권
 | Hermes 홈 | 플러그인 폴더, `config.yaml`의 플러그인 설정(백업 뒤), 스킨, 설치 기록, 업데이트 캐시와 백업 | 설치 프로그램은 여기에만 씁니다 |
 | 프로젝트 `.hermes/lithermes/` | 목표와 계획과 근거, 서명된 실행 기록, 핸드오프 카드 | 그 안에서 일을 시작할 때 |
 | 프로필 `skills/` | 플러그인 옆에 복사해 둔 확장 | 업그레이드나 삭제가 건드리지 않습니다 |
+
+**앱.** Hermes Desktop용 LitHermes가 따로 있지는 않습니다. 같은 플러그인이 거기서 돌며 위쪽 항목에서 설명한 목표 패널을 더합니다. 패널은 기준, helper 레인, 게이트를 보여 주고, 모양은 `look` 설정을 따릅니다. 카드 옵션을 고치는 화면은 없으므로 터미널에서 `hermes lithermes config`로 바꾸세요. 다음 세션부터 따라갑니다. 패널은 실제 앱에서 시험해 보지 못했으니 시험하지 않은 화면으로 보시기 바랍니다. 계획 실행 뒤의 되돌리기도 터미널 명령입니다.
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/diagrams/install-map.ko.dark.png" /><img src="./docs/assets/readme/diagrams/install-map.ko.light.png" width="960" alt="lithermes install --yes --no-style은 Hermes 홈(~/.hermes 또는 $HERMES_HOME)에 plugins/lithermes/를 복사하고, config.yaml에서 플러그인을 켜고, skins/lithermes-*.yaml을 더하고, lithermes/에 설치 기록을 남긴다. skills/&lt;id&gt;에 복사한 확장은 건드리지 않는다. 플러그인은 일하면서 프로젝트에 .hermes/lithermes/를 쓰고, lit-plan은 plans/를, /lit-handoff는 HANDOFF.md를 쓴다. 자동 업데이트는 npm에 묻고, auto-update/&lt;id&gt;/backup/에 백업을 뜨고, install --yes --no-hud를 실행한 뒤 doctor --offline으로 점검한다. 통과하면 Hermes를 다시 시작하고, 실패하면 백업을 되돌린다." /></picture></p>
 

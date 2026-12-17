@@ -59,11 +59,23 @@ _INK = {
 }
 
 
+_DEPTHS = ("plain", "16", "256", "truecolor")
+
+
 def _forced_depth(env: Mapping[str, str] | None) -> str:
-    """The user's own word on the colour depth: ``plain``, ``256``, ``truecolor`` or "" when they gave none."""
+    """The user's own word on the colour depth, or "" when they gave none.
+
+    ``LITHERMES_HUD_COLOR_DEPTH`` wins over the older ``LITHERMES_HUD_COLOR``. Both take
+    ``plain``, ``16``, ``256`` or ``truecolor``.
+    """
     values = os.environ if env is None else env
-    word = values.get("LITHERMES_HUD_COLOR", "").strip().lower()
-    return word if word in ("plain", "256", "truecolor") else ""
+    for key in ("LITHERMES_HUD_COLOR_DEPTH", "LITHERMES_HUD_COLOR"):
+        if key not in values:
+            continue
+        word = values.get(key, "").strip().lower()
+        if word in _DEPTHS:
+            return word
+    return ""
 
 
 def color_mode(surface: str, env: Mapping[str, str] | None = None) -> str:
@@ -113,7 +125,12 @@ class _Painter:
         if self.mode == "none" or not text or (self.lean and ink in ("dim", "text")):
             return text
         rgb = _INK[ink]
-        colour = "38;2;" + ";".join(map(str, rgb)) if self.mode == "truecolor" else f"38;5;{lit_mark._nearest_256(rgb)}"
+        if self.mode == "truecolor":
+            colour = "38;2;" + ";".join(map(str, rgb))
+        elif self.mode == "16":
+            colour = f"38;5;{hud_frame._nearest_16(rgb)}"
+        else:
+            colour = f"38;5;{lit_mark._nearest_256(rgb)}"
         return f"\x1b[{'1;' if bold else ''}{colour}m{text}\x1b[0m"
 
 

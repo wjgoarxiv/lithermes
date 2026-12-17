@@ -186,7 +186,7 @@ lit fix the failing login test
 
 ### Plan first, then build
 
-`lit plan` writes a plan file with numbered task rows and leaves your code alone. Read it, and when it looks right, run `/start-work` with the plan file; it runs the plan row by row and ticks a box only after all five gates pass. Right after a plan is saved, a bare `go` in the same session shows you that exact command to run.
+`lit plan` writes a plan file with numbered task rows and leaves your code alone. Read it, and when it looks right, run `/start-work` with the plan file; it runs the plan row by row and ticks a box only after all five gates pass. The run saves a restore point first and asks nothing on the way. Its closing report lists what it skipped on purpose, such as a push, and prints `hermes lithermes restore <run id>` to put the project back. Right after a plan is saved, a bare `go` or `yes` in the same session starts the same run, for up to two hours. `hermes lithermes config autonomy ask` makes the run park risky steps and ask once at the end instead.
 
 ```text
 lit plan add CSV export to the reports page
@@ -231,7 +231,7 @@ lit hijack https://example.com/post into my lit-humanizer skill
 
 ### Where was I?
 
-After a day of several windows, `lit adhd` (or `lit rewind`) reads the recent Hermes sessions of this repository with their plans, handoffs and git history, and gives you a board: 🎯 the one thing to do now with the exact text to type, 📊 done / in progress / waiting on you / left counts with an overall bar, 🏁 each plan's progress, ✅ what finished lately, ⬜ what is still to do, and 🔔 reminders such as a session waiting on your answer, uncommitted changes, or a plan nobody touched for a week. It changes nothing. If its next step is what you want, answer `go` within half an hour; while other sessions are still at work, it tells you to wait for them. Add `detail` (`lit adhd detail`) for the per-session brief pictured in the README showcase, under the board.
+After a day of several windows, `lit adhd` (or `lit rewind`) reads the recent Hermes sessions of this repository with their plans, handoffs and git history, and gives you a board: 🎯 the one thing to do now with the exact text to type, 📊 done / in progress / waiting on you / left counts with an overall bar, 🏁 each plan's progress, ✅ what finished lately, ⬜ what is still to do, and 🔔 reminders such as a session waiting on your answer, uncommitted changes, or a plan nobody touched for a week. It changes nothing. If its next step is what you want, answer `go` within two hours; while other sessions are still at work, it tells you to wait for them. Add `detail` (`lit adhd detail`) for the per-session brief pictured in the README showcase, under the board.
 
 ### From a phone, through a gateway
 
@@ -244,7 +244,7 @@ Every route above also works through a Hermes gateway such as Telegram or Discor
 | `lit <request>` or `/lit` | Start a bounded task and leave checked results. |
 | `handoff` or `/lit-handoff` | Carry the current work and next step into another session. |
 | `lit-plan` or `/lit-plan` | Write a plan before anything is executed. |
-| `/start-work <approved-plan>` | Execute an approved plan. |
+| `/start-work <approved-plan>` | Execute an approved plan without asking questions, after saving a restore point. |
 | `/review-work [plan\|work]` | Review a plan or finished work and record findings. |
 | `/review-plan <plan file>` | Review a plan only: read-only, ends in `PASS`, `ITERATE` or `NEEDS-CONTEXT`. |
 | `lit review [plan\|work] <target>` | Review a plan before `start-work`, or finished work after it. |

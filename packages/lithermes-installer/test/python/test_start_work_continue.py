@@ -14,8 +14,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 try:
+    from .autonomy_test_support import pin_ask
     from .plugin_register_test_support import _FakeCtx, _load_plugin_package
 except ImportError:
+    from autonomy_test_support import pin_ask
     from plugin_register_test_support import _FakeCtx, _load_plugin_package
 
 PLAN = "\n".join([
@@ -40,6 +42,7 @@ class BoundRunAnswersContinue(unittest.TestCase):
         os.chdir(self.ws)
         self._env = patch.dict(os.environ, {"HERMES_HOME": str(base / "hermes-home")})
         self._env.start()
+        pin_ask(base / "hermes-home")
         self.pkg = _load_plugin_package()
         self.autopilot = self.pkg.autopilot
         self.autopilot.forget_all()
@@ -121,10 +124,14 @@ class BoundRunAnswersContinue(unittest.TestCase):
         name = self.plan_turn()
         self.start_and_bind(name)
         self.turn("lit pause")
+        self.assertNotIn("approved and active", self.turn("what is left?"))
+        # The user's own `continue` or `resume` takes the pause off, so the answer is true when it is given.
         for word in ("continue", "resume"):
+            self.turn("lit pause")
             context = self.turn(word)
-            self.assertNotIn("approved and active", context, word)
             self.assertNotIn("Planning-only", context, word)
+            run_dir = self.pkg.autopilot.run_for_session(SID)
+            self.assertFalse(self.pkg.autopilot.load(run_dir).get("paused"), word)
 
     def test_control_another_session_gets_no_run_continuation(self):
         name = self.plan_turn()

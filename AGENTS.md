@@ -49,6 +49,13 @@ Otherwise the content-hashed `payload-version.json` goes stale. Note that this s
 bumps `syncedAt` even when nothing changed — check whether `sourceHash` actually moved before
 committing the diff, and revert a timestamp-only change.
 
+A plan or a run that works on LitHermes itself proves more than the tests: import `__init__.py` from the payload
+folder with a small context object and assert what `register(ctx)` recorded (skills, commands, hooks, tools, CLI);
+for a natural route, probe `pre_llm_call` with negative cases too (code fences, code spans, substrings, compounds,
+path-like arguments, explicit slash commands); then run the hash sync, the denied-token scans and the pack dry run.
+README text is not proof. Korean prose cleanup stays free of side effects: source text is data, protected spans stay
+as they are, and no file is edited and nothing is fetched unless the user asks.
+
 ## Skills lock
 
 `packages/lithermes-installer/skills.lock.json` (tracked, not packed) holds per-skill size

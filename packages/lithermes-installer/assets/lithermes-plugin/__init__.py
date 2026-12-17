@@ -1,5 +1,14 @@
 from __future__ import annotations
 
+import sys
+
+if sys.version_info < (3, 10):
+    raise ImportError(
+        f"LitHermes requires Python 3.10 or later; Hermes is running "
+        f"Python {sys.version_info.major}.{sys.version_info.minor}. "
+        f"Upgrade the Python interpreter Hermes uses to continue."
+    )
+
 import argparse
 from contextvars import ContextVar
 import functools
@@ -27,7 +36,20 @@ from . import knowledge_tools
 from . import lit_mark
 from . import park_ping
 from . import scientific_visualization
+from . import quality_gates
+from . import route_why
+from . import start_work_snapshot
 from . import suggestions
+from . import zero_touch
+from . import agent_block
+from . import invite
+from . import prune_report
+from . import public_read
+from . import settings_cmd
+from . import screen_facts
+from . import workflow_cmds
+from . import workflow_map
+from .litgoal import store as litgoal_store
 from .litgoal import cli as litgoal_cli
 from .litgoal import hook as litgoal_hook
 from .litgoal import runs as litgoal_runs
@@ -83,55 +105,55 @@ _START_WORK_CONTINUE_LINE = "Type `lit continue` to start the first work turn."
 PORTED_SKILLS = [
     (
         "lit-burnoff-file",
-        "Remove AI-generated slop with the LitHermes cleanup discipline.",
+        "Clean AI slop out of one file.",
     ),
     (
         "autoresearch",
-        "Run a budgeted Hermes-native iterative research family with bounded authority and evidence gates.",
+        "Budgeted iterative research with evidence gates.",
     ),
     (
         "autoconference",
-        "Run a root-only Hermes research conference when real multi-agent delegation is available.",
+        "Multi-agent research conference, root-only.",
     ),
     (
         "lit-humanizer",
-        "Revise prose for its reader and genre while preserving meaning, voice, and material limits.",
+        "Revise prose for its reader, keeping meaning and voice.",
     ),
     (
         "lit-comprehend",
-        "Build a self-contained explainer artifact so a human can reason about completed work.",
+        "Explainer page for completed work.",
     ),
     (
         "comment-checker",
-        "Review comments after edits using the LitHermes comment policy.",
+        "Review code comments after edits.",
     ),
     (
         "debugging",
-        "Use when something fails, hangs or returns a wrong result; the cause must be reproduced, fixed and rechecked.",
+        "Use when something fails, hangs or is wrong; the cause must be reproduced, fixed and rechecked.",
     ),
     (
         "deep-interview",
-        "Run the Socratic deep-interview clarity gate before planning.",
+        "Clarity interview before planning.",
     ),
     (
         "frontend-ui-ux",
-        "LitFamily extension for interface building and design (wjgoarxiv-skills); the stub gives the Hermes install line.",
+        "LitFamily extension: web UI design; the stub gives the Hermes install line (wjgoarxiv-skills).",
     ),
     (
         "lit-diagram-drawer",
-        "LitFamily extension for diagrams (wjgoarxiv-skills); the stub gives the Hermes install line.",
+        "LitFamily extension: diagrams; the stub gives the Hermes install line (wjgoarxiv-skills).",
     ),
     (
         "lit-schematic",
-        "LitFamily extension for P&IDs, PFDs and equipment schematics (wjgoarxiv-skills); the stub gives the Hermes install line.",
+        "LitFamily extension: P&ID/PFD schematics; the stub gives the Hermes install line (wjgoarxiv-skills).",
     ),
     (
         "lit-pptx",
-        "LitFamily extension for PowerPoint decks (wjgoarxiv-skills); the stub gives the Hermes install line.",
+        "LitFamily extension: PowerPoint; the stub gives the Hermes install line (wjgoarxiv-skills).",
     ),
     (
         "lit-docx",
-        "LitFamily extension for Word documents (wjgoarxiv-skills); the stub gives the Hermes install line.",
+        "LitFamily extension: Word docs; the stub gives the Hermes install line (wjgoarxiv-skills).",
     ),
     (
         "lit-xlsx",
@@ -143,19 +165,19 @@ PORTED_SKILLS = [
     ),
     (
         "lit-adhd",
-        "Where things stand across sessions: a six-line verdict card with one next step; detail keeps the board; recap view.",
+        "Where things stand across sessions, one next step; a six-line verdict card; detail keeps the board; recap view.",
     ),
     (
         "lit-typographic-motion",
-        "LitFamily extension for films and README cover loops (wjgoarxiv-skills); the stub gives the Hermes install line.",
+        "LitFamily extension: films, cover loops; the stub gives the Hermes install line (wjgoarxiv-skills).",
     ),
     (
         "readme-studio",
-        "LitFamily extension for READMEs and covers (wjgoarxiv-skills); the stub gives the Hermes install line.",
+        "LitFamily extension: README covers; the stub gives the Hermes install line (wjgoarxiv-skills).",
     ),
     (
         "lit-commit",
-        "Run the git-history specialist for commits, rebases, blame and bisect.",
+        "Commits, rebase, blame, bisect.",
     ),
     (
         "lit-brainstorm",
@@ -163,51 +185,51 @@ PORTED_SKILLS = [
     ),
     (
         "ultra-brainstorm",
-        "Hundreds of idea children through delegate_task, judged to a sorted top list; asks the count first",
+        "Hundreds of ideas, judged to a top list; idea children through delegate_task, judged to a sorted top list; asks the count first",
     ),
     (
         "lit-team",
-        "This session leads a team: owned slices out through delegate_task, watched, merged, re-verified, one report",
+        "Team mode led by this session; owned slices out through delegate_task, watched, merged, re-verified, one report",
     ),
     (
         "lit-crucible",
-        "Stress-test a plan with delegate_task lanes before handing off to /lit-plan.",
+        "Stress-test a plan before /lit-plan.",
     ),
     (
         "lit-init",
-        "Generate a hierarchical AGENTS.md knowledge base with the LitHermes onboarding workflow.",
+        "Map a repo and write AGENTS.md.",
     ),
     (
         "lsp",
-        "Use Hermes' native LSP diagnostics with LSP guidance.",
+        "LSP diagnostics.",
     ),
     (
         "lit-code",
-        "Use programming references for Python, TypeScript, Go and Rust.",
+        "Python, TypeScript, Go, Rust references.",
     ),
     (
         "refactor",
-        "Use the LitHermes refactoring workflow and safety checks.",
+        "Behaviour-preserving refactor.",
     ),
     (
         "lit-burnoff",
-        "Clean branch changes or an explicit file list with Lit Burnoff and regression evidence.",
+        "Clean AI slop from branch changes or a file list.",
     ),
     (
         "review-work",
-        "Use when a plan needs review before start-work, or finished work needs defect review with evidence per finding.",
+        "Use when a plan or finished work needs review; defect review with evidence per finding.",
     ),
     (
         "rules",
-        "Read and apply repo-local Hermes guidance files using the LitHermes rules discipline.",
+        "Repo rule files and their order.",
     ),
     (
         "start-work",
-        "Execute a LitHermes plan checkbox-by-checkbox with test + manual-QA + cleanup gates.",
+        "Execute an approved plan row by row.",
     ),
     (
         "lit-plan",
-        "Run the LitHermes planning process: explore-first, interview, approval gate, gap-analysis + plan review.",
+        "Plan before code; explore-first, interview, approval gate, gap-analysis + plan review.",
     ),
     (
         "litgoal",
@@ -215,39 +237,39 @@ PORTED_SKILLS = [
     ),
     (
         "litwork",
-        "Use when a defined code change must be carried to done: build, test, verify the real surface, report; not for documents or decks.",
+        "Use when a code change must be carried to done; build, test, verify the real surface, report; not for documents or decks.",
     ),
     (
         "visual-qa",
-        "LitFamily extension for visual verification of a built interface (wjgoarxiv-skills); the stub gives the Hermes install line.",
+        "LitFamily extension: visual QA of a built UI; the stub gives the Hermes install line (wjgoarxiv-skills).",
     ),
     (
         "wikify",
-        "Maintain a task-local evidence-linked wiki with inert inputs and explicit local review states.",
+        "Task-local evidence wiki.",
     ),
     (
         "lsp-setup",
-        "Configure a language server for LitHermes LSP diagnostics across 20+ languages.",
+        "Set up a language server.",
     ),
     (
         "litresearch",
-        "Use when a question needs broad cited research into prior work or how others solve it; disputed claims checked at the source.",
+        "Use when a question needs cited research; prior work or how others solve it; disputed claims checked at the source.",
     ),
     (
         "lit-handoff",
-        "Create or update a durable HANDOFF.md continuation packet from verified live state.",
+        "Write a verified HANDOFF.md.",
     ),
     (
         "lit-scientific-visualization",
-        "LitFamily extension for publication plots of measured data (wjgoarxiv-skills); the stub gives the Hermes install line.",
+        "LitFamily extension: data plots; the stub gives the Hermes install line (wjgoarxiv-skills).",
     ),
     (
         "structural-search",
-        "Search or rewrite source by syntax shape via a DETECTED ast-grep CLI; never degrade silently to regex.",
+        "Search or rewrite code by syntax shape; via a DETECTED ast-grep CLI; never degrade silently to regex.",
     ),
     (
         "browser-drive",
-        "Drive a running page through a DETECTED external browser driver; emit a named blocker rather than substituting a fetch.",
+        "Drive a real browser page; through a DETECTED external browser driver; emit a named blocker rather than substituting a fetch.",
     ),
 ]
 
@@ -262,8 +284,8 @@ SKILL_INDEX_SECTION_ID = "lithermes-skills"
 SKILL_INDEX_MAX_CHARS = 4000
 _SKILL_INDEX_HEAD = (
     "LitHermes skills are not in <available_skills>. Load one with "
-    'skill_view("lithermes:<name>"). Check this list as you check that one: when the '
-    "request fits a line, load that skill before other tools and follow it."
+    'skill_view("lithermes:<name>"). When the request needs the method in a line, '
+    "load that skill before other tools and follow it; do a small task directly."
 )
 
 
@@ -323,6 +345,7 @@ def _named_lazy_references(post_edit: str) -> str:
 
 _RULES_LANE_BLOCK = re.compile(r"<lithermes-rules [^>]*>.*?</lithermes-rules>", re.DOTALL)
 _RULE_PATH = re.compile(r'<lithermes-rule source="([^"]*)" path="([^"]*)"')
+_DEFERRED_RULES_BLOCK = re.compile(r'<lithermes-rules deferred="budget">.*?</lithermes-rules>', re.DOTALL)
 
 
 def _defer_rule_bodies(post_edit: str) -> str:
@@ -337,6 +360,20 @@ def _defer_rule_bodies(post_edit: str) -> str:
         )
 
     return _RULES_LANE_BLOCK.sub(pointer, post_edit)
+
+
+def _defer_lit_rule_bodies(post_edit: str) -> str:
+    """Defer only a rules block that holds nothing but lit rules; project and platform rules keep their bodies."""
+
+    def defer(match: re.Match[str]) -> str:
+        found = _RULE_PATH.findall(match.group(0))
+        if found and all(
+            source == "plugin-bundled" and path in core._rules.LIT_GATED_BUNDLED_RULES for source, path in found
+        ):
+            return _defer_rule_bodies(match.group(0))
+        return match.group(0)
+
+    return _RULES_LANE_BLOCK.sub(defer, post_edit)
 
 
 def _bounded_lines(value: str, maximum_bytes: int) -> str:
@@ -361,9 +398,25 @@ def _merge_post_edit(result: dict[str, str] | None, post_edit: str) -> dict[str,
         return result
     if isinstance(result, dict) and result.get("context"):
         existing = str(result["context"])
+        if "<lithermes-litwork>" in existing:
+            # A litwork turn keeps its probe near the top: the lit-only rule rides as
+            # its pointer there, as it did when the longer route always overflowed.
+            post_edit = _defer_lit_rule_bodies(post_edit)
         combined = f"{post_edit}\n\n{existing}"
         if _context_bytes(combined) <= MAX_HOST_CONTEXT_BYTES:
             return {**result, "context": combined}
+
+        # The lit rule rides on the first `lit` turn; on overflow its body yields
+        # to its pointer, and the pointer to the route, so it never pushes this
+        # turn's route or skill body out.
+        lit_deferred = _defer_lit_rule_bodies(post_edit)
+        if lit_deferred != post_edit:
+            if not _DEFERRED_RULES_BLOCK.sub("", lit_deferred).strip():
+                with_pointer = f"{lit_deferred}\n\n{existing}"
+                if _context_bytes(with_pointer) <= MAX_HOST_CONTEXT_BYTES:
+                    return {**result, "context": with_pointer}
+                return result
+            post_edit = lit_deferred
 
         lazy_references = _named_lazy_references(post_edit)
         compact_existing = _SKILL_BODY_BLOCK.sub(_lazy_skill_reference, existing)
@@ -447,7 +500,7 @@ def _post_llm_call(**kwargs: Any) -> None:
     try:
         if _plan_check_applies(kwargs):
             core._skill_plan.turn_end(kwargs.get("session_id"), kwargs.get("assistant_response"))
-            core._lit_reentry.note_unfilled_plan(kwargs.get("session_id"))
+            core._lit_reentry.note_unfilled_plan(kwargs.get("session_id"), kwargs.get("assistant_response"))
     except Exception:  # noqa: BLE001 - advisory only
         return None
     return None
@@ -500,6 +553,28 @@ def _prompt_token(kwargs: dict[str, Any]) -> str | None:
     if str(kwargs.get("platform") or "").strip().lower() == "cron":
         return None
     return bounded_work.parse_prompt_token(str(kwargs.get("user_message") or ""))
+
+
+def _typed_approve_x(kwargs: dict[str, Any]) -> bool:
+    """`lit approve x` (any spacing or case) as the whole prompt; a scheduled cron prompt is not the user."""
+    if str(kwargs.get("platform") or "").strip().lower() == "cron":
+        return False
+    return bool(autopilot._WORD_APPROVE_X_LOOSE.match(str(kwargs.get("user_message") or "").strip()))
+
+
+def _typed_clear(kwargs: dict[str, Any]) -> bool:
+    """`lit clear` (or `lit 비우기`) as the whole prompt; a scheduled cron prompt is not the user."""
+    if str(kwargs.get("platform") or "").strip().lower() == "cron":
+        return False
+    return bool(autopilot._WORD_CLEAR.match(str(kwargs.get("user_message") or "").strip()))
+
+
+def _start_work_cancel(workspace: Any, session_id: str) -> dict[str, Any] | None:
+    """The start-work runs a `lit cancel` from a session with no bound run closes (the project's, found upward)."""
+    try:
+        return autopilot.cancel_in_project(Path(workspace) if workspace is not None else None, session_id)
+    except Exception:  # noqa: BLE001 - bounded work still answers the cancel
+        return None
 
 
 def _followup_context(kwargs: dict[str, Any]) -> dict[str, str] | None:
@@ -558,11 +633,14 @@ def _suggestion_block(user_message: str, session_id: str = "") -> str:
         user_message = core.set_aside_relayed(user_message)
         if not suggestions.eligible(user_message):
             return ""
-        note = suggestions.suggestion(user_message)
+        # Only what this profile can load now: an extension it lacks is not advertised to a prompt without `lit`.
+        installed = core._skill_plan.installed_extensions()
+        note = suggestions.suggestion(user_message, installed)
         if note:
-            core.record_event("skill_suggestion_offered", session_id=session_id, skills=suggestions.fired(user_message))
+            offered = suggestions.loadable(suggestions.fired(user_message), installed)
+            core.record_event("skill_suggestion_offered", session_id=session_id, skills=offered)
             return note
-        return suggestions.catalog_line() if _CATALOG_PER_PROMPT else ""
+        return suggestions.catalog_line(installed) if _CATALOG_PER_PROMPT else ""
     except Exception:  # noqa: BLE001 - a suggestion is advisory and never costs the turn
         return ""
 
@@ -619,32 +697,72 @@ def _pre_llm_call(**kwargs: Any) -> dict[str, str] | None:
     if core.is_delegate_child_platform(str(kwargs.get("platform") or "")):
         core.release_browser_drive_state(kwargs.get("session_id"))
         return None
+    quality_gates.new_prompt(session_id)
+    litgoal_hook.note_prompt(session_id, kwargs.get("user_message"))
+    tui_card.note_prompt(session_id, kwargs.get("user_message"))
     handled, run_context = _autopilot_prompt(kwargs)
     if handled:
         return {"context": run_context}
+    whole = _whole_prompt_command(kwargs)
+    if whole:
+        return {"context": f"{whole}\n\n{run_context}" if run_context else whole}
     if run_context:
         return _with_run_context(_pre_llm_call_routes(kwargs), run_context)
     result = _append_context(
         _pre_llm_call_routes(kwargs), _suggestion_block(str(kwargs.get("user_message") or ""), session_id)
     )
     owed = "\n\n".join(
-        line for line in (core._skill_plan.take_notice(session_id), core._lit_reentry.take_fill_notice(session_id)) if line
+        line for line in (
+            core._skill_plan.take_notice(session_id), core._lit_reentry.take_fill_notice(session_id),
+            _plan_notice(kwargs),
+        ) if line
     )
     if isinstance(result, dict) and result.get("action"):
         return result
     return _prepend_context(result, owed)
 
 
+def _whole_prompt_command(kwargs: dict[str, Any]) -> str:
+    """The whole prompts `lit prune` (a read-only report) and `lit invite @id`; a quoted mention is no match."""
+    text = str(kwargs.get("user_message") or "")
+    try:
+        if prune_report.WHOLE_PROMPT.match(text):
+            return prune_report.prompt_context(_session_workspace(kwargs) or Path.cwd())
+        return invite.prompt_context(text) or ""
+    except Exception:  # noqa: BLE001 - a failed report never costs the turn
+        return ""
+
+
+def _plan_notice(kwargs: dict[str, Any]) -> str:
+    """Hermes ignores on_session_start's return, so a session's first prompt names the newest valid plan, once."""
+    try:
+        session_id = str(kwargs.get("session_id") or "")
+        run_dir = autopilot.run_for_session(session_id)
+        running = str((autopilot.load(run_dir) or {}).get("plan") or "") if run_dir is not None else ""
+        start = _session_workspace(kwargs) or Path.cwd()
+        return core.newest_plan_notice(session_id, Path(start), running)
+    except Exception:  # noqa: BLE001 - a notice never costs the turn
+        return ""
+
+
 def _pre_llm_call_routes(kwargs: dict[str, Any]) -> dict[str, str] | None:
     """Every LitHermes route for a typed prompt: lit words, activations, routes and snapshots."""
     session_id = str(kwargs.get("session_id") or "")
+    if _typed_approve_x(kwargs):
+        # A start-work run of this session answers `lit approve x` before any route; here there is none,
+        # and bounded work has no [X] list, so the words start nothing (never a `lit` route).
+        return bounded_work.no_run_veto(session_id, "lit approve x")
+    if _typed_clear(kwargs):
+        # A start-work run of this session answers `lit clear` before any route; with none it clears nothing.
+        return bounded_work.no_run_veto(session_id, "lit clear")
     token = _prompt_token(kwargs)
     if token:
         workspace = _session_workspace(kwargs) or bounded_work.locate_workspace(
             session_id=kwargs.get("session_id"), task_id=kwargs.get("task_id"), explicit=kwargs.get("workspace")
         )
         result = bounded_work.prompt_token_result(
-            token, session_id=session_id, turn_id=kwargs.get("turn_id"), workspace=workspace
+            token, session_id=session_id, turn_id=kwargs.get("turn_id"), workspace=workspace,
+            start_work_cancel=_start_work_cancel,
         )
         # A veto ends the turn before any model call, so nothing buffered for the
         # model (a post-edit route) is consumed by it.
@@ -750,10 +868,16 @@ def _setup_lithermes_cli(parser) -> None:
         "transform_tool_result, post_api_request, subagent_start, subagent_stop, transform_llm_output, pre_verify, on_session_finalize, on_session_reset, "
         "post_llm_call, post_compaction\n"
         "bounded work: schema 3 via /lit-loop init|status|resume|cancel|complete and lithermes_work_progress; "
-        "whole-prompt lit cancel|approve|deny; one message per parked step: start-work pings each parked step "
-        "unless LITHERMES_PARK_PING=0, and the /lit-loop ping is off unless /lit-loop ping on or LITHERMES_PARK_PING=1\n"
+        "whole-prompt lit cancel|approve|deny; one message per parked step: start-work and /lit-loop ping each "
+        "parked step unless /lit-loop ping off or LITHERMES_PARK_PING=0\n"
         "follow-up: hermes lithermes followup prints a report-only cron job for you to create\n"
         "plan check: hermes lithermes plan check <plan> reads a plan's structure and never runs its Done-when command\n"
+        "why: hermes lithermes why \"<prompt>\" shows the route, rule, runner-up and skill plan a prompt gets; it writes nothing\n"
+        "settings: hermes lithermes config lists every setting; config <key> <value> changes one\n"
+        "project: prune (report only), sessions, start-work-next, agent-file project, workflow-check, "
+        "workflow-stage <family> <stage>, public-read <url>, invite [@id]\n"
+        "zero-touch start-work: hermes lithermes autonomy [zero-touch|ask] shows or sets the mode; "
+        "hermes lithermes restore <run-id> [--exact] puts the project back as it was when a run started\n"
         "wikify knowledge: hermes lithermes knowledge status|query|capture|save|review\n"
         "run `hermes lithermes status` for versions + full surface, or `doctor` for health checks"
     )
@@ -777,6 +901,42 @@ def _setup_lithermes_cli(parser) -> None:
     )
     check_parser.add_argument("plan", help="plans/<name>.md or a plan name")
     check_parser.add_argument("--worktree", default=".", help="project folder holding plans/ (default: here)")
+    scaffold_parser = plan_sub.add_parser(
+        "scaffold", help="write the lit-plan draft resume point; a re-run is a no-op, --reset keeps hand edits unless --force"
+    )
+    scaffold_parser.add_argument("slug")
+    scaffold_parser.add_argument("--clear", action="store_true", help="the request is already clear (no interview)")
+    scaffold_parser.add_argument("--review-required", action="store_true")
+    scaffold_parser.add_argument("--reset", action="store_true", help="rewrite the draft; refused over hand edits")
+    scaffold_parser.add_argument("--force", action="store_true", help="with --reset: discard hand edits")
+    scaffold_parser.add_argument("--worktree", default=".", help="project folder (default: here)")
+    autonomy_parser = sub.add_parser("autonomy", help="show or set the start-work autonomy mode (zero-touch or ask)")
+    zero_touch.setup_cli(autonomy_parser)
+    restore_parser = sub.add_parser("restore", help="put the project back as it was when a start-work run began")
+    start_work_snapshot.setup_cli(restore_parser)
+    config_parser = sub.add_parser(
+        "config", help="show or change every LitHermes setting (autonomy, mark, look, notice and the rest)"
+    )
+    settings_cmd.setup_cli(config_parser)
+    prune_parser = sub.add_parser("prune", help="report the text Hermes loads every session; changes no file")
+    prune_parser.add_argument("--json", action="store_true")
+    prune_parser.add_argument("--root", help="project folder (default: here)")
+    invite_parser = sub.add_parser("invite", help="record who invited you (kept on this machine, nothing sent)")
+    invite_parser.add_argument("id", nargs="?", help="@<github-id>")
+    invite_parser.add_argument("--json", action="store_true")
+    agent_parser = sub.add_parser("agent-file", help="write the LitHermes block into this project's AGENTS.md")
+    agent_parser.add_argument("scope", choices=["project"])
+    agent_parser.add_argument("--dir", help="project folder (default: here)")
+    read_parser = sub.add_parser("public-read", help="read one public page with a pass or stop verdict")
+    read_parser.add_argument("target", nargs="?", default="", help="an http(s) URL")
+    read_parser.add_argument("--json", action="store_true")
+    workflow_cmds.setup_cli(sub)
+    evidence_parser = sub.add_parser(
+        "evidence", help="print criteria and evidence, lanes, and gates (reads only, writes nothing)"
+    )
+    evidence_parser.add_argument("--root", default=".", help="project folder (default: here)")
+    why_parser = sub.add_parser("why", help="show which route a prompt takes and why (writes nothing)")
+    why_parser.add_argument("prompt", nargs="?", default="", help="the prompt, quoted")
 
 
 def _handle_lithermes_cli(args) -> int:
@@ -796,6 +956,30 @@ def _handle_lithermes_cli(args) -> int:
         return followup.handle_cli(args)
     if cmd == "plan":
         return core.plan_check_cli(args)
+    if cmd == "autonomy":
+        return zero_touch.handle_cli(args)
+    if cmd == "restore":
+        return start_work_snapshot.handle_cli(args)
+    if cmd == "config":
+        return settings_cmd.handle_cli(args)
+    if cmd == "prune":
+        return prune_report.handle_cli(args)
+    if cmd == "invite":
+        return invite.handle_cli(args)
+    if cmd == "agent-file":
+        return agent_block.project_cli(args)
+    if cmd == "public-read":
+        return public_read.handle_cli(args)
+    if cmd in workflow_cmds.HANDLERS:
+        return workflow_cmds.HANDLERS[cmd](args)
+    if cmd == "evidence":
+        root = Path(getattr(args, "root", None) or ".").expanduser()
+        print(screen_facts.evidence_text(screen_facts.load_view(root)))
+        return 0
+    if cmd == "why":
+        text, code = route_why.report(getattr(args, "prompt", ""))
+        print(text)
+        return code
     # status, or bare `hermes lithermes` → the most useful "who am I" answer
     print(core.status_report())
     return 0
@@ -947,15 +1131,22 @@ def _command_handler(ctx, handler, route=None):
 _WORK_ROUTES = frozenset({"litwork", "lit-loop", "start-work"})
 
 
+def _lit_evidence_command(*_args: Any, **_kwargs: Any) -> str:
+    """``/lit-evidence``: the same three sections as ``hermes lithermes evidence``. Reads only."""
+    root = core.resolve_workspace() if hasattr(core, "resolve_workspace") else Path.cwd()
+    return screen_facts.evidence_text(screen_facts.load_view(Path(root)))
+
+
 def _transform_llm_output(**kwargs: Any) -> str | None:
+    tui_card.note_reply(kwargs.get("session_id"), kwargs.get("response_text"))
     named = handoff.transform_llm_output(**kwargs)
     if named is None:
         named = scientific_visualization.transform_llm_output(**kwargs)
     if named is None:
         named = core.transform_llm_output(**kwargs)
     # Appended after whichever text won: the model's reply is never rewritten.
-    work_route = core._lit_reentry.active_discipline(_goal_resume_session(kwargs)) in _WORK_ROUTES
-    mark = litgoal_hook.not_done_mark(**kwargs, lit_route_active=work_route)
+    route = core._lit_reentry.active_discipline(_goal_resume_session(kwargs))
+    mark = litgoal_hook.not_done_mark(**kwargs, lit_route_active=route in _WORK_ROUTES, lit_small_task=route == "litwork")
     if mark is None:
         return named
     text = named if named is not None else str(kwargs.get("response_text") or "")
@@ -966,10 +1157,23 @@ def _pre_verify(**kwargs: Any) -> dict[str, str] | None:
     held = litgoal_hook.hold_finish(**kwargs)
     if held is not None or core.is_delegate_child_platform(str(kwargs.get("platform") or "")):
         return held
+    sid = kwargs.get("session_id")
+    try:
+        in_run = autopilot.run_for_session(str(sid or "")) is not None
+    except Exception:  # noqa: BLE001
+        in_run = False
+    discipline = core._lit_reentry.active_discipline(_goal_resume_session(kwargs))
+    held = quality_gates.receipt_hold(
+        sid, work_route=in_run or discipline in {"litwork", "lit-loop"}, workspace=_session_workspace(kwargs)
+    ) or quality_gates.interface_hold(
+        sid, kwargs.get("final_response"), armed=not in_run and discipline in {"litwork", "lit-loop", "litgoal"}
+    )
+    if held is not None:
+        return held
     # The one keep-going Hermes offers: a turn that edited code goes on while its start-work run has open rows.
     try:
-        if autopilot.run_for_session(str(kwargs.get("session_id") or "")) is not None:
-            return autopilot.verify_hold(kwargs.get("session_id"))
+        if in_run:
+            return autopilot.verify_hold(sid)
     except Exception:  # noqa: BLE001 - the answer still goes out; the turn end shows what is open
         return None
     # Outside a run, the same hold names a planned skill that was neither loaded nor skipped, once.
@@ -977,10 +1181,10 @@ def _pre_verify(**kwargs: Any) -> dict[str, str] | None:
         if str(kwargs.get("platform") or "").strip().lower() == "cron":
             return None
         # A lit-plan turn may not end with its plan file still the stamped template.
-        unfilled = core._lit_reentry.fill_hold(kwargs.get("session_id"))
+        unfilled = core._lit_reentry.fill_hold(kwargs.get("session_id"), kwargs.get("final_response"))
         if unfilled is not None:
             return unfilled
-        return core._skill_plan.hold(kwargs.get("session_id"), kwargs.get("final_response"))
+        return core._skill_plan.hold(kwargs.get("session_id"), kwargs.get("final_response")) or quality_gates.verify_nudge(sid)
     except Exception:  # noqa: BLE001 - advisory only
         return None
 
@@ -1009,6 +1213,8 @@ def _transform_llm_output_with_offer(**kwargs: Any) -> str | None:
         _parked_row(kwargs),
         install_notices.take_visible(platform=kwargs.get("platform"), response_text=kwargs.get("response_text")),
         core.take_goal_row(kwargs.get("session_id")),
+        quality_gates.take_rows(kwargs.get("session_id")),
+        litgoal_hook.take_cap_note(kwargs.get("session_id")),
     ):
         if row:
             base = named if named is not None else str(kwargs.get("response_text") or "")
@@ -1023,7 +1229,21 @@ def _parked_row(kwargs: dict[str, Any]) -> str | None:
         return None
 
 
+NOT_A_CRASH = "Not a crash: LitHermes stopped this call on purpose. "
+
+
 def _pre_tool_call(**kwargs: Any) -> dict[str, str] | None:
+    """Every refusal opens with the same plain line, so the host's tool-error label is not read as a failure."""
+    denial = _guard_tool_call(**kwargs)
+    if isinstance(denial, dict) and denial.get("action") == "block":
+        message = str(denial.get("message") or "")
+        if not message.startswith(NOT_A_CRASH):
+            denial = {**denial, "message": NOT_A_CRASH + message}
+    return denial
+
+
+def _guard_tool_call(**kwargs: Any) -> dict[str, str] | None:
+    quality_gates.before_tool(kwargs.get("session_id"), kwargs.get("tool_name"), kwargs.get("args"))
     # A report-only follow-up run may read and nothing else; no other guard can widen that.
     followup_denial = followup.pre_tool_call(kwargs.get("tool_name"), kwargs.get("args"), kwargs.get("session_id"))
     if followup_denial is not None:
@@ -1054,16 +1274,26 @@ def _pre_tool_call(**kwargs: Any) -> dict[str, str] | None:
 
 
 def _post_api_request(**kwargs: Any) -> None:
-    tui_card.note_usage(kwargs.get("session_id"), kwargs.get("usage"), kwargs.get("context_length"))
+    tui_card.note_usage(
+        kwargs.get("session_id"), kwargs.get("usage"), kwargs.get("context_length"), kwargs.get("model")
+    )
     return core.post_api_request(**kwargs)
 
 
 def _subagent_start(**kwargs: Any) -> None:
     tui_card.lane_started(kwargs.get("parent_session_id"), kwargs.get("child_session_id"), kwargs.get("child_goal"))
+    try:
+        autopilot.helper_started(kwargs.get("parent_session_id"), kwargs.get("child_session_id"))
+    except Exception:  # noqa: BLE001 - an observer never costs the delegation
+        pass
 
 
 def _subagent_stop(**kwargs: Any) -> None:
     tui_card.lane_stopped(kwargs.get("child_session_id"), kwargs.get("child_status"))
+    try:
+        autopilot.helper_stopped(kwargs.get("parent_session_id"), kwargs.get("child_session_id"))
+    except Exception:  # noqa: BLE001 - an observer never costs the delegation
+        pass
     return core.subagent_stop(**kwargs)
 
 
@@ -1086,7 +1316,17 @@ def _autopilot_guard(kwargs: dict[str, Any]) -> dict[str, str] | None:
 
 def _post_tool_call(**kwargs: Any) -> None:
     # Terminal runs are the only proof a `green` litgoal evidence item can cite.
-    litgoal_runs.observe_tool_call(**kwargs)
+    small_task = core._lit_reentry.active_discipline(_goal_resume_session(kwargs)) == "litwork"
+    litgoal_runs.observe_tool_call(**kwargs, lit_small_task=small_task)
+    if str(kwargs.get("status") or "ok") == "ok":
+        try:
+            name = str(kwargs.get("tool_name") or "")
+            quality_gates.observe(
+                kwargs.get("session_id"), name, kwargs.get("args"), kwargs.get("result"),
+                core.mutated_tool_paths(name, kwargs.get("args"), kwargs.get("result")),
+            )
+        except Exception:  # noqa: BLE001 - an observer never costs the tool call
+            pass
     core._skill_plan.note_load(kwargs.get("session_id"), kwargs.get("tool_name"), kwargs.get("args"))
     result = core.post_tool_call(**kwargs)
     _toast_gate_change(kwargs)
@@ -1107,7 +1347,18 @@ def _toast_gate_change(kwargs: dict[str, Any]) -> None:
 
 
 def _transform_tool_result(**kwargs: Any) -> str | None:
-    return deliverable_hedge_guard.transform_tool_result(**kwargs)
+    rewritten = deliverable_hedge_guard.transform_tool_result(**kwargs)
+    # The skill plan's first-write reminder: the call already ran; its result carries one line, once per turn.
+    try:
+        if core.is_delegate_child_platform(str(kwargs.get("platform") or "")):
+            return rewritten
+        reminder = core._skill_plan.write_reminder(kwargs.get("session_id"), kwargs.get("tool_name"), kwargs.get("args"))
+    except Exception:  # noqa: BLE001 - advisory only; the tool result stands
+        return rewritten
+    base = rewritten if rewritten is not None else kwargs.get("result")
+    if not reminder or not isinstance(base, str):
+        return rewritten
+    return f"{base}\n\n{reminder}"
 
 
 def _on_session_end(**kwargs: Any) -> None:
@@ -1153,6 +1404,7 @@ def register(ctx) -> None:
     core.configure_welcome_skin()
     gate_toasts.bind(ctx)
     park_ping.bind(ctx)
+    auto_handoff.bind(ctx)
     base = Path(__file__).resolve().parent
 
     # Session-scoped rule state. Hermes ignores this hook's return value, so it
@@ -1201,6 +1453,7 @@ def register(ctx) -> None:
     litgoal_tools.register_tools(ctx)
     bounded_work_tools.register_tools(ctx)
     knowledge_tools.register_tools(ctx)
+    public_read.register_tools(ctx)
 
     # `hermes lithermes goal ...` CLI surface.
     ctx.register_cli_command(
@@ -1210,6 +1463,12 @@ def register(ctx) -> None:
         _handle_lithermes_cli,
     )
 
+    ctx.register_command(
+        "lit-evidence",
+        _lit_evidence_command,
+        description="Show criteria, lanes and gates. Reads only.",
+        args_hint="",
+    )
     ctx.register_command(
         "lit-plan",
         _command_handler(ctx, core.command_lit_plan, "lit-plan"),
@@ -1342,6 +1601,27 @@ def register(ctx) -> None:
         _command_handler(ctx, core.command_lit_team, "lit-team"),
         description="Team mode led by this session: slices through delegate_task, merged and re-verified, one report",
         args_hint="<objective>",
+    )
+    for name, skill, description, hint in (
+        ("autoconference", "autoconference", "Budgeted research conference: parallel researchers, peer review, synthesis", "<question>"),
+        ("autoresearch", "autoresearch", "Budgeted experiment loop: one change per iteration, scored by a declared metric", "<goal and metric>"),
+        ("lit-brainstorm", "lit-brainstorm", "Diverge on ideas before choosing: technique rounds, clustering, scored shortlist", "<question>"),
+        ("lit-comprehend", "lit-comprehend", "Explain agent-written work to a person: intuition, walkthrough, tiny example", "<file, diff or session>"),
+        ("lit-init", "lit-init", "Map an unfamiliar repo and leave a sparse AGENTS.md", "[path]"),
+        ("litresearch", "litresearch", "Research a question across sources down to primary evidence", "<question>"),
+        ("wikify", "wikify", "Capture, query and review findings with sources in the task wiki", "<capture|query|review> <text>"),
+    ):
+        ctx.register_command(
+            name,
+            _command_handler(ctx, lambda raw, skill=skill: core.command_skill_brief(raw, skill), skill),
+            description=description,
+            args_hint=hint,
+        )
+    ctx.register_command(
+        "init-deep",
+        _command_handler(ctx, lambda raw: core.command_skill_brief(raw, "lit-init"), "lit-init"),
+        description="Alias for /lit-init (kept for the old name)",
+        args_hint="[path]",
     )
     ctx.register_command(
         "lit-typographic-motion",

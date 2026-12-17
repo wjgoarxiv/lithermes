@@ -11,15 +11,20 @@ except ImportError:
 
 
 class LitResearchRoutes(NaturalRoutingCase):
-    def test_registered_skill_is_direct_surface_without_slash_command(self):
+    def test_registered_skill_also_opens_by_slash_command_as_a_bounded_pointer(self):
         ctx = _FakeCtx()
         self.pkg.register(ctx)
 
         registered = dict(ctx.skills)
         self.assertIn("litresearch", registered)
-        self.assertNotIn("litresearch", ctx.commands)
+        self.assertIn("litresearch", ctx.commands)
         with open(registered["litresearch"], encoding="utf-8") as handle:
             self.assertEqual(handle.read().strip(), _skill_body("litresearch"))
+        result = ctx.command_handlers["litresearch"]("compare public evidence")
+        message = result["agent_message"] if isinstance(result, dict) else str(result)
+        self.assertIn('skill_view("lithermes:litresearch")', message)
+        self.assertNotIn(_skill_body("litresearch")[:500], message)
+        self.assertLessEqual(len(message.encode("utf-8")), 10000)
 
     def test_natural_routes_point_at_the_complete_litresearch_skill(self):
         # The 45 KB body made every later-turn route spill past the host's

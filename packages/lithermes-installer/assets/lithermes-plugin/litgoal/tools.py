@@ -211,11 +211,15 @@ def tool_goal_complete(args: dict | None = None, **kwargs) -> str:
     return _json(runtime.complete_goal(ws, session_id=_session_id(kwargs)))
 
 
-def _spec(name: str, description: str, handler: Callable, properties: dict, required: list[str]) -> dict:
+def _spec(
+    name: str, description: str, handler: Callable, properties: dict, required: list[str], contract: bool = False
+) -> dict:
+    # Tool definitions ride every request, so the contract suffix goes only on the tools that record
+    # evidence or close the goal, where it changes what the model sends.
     return {
         "name": name,
         "toolset": TOOLSET,
-        "description": description + CONTRACT_DESCRIPTION_SUFFIX,
+        "description": description + (CONTRACT_DESCRIPTION_SUFFIX if contract else ""),
         "handler": handler,
         "schema": {
             "type": "object",
@@ -274,6 +278,7 @@ TOOL_SPECS: list[dict] = [
             "detail": {"type": "string"},
         },
         ["criterion_id", "kind", "ref"],
+        contract=True,
     ),
     _spec(
         "goal_criterion_status",
@@ -313,7 +318,7 @@ TOOL_SPECS: list[dict] = [
         ["status"],
     ),
     _spec("goal_checkpoint", "Record a durable checkpoint snapshot for resume.", tool_goal_checkpoint, {"summary": {"type": "string"}, "active_criterion": {"type": "string"}}, ["summary"]),
-    _spec("goal_complete", "Attempt to complete the goal; refused with reasons unless the quality gate passes.", tool_goal_complete, {}, []),
+    _spec("goal_complete", "Attempt to complete the goal; refused with reasons unless the quality gate passes.", tool_goal_complete, {}, [], contract=True),
 ]
 
 

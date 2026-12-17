@@ -1,0 +1,241 @@
+{
+  "baseline": {
+    "version": "the last release before the lean diet",
+    "commit": "2af65e0"
+  },
+  "texts": {
+    "packages/lithermes-installer/assets/lithermes-plugin/skills/lit-adhd/SKILL.md": [
+      "After a brief, the user's bare `go` (also `lit go`, `ㄱㄱ`, `고`, `진행`, as the whole prompt) continues the step the brief offered, in the same session, within 30 minutes.",
+      "The prompt hook reads the next-step record the collector wrote for this session and tells the model what to do next: a run whose session ended is shown with its resume line, an active run (parked steps included) continues in chat, a single open plan starts through `/start-work`.",
+      "Before continuing a run, the hook re-reads its state: when the run is no longer active or no longer bound to this session it says the step no longer holds and starts nothing.",
+      "A `wait-lanes` record starts nothing either.",
+      "Anything else typed after the brief is an ordinary prompt.",
+      "A plan saved under `plans/` in a lit-plan turn writes the same record (`start-plan`), so `go` right after planning shows that plan's `/start-work` command too.",
+      "There is no typed `go` command on Hermes;",
+      "`go` is a word the hook consumes, and an expired or missing record reads as no next step on record."
+    ],
+    "packages/lithermes-installer/assets/lithermes-plugin/skills/lit-plan/SKILL.md": [
+      "``` Plan is ready: plans/<slug>.md.",
+      "To start it, type `go` within 30 minutes (I will show the /start-work command), or run /start-work plans/<slug>.md yourself.",
+      "The plan path will appear in each execution commit footer:",
+      "Plan: plans/<slug>.md ```",
+      "Saving `plans/<slug>.md` in this lit-plan turn is what arms `go`: the `post_tool_call` hook records a `start-plan` next step for this session only (`.hermes/lithermes/adhd/next-<session>.json`).",
+      "A `go` from another session, or more than 30 minutes later, finds nothing to continue.",
+      "`go` only presents the `/start-work` command for the user to run; it never starts execution, so the approval gate above still holds.",
+      "Revise the saved draft from the user's steer once the gate clears.",
+      "A reply answers the question when it is exactly one of those answers, the whole prompt, typed in this same session, to the plan that was asked about.",
+      "The user has a second way to approve the same plan: typing `/start-work plans/<slug>.md` in this same session, or typing `lit continue`, which adopts that held `/start-work` run.",
+      "Either one is the user's approval, so a start-work run bound to this session needs no `yes` or `yes goal`: its run context drives, you work its first open row, and you never say the approval is missing.",
+      "The hook ties the question to this session when the turn that asked it ends; a `yes` or `yes goal` typed in any other session starts nothing and gets the line `Approval not recorded for this session.",
+      "Run: /start-work <plan>`.",
+      "Never read or write the approval or goal records (`consent.json`, `intent.json`, `result.json` under `$HERMES_HOME/lithermes/goal/`); only the hook handles approval.",
+      "The hook answers it, not you: it starts the plan through the same code path as typing `/start-work plans/<slug>.md` (same run record, same grants).",
+      "On `yes` the line says `Work started from <plan>.",
+      "No goal set.`; on `yes goal` it accepts the goal only after that start succeeded.",
+      "You then get a fixed status line to say verbatim, followed by the start-work run context, and you begin with the first open row.",
+      "If the start was refused, the line says `Plan not started and no goal set: <reason>.` and nothing else happens.",
+      "Hermes' native `/goal` stays user-managed, so LitHermes never sets it: an accepted goal comes back as the two lines to paste, `/goal <condition>` and `/goal gate add <check>`, and Hermes' own gate runs the check from then on.",
+      "`edit` sends you back to the plan or its `## Done when` block;",
+      "`no` or any other reply starts nothing and leaves no goal.",
+      "Never start the plan, set, clear or replace a `/goal` yourself on a `yes` or a `yes goal`, and never claim a goal is set.",
+      "When every row is ticked, the turn-end hook runs the check once as an advisory and the next turn opens with `Goal condition met` or `Goal condition not met yet`; a goal LitHermes did not propose is never touched."
+    ],
+    "packages/lithermes-installer/assets/lithermes-plugin/skills/start-work/SKILL.md": [
+      "- `[B]`: every `&&` step is `cd`, `touch`, `mkdir [-p]`, `cp [-r|-R|-p]`, `mv` or `git add <named files>` on real paths inside the project, outside `.git`, with no overwrite.",
+      "Plain `lit approve` replays these in Python, with no shell.",
+      "- `[X]`: everything else (script runners with arguments, package scripts, push, publish, tag, reset, deletes, network).",
+      "Only the exact whole prompt `lit approve x` runs them.",
+      "- held: a prefix verb (`time`, `nice`, `sudo`, ...), an assignment, a glob, a redirect, an expansion or a nested shell.",
+      "Never replayed.",
+      "The list counts held steps on one line with their reasons; their full text stays in the run's `autopilot.json`.",
+      "Held steps have their own cap of 32 and never fill the [B] 32 or [X] 16 caps.",
+      "When a cap is full the call is not stored: add a `BLOCKED:` line under its row and carry on; it can be tried again after the user answers.",
+      "The list numbers only the steps an answer can run, [X] first, up to 8 per tier, and shows a folder only when it is not the project root.",
+      "Steps past the 8 wait for the next list, and so does a step parked after the list was shown.",
+      "After an answer, LitHermes opens its result with \"ran N of M listed [tier] steps\" and names each listed step that did not run and why.",
+      "When a run closes, its one closing sentence names up to three set-aside steps; above three it gives the count and points to the run ledger.",
+      "The user's answers, typed as the whole prompt:",
+      "`lit approve` (also `lit 승인`), `lit approve x`, `lit deny` (also `lit 거절`), `lit skip-row [N]`, `lit pause` (also `lit 멈춤`), `lit resume` (also `lit 재개`).",
+      "Each replays only the list the user was shown, within 20 seconds, and LitHermes prints the result under your reply, so do not repeat it.",
+      "These words count only from the owner session's typed prompt; a scheduled cron prompt never answers a run."
+    ],
+    "packages/lithermes-installer/assets/lithermes-plugin/README.md": [
+      "- Bounded work schema 3 uses the exact command grammar `/lit-loop init <plan> --grant ACTION@ROOT[,ACTION@ROOT] [--worktree PATH]`, then `/lit-loop status`, `/lit-loop resume`, `/lit-loop cancel`, or `/lit-loop complete`.",
+      "Canonical plans and semantic authority roots must stay inside the worktree.",
+      "Null worktree resolves to cwd only with an explicit root grant.",
+      "Pause is code-owned and cannot be called as a slash shortcut.",
+      "Three whole-prompt words steer a live run from any Hermes session of the project, a nested folder or a linked worktree:",
+      "`lit cancel` (`lit 취소`) ends it with no work id or revision, `lit approve` (`lit 승인`) turns every parked step into a grant and `lit deny` (`lit 거절`) refuses them; approving and denying are optional."
+    ],
+    "docs/guide.md": [
+      "At the end of each reply, LitHermes adds at most one block under it: the completion line, a short \"row N is still open\" note, or the wrap-up list.",
+      "The list shows each parked command in full, marked `[B]` (local and undoable:",
+      "`cd`, `touch`, `mkdir`, `cp`, `mv`, `git add` inside the project) or `[X]` (everything else).",
+      "Held steps, such as a command led by `time` or `sudo`, are listed and never run.",
+      "Answer with the whole prompt:"
+    ],
+    "docs/guide.ko.md": [
+      "답장이 끝날 때마다 LitHermes는 그 아래에 많아야 한 덩어리를 붙입니다.",
+      "완료 한 줄, \"N번 행이 아직 열려 있음\" 한 줄, 또는 마무리 목록입니다.",
+      "목록에는 보류된 명령이 잘림 없이 나오고, `[B]`(프로젝트 안에서 되돌릴 수 있는 `cd`, `touch`, `mkdir`, `cp`, `mv`, `git add`) 또는 `[X]`(그 밖의 모든 것)로 표시됩니다.",
+      "`time`이나 `sudo`로 시작하는 명령처럼 읽을 수 없는 단계는 held로 표시되고, 목록에만 나올 뿐 실행되지 않습니다.",
+      "답은 프롬프트 전체로 입력합니다."
+    ]
+  },
+  "tools": {
+    "goal_status": "Show the active LitHermes litgoal, its criteria, evidence, and quality gate. Contract schema lithermes_llm_contract/v1; #contract.evidence requires command/artifact refs; #contract.hard_stops keeps completion closed on missing green/scenario evidence or blockers.",
+    "goal_set": "Create the active litgoal with an objective and optional upfront success criteria. Contract schema lithermes_llm_contract/v1; #contract.evidence requires command/artifact refs; #contract.hard_stops keeps completion closed on missing green/scenario evidence or blockers.",
+    "goal_add_criterion": "Add one success criterion (scenario + QA channel + test reference) to the active goal. Contract schema lithermes_llm_contract/v1; #contract.evidence requires command/artifact refs; #contract.hard_stops keeps completion closed on missing green/scenario evidence or blockers.",
+    "goal_evidence": "Attach evidence (red|green|scenario|cleanup|note) to a criterion. `green` counts toward the gate only when ref is run:<id> of an exit-0 terminal run this session observed (ids are listed in the goal snapshot); any other green ref is stored as claimed. Contract schema lithermes_llm_contract/v1; #contract.evidence requires command/artifact refs; #contract.hard_stops keeps completion closed on missing green/scenario evidence or blockers.",
+    "goal_criterion_status": "Set a criterion status (pending|in_progress|blocked|needs_user_decision|pass|fail). Moving a criterion out of fail/blocked back into in_progress/pending counts as a retry: the attempt counter increments and later evidence is filed under the new attempt. Contract schema lithermes_llm_contract/v1; #contract.evidence requires command/artifact refs; #contract.hard_stops keeps completion closed on missing green/scenario evidence or blockers.",
+    "goal_steer": "Record a steering directive that redirects or extends the active goal mid-flight. `evidence` and `rationale` are both REQUIRED. kind=add_criterion is structural — it appends a real criterion; every other kind is annotation-only by design and never rewrites the aggregate. Refused if it tries to weaken the completion gate (skip tests/QA/review or auto-complete); a refusal is recorded in the ledger. Contract schema lithermes_llm_contract/v1; #contract.evidence requires command/artifact refs; #contract.hard_stops keeps completion closed on missing green/scenario evidence or blockers.",
+    "goal_status_set": "Set the active goal status to needs_user_decision, review_blocked, blocked, or active. Use needs_user_decision when work cannot proceed without an answer only the user can give. Completion is not settable here — it stays gated on evidence. Contract schema lithermes_llm_contract/v1; #contract.evidence requires command/artifact refs; #contract.hard_stops keeps completion closed on missing green/scenario evidence or blockers.",
+    "goal_checkpoint": "Record a durable checkpoint snapshot for resume. Contract schema lithermes_llm_contract/v1; #contract.evidence requires command/artifact refs; #contract.hard_stops keeps completion closed on missing green/scenario evidence or blockers.",
+    "goal_complete": "Attempt to complete the goal; refused with reasons unless the quality gate passes. Contract schema lithermes_llm_contract/v1; #contract.evidence requires command/artifact refs; #contract.hard_stops keeps completion closed on missing green/scenario evidence or blockers."
+  },
+  "tool_contract_suffix": {
+    "text": " Contract schema lithermes_llm_contract/v1; #contract.evidence requires command/artifact refs; #contract.hard_stops keeps completion closed on missing green/scenario evidence or blockers.",
+    "carried_by": [
+      "goal_evidence",
+      "goal_complete"
+    ],
+    "reason": "tool definitions ride every request, so the contract suffix moved onto the two tools that record evidence or close the goal, where it changes what the model sends (intentional diet move)"
+  },
+  "mapped": [
+    {
+      "file": "packages/lithermes-installer/assets/lithermes-plugin/skills/start-work/SKILL.md",
+      "baseline": "`lit approve` (also `lit 승인`), `lit approve x`, `lit deny` (also `lit 거절`), `lit skip-row [N]`, `lit pause` (also `lit 멈춤`), `lit resume` (also `lit 재개`).",
+      "now": [
+        "`lit approve` (also `lit 승인`), `lit approve x`, `lit deny` (also `lit 거절`), `lit clear` (also `lit 비우기`), `lit skip-row [N]`, `lit pause` (also `lit 멈춤`), `lit resume` (also `lit 재개`)."
+      ],
+      "reason": "the answer list gained `lit clear` between `lit deny` and `lit skip-row`; every baseline answer word is still named, in the same order"
+    },
+    {
+      "file": "packages/lithermes-installer/assets/lithermes-plugin/skills/lit-adhd/SKILL.md",
+      "baseline": "After a brief, the user's bare `go` (also `lit go`, `ㄱㄱ`, `고`, `진행`, as the whole prompt) continues the step the brief offered, in the same session, within 30 minutes.",
+      "now": [
+        "After a brief, the user's bare `go` (also `lit go`, `ㄱㄱ`, `고`, `진행`, as the whole prompt) continues the step the brief offered, in the same session, within 2 hours."
+      ],
+      "reason": "the go window grew from 30 minutes to 2 hours (maintainer decision 2026-12-15); every other clause is unchanged"
+    },
+    {
+      "file": "packages/lithermes-installer/assets/lithermes-plugin/skills/lit-adhd/SKILL.md",
+      "baseline": "A plan saved under `plans/` in a lit-plan turn writes the same record (`start-plan`), so `go` right after planning shows that plan's `/start-work` command too.",
+      "now": [
+        "A plan saved under `plans/` in a lit-plan turn writes the same record (`start-plan`); when that turn also asked the plan's approval question, `go` answers the question first, exactly as `yes` does (it starts the work with no goal), and only a `go` that answered no question reads the record."
+      ],
+      "reason": "`go` became an answer to the plan approval question (the same as `yes`), so the old go-only-shows-the-command clause is replaced, not dropped"
+    },
+    {
+      "file": "packages/lithermes-installer/assets/lithermes-plugin/skills/lit-plan/SKILL.md",
+      "baseline": "To start it, type `go` within 30 minutes (I will show the /start-work command), or run /start-work plans/<slug>.md yourself.",
+      "now": [
+        "To start it, type `go` within 2 hours (it answers the approval question below as `yes` does), or run /start-work plans/<slug>.md yourself."
+      ],
+      "reason": "`go` became an answer to the plan approval question (the same as `yes`), so the old go-only-shows-the-command clause is replaced, not dropped; the window grew from 30 minutes to 2 hours (maintainer decision 2026-12-15)"
+    },
+    {
+      "file": "packages/lithermes-installer/assets/lithermes-plugin/skills/lit-plan/SKILL.md",
+      "baseline": "Saving `plans/<slug>.md` in this lit-plan turn is what arms `go`: the `post_tool_call` hook records a `start-plan` next step for this session only (`.hermes/lithermes/adhd/next-<session>.json`).",
+      "now": [
+        "Saving `plans/<slug>.md` in this lit-plan turn also has the `post_tool_call` hook record a `start-plan` next step for this session only (`.hermes/lithermes/adhd/next-<session>.json`), which the lit-adhd brief reads.",
+        "With no question waiting, `go` starts nothing; the hook then hands you one line that starts `LitHermes go: no plan is waiting for approval in this session` and names the `/start-work plans/<slug>.md` of the newest open plan,"
+      ],
+      "reason": "`go` became an answer to the plan approval question (the same as `yes`), so the old go-only-shows-the-command clause is replaced, not dropped; the record and its hook stay named"
+    },
+    {
+      "file": "packages/lithermes-installer/assets/lithermes-plugin/skills/lit-plan/SKILL.md",
+      "baseline": "A `go` from another session, or more than 30 minutes later, finds nothing to continue.",
+      "now": [
+        "It answers only a question this session was asked in the last 2 hours, also after a compaction moved the conversation to a new session id and from a nested folder of the project that asked.",
+        "With no question waiting, `go` starts nothing;"
+      ],
+      "reason": "`go` became an answer to the plan approval question (the same as `yes`), so the old go-only-shows-the-command clause is replaced, not dropped; a compacted session keeps its question on purpose; the window grew from 30 minutes to 2 hours (maintainer decision 2026-12-15)"
+    },
+    {
+      "file": "packages/lithermes-installer/assets/lithermes-plugin/skills/lit-plan/SKILL.md",
+      "baseline": "`go` only presents the `/start-work` command for the user to run; it never starts execution, so the approval gate above still holds.",
+      "now": [
+        "is the approval question's short answer: the hook treats it exactly as `yes`, from the same question record, so it starts the work with no goal (a goal is only ever taken by `yes goal`).",
+        "It answers only a question this session was asked in the last 2 hours"
+      ],
+      "reason": "`go` became an answer to the plan approval question (the same as `yes`), so the old go-only-shows-the-command clause is replaced, not dropped; the gate holds because only the user's typed answer to the waiting question starts work"
+    },
+    {
+      "file": "packages/lithermes-installer/assets/lithermes-plugin/skills/lit-plan/SKILL.md",
+      "baseline": "A reply answers the question when it is exactly one of those answers, the whole prompt, typed in this same session, to the plan that was asked about.",
+      "now": [
+        "A reply answers the question when it is exactly one of those answers (or `go`, which counts as `yes`), the whole prompt, typed in this same session, to the plan that was asked about."
+      ],
+      "reason": "extended with `go`; every baseline condition kept"
+    },
+    {
+      "file": "packages/lithermes-installer/assets/lithermes-plugin/skills/lit-plan/SKILL.md",
+      "baseline": "The hook answers it, not you: it starts the plan through the same code path as typing `/start-work plans/<slug>.md` (same run record, same grants).",
+      "now": [
+        "The hook answers it, not you: it starts the plan through the same code path as typing `/start-work plans/<slug>.md` (same run record, same grants) and binds the run to this session,"
+      ],
+      "reason": "extended with the session binding; baseline clause kept whole"
+    },
+    {
+      "file": "packages/lithermes-installer/assets/lithermes-plugin/skills/lit-plan/SKILL.md",
+      "baseline": "If the start was refused, the line says `Plan not started and no goal set: <reason>.` and nothing else happens.",
+      "now": [
+        "If the start was refused, the line says `Plan not started and no goal set: <reason>.`, the question stays open for the same answer, and nothing else happens."
+      ],
+      "reason": "extended: a refused start keeps the question; baseline clause kept"
+    },
+    {
+      "file": "packages/lithermes-installer/assets/lithermes-plugin/skills/start-work/SKILL.md",
+      "baseline": "- `[B]`: every `&&` step is `cd`, `touch`, `mkdir [-p]`, `cp [-r|-R|-p]`, `mv` or `git add <named files>` on real paths inside the project, outside `.git`, with no overwrite.",
+      "now": [
+        "- `[B]`: every `&&` step is `cd`, `touch`, `mkdir [-p]`, `cp [-r|-R|-p]`, `mv` or `git add <named files>` on real paths inside the project, outside `.git`, with no overwrite, and at least one of them touches a path that already exists (or is `git add`).",
+        "Local steps onto a new path inside the project run at once, without a list:"
+      ],
+      "reason": "local steps onto a new path now run without asking, so [B] keeps only steps that touch an existing path"
+    },
+    {
+      "file": "packages/lithermes-installer/assets/lithermes-plugin/skills/start-work/SKILL.md",
+      "baseline": "- held: a prefix verb (`time`, `nice`, `sudo`, ...), an assignment, a glob, a redirect, an expansion or a nested shell.",
+      "now": [
+        "- held: a prefix verb (`time`, `nice`, `sudo`, ...), an assignment, a glob or redirect the meaning reader could not clear, an expansion or a nested shell.",
+        "its loops unrolled and its globs expanded on disk, and it runs when every command in it would run on its own:"
+      ],
+      "reason": "the guard now reads globs and redirects by meaning; only those it cannot clear stay held"
+    },
+    {
+      "file": "packages/lithermes-installer/assets/lithermes-plugin/skills/start-work/SKILL.md",
+      "baseline": "The list numbers only the steps an answer can run, [X] first, up to 8 per tier, and shows a folder only when it is not the project root.",
+      "now": [
+        "The list numbers only the steps an answer can run, [X] first, up to 8 per tier, each tier in the order its steps were parked,",
+        "It shows a folder only when it is not the project root."
+      ],
+      "reason": "extended with parking order; both baseline clauses kept"
+    },
+    {
+      "file": "packages/lithermes-installer/assets/lithermes-plugin/skills/start-work/SKILL.md",
+      "baseline": "Steps past the 8 wait for the next list, and so does a step parked after the list was shown.",
+      "now": [
+        "Older steps past the 8 wait for the next list, and so does a step of the other tier parked after the list was shown.",
+        "A step of the answered tier parked after the list was shown means the user answered a list that is no longer the queue: nothing runs,"
+      ],
+      "reason": "a late step of the answered tier now redraws the list instead of waiting; the other-tier case was restored after the rewrite dropped it"
+    },
+    {
+      "file": "docs/guide.md",
+      "baseline": "`cd`, `touch`, `mkdir`, `cp`, `mv`, `git add` inside the project) or `[X]` (everything else).",
+      "now": [
+        "`cd`, `touch`, `mkdir`, `cp`, `mv`, `git add` inside the project, where some path already exists) or `[X]` (everything else)."
+      ],
+      "reason": "local steps onto a new path now run without asking, so [B] keeps only steps that touch an existing path"
+    },
+    {
+      "file": "docs/guide.ko.md",
+      "baseline": "목록에는 보류된 명령이 잘림 없이 나오고, `[B]`(프로젝트 안에서 되돌릴 수 있는 `cd`, `touch`, `mkdir`, `cp`, `mv`, `git add`) 또는 `[X]`(그 밖의 모든 것)로 표시됩니다.",
+      "now": [
+        "목록에는 보류된 명령이 잘림 없이 나오고, `[B]`(프로젝트 안에서 되돌릴 수 있는 `cd`, `touch`, `mkdir`, `cp`, `mv`, `git add` 가운데 이미 있는 경로를 건드리는 것) 또는 `[X]`(그 밖의 모든 것)로 표시됩니다."
+      ],
+      "reason": "local steps onto a new path now run without asking, so [B] keeps only steps that touch an existing path"
+    }
+  ]
+}

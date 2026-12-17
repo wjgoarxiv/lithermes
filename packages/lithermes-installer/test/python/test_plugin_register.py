@@ -101,9 +101,10 @@ class RegisterWiring(unittest.TestCase):
             self.assertIn(required, names)
         self.assertIn("lithermes_work_progress", names)
         self.assertIn("lithermes_knowledge_capture", names)
+        self.assertIn("lithermes_public_read", names)
         self.assertTrue(
             all(
-                t["toolset"] in {"lithermes-goal", "lithermes-work", "lithermes-knowledge"}
+                t["toolset"] in {"lithermes-goal", "lithermes-work", "lithermes-knowledge", "lithermes-research"}
                 for t in self.ctx.tools
             )
         )

@@ -293,7 +293,7 @@ def render(rules, max_rule_chars, max_result_chars, lane, trigger=""):
 
 
 # --------------------------------------------------------------------------
-# Session state: per-session dedup plus a one-shot post-compaction reopen.
+# Session state: per-session dedup plus one reopen per compaction.
 # --------------------------------------------------------------------------
 
 _SESSION_STATE = {}
@@ -305,7 +305,7 @@ def _state(session_id):
         return None
     state = _SESSION_STATE.get(key)
     if state is None:
-        state = {"seen": set(), "static_done": False, "compact_budget": 1}
+        state = {"seen": set(), "static_done": False, "compacted": "", "lit": False}
         while len(_SESSION_STATE) >= C.MAX_TRACKED_SESSIONS:
             _SESSION_STATE.pop(next(iter(_SESSION_STATE)), None)
         _SESSION_STATE[key] = state
@@ -324,20 +324,37 @@ def end_session(session_id):
     _SESSION_STATE.pop(str(session_id or ""), None)
 
 
-def _compaction_messages(conversation_history):
+def note_lit(session_id):
+    """Record that `lit` fired in this session; a compaction keeps the record."""
+    state = _state(session_id)
+    if state is not None:
+        state["lit"] = True
+
+
+def lit_fired(session_id) -> bool:
+    state = _SESSION_STATE.get(str(session_id or ""))
+    return bool(state and state.get("lit"))
+
+
+def _opens_with_marker(message) -> bool:
+    """A summary without metadata opens with the marker or carries it in a leading `[...` note; a mention does not count."""
+    content = message.get("content")
+    if message.get("role") == "tool" or not isinstance(content, str):
+        return False
+    first_line = content.lstrip().split("\n", 1)[0].lower()
+    return any(
+        first_line.startswith(marker) or (first_line.startswith("[") and marker in first_line)
+        for marker in C.COMPACTION_TEXT_MARKERS
+    )
+
+
+def compaction_messages(conversation_history) -> list:
+    """The compaction summaries in this history: the ones the host stamped, else the ones that open with a marker."""
     if not isinstance(conversation_history, (list, tuple)):
-        return
-    for message in conversation_history:
-        if not isinstance(message, dict):
-            continue
-        if message.get(C.COMPACTION_METADATA_KEY):
-            yield message
-            continue
-        content = message.get("content")
-        if isinstance(content, str) and content:
-            lowered = content.lower()
-            if any(marker in lowered for marker in C.COMPACTION_TEXT_MARKERS):
-                yield message
+        return []
+    messages = [message for message in conversation_history if isinstance(message, dict)]
+    stamped = [message for message in messages if message.get(C.COMPACTION_METADATA_KEY)]
+    return stamped or [message for message in messages if _opens_with_marker(message)]
 
 
 def history_was_compacted(conversation_history) -> bool:
@@ -347,7 +364,7 @@ def history_was_compacted(conversation_history) -> bool:
     `_compressed_summary` (agent/context_compressor.py). The text markers are a
     fallback for transports that drop message metadata.
     """
-    return next(_compaction_messages(conversation_history), None) is not None
+    return bool(compaction_messages(conversation_history))
 
 
 def compaction_stamp(conversation_history) -> str:
@@ -355,18 +372,19 @@ def compaction_stamp(conversation_history) -> str:
 
     A later compaction replaces the summary, so the stamp changes with it.
     """
-    summaries = [str(message.get("content")) for message in _compaction_messages(conversation_history)]
+    summaries = [str(message.get("content")) for message in compaction_messages(conversation_history)]
     if not summaries:
         return ""
     return hashlib.sha256("\0".join(summaries).encode("utf-8", "replace")).hexdigest()[:16]
 
 
-def consume_compaction_budget(session_id) -> bool:
-    """Allow re-injection once per compaction, then stop. Returns True if allowed."""
+def consume_compaction(session_id, conversation_history) -> bool:
+    """Reopen the rules once for each compaction. True on the first turn that sees a new summary."""
+    stamp = compaction_stamp(conversation_history)
     state = _state(session_id)
-    if state is None or state["compact_budget"] <= 0:
+    if state is None or not stamp or stamp == state["compacted"]:
         return False
-    state["compact_budget"] -= 1
+    state["compacted"] = stamp
     state["seen"] = set()
     state["static_done"] = False
     return True
@@ -398,13 +416,18 @@ def _budgets(lane, compacted):
     return C.DEFAULT_MAX_RULE_CHARS, C.DEFAULT_MAX_RESULT_CHARS
 
 
-def static_rules_block(workspace, session_id, plugin_root=None, compacted=False):
-    """Always-apply and single-file rules for a workspace. Empty when none."""
+def static_rules_block(workspace, session_id, plugin_root=None, compacted=False, lit_session=True):
+    """Always-apply and single-file rules for a workspace. Empty when none.
+
+    Without `lit_session` the lit-gated bundled rules wait for `lit_rules_block`.
+    """
     state = _state(session_id)
     if state is not None and state["static_done"]:
         return ""
     project_root = discovery.find_project_root(workspace)
-    candidates = sort_candidates(discovery.find_candidates(workspace, project_root, plugin_root))
+    candidates = sort_candidates(
+        discovery.find_candidates(workspace, project_root, plugin_root, lit_session=lit_session)
+    )
     matched = []
     for candidate in candidates:
         loaded = load_rule(candidate)
@@ -420,6 +443,23 @@ def static_rules_block(workspace, session_id, plugin_root=None, compacted=False)
     matched = _filter_unseen(session_id, matched)
     if state is not None:
         state["static_done"] = True
+    rule_chars, result_chars = _budgets("static", compacted)
+    return render(matched, rule_chars, result_chars, "static")
+
+
+def lit_rules_block(workspace, session_id, plugin_root=None, compacted=False):
+    """The lit-gated bundled rules this session has not seen yet: they ride on the turn where `lit` fired."""
+    project_root = discovery.find_project_root(workspace)
+    matched = []
+    for candidate in discovery.find_candidates(workspace, project_root, plugin_root):
+        if candidate.source != C.SOURCE_BUNDLED or Path(candidate.path).name not in C.LIT_GATED_BUNDLED_RULES:
+            continue
+        loaded = load_rule(candidate)
+        if loaded is None or not loaded.parsed.always_apply:
+            continue
+        loaded.match_reason = "alwaysApply"
+        matched.append(loaded)
+    matched = _filter_unseen(session_id, matched)
     rule_chars, result_chars = _budgets("static", compacted)
     return render(matched, rule_chars, result_chars, "static")
 

@@ -16,6 +16,7 @@ import sys
 import tempfile
 import time
 import unittest
+from datetime import timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -27,8 +28,16 @@ if _ASSET_DIR not in sys.path:
 import autopilot  # noqa: E402
 import core  # noqa: E402
 
+try:
+    from .autonomy_test_support import pin_ask  # noqa: E402
+except ImportError:
+    from autonomy_test_support import pin_ask  # noqa: E402
+
 ROWS_OPEN = ["- [ ] 1. first row", "- [ ] 2. second row"]
 ROWS_DONE = ["- [x] 1. first row", "- [x] 2. second row"]
+# A step onto a new path alone runs unasked (row 25); touching a file that already exists first keeps
+# the whole step a parked [B] step that `lit approve` replays.
+KEEP_B = "touch src/a.mjs && "
 
 
 def plan_text(rows, *, final="- [x] F1. verify", check="node check.mjs", extra=()):
@@ -57,6 +66,7 @@ class AutopilotCase(unittest.TestCase):
         os.chdir(self.ws)
         self._env = patch.dict(os.environ, {"HERMES_HOME": str(base / "hermes-home"), "LITHERMES_PARK_PING": "1"})
         self._env.start()
+        pin_ask(base / "hermes-home")
 
     def tearDown(self):
         os.chdir(self._cwd)
@@ -202,11 +212,13 @@ class SelfClosing(AutopilotCase):
     def test_s_a1_08_local_parked_steps_are_set_aside_and_named(self):
         self.start()
         (self.ws / "ok.mjs").write_text("1;\n", encoding="utf-8")
+        (self.ws / "out.txt").write_text("keep\n", encoding="utf-8")
         self.assertIsNotNone(self.term("node ok.mjs > out.txt"))
-        self.assertIsNotNone(self.term("touch later.txt"))
+        self.assertIsNotNone(self.term(f"{KEEP_B}touch later.txt"))
         self.write_plan(plan_text(ROWS_DONE))
         line = self.end()
-        self.assertIn("and 2 set-aside steps did not run: `node ok.mjs > out.txt`, `touch later.txt`.", line)
+        self.assertIn(f"and 2 set-aside steps did not run: `node ok.mjs > out.txt`, `{KEEP_B}touch later.txt`.", line)
+        self.assertEqual((self.ws / "out.txt").read_text(encoding="utf-8"), "keep\n")
         self.assertFalse((self.ws / "later.txt").exists())
         self.assertIn("completed", [event["event"] for event in self.state()["events"]])
 
@@ -280,15 +292,22 @@ class Parking(AutopilotCase):
         self.start()
         for index in range(autopilot.MAX_X + 2):
             message = self.term(f"npm run job{index}")["message"]
-        self.assertIn("is full", message)
+        self.assertIn("commands already wait for the user", message)
         state = self.state()
         self.assertEqual(sum(1 for s in state["steps"] if s["tier"] == "X"), autopilot.MAX_X)
         self.assertEqual(state["overflow"]["X"], 2)
 
-    def test_s_a2_04_b_examples_park_as_b(self):
+    def test_s_a2_04_new_path_steps_run_unasked_and_the_rest_park_as_b(self):
         self.start()
-        for command in ("touch fresh.txt", "mkdir -p out/dir", "cp src/a.mjs src/copy.mjs", "mv src/a.mjs src/renamed.mjs"):
-            self.term(command)
+        unasked = ("touch fresh.txt", "mkdir -p out/dir", "cp src/a.mjs src/copy.mjs", "mv src/a.mjs src/renamed.mjs")
+        for command in unasked:
+            self.assertIsNone(self.term(command), command)
+        state = self.state()
+        self.assertEqual([e["command"] for e in state["events"] if e["event"] == "command_ran_unasked"], list(unasked))
+        self.assertEqual(state["steps"], [])
+        (self.ws / "src" / "a.mjs").write_text("1;\n", encoding="utf-8")
+        for command in ("touch src/a.mjs", "mkdir -p src", f"{KEEP_B}touch fresh.txt", "mkdir -p .hermes/notes"):
+            self.assertIsNotNone(self.term(command), command)
         self.assertEqual([s["tier"] for s in self.state()["steps"]], ["B", "B", "B", "B"])
 
     def test_s_a2_06_held_step_survives_every_approval(self):
@@ -311,10 +330,12 @@ class Parking(AutopilotCase):
 
     def test_s_a2_08_shape_refused_self_check_gets_split_hint_and_is_not_parked(self):
         self.start()
-        for command in ('node check.mjs; echo "exit=$?"', "node check.mjs 2>&1; echo $?", "cat src/a.mjs || true"):
+        for command in ('node check.mjs; echo "exit=$?"', "node check.mjs 2>&1; echo $?"):
             message = self.term(command)["message"]
             self.assertIn("Run each part as its own terminal call", message, command)
             self.assertIn("reports each exit code", message)
+        # Row 25: a line of reads joined by `||` or `;` is read by meaning and runs.
+        self.assertIsNone(self.term("cat src/a.mjs || true"))
         self.assertEqual(self.state()["steps"], [])
         self.write_plan(plan_text(ROWS_DONE))
         self.assertIn("is complete", self.end())
@@ -331,6 +352,7 @@ class Parking(AutopilotCase):
 
     def test_split_hint_never_drops_a_writing_echo(self):
         self.start()
+        (self.ws / "notes.txt").write_text("keep\n", encoding="utf-8")
         for command in ("node check.mjs; echo x > ../out.txt", "node check.mjs; echo x | tee ../out.txt", "node check.mjs; printf x >> notes.txt"):
             message = self.term(command)["message"]
             self.assertNotIn("own terminal call", message, command)
@@ -342,6 +364,7 @@ class Parking(AutopilotCase):
 
     def test_child_session_tool_calls_are_guarded_too(self):
         self.start()
+        autopilot.helper_started(self.sid, "delegate-child")  # the subagent_start hook registers the child as a helper
         self.assertIn("parked", self.term("npm publish", session="delegate-child")["message"])
 
 
@@ -355,6 +378,7 @@ class InboxAndWords(AutopilotCase):
         self.start()
         nasty = "git commit -m 'a `tick` b\tc'"
         self.term(nasty)
+        (self.ws / "fresh.txt").write_text("", encoding="utf-8")
         self.term("touch fresh.txt")
         self.term("npm run build")
         inbox = self.end()
@@ -372,18 +396,18 @@ class InboxAndWords(AutopilotCase):
         self._waiting_plan()
         self.start()
         long_command = "rm -rf ../dist-old " + " ".join(f"x{i}" for i in range(60)) + " && cd build && npm run check:version"
-        self.term(long_command)
         for index in range(10):
             self.term(f"npm run job{index}")
+        self.term(long_command)  # the newest step, so it is in the list
         inbox = self.end()
         self.assertIn(long_command, inbox)
-        self.assertIn("(3 more [X] steps are parked and not in this list; the next list shows them once you answer this one.)", inbox)
+        self.assertIn("(3 older [X] steps are parked and not in this list; the next list shows them once you answer this one.)", inbox)
 
     def test_s_a3_04_approve_replays_b_in_order_natively_then_relists(self):
         self._waiting_plan()
         self.start()
-        self.term("mkdir -p out/dir")
-        self.term("touch out/dir/x.txt")
+        self.term(f"{KEEP_B}mkdir -p out/dir")
+        self.term(f"{KEEP_B}touch out/dir/x.txt")
         self.term("npm run build")
         self.end()
         with patch.object(autopilot, "_run_x_shell", side_effect=AssertionError("X ran on plain approve")):
@@ -393,20 +417,20 @@ class InboxAndWords(AutopilotCase):
         self.assertEqual([s["command"] for s in self.state()["steps"]], ["npm run build"])
         shown = self.end()
         self.assertTrue(shown.startswith("LitHermes start-work ran 2 of 2 listed [B] steps."), shown)
-        self.assertIn("Ran `mkdir -p out/dir`.", shown)
+        self.assertIn(f"Ran `{KEEP_B}mkdir -p out/dir`.", shown)
         self.assertIn("`npm run build`", shown)
 
     def test_s_a3_04_korean_approve_word(self):
         self._waiting_plan()
         self.start()
-        self.term("touch k.txt")
+        self.term(f"{KEEP_B}touch k.txt")
         self.end()
         self.assertTrue(self.prompt("lit 승인")[0])
         self.assertTrue((self.ws / "k.txt").exists())
 
     def test_s_a3_05_approve_without_snapshot_runs_nothing_and_draws_list(self):
         self.start()
-        self.term("touch fresh.txt")
+        self.term(f"{KEEP_B}touch fresh.txt")
         handled, _ = self.prompt("lit approve")
         self.assertTrue(handled)
         self.assertFalse((self.ws / "fresh.txt").exists())
@@ -417,14 +441,13 @@ class InboxAndWords(AutopilotCase):
         self._waiting_plan()
         self.start()
         for index in range(10):
-            self.term(f"touch t{index}.txt")
+            self.term(f"{KEEP_B}touch t{index}.txt")
         self.end()
-        self.term("touch after.txt")
         self.prompt("lit approve")
         made = sorted(p.name for p in self.ws.glob("t*.txt"))
         self.assertEqual(len(made), 8)
         remaining = [s["command"] for s in self.state()["steps"]]
-        self.assertEqual(remaining, ["touch t8.txt", "touch t9.txt", "touch after.txt"])
+        self.assertEqual(remaining, [f"{KEEP_B}touch t0.txt", f"{KEEP_B}touch t1.txt"], "the newest eight were listed and ran")
 
     def test_s_a3_08_approve_x_only_exact(self):
         self._waiting_plan()
@@ -484,6 +507,60 @@ class InboxAndWords(AutopilotCase):
         self.assertEqual(self.end(), "")
         self.prompt("lit 재개")
         self.assertIn("still open", self.end())
+
+    def test_a_plain_pause_word_pauses_the_run_and_continue_resumes_it(self):
+        self.start()
+        for word in ("pause", "stop here", "Hold on.", "잠깐", "잠깐만요", "멈춰", "여기서 멈춰줘"):
+            with self.subTest(word=word):
+                handled, context = self.prompt(word)
+                self.assertTrue(handled)
+                self.assertIn("The run is paused", context)
+                self.assertIsNone(autopilot.verify_hold(self.sid))
+                self.assertIn("The run is paused", self.end())
+                self.assertEqual(self.end(), "")
+                self.prompt("continue")
+                self.assertIn("still open", self.end())
+        self.assertFalse(self.prompt("stop the dev server and rerun the test")[0], "a request that holds the word is not the word")
+
+    def test_start_work_typed_during_the_run_does_not_say_blocked(self):
+        for prompt in ("lit start work", "start-work plans/demo.md"):
+            with self.subTest(prompt=prompt):
+                before = core.pre_llm_call(session_id="idle-session", user_message=prompt, workspace=str(self.ws))
+                self.assertIn("BLOCKED", str(before))
+        self.start()
+        for prompt in ("lit start work", "start-work plans/demo.md"):
+            with self.subTest(prompt=prompt):
+                self.assertNotIn("BLOCKED:", str(core.pre_llm_call(session_id=self.sid, user_message=prompt, workspace=str(self.ws))))
+                self.assertNotIn(self.sid, core._PENDING_BLOCK)
+
+    def test_a_held_run_lock_never_outlasts_the_hook_and_the_guard_fails_closed(self):
+        self.start()
+        with patch.object(autopilot, "HOOK_LOCK_WAIT_SECONDS", 0.1), autopilot._locked(self.run_dir()):
+            blocked = self.term("cat check.mjs")
+            self.assertEqual(blocked["action"], "block")
+            self.assertIn("make the same call again", blocked["message"])
+            self.assertIsNone(autopilot.verify_hold(self.sid))
+            self.assertEqual(self.end(), "")
+            self.assertEqual(self.prompt("what is left?"), (False, ""))
+            self.assertIn("`lit approve` did nothing", self.prompt("lit approve")[1])
+        self.assertIsNone(self.term("cat check.mjs"))
+
+    def test_a_check_the_approval_accepts_can_close_the_run(self):
+        ws = self.ws
+        (ws / "Makefile").write_text("test:\n\t@true\n", encoding="utf-8")
+        (ws / "args.mjs").write_text("process.exit(process.argv[2] === 'x=1' ? 0 : 1);\n", encoding="utf-8")
+        (ws / "package.json").write_text(
+            '{"scripts": {"test": "node check.mjs", "smoke": "node check.mjs", "ship": "npm publish"}}', encoding="utf-8"
+        )
+        for check in ("make test", "node args.mjs x=1", "npm test --silent"):
+            with self.subTest(check=check):
+                self.assertTrue(autopilot._goal_pipeline.lint_condition("c", check)["ok"])
+                self.assertEqual(autopilot.run_check(check, ws)["status"], "pass")
+        self.assertTrue(autopilot._check_allowed("go test ./...", ["go", "test", "./..."], ws))
+        self.assertTrue(autopilot._check_allowed("yarn run smoke", ["yarn", "run", "smoke"], ws))
+        for check in ("yarn run ship", "npm run ship", "node ../x.mjs a=1", "make deploy", "make test && rm -rf x"):
+            with self.subTest(check=check):
+                self.assertEqual(autopilot.run_check(check, ws)["status"], "not-allowlisted")
 
     def test_s_a3_13_impossible_rows_listed_and_continuation_text(self):
         rows = ["- [ ] 1. first row", "  IMPOSSIBLE: hardware gone", "- [ ] 2. second row", "  BLOCKED: key"]
@@ -837,20 +914,25 @@ class ListedInbox(AutopilotCase):
 
     def test_b6_a_held_steps_have_their_own_cap(self):
         self.start()
+        for name in ("one.txt", "two.txt"):
+            (self.ws / name).write_text("", encoding="utf-8")
         with patch.object(autopilot, "MAX_HELD", 2), patch.object(autopilot, "MAX_B", 1):
             self.term("cat $V0/a")
             self.term("cat $V0/b")
             self.assertIn("parked this call", self.term("touch one.txt")["message"])
             third = self.term("cat $V0/c")["message"]
-            self.assertIn("2 held steps", third)
-            self.assertIn("did not store it", third)
+            self.assertIn("already noted 2 such commands", third)
+            self.assertIn("safety stop", third)
             full = self.term("touch two.txt")["message"]
-            self.assertIn("the [B] list waiting for the user is full (1 kept)", full)
+            self.assertIn("1 commands already wait for the user", full)
+            self.assertIn("safety stop", full)
         self.assertEqual([s["command"] for s in self.state()["steps"]], ["cat $V0/a", "cat $V0/b", "touch one.txt"])
 
     def test_b6_b_c_d_numbered_runnable_steps_x_first_held_on_one_line_no_digest(self):
         self._waiting_plan()
         (self.ws / "sub").mkdir()
+        for path in (self.ws / "here.txt", self.ws / "sub" / "there.txt"):
+            path.write_text("", encoding="utf-8")
         self.start()
         self.term("touch here.txt")
         self.term("touch there.txt", workdir=self.ws / "sub")
@@ -858,7 +940,7 @@ class ListedInbox(AutopilotCase):
         self.term("cat $V0/a")
         self.term("cat $V0/b")
         inbox = self.end()
-        self.assertIn("1. [X] `git push origin feat/x`\n2. [B] `touch here.txt`\n3. [B] `touch there.txt` (in `sub`)", inbox)
+        self.assertIn("1. [X] `git push origin feat/x`\n2. [B] `touch there.txt` (in `sub`)\n3. [B] `touch here.txt`", inbox)
         self.assertNotIn(str(self.ws) + "`", inbox.split("held step")[0])
         self.assertIn("2 held steps never run from here (", inbox)
         self.assertNotIn("cat $V0", inbox)
@@ -875,6 +957,7 @@ class ListedInbox(AutopilotCase):
         self._waiting_plan()
         self.start()
         self.assertIsNotNone(autopilot.guard("write_file", {"path": str(self.outside / "x.txt"), "content": "1"}, self.sid))
+        (self.ws / "here.txt").write_text("", encoding="utf-8")
         self.term("touch here.txt")
         inbox = self.end()
         self.assertIn("`lit approve`   grants the path boundaries above and runs the 1 [B] step above, in order", inbox)
@@ -897,8 +980,8 @@ class ListedInbox(AutopilotCase):
         self._waiting_plan()
         self.start()
         with patch.object(autopilot, "MAX_B", 1):
-            self.term("touch one.txt")
-            self.term("touch two.txt")
+            self.term(f"{KEEP_B}touch one.txt")
+            self.term(f"{KEEP_B}touch two.txt")
         self.end()
         self.prompt("lit approve")
         shown = self.end()
@@ -906,26 +989,26 @@ class ListedInbox(AutopilotCase):
         self.assertEqual(shown.count("list was full"), 1, shown)
         self.assertEqual(self.state()["overflow"]["B"], 0)
 
-    def test_b9_f_a_step_parked_after_the_list_waits_for_the_next_one(self):
+    def test_b9_f_a_step_parked_after_the_list_runs_nothing_and_redraws_it(self):
         self._waiting_plan()
         self.start()
-        self.term("touch listed.txt")
+        self.term(f"{KEEP_B}touch listed.txt")
         self.end()
-        self.term("touch later.txt")
+        self.term(f"{KEEP_B}touch later.txt")
         self.prompt("lit approve")
         shown = self.end()
-        self.assertTrue((self.ws / "listed.txt").exists())
+        self.assertFalse((self.ws / "listed.txt").exists())
         self.assertFalse((self.ws / "later.txt").exists())
-        self.assertIn("1 more [B] step was not in the list you answered and did not run; the next list shows them.", shown)
-        self.assertIn("1. [B] `touch later.txt`", shown)
+        self.assertIn("ran nothing: 1 [B] step was parked after the list you answered", shown)
+        self.assertIn(f"1. [B] `{KEEP_B}touch later.txt`\n2. [B] `{KEEP_B}touch listed.txt`", shown)
 
     def test_n_hm4_g_the_overflow_line_says_when_the_hidden_steps_show(self):
         self._waiting_plan()
         self.start()
         for index in range(10):
-            self.term(f"touch t{index}.txt")
+            self.term(f"{KEEP_B}touch t{index}.txt")
         inbox = self.end()
-        self.assertIn("(2 more [B] steps are parked and not in this list; the next list shows them once you answer this one.)", inbox)
+        self.assertIn("(2 older [B] steps are parked and not in this list; the next list shows them once you answer this one.)", inbox)
 
     def test_b6_h_closing_line_names_up_to_three_then_points_to_the_ledger(self):
         self.start()
@@ -1126,7 +1209,7 @@ class Cancel(AutopilotCase):
         handled, context = self.prompt("lit 취소")
         self.assertTrue(handled)
         self.assertIn("Do not continue its plan", context)
-        self.assertIn("has ended; 1 parked steps were dropped, unrun", self.end())
+        self.assertIn("cancelled the run of `p.md`: its guard is off and 1 parked step was cleared, none ran.", self.end())
         self.assertIsNone(autopilot.run_for_session(self.sid))
         self.assertIsNone(self.term("npm run build"))
 
@@ -1256,6 +1339,20 @@ class VerbSpellingsAndShapes(AutopilotCase):
             with self.subTest(command=command):
                 self.assertFalse(autopilot.sh.reader_allowed(words), command)
                 self.assertFalse(autopilot.sh.runner_allowed(words, self.ws, self.ws), command)
+
+    def test_r2_a_a_script_path_through_a_linked_folder_is_checked_where_it_really_lands(self):
+        # `link/../x.sh` lands beside the link's target, not beside the link; both a project and an outside x.sh exist.
+        (self.outside / "sub").mkdir()
+        for folder in (self.ws, self.outside):
+            (folder / "x.sh").write_text("echo hi\n", encoding="utf-8")
+            (folder / "x.mjs").write_text("console.log(1)\n", encoding="utf-8")
+        (self.ws / "link").symlink_to(self.outside / "sub", target_is_directory=True)
+        for words in (["bash", "link/../x.sh"], ["sh", "link/../x.sh"], ["node", "link/../x.mjs"]):
+            with self.subTest(words=words):
+                self.assertFalse(autopilot.sh.runner_allowed(words, self.ws, self.ws), words)
+        for words in (["bash", "x.sh"], ["node", "x.mjs"]):
+            with self.subTest(words=words):
+                self.assertTrue(autopilot.sh.runner_allowed(words, self.ws, self.ws), words)
 
     def test_r2_b_the_own_cli_call_needs_the_bare_word_hermes(self):
         self.start()
@@ -1409,6 +1506,54 @@ class ProjectVenvRunners(AutopilotCase):
         self.assertIsNotNone(self.term(".venv/bin/pytest"))
 
 
+class PythonProjectRuns(AutopilotCase):
+    """B-PYTEST: a Python project's own tests, scripts and version check run at once, like `node --test`."""
+
+    def setUp(self):
+        super().setUp()
+        (self.ws / "tests").mkdir()
+        (self.ws / "tests" / "test_a.py").write_text("def test_one():\n    assert True\n", encoding="utf-8")
+        (self.ws / "app.py").write_text("print('ok')\n", encoding="utf-8")
+        (self.outside / "t.py").write_text("def test_x():\n    pass\n", encoding="utf-8")
+
+    def test_pytest_a_test_runs_scripts_and_version_run_at_once(self):
+        self.start()
+        for command in (
+            "python -m pytest -q tests",
+            f"python -m pytest -q {self.ws}/tests",
+            "python3 -m pytest -q -p no:cacheprovider tests",
+            "pytest -q tests/test_a.py::test_one",
+            "pytest",
+            "pytest --junitxml=out/report.xml tests",
+            "python app.py config",
+            "python3 app.py --mode=fast tests",
+            "python --version",
+            "python3 -V",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(self.term(command), command)
+        self.assertEqual(self.state()["steps"], [])
+
+    def test_pytest_b_inline_code_other_modules_missing_scripts_and_outside_paths_park(self):
+        self.start()
+        for command in (
+            'python -c "print(1)"',
+            "python -m pip install x",
+            "python3 -m pip --version",
+            "python missing.py",
+            f"python -m pytest -q {self.outside}",
+            f"pytest {self.outside}/t.py::test_x",
+            f"pytest --basetemp={self.outside}/tmp tests",
+            "pytest --confcutdir/x tests",
+            "pytest -p evil tests",
+            "pytest --pyargs x",
+            "pytest --rootdir x",
+            f"python app.py {self.outside}/t.py",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNotNone(self.term(command), command)
+
+
 class OwnReadersPassTheGuard(AutopilotCase):
     """D-X2: the product's own read-only CLI calls pass the guard; its writing ones still park."""
 
@@ -1431,7 +1576,7 @@ class OwnReadersPassTheGuard(AutopilotCase):
             'hermes lithermes goal set --objective "x"',
             "hermes lithermes goal complete",
             "hermes lithermes goal status --workspace /tmp/elsewhere",
-            "hermes lithermes goal status > out.txt",
+            "hermes lithermes goal status > plans/p.md",
             "hermes lithermes goal status && git push",
             "hermes chat -q hi",
         ):
@@ -1518,7 +1663,7 @@ class OwnReadersPassTheGuard(AutopilotCase):
             "hermes lithermes goal propose /etc/hosts",
             "hermes lithermes goal propose ../outside.md",
             "hermes lithermes goal propose plans/p.md --workspace /tmp/elsewhere",
-            "hermes lithermes goal propose plans/p.md > out.txt",
+            "hermes lithermes goal propose plans/p.md > plans/p.md",
             "hermes lithermes goal propose plans/p.md && git push",
             'hermes lithermes goal set --objective "x"',
             "hermes lithermes goal clear",
@@ -1609,7 +1754,7 @@ class RemoteChecksDoNotEndTheTurn(AutopilotCase):
         with patch.object(autopilot, "MAX_X", 1):
             self.assertIsNotNone(self.term("git push origin main"))
             full = self.term("git push origin other")
-            self.assertIn("is full", full["message"])
+            self.assertIn("commands already wait for the user", full["message"])
             for command in ("node -v", "node --version", "node -v | head -1"):
                 with self.subTest(command=command):
                     self.assertIsNone(self.term(command), command)
@@ -1768,7 +1913,7 @@ class ParkRepliesGuideTheModel(AutopilotCase):
         self.start()
         context = autopilot.start_context(self.state())
         self.assertEqual(context.count(OWN_COMMAND_LINE), 1)
-        for command in (LABEL_CHAIN, "git push origin main", "touch marker.txt", "rm -rf build"):
+        for command in (LABEL_CHAIN, "git push origin main", "touch src/a.mjs", "rm -rf build"):
             with self.subTest(command=command):
                 reply = self.term(command)
                 self.assertIsNotNone(reply, command)
@@ -1800,7 +1945,7 @@ class ParkRepliesGuideTheModel(AutopilotCase):
             "python3 -c \"from pathlib import Path; Path('plans/p.md').write_text('x')\"",
             "echo done > plans/p.md",
             "rm plans/p.md",
-            "cp plans/p.md plans/q.md",
+            "cp src/a.mjs plans/p.md",
         ):
             with self.subTest(command=command):
                 reply = self.term(command)
@@ -1815,7 +1960,7 @@ class ParkRepliesGuideTheModel(AutopilotCase):
 
     def test_h158_b_controls_other_parked_calls_do_not_get_the_plan_sentence(self):
         self.start()
-        for command in ("git push origin main", 'python3 -c "print(1)"', "touch marker.txt"):
+        for command in ("git push origin main", 'python3 -c "print(1)"', "touch src/a.mjs"):
             with self.subTest(command=command):
                 reply = self.term(command)
                 self.assertIsNotNone(reply, command)
@@ -1926,11 +2071,13 @@ class ProtectedInstructionWrites(AutopilotCase):
         ):
             with self.subTest(tool=tool, args=args):
                 self.assertIsNone(autopilot.guard(tool, args, self.sid))
-        for command in ("touch marker.txt", "cp src/a.mjs src/b.mjs", "mkdir -p .hermes/lithermes/notes"):
+        # A new path in the project runs unasked (row 25); the `.hermes` folder still parks. Neither is refused.
+        for command in ("touch marker.txt", "cp src/a.mjs src/b.mjs"):
             with self.subTest(command=command):
-                reply = self.term(command)
-                self.assertIsNotNone(reply, command)
-                self.assertNotIn(HERMES_ASKS, reply["message"], command)
+                self.assertIsNone(self.term(command), command)
+        reply = self.term("mkdir -p .hermes/lithermes/notes")
+        self.assertIsNotNone(reply)
+        self.assertNotIn(HERMES_ASKS, reply["message"])
 
     def test_h161_a_without_a_run_nothing_is_refused(self):
         self.assertIsNone(autopilot.guard("write_file", {"path": str(self.ws / ".hermes" / "x.py"), "content": "x"}, "no-run"))
@@ -1971,7 +2118,7 @@ class PlanCheckHelper(AutopilotCase):
             "hermes lithermes plan check ~/p.md",
             "hermes lithermes plan check plans/missing.md",
             "hermes lithermes plan check plans/link.md",
-            "hermes lithermes plan check plans/p.md > out.txt",
+            "hermes lithermes plan check plans/p.md > plans/p.md",
             "hermes lithermes plan check plans/p.md && git push",
             "hermes lithermes plan write plans/p.md",
         ):
@@ -2073,6 +2220,171 @@ class LabelAfterCd(AutopilotCase):
             with self.subTest(command=command):
                 self.assertIsNotNone(self.term(command), command)
                 self.assertEqual(self.step(command)["tier"], "X", command)
+
+
+class NoFalseCannot(AutopilotCase):
+    """Row 28: a step the run can run itself never reaches the user's list.
+
+    LitHermes' own checks are spelled `npm --prefix packages/lithermes-installer ...`, and a project shell
+    script runs like a project node script; everything that writes, installs, publishes or bumps still parks.
+    """
+
+    def setUp(self):
+        super().setUp()
+        scripts = {
+            "test": "node t.js", "check": "node t.js", "lint": "node t.js", "lint:fix": "node t.js --fix",
+            "test:unit": "node t.js", "test:python": "node t.js", "check:lock": "node t.js",
+            "pack:dry": "npm pack --dry-run --ignore-scripts --json", "release": "node r.js", "sync:lock": "node s.js",
+        }
+        (self.ws / "pkg").mkdir()
+        (self.ws / "pkg" / "package.json").write_text(json.dumps({"scripts": scripts}), encoding="utf-8")
+        (self.ws / "nopkg").mkdir()
+        (self.outside / "package.json").write_text(json.dumps({"scripts": scripts}), encoding="utf-8")
+        (self.ws / "scripts").mkdir()
+        (self.ws / "scripts" / "x.sh").write_text("echo ok\n", encoding="utf-8")
+        (self.outside / "y.sh").write_text("echo ok\n", encoding="utf-8")
+
+    def test_r28_a_prefixed_package_checks_and_project_shell_scripts_run_and_the_rest_parks(self):
+        self.start()
+        for command in (
+            "npm --prefix pkg test",
+            "npm --prefix pkg run check",
+            "npm --prefix=pkg run lint",
+            "npm --prefix pkg run test:unit",
+            "npm --prefix pkg run test:python",
+            "npm --prefix pkg run check:lock",
+            "npm --prefix pkg run pack:dry",
+            f"npm --prefix {self.ws}/pkg test",
+            "bash scripts/x.sh",
+            "zsh scripts/x.sh",
+            "sh scripts/x.sh",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(self.term(command), command)
+        self.assertEqual(self.state()["steps"], [])
+        for command in (
+            "npm --prefix pkg version patch",
+            "npm --prefix pkg publish",
+            "npm --prefix pkg run release",
+            "npm --prefix pkg run sync:lock",
+            "npm --prefix pkg run lint:fix",
+            "npm --prefix pkg install",
+            "npm --prefix pkg test --watch",
+            "npm --prefix nopkg test",
+            "npm --prefix ../outside test",
+            "npm --prefix pkg/../pkg test",
+            "npm --prefix -pkg test",
+            "npm --prefix",
+            "bash",
+            'bash -c "x"',
+            "sh -s",
+            "zsh missing.sh",
+            "bash scripts/x.sh extra",
+            "bash -x scripts/x.sh",
+            "bash ../outside/y.sh",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNotNone(self.term(command), command)
+
+    def test_r28_b_the_prefixed_check_runs_as_the_done_when_check(self):
+        self.assertEqual(autopilot.run_check("bash scripts/x.sh", self.ws)["status"], "pass")
+        self.assertEqual(autopilot.run_check("npm --prefix ../outside test", self.ws)["status"], "not-allowlisted")
+
+    def test_r28_c_every_park_reply_says_to_script_the_step_instead_of_asking_the_user(self):
+        self.start()
+        reply = self.term("npm --prefix pkg publish")
+        self.assertIn(
+            "To run code, write a script inside the project and run it with node; never ask the user to type a step "
+            "you can run that way.",
+            reply["message"],
+        )
+        self.assertIn(autopilot.OWN_COMMAND_LINE, reply["message"])
+
+
+class ParkedListHygiene(AutopilotCase):
+    """A long run kept parked steps from earlier days: an answer ran an old one, its failure stopped
+    the whole batch, and the full list refused new harmless calls such as `node -c`."""
+
+    def _waiting_plan(self):
+        self.write_plan(plan_text(["- [x] 1. first row", "- [ ] 2. second row", "  BLOCKED: needs the API key from the user"]))
+
+    def commands(self):
+        return [s["command"] for s in self.state()["steps"]]
+
+    def test_node_check_and_its_short_form_are_reads_that_run_unasked(self):
+        self.start()
+        (self.ws / "ok.mjs").write_text("1;\n", encoding="utf-8")
+        for command in ("node --check ok.mjs", "node -c src/a.mjs"):
+            with self.subTest(command=command):
+                self.assertIsNone(self.term(command), command)
+        self.assertEqual(self.commands(), [])
+
+    def test_a_parked_step_not_seen_for_over_12_hours_expires_and_frees_its_slot(self):
+        self.start()
+        self.term("git tag old-one")
+        self.term("git tag fresh-one")
+        self.term("git push origin seen-recently")
+        run_dir = self.run_dir()
+        state = autopilot.load(run_dir)
+        old = (autopilot.utc_now() - timedelta(days=2)).isoformat()
+        for step in state["steps"]:
+            if step["command"] == "git tag old-one":
+                step["parked_at"] = old
+            if step["command"] == "git push origin seen-recently":
+                step["parked_at"] = old
+                step["last_seen"] = autopilot._now()
+        autopilot._save(run_dir, state)
+        self.assertEqual(self.commands(), ["git tag fresh-one", "git push origin seen-recently"])
+        self.assertEqual(self.state()["expired"], 1)
+
+    def test_a_repeat_park_refreshes_last_seen(self):
+        self.start()
+        self.term("git tag again")
+        first = self.state()["steps"][0].get("last_seen")
+        self.term("git tag again")
+        self.assertTrue(self.state()["steps"][0].get("last_seen"))
+        self.assertNotEqual(self.state()["steps"][0].get("last_seen"), first)
+
+    def test_a_list_shown_more_than_30_minutes_ago_is_shown_again_instead_of_run(self):
+        self._waiting_plan()
+        self.start()
+        self.term(f"{KEEP_B}touch first.txt")
+        self.end()
+        later = autopilot.utc_now() + timedelta(minutes=45)
+        with patch.object(autopilot, "utc_now", return_value=later):
+            self.prompt("lit approve")
+        shown = self.end()
+        self.assertFalse((self.ws / "first.txt").exists(), "an old list never runs")
+        self.assertIn("more than 30 minutes old", shown)
+        self.assertIn(f"`{KEEP_B}touch first.txt`", shown)
+        self.prompt("lit approve")
+        self.end()
+        self.assertTrue((self.ws / "first.txt").exists(), "the fresh list runs")
+
+    def test_a_failed_step_stops_only_the_steps_parked_in_its_turn_and_the_rest_still_run(self):
+        self._waiting_plan()
+        self.start()
+        self.term("node fail.mjs --a1")
+        self.term("node ok.mjs --a2")
+        self.prompt("keep going")
+        self.term("node ok.mjs --b1")
+        self.term("node fail.mjs --b2")
+        self.end()
+        ran = []
+
+        def fake(command, cwd, deadline):
+            ran.append(command)
+            return ("failed", "") if "fail.mjs" in command else ("ok", "")
+
+        with patch.object(autopilot, "_run_x_shell", side_effect=fake):
+            self.prompt("lit approve x")
+        shown = self.end()
+        self.assertEqual(ran, ["node fail.mjs --a1", "node ok.mjs --b1", "node fail.mjs --b2"])
+        self.assertIn("`node ok.mjs --a2` did not run: it comes after `node fail.mjs --a1`, which failed", shown)
+        self.assertIn("`node fail.mjs --a1` failed; it stays parked.", shown)
+        self.assertIn("`node fail.mjs --b2` failed; it stays parked.", shown)
+        self.assertTrue(shown.startswith("LitHermes start-work ran 1 of 4 listed [X] steps."), shown)
+        self.assertEqual(self.commands(), ["node fail.mjs --a1", "node ok.mjs --a2", "node fail.mjs --b2"])
 
 
 if __name__ == "__main__":

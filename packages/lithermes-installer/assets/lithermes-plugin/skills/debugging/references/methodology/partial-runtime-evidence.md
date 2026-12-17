@@ -215,14 +215,13 @@ If you're stuck debugging, do the Triple. If you have a deliverable and need it 
 
 ```bash
 # Proxy artifacts
-pkill -f mitmproxy 2>/dev/null
-rm -f ~/.mitmproxy/cache_* 2>/dev/null
+kill <mitmproxy PID in the journal>    # its cache in ~/.mitmproxy may predate this session: leave it
 
 # Debug log files
-rm -f /tmp/trace.log /tmp/*-debug-trace.log
+rm -f <log file in the journal>
 
 # DYLD_INSERT / LD_PRELOAD shim libraries
-rm -f /tmp/*.dylib /tmp/*.so
+rm -f <shim library in the journal>    # other programs keep libraries in /tmp too
 
 # Verify env vars set in your shell are not persisted
 unset HTTPS_PROXY APP_DEBUG APP_LOG_LEVEL APP_LOG_FILE 2>/dev/null

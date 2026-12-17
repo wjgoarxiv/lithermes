@@ -31,7 +31,7 @@ class HijackSkillRoutes(NaturalRoutingCase):
                 context = result["context"]
                 self.assertIn('mode="lit-hijack"', context)
                 self.assertIn('name="lit-hijack"', context)
-                self.assertIn("skills/lit-hijack/SKILL.md", context)
+                self.assertIn('skill_view("lithermes:lit-hijack")', context)
                 self.assertLessEqual(len(context.encode("utf-8")), self.pkg.MAX_HOST_CONTEXT_BYTES)
 
     def test_hijack_wins_ahead_of_plan_review_and_research(self):

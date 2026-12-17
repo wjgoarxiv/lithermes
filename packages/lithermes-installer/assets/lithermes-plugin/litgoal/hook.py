@@ -7,6 +7,8 @@ proven evidence. Returns None when no active goal exists.
 
 from __future__ import annotations
 
+import json
+import os
 import re
 from pathlib import Path
 from typing import Any
@@ -57,7 +59,8 @@ def not_done_mark(**kwargs: Any) -> str | None:
 
     Appended, never substituted: the reply stays the model's own words. Fires for an
     unfinished active goal whose quality gate is closed, and, when `lit_route_active`
-    says a work route is running, for a session that never opened a goal at all. It is
+    says a work route is running, for a session that never opened a goal at all, unless a plain
+    `lit` task (`lit_small_task`) passed its own check after the last change. It is
     not repeated when the reply already carries that exact line on a line of its own.
     """
     text = str(kwargs.get("response_text") or "")
@@ -74,6 +77,9 @@ def not_done_mark(**kwargs: Any) -> str | None:
         if goal is None:
             opened = store.load_or_create(workspace, session_id).goals
             if opened or not kwargs.get("lit_route_active"):
+                return None
+            # The lit route tells a small task to skip the goal and run its own check once.
+            if kwargs.get("lit_small_task") and runs.check_still_passes(workspace, session_id):
                 return None
             return None if _has_line(text, NO_GOAL_LINE) else NO_GOAL_LINE
         if runtime.is_finished(workspace, session_id, goal):
@@ -110,17 +116,77 @@ def hold_finish(**kwargs: Any) -> dict[str, str] | None:
         gate = runtime.quality_gate(workspace, session_id=session_id, persist=True)
     except Exception:
         return None
-    if gate["passed"]:
+    if gate["passed"] or str(session_id or "") in _PAUSED:
         return None
+    # The counter is the brake: it is written before the hold, and a counter that cannot be written lets the turn end.
+    count = _autoloop_count(workspace, session_id, goal.id)
+    if count is None:
+        return None
+    n, minutes_left = count
     reasons = "; ".join(gate["reasons"][:3])[:_HOLD_REASON_BYTES]
+    nxt = next((c for c in goal.criteria if c.status != "pass"), None)
+    named = f" Next open criterion: {nxt.id} {nxt.scenario}."[:300] if nxt is not None else ""
     return {
         "action": "continue",
         "message": (
             "The litgoal quality gate is still closed, so this is not done yet: "
-            f"{reasons}. Close the gap (run the tests, add the evidence, resolve the blockers) "
-            "or tell the user plainly what is left."
+            f"{reasons}.{named} Close the gap (run the tests, add the evidence, resolve the blockers) "
+            f"or tell the user plainly what is left. (autoloop {n}/{AUTOLOOP_MAX_HOLDS}, {minutes_left} min left)"
         ),
     }
+
+
+AUTOLOOP_MAX_HOLDS = 8
+AUTOLOOP_MAX_MINUTES = 30
+_PAUSE = re.compile(r"^\s*(?:멈춰|그만|pause|stop here|stop for now)\b[\s.!]*$", re.IGNORECASE)
+_PAUSED: set[str] = set()
+_CAP_NOTES: dict[str, str] = {}
+
+
+def note_prompt(session_id: Any, text: Any) -> None:
+    """A typed prompt: a pause word lets this turn end without a hold; any other prompt clears it."""
+    key = str(session_id or "")
+    if _PAUSE.match(str(text or "")):
+        _PAUSED.add(key)
+    else:
+        _PAUSED.discard(key)
+
+
+def forget_prompt(session_id: Any) -> None:
+    _PAUSED.discard(str(session_id or ""))
+    _CAP_NOTES.pop(str(session_id or ""), None)
+
+
+def take_cap_note(session_id: Any) -> str:
+    return _CAP_NOTES.pop(str(session_id or ""), "")
+
+
+def _autoloop_count(workspace: Path, session_id: str, goal_id: str) -> tuple[int, int] | None:
+    """Count one more hold for this goal and return (count, minutes left), or None when the cap is reached
+    or the counter cannot be read or written."""
+    from datetime import datetime, timezone
+
+    path = store.state_dir(workspace, session_id) / "autoloop.json"
+    now = datetime.now(timezone.utc)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        if not isinstance(data, dict) or data.get("goal") != goal_id:
+            data = {"goal": goal_id, "n": 0, "first_at": now.isoformat()}
+        first = datetime.fromisoformat(str(data["first_at"]))
+        elapsed = (now - first).total_seconds() / 60
+        if int(data["n"]) >= AUTOLOOP_MAX_HOLDS or elapsed >= AUTOLOOP_MAX_MINUTES:
+            _CAP_NOTES[str(session_id or "")] = (
+                f"litgoal autoloop stopped: {AUTOLOOP_MAX_HOLDS} holds or {AUTOLOOP_MAX_MINUTES} minutes reached for this goal."
+            )
+            return None
+        data["n"] = int(data["n"]) + 1
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_name(f".autoloop.{os.getpid()}.tmp")
+        temporary.write_text(json.dumps(data), encoding="utf-8")
+        os.replace(temporary, path)
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return data["n"], max(0, int(AUTOLOOP_MAX_MINUTES - elapsed))
 
 
 def _green_missing(state: str) -> str:

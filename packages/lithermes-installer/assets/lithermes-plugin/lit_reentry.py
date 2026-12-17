@@ -80,6 +80,7 @@ def forget(session_id: object) -> None:
     _FILL_ARMED.pop(str(session_id or ""), None)
     _FILL_HELD.pop(str(session_id or ""), None)
     _FILL_NOTICE.pop(str(session_id or ""), None)
+    _FILL_HOLDS.pop(str(session_id or ""), None)
 
 
 def remember(
@@ -146,22 +147,42 @@ def _fill_line(plan: str) -> str:
     )
 
 
-def fill_hold(session_id: object) -> dict[str, str] | None:
-    """The pre_verify answer for a lit-plan turn about to end on the template: keep it going once."""
+# An interview question (`Q1. Which database?`) may end a lit-plan turn with no plan yet; asking to approve or
+# start a plan is not one, because that plan must already be on disk.
+_INTERVIEW = re.compile(r"(?m)^[ \t>*_]*Q\d{1,2}[.)][ \t]+\S[^\n]*\?[ \t*_]*$")
+_APPROVAL = re.compile(r"\b(?:approve|approval|proceed|start work|go ahead|write (?:it|the plan))\b|승인|진행할까", re.I)
+_FILL_HOLDS: dict[str, int] = {}
+MAX_FILL_HOLDS = 2
+
+
+def asks_interview(reply: object) -> bool:
+    return any(not _APPROVAL.search(match.group(0)) for match in _INTERVIEW.finditer(str(reply or "")))
+
+
+def fill_hold(session_id: object, reply: object = "") -> dict[str, str] | None:
+    """The pre_verify answer for a lit-plan turn about to end on the template: keep it going once per turn,
+    at most twice per session, and never when the turn ends on an interview question."""
     plan = _unfilled_plan(session_id)
     key = str(session_id or "")
-    if not plan or _FILL_ARMED.get(key) != plan or _FILL_HELD.get(key) == plan:
+    if not plan or _FILL_ARMED.get(key) != plan or _FILL_HELD.get(key) == plan or asks_interview(reply):
+        return None
+    if _FILL_HOLDS.get(key, 0) >= MAX_FILL_HOLDS:
         return None
     _FILL_HELD[key] = plan
+    _FILL_HOLDS[key] = _FILL_HOLDS.get(key, 0) + 1
     return {"action": "continue", "message": _fill_line(plan)}
 
 
-def note_unfilled_plan(session_id: object) -> None:
+def note_unfilled_plan(session_id: object, reply: object = "") -> None:
     """The turn the lit-plan route stamped a plan in ended: if the file is still the template, the next prompt
-    carries one line naming it, once. The turn is spent either way, so later turns are never checked."""
+    carries one line naming it, once. A turn that ended on an interview question keeps the plan armed for the
+    turn that answers it; otherwise the turn is spent, so later turns are never checked."""
     key = str(session_id or "")
-    armed = _FILL_ARMED.pop(key, "")
     plan = _unfilled_plan(session_id)
+    if plan and _FILL_ARMED.get(key) == plan and asks_interview(reply):
+        _FILL_HELD.pop(key, None)
+        return
+    armed = _FILL_ARMED.pop(key, "")
     if plan and armed == plan:
         _FILL_NOTICE[key] = _fill_line(plan)
 

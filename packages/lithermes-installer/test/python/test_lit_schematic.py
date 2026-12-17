@@ -25,7 +25,7 @@ class SchematicSkillRoutes(NaturalRoutingCase):
                 context = result["context"]
                 self.assertIn('mode="lit-schematic"', context)
                 self.assertIn('name="lit-schematic"', context)
-                self.assertIn("skills/lit-schematic/SKILL.md", context)
+                self.assertIn('skill_view("lithermes:lit-schematic")', context)
                 self.assertLessEqual(len(context.encode("utf-8")), self.pkg.MAX_HOST_CONTEXT_BYTES)
 
     def test_bare_lit_schematic_requests_load_the_installed_entrypoint(self):
@@ -38,7 +38,7 @@ class SchematicSkillRoutes(NaturalRoutingCase):
                 result = self._hook(request, session=f"schematic-intent-{len(request)}")
                 context = result["context"]
                 self.assertIn('mode="lit-schematic"', context)
-                self.assertIn("skills/lit-schematic/SKILL.md", context)
+                self.assertIn('skill_view("lithermes:lit-schematic")', context)
                 self.assertIn(_STUB_PATH, context)
                 self.assertLessEqual(len(context.encode("utf-8")), self.pkg.MAX_HOST_CONTEXT_BYTES)
 

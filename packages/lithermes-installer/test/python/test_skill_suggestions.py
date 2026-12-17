@@ -86,13 +86,25 @@ class EvalGate(unittest.TestCase):
         self.assertEqual(pinned, hashlib.sha256((original / "heldout.jsonl").read_bytes()).hexdigest())
 
 
+FIGURES = frozenset({"lit-scientific-visualization", "lit-diagram-drawer"})
+
+
 class RuleShape(unittest.TestCase):
     def test_s_b_01_note_offers_fired_skills_plus_none_and_loads_nothing(self):
-        note = suggestions.suggestion("plot this csv")
+        note = suggestions.suggestion("plot this csv", FIGURES)
         self.assertIn("lit-scientific-visualization", note)
         self.assertIn("or none", note)
         self.assertIn("Decide yes or no for each", note)
         self.assertIn("Nothing has loaded by itself", note)
+
+    def test_quiet_no_lit_s1_an_extra_that_is_not_installed_is_never_offered(self):
+        self.assertEqual(suggestions.suggestion("plot this csv"), "")
+        self.assertEqual(suggestions.suggestion("draw a diagram and plot the results data", {"lit-diagram-drawer"}).count("lit-scientific-visualization"), 0)
+        catalog = suggestions.catalog_line()
+        for moved in ("lit-scientific-visualization", "lit-diagram-drawer"):
+            self.assertNotIn(moved, catalog)
+            self.assertIn(moved, suggestions.catalog_line(FIGURES))
+        self.assertIn("lit-plan", catalog)
 
     def test_s_b_02_lit_and_slash_prompts_get_nothing(self):
         for prompt in ("lit plot this csv", "LIT plot this csv", "/lit-scientific-visualization plot this csv", "please /lit plot data"):
@@ -104,8 +116,9 @@ class RuleShape(unittest.TestCase):
         self.assertEqual(suggestions.fired("<task-notification>plot this csv</task-notification> ok"), [])
 
     def test_s_b_04_budgets(self):
-        self.assertLessEqual(len(suggestions.catalog_line().encode()), suggestions.MAX_CATALOG_BYTES)
-        both = suggestions.suggestion("draw a diagram and plot the results data")
+        self.assertLessEqual(len(suggestions.catalog_line(FIGURES).encode()), suggestions.MAX_CATALOG_BYTES)
+        both = suggestions.suggestion("draw a diagram and plot the results data", FIGURES)
+        self.assertIn("lit-diagram-drawer", both)
         self.assertLessEqual(len(both.encode()), suggestions.MAX_SUGGESTION_BYTES)
         self.assertGreaterEqual(len(suggestions.CATALOG_SKILLS), 12)
 
@@ -138,10 +151,32 @@ class HookPath(unittest.TestCase):
         self._env.stop()
         self._tmp.cleanup()
 
+    def install_extra(self, name):
+        skill = Path(self._tmp.name) / "skills" / name / "SKILL.md"
+        skill.parent.mkdir(parents=True)
+        skill.write_text(f"---\nname: {name}\n---\n", encoding="utf-8")
+
     def test_plain_plot_prompt_gets_the_hint_through_pre_llm_call(self):
+        self.install_extra("lit-scientific-visualization")
         context = _context(self.pkg._pre_llm_call(session_id="b1", user_message="plot this csv", platform="cli"))
         self.assertIn("<lithermes-skill-suggestion>", context)
         self.assertLessEqual(len(context.encode()), self.pkg.MAX_HOST_CONTEXT_BYTES)
+
+    def test_quiet_no_lit_s1_plain_prompt_without_the_extra_gets_no_suggestion_and_no_event(self):
+        context = _context(self.pkg._pre_llm_call(session_id="q1", user_message="plot this csv", platform="cli"))
+        self.assertNotIn("lithermes-skill-suggestion", context)
+        self.assertNotIn("lit-scientific-visualization", context)
+        self.assertNotIn("extensions install", context)
+        self.assertEqual(self.offered_events(), [])
+        with patch.object(self.pkg, "_CATALOG_PER_PROMPT", True):
+            catalog = _context(self.pkg._pre_llm_call(session_id="q2", user_message="plot this csv", platform="cli"))
+        self.assertIn("lithermes-skill-catalog", catalog)
+        self.assertNotIn("lit-scientific-visualization", catalog)
+
+    def test_quiet_no_lit_s1_a_lit_prompt_still_names_the_missing_extra_with_its_install_line(self):
+        plan = self.pkg.core.skill_plan_block("어 나는 이 데이터를 예쁜 그래프와 피피티로 표현하고 싶어~ lit")
+        self.assertIn("lit-scientific-visualization (not installed)", plan)
+        self.assertIn("extensions install", plan)
 
     def offered_events(self):
         path = Path(self._tmp.name) / "lithermes" / "events.jsonl"
@@ -151,6 +186,7 @@ class HookPath(unittest.TestCase):
         return [row for row in rows if row.get("event") == "skill_suggestion_offered"]
 
     def test_s_d_a_a_fired_suggestion_leaves_one_event_with_the_skill_and_never_the_prompt(self):
+        self.install_extra("lit-scientific-visualization")
         self.pkg._pre_llm_call(session_id="b1", user_message="plot this csv", platform="cli")
         events = self.offered_events()
         self.assertEqual(len(events), 1)

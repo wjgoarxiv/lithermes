@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import re
 import secrets
 import threading
 from datetime import datetime, timezone
@@ -208,6 +209,48 @@ def record_run(
     return run_id
 
 
+# Programs whose exit code says nothing about the work. grep, diff, cmp and test stay out: they fail on a failed check.
+_PROVES_NOTHING = frozenset({"mkdir", "touch", "tee"})
+_READER_CHECKS = frozenset({"grep", "egrep", "fgrep", "rg", "ag", "diff", "cmp", "test", "[", "[["})
+_CHECKS: dict[tuple[str, str], dict[str, Any]] = {}  # (workspace, session) -> the fingerprint its last passing check saw
+_CHECKS_MAX = 64
+
+
+def _is_check(command: str) -> bool:
+    """A command whose exit 0 means a check passed: steps joined by `&&` only, one of them more than a read or a file move."""
+    try:
+        from .. import zero_touch as zt
+    except ImportError:  # standalone litgoal tests import this package at top level
+        import zero_touch as zt  # type: ignore
+    text = zt._FD_DUP.sub("", zt.data_blanked(command.strip()))
+    if re.search(r"[|;&\n]", text.replace("&&", "")):
+        return False  # a pipe, `||`, `;` or `&` hides the check's own exit code
+    idle = (zt._READERS - _READER_CHECKS) | zt._MUTATING | _PROVES_NOTHING
+    return any(words[0] not in idle for words in zt._segments_of(text))
+
+
+def note_check(workspace: Path, session_id: Any, args: Any, result: Any, now: fingerprint.Current) -> None:
+    """Remember the workspace a passing check saw; a failing check forgets it. In memory only."""
+    command = args.get("command") if isinstance(args, dict) else None
+    parsed = _parsed(result)
+    exit_code = _exit_code(parsed)
+    if not isinstance(command, str) or exit_code is None or _backgrounded(args, parsed) or not _is_check(command):
+        return
+    key = (str(Path(workspace).resolve()), store.normalize_session_id(session_id))
+    _CHECKS.pop(key, None)
+    seen = now.get() if exit_code == 0 else None
+    if seen is not None:
+        while len(_CHECKS) >= _CHECKS_MAX:
+            _CHECKS.pop(next(iter(_CHECKS)))
+        _CHECKS[key] = seen
+
+
+def check_still_passes(workspace: Path, session_id: Any) -> bool:
+    """Whether the session's last check passed and nothing in the workspace changed since."""
+    seen = _CHECKS.get((str(Path(workspace).resolve()), store.normalize_session_id(session_id)))
+    return seen is not None and not fingerprint.changed(seen, fingerprint.capture(workspace))[0]
+
+
 def _session_workspace():
     """Bound late: the read-only dashboard loads this module by path, where the plugin's workspace module is absent."""
     try:
@@ -226,6 +269,8 @@ def observe_tool_call(**kwargs: Any) -> None:
         if workspace is None:
             return None
         now = fingerprint.Current(workspace)  # one capture serves the record and the gate refresh
+        if kwargs.get("lit_small_task") and str(kwargs.get("tool_name") or "") in TERMINAL_TOOLS:
+            note_check(workspace, session_id, kwargs.get("args"), kwargs.get("result"), now)
         recorded = record_run(
             workspace, session_id, str(kwargs.get("tool_name") or ""),
             kwargs.get("args"), kwargs.get("result"), now=now,

@@ -31,7 +31,8 @@ class CommandBehaviour(unittest.TestCase):
     def test_review_work_payload_sync_rules_apply_only_in_the_own_checkout(self):
         body = " ".join(_skill_body("review-work").split())
         gate = "only when the repository under review is LitHermes' own checkout"
-        self.assertEqual(body.count(gate), 5, body.count(gate))
+        # The Boundaries line no longer names payload hashes at all, so the gate stands at the four rules that do.
+        self.assertEqual(body.count(gate), 4, body.count(gate))
         for rule in ("sync-plugin -- --in-place", "`payload-version.json` reflects edited bundled plugin assets",
                      "any file under `assets/lithermes-plugin/**` changed"):
             at = body.index(rule)
@@ -221,6 +222,8 @@ class CommandBehaviour(unittest.TestCase):
                 os.chdir(prev)
             self.assertEqual(set(result), {"display", "agent_message"})
             self.assertIn("Paste Korean or English text", result["display"])
+            self.assertNotIn("\\n", result["display"])
+            self.assertNotIn("\\n", ctx.command_handlers["lit-humanizer"]("revise this")["display"])
             self.assertIn("Ask the user to paste Korean or English prose", result["agent_message"])
             self.assertFalse((Path(tmp) / ".hermes" / "lithermes" / "runs").exists())
 

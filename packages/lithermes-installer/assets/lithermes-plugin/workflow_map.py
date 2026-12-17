@@ -13,6 +13,7 @@ path, a plan name, or any argument. Reads are bounded and never write.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -27,6 +28,8 @@ MAX_PLAN_BYTES = 1_000_000
 MAX_STATE_BYTES = 2_000_000
 BAR_CELLS = 7
 EMOJI = {"plan": "📝", "work": "🔨", "review": "🔍", "done": "🏁"}
+STAGES = ("plan", "work", "review", "done")
+STAGE_DIR = "workflow-stage"
 # Only the plan → work → review chain draws the map; a prose, office, motion or
 # research reply would show an unrelated workflow.
 WORKFLOW_ROUTES = frozenset({
@@ -147,6 +150,30 @@ def _goal_stages(goal) -> list[str]:
     return stages
 
 
+def stage_path(workspace: Path, session_id: str) -> Path:
+    """Where `hermes lithermes workflow-stage` keeps a session's stage: family, stage and counts only."""
+    name = hashlib.sha256(session_id.encode("utf-8")).hexdigest()[:32]
+    return Path(workspace) / ".hermes" / "lithermes" / STAGE_DIR / f"{name}.json"
+
+
+def _stage_record(workspace: Path, session_id: str) -> tuple[Path, dict] | None:
+    if not session_id:
+        return None
+    path = stage_path(workspace, session_id)
+    data = None if path.is_symlink() else _json(path)
+    return (path, data) if data and data.get("stage") in STAGES else None
+
+
+def _recorded_stages(data: dict) -> list[str]:
+    current = STAGES.index(data["stage"])
+    n, total = data.get("n"), data.get("total")
+    counts = (n, total) if isinstance(n, int) and isinstance(total, int) and total > 0 else ()
+    if data["stage"] == "done":
+        return [_stage(name, "done") for name in STAGES]
+    return [_stage(name, "done" if index < current else "current" if index == current else "pending",
+                   *(counts if index == current else ())) for index, name in enumerate(STAGES)]
+
+
 def workflow_stages(workspace: Path, session_id: str = "") -> list[str] | None:
     hermes = Path(workspace) / ".hermes" / "lithermes"
     run_file = _newest((hermes / "runs").glob("*/state.json"))
@@ -160,9 +187,14 @@ def workflow_stages(workspace: Path, session_id: str = "") -> list[str] | None:
     candidates = [(path, kind) for path, kind in ((plan_file, "plan"), (run_file, "run"), (work_file, "work")) if path]
     if goal:
         candidates.append((goal[0], "goal"))
+    recorded = _stage_record(Path(workspace), str(session_id or ""))
+    if recorded:
+        candidates.append((recorded[0], "stage"))
     if not candidates:
         return None
     anchor, kind = max(candidates, key=lambda item: _mtime(item[0]))
+    if kind == "stage" and recorded:
+        return _recorded_stages(recorded[1])
 
     if kind == "plan":
         counts = _plan_counts(anchor)

@@ -13,13 +13,17 @@ except ImportError:
 class SemanticFamilyRoutes(NaturalRoutingCase):
     FAMILIES = ("autoresearch", "autoconference", "wikify")
 
-    def test_registered_skill_is_direct_surface_without_new_slash_commands(self):
+    def test_registered_skills_also_open_by_slash_command_as_bounded_pointers(self):
         ctx = _FakeCtx()
         self.pkg.register(ctx)
         registered = dict(ctx.skills)
         for family in self.FAMILIES:
             self.assertIn(family, registered)
-            self.assertNotIn(family, ctx.commands)
+            self.assertIn(family, ctx.commands)
+            result = ctx.command_handlers[family]("inspect this task")
+            message = result["agent_message"] if isinstance(result, dict) else str(result)
+            self.assertIn(f'skill_view("lithermes:{family}")', message)
+            self.assertLessEqual(len(message.encode("utf-8")), 10000)
 
     def test_exact_bare_and_lit_routes_inject_bounded_family_reference_without_state_writes(self):
         for family in self.FAMILIES:
@@ -32,7 +36,7 @@ class SemanticFamilyRoutes(NaturalRoutingCase):
                     context = result["context"]
                     self.assertIn(f'mode="{family}"', context)
                     self.assertIn(f'name="{family}"', context)
-                    self.assertIn(f"skills/{family}/SKILL.md", context)
+                    self.assertIn(f'skill_view("lithermes:{family}")', context)
                     self.assertLessEqual(len(context.encode("utf-8")), self.pkg.MAX_HOST_CONTEXT_BYTES)
 
     def test_code_fences_substrings_compounds_and_slash_mentions_are_inert(self):

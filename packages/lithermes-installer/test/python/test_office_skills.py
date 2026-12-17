@@ -27,7 +27,7 @@ class OfficeSkillRoutes(NaturalRoutingCase):
                 context = self._hook(prompt, session=f"office-{len(prompt)}")["context"]
                 self.assertIn('mode: litwork' if expected == 'litwork' else f'mode="{expected}"', context)
                 if expected in {"lit-pptx", "lit-docx", "lit-xlsx"}:
-                    self.assertIn(f"skills/{expected}/SKILL.md", context)
+                    self.assertIn(f'skill_view("lithermes:{expected}")', context)
                     self.assertIn(f"lithermes extensions install {expected} --yes", context)
 
     def test_a_dot_inside_a_file_name_version_or_url_does_not_end_the_first_sentence(self):

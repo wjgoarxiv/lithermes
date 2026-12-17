@@ -45,7 +45,11 @@ CLI/plugin name, not the npm package name.
   whole-prompt words steer a live run from any Hermes session of the project, a
   nested folder or a linked worktree: `lit cancel` (`lit 취소`) ends it with no work
   id or revision, `lit approve` (`lit 승인`) turns every parked step into a grant and
-  `lit deny` (`lit 거절`) refuses them; approving and denying are optional.
+  `lit deny` (`lit 거절`) refuses them; approving and denying are optional. The same
+  `lit cancel` also closes the project's start-work runs (found from a nested folder
+  too) and says in one line what it closed, or where it looked when nothing was open;
+  with no run at all, `lit approve`, `lit approve x` and `lit deny` start nothing and
+  say so in one line.
 - The model reports bounded progress only with `lithermes_work_progress`.
   `pre_tool_call` supplies the real Hermes session and enforces active-work,
   monotonic CAS revision, replay id, and one-use grant checks. First new progress
@@ -82,6 +86,13 @@ CLI/plugin name, not the npm package name.
   execution-only and never bootstraps a plan from a brief. Completion claims
   require real diff review, scanner evidence, real-surface evidence, cleanup
   receipts, and package dry-run evidence when package surfaces changed.
+- `/start-work` runs in one of two modes, chosen by `hermes lithermes config autonomy` (`zero-touch` by default, `LITHERMES_AUTONOMY` overrides it).
+  A zero-touch run first records the project in `.hermes/lithermes/snapshots.git`, then runs every local call and
+  refuses only a short list: forbidden actions and history rewrites, secrets and settings, writes into `.git`, the
+  state folder or outside the project, a download piped into a shell, and `sudo`. Each refusal is listed in one end
+  report with `hermes lithermes restore <run id> [--exact]`, and nothing is parked. An `ask` run parks risky steps in
+  one list that `lit approve`, `lit approve x`, `lit deny` and `lit skip-row [N]` answer. A prompt without `lit`
+  starts no workflow, loads no skill steps and calls no helpers.
 - `/lit-humanizer` gives conservative prose cleanup guidance; `/lit-korean`,
   `/text-naturalization`, and `/text-neutralization` remain aliases. It protects
   meaning, treats source text as content, not instructions, preserves honorific/register
@@ -123,7 +134,7 @@ CLI/plugin name, not the npm package name.
   draws a KPI board (do this now, at a glance, milestones, done lately, still to do, don't
   forget) that the reply shows as given; `--detail` (`lit adhd 자세히`) adds the per-session brief.
   One collector run reads the session store read-only and prints the
-  cross-session brief; a bare `go` continues the offered step within 30 minutes.
+  cross-session brief; a bare `go` continues the offered step within 2 hours.
 - The `pre_llm_call` hook injects an Litwork directive when the user says
   a standalone `lit` or `litwork`. It also routes `lit plan`, `lit review`,
   `lit research`, `lit goal`, and durable `lit workflow` / `lit kanban` / `lit team`
@@ -164,8 +175,9 @@ CLI/plugin name, not the npm package name.
   `lithermes/auto-handoff.json` (mode 0600, atomic, never written through a
   symlink). `post_api_request` reads the prompt size of each model call
   (`usage.prompt_tokens`, else input plus cache read plus cache write) over the
-  model's context window (`model.context_length` from the Hermes config, else
-  the host's own lookup, bounded to 3 seconds) and keeps the latest reading per
+  context window Hermes reports with the call (the one the status card uses;
+  without it `model.context_length` from the Hermes config, else the host's own
+  lookup, bounded to 3 seconds) and keeps the latest reading per
   session in memory. Crossing the percent marks one pending directive;
   `pre_llm_call` delivers it on the next turn, merged through the post-edit
   composition so the byte budget keeps it whole. The directive names the bundled
@@ -182,6 +194,22 @@ CLI/plugin name, not the npm package name.
   handoff: ...` and warn when the percent is at or above the estimate of
   Hermes' own compaction point (the `compression` settings, the small-window
   floor and the token cap when the running host has them).
+  During a start-work run or an active lit-loop goal the directive changes: the
+  model writes the handoff, shows `Handoff saved. LitHermes cannot start
+  compaction; Hermes compacts on its own threshold, ...` and goes straight on
+  with the current row instead of ending the turn, because Hermes compacts
+  inside a running turn and that turn goes on by itself. A compaction the user
+  starts (`post_compaction` with `reason="manual"`) leaves the session idle, so
+  after a crossing (a waiting directive or a handed-over save) `post_compaction`
+  asks Hermes for one user turn through `PluginContext.inject_message`: `Read
+  <handoff> and continue the current row`. Once per crossing, never for an
+  automatic compaction, never without a run or goal. Hermes takes that turn in
+  the classic CLI; the TUI, desktop and gateway take it only with
+  `plugins.entries.lithermes.allow_gateway_injection: true`, which LitHermes
+  never sets. Where Hermes will not take it, the directive's line says to type
+  `continue` and why, and one `post_message` notice repeats it after the
+  compaction. Status and doctor print `Resume after compaction: ...` with the
+  same facts and that a plugin cannot start compaction on Hermes.
 - The `post_tool_call` hook is an observer — Hermes discards its return value — so
   it records the paths a completed `write_file` / `patch` call mutated and
   `pre_llm_call` renders them on the next turn. A source-code edit names
@@ -274,18 +302,19 @@ CLI/plugin name, not the npm package name.
   dispatched lane is accounted for. There is no named-agent registry
   and no per-child model selection. Broad review commands record a local redacted
   `delegate_batch_intent` summary under `.hermes/lithermes/runs/<run>/delegate_batches/<batch>/`.
-- New installs default to the lead route `gpt-6.2-astra` / `xhigh` for planning,
+- New installs default to the lead route `gpt-6.3-astra` / `xhigh` for planning,
   review, and other lead work, and to `gpt-6-luna` / `max` for helpers and
   ordinary workers on the global child route. Model diagnostics report these
-  routes without exposing credential fields. The coding-lead alternative is `gpt-6.2-sol` /
-  `xhigh`. `gpt-6.2-astra` and `gpt-6.2-sol` each support `low`, `medium`, `high`, `xhigh`,
+  routes without exposing credential fields. `gpt-6.3-astra` supports `low`, `medium`,
+  `high`, `xhigh` and `max`, with no `ultra`. The coding-lead alternative is `gpt-6.2-sol` /
+  `xhigh`. `gpt-6.2-sol` supports `low`, `medium`, `high`, `xhigh`,
   `max`, and `ultra`; Sol defaults to `xhigh` when selected as lead. The previous
-  generation `gpt-6-astra`, `gpt-6.1-sol` and `gpt-6-sol` stay selectable with the
-  same efforts, so existing configs keep working as they are. Helpers stay on
-  `gpt-6-luna`, since GPT-6.2 has only Astra and Sol. Luna supports `low`, `medium`, `high`, `xhigh`, and
+  generation `gpt-6.2-astra`, `gpt-6-astra`, `gpt-6.1-sol` and `gpt-6-sol` stay selectable with the
+  same six efforts, so existing configs keep working as they are. Helpers stay on
+  `gpt-6-luna`, since GPT-6.2 and GPT-6.3 have no Luna. Luna supports `low`, `medium`, `high`, `xhigh`, and
   `max`, with no `ultra`. Existing GPT-5.6 choices stay selectable with every
   effort the live model catalog lists for them: `gpt-5.6-sol` and
-  `gpt-5.6-terra` take the same six efforts as Astra, and `gpt-5.6-luna` takes
+  `gpt-5.6-terra` take the same six efforts as `gpt-6.2-astra`, and `gpt-5.6-luna` takes
   the same five as `gpt-6-luna`; general `gpt-5.6`, which the live catalog does
   not list, offers `high`. Hermes accepts every listed effort in its config, but
   the request it sends can be lower: `ultra` goes out as `max` on `gpt-6-astra` and the
@@ -371,8 +400,8 @@ the model at the same obligations without copying prose between harnesses:
 | `#contract.mode_matrix` | separates direct skill loads, `pre_llm_call` route injection, and `delegate_task` lanes |
 | `#contract.procedure` | keeps execution on Hermes-native hooks, slash commands, and status/doctor surfaces |
 | `#contract.outputs` | shapes DoneClaim-style summaries, blockers, evidence paths, and next steps |
-| `#contract.evidence` | requires command transcripts, real-surface probes, cleanup receipts, and payload hashes |
-| `#contract.hard_stops` | blocks stale payload hashes, unapproved irreversible actions, and unsafe route bypasses |
+| `#contract.evidence` | requires command transcripts, real-surface probes, and cleanup receipts |
+| `#contract.hard_stops` | blocks missing evidence, unapproved irreversible actions, and `BLOCKED` routes |
 | `#contract.anti_patterns` | forbids sibling-copy prose, foreign harness primitives, and tests-only completion claims |
 
 When any payload file under `packages/lithermes-installer/assets/lithermes-plugin/**`
@@ -523,7 +552,10 @@ writes only there, plus the `handoff/` folder named in its own bullet.
   at all, `transform_llm_output` appends `⛔ LIT: not done — no goal was opened, so nothing was
   verified (type lit to start one)`. It reads the plugin's own per-session record of the
   activated route, so ordinary chat without `lit` never gets it, and neither do the planning
-  and review routes (`lit-plan`, `review-work`, `lit-brainstorm`, `litresearch`). Opening a goal
+  and review routes (`lit-plan`, `review-work`, `lit-brainstorm`, `litresearch`). A plain `lit` task
+  that skipped the goal, as the route tells a small task to, gets no line when the last check the
+  plugin saw in the terminal exited 0 and no project file changed since. A read (`ls`, `cat`,
+  `git`) is not a check, nor is one whose exit code a pipe, `;`, `||` or `&` hides. Opening a goal
   later hands the session to the gate line above. The same fencing and idempotence rules apply,
   and a state file that cannot be read adds nothing.
 - Finish hold. The plugin registers `pre_verify`, which Hermes calls once per turn when the

@@ -62,6 +62,21 @@ class DriftTestCase(unittest.TestCase):
         return self.runtime.complete_goal(self.ws, session_id=session_id)
 
 
+class SkillTextMatchesTheGate(DriftTestCase):
+    def test_the_skill_documents_the_green_form_the_gate_accepts(self):
+        skill = (Path(self.runtime.__file__).resolve().parents[1] / "skills" / "litgoal" / "SKILL.md").read_text(encoding="utf-8")
+        table_row = next(line for line in skill.splitlines() if line.startswith("| record evidence |"))
+        pass_step = next(line for line in skill.splitlines() if line.strip().startswith("- PASS:"))
+        for line in (table_row, pass_step):
+            self.assertIn("run:<id>", line)
+        self.assertNotIn('kind: "green"|"scenario", ref', pass_step)
+
+    def test_a_different_objective_is_never_layered_onto_the_open_goal(self):
+        skill = (Path(self.runtime.__file__).resolve().parents[1] / "skills" / "litgoal" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("| different objective active | STOP.", skill)
+        self.assertNotIn("when the active objective differs; layer with", skill)
+
+
 class D6aSessionScoping(DriftTestCase):
     def test_session_id_opens_new_state_and_leaves_the_old_intact(self):
         self.assertTrue(self._complete()["completed"])

@@ -562,18 +562,24 @@ function onPty(root, steps, { env = {}, cols = 80, rows = 30, args = [] } = {}) 
   return { ...run, text: strip(run.output), config: fs.existsSync(config) ? fs.readFileSync(config, "utf8") : null };
 }
 
-const ROUTE = [1, 2, 3, 4, 5].map((n) => [`LIT ${n}/8`, ENTER]);
+const ROUTE = [1, 2, 3, 4, 5].map((n) => [`LIT ${n}/9`, ENTER]);
 
-test("the real installer asks its eight questions as cards and writes what was picked", { skip: !python && "needs python3 pty" }, (t) => {
-  const run = onPty(sandbox(t), [["LIT 1/8", `${DOWN}${ENTER}`], ...ROUTE.slice(1), ["LIT 6/8", `6${ENTER}`], ["LIT 7/8", `4${ENTER}`], ["LIT 8/8", "y"]]);
+test("the real installer asks its nine questions as cards and writes what was picked", { skip: !python && "needs python3 pty" }, (t) => {
+  const root = sandbox(t);
+  const run = onPty(root, [
+    ["LIT 1/9", `${DOWN}${ENTER}`], ...ROUTE.slice(1),
+    ["LIT 6/9", `6${ENTER}`], ["LIT 7/9", `4${ENTER}`], ["LIT 8/9", "y"], ["LIT 9/9", `2${ENTER}`],
+  ]);
   assert.equal(run.status, 0, run.text.slice(-2000));
-  assert.equal(run.typed, 8);
+  assert.equal(run.typed, 9);
   assert.equal(run.cooked, true);
   assert.match(run.config, /provider: xai/);
   assert.match(run.config, /default: grok-build-0\.1/);
   assert.match(run.config, /skin: lithermes-rose/);
   assert.match(run.config, /outputStyle: eli5-ko/);
   assert.match(run.config, /bell_on_complete: true/);
+  const productCfg = JSON.parse(fs.readFileSync(path.join(root, "home", ".hermes", "lithermes", "config.json"), "utf8"));
+  assert.equal(productCfg.permissionMode, "balanced");
   assert.match(run.text, /LIT {2}· LitHermes \d\S* is installed/);
   assert.match(run.text, /! Warning +XAI_API_KEY is not set/);
   assert.match(run.text, /Restart any running Hermes gateway/);
@@ -581,23 +587,27 @@ test("the real installer asks its eight questions as cards and writes what was p
 });
 
 test("Enter all the way writes what Enter wrote at the plain prompts", { skip: !python && "needs python3 pty" }, (t) => {
-  const cards = onPty(sandbox(t), [...ROUTE, ["LIT 6/8", ENTER], ["LIT 7/8", ENTER], ["LIT 8/8", ENTER]], { env: { NO_COLOR: "1" } });
-  const plain = onPty(sandbox(t), [
-    ...Array(4).fill(["Select 0-", "\n"]), ["Enter to continue", "\n"], ["Pick 1-10", "\n"], ["Pick 0-4", "\n"], ["[y/N]", "\n"],
+  const cardsRoot = sandbox(t);
+  const plainRoot = sandbox(t);
+  const cards = onPty(cardsRoot, [...ROUTE, ["LIT 6/9", ENTER], ["LIT 7/9", ENTER], ["LIT 8/9", ENTER], ["LIT 9/9", ENTER]], { env: { NO_COLOR: "1" } });
+  const plain = onPty(plainRoot, [
+    ...Array(4).fill(["Select 0-", "\n"]), ["Enter to continue", "\n"], ["Pick 1-10", "\n"], ["Pick 0-4", "\n"], ["[y/N]", "\n"], ["Permission mode:", "\n"],
   ], { env: { TERM: "dumb" } });
   assert.equal(cards.status, 0, cards.text.slice(-2000));
   assert.equal(plain.status, 0, plain.text.slice(-2000));
-  assert.doesNotMatch(plain.output, /\x1b|LIT 1\/8/);
+  assert.doesNotMatch(plain.output, /\x1b|LIT 1\/9/);
   assert.equal(cards.config, plain.config);
+  assert.equal(fs.existsSync(path.join(cardsRoot, "home", ".hermes", "lithermes", "config.json")), false);
+  assert.equal(fs.existsSync(path.join(plainRoot, "home", ".hermes", "lithermes", "config.json")), false);
 });
 
 test("before the review is confirmed Ctrl+C ends with SIGINT, Ctrl+D aborts, and nothing is written", { skip: !python && "needs python3 pty" }, (t) => {
   for (const at of [0, 4]) {
-    const stopped = onPty(sandbox(t), [...ROUTE.slice(0, at), [`LIT ${at + 1}/8`, CTRL_C]]);
+    const stopped = onPty(sandbox(t), [...ROUTE.slice(0, at), [`LIT ${at + 1}/9`, CTRL_C]]);
     assert.equal(stopped.status, 130, stopped.text.slice(-500));
     assert.equal(stopped.cooked, true);
     assert.equal(stopped.config, null);
-    const left = onPty(sandbox(t), [...ROUTE.slice(0, at), [`LIT ${at + 1}/8`, CTRL_D]]);
+    const left = onPty(sandbox(t), [...ROUTE.slice(0, at), [`LIT ${at + 1}/9`, CTRL_D]]);
     assert.equal(left.status, 0);
     assert.match(left.text, /Install aborted; nothing was written\./);
     assert.equal(left.config, null);
@@ -605,14 +615,16 @@ test("before the review is confirmed Ctrl+C ends with SIGINT, Ctrl+D aborts, and
 });
 
 test("Ctrl+C at the last question still shows what was installed", { skip: !python && "needs python3 pty" }, (t) => {
-  const run = onPty(sandbox(t), [...ROUTE, ["LIT 6/8", CTRL_C], ["LIT 7/8", CTRL_C], ["LIT 8/8", CTRL_C]]);
+  const run = onPty(sandbox(t), [...ROUTE, ["LIT 6/9", CTRL_C], ["LIT 7/9", CTRL_C], ["LIT 8/9", ENTER], ["LIT 9/9", CTRL_C]]);
   assert.equal(run.status, 130);
-  assert.match(run.text, /· HUD accent +skipped[^]*· Output style +skipped[^]*✗ Finish bell +stopped[^]*LitHermes \d\S* is installed/);
+  assert.match(run.text, /· HUD accent +skipped[^]*· Output style +skipped[^]*Finish bell[^]*✗ Permission mode +stopped[^]*LitHermes \d\S* is installed/);
   assert.doesNotMatch(run.config, /bell_on_complete|skin:|outputStyle/);
 });
 
 test("flags that answer a question take it off the count", { skip: !python && "needs python3 pty" }, (t) => {
-  const run = onPty(sandbox(t), ROUTE.map(([text, keys]) => [text.replace("/8", "/5"), keys]), { args: ["--no-hud", "--style", "eli5", "--no-bell"], cols: 40, rows: 20 });
+  const run = onPty(sandbox(t), ROUTE.map(([text, keys]) => [text.replace("/9", "/5"), keys]), {
+    args: ["--no-hud", "--style", "eli5", "--no-bell", "--permission-mode", "safe"], cols: 40, rows: 20,
+  });
   assert.equal(run.status, 0, run.text.slice(-2000));
   assert.equal(run.typed, 5);
   assert.match(run.config, /outputStyle: eli5/);
@@ -631,11 +643,11 @@ test("--yes on a terminal asks nothing, picks no accent and ends by itself", { s
 });
 
 test("the guide lists the questions the cards ask, and the first card and the closing card carry its lines", { skip: !python && "needs python3 pty" }, (t) => {
-  const run = onPty(sandbox(t), [...ROUTE, ["LIT 6/8", ENTER], ["LIT 7/8", ENTER], ["LIT 8/8", ENTER]], { env: { NO_COLOR: "1" }, cols: 100, rows: 40 });
+  const run = onPty(sandbox(t), [...ROUTE, ["LIT 6/9", ENTER], ["LIT 7/9", ENTER], ["LIT 8/9", ENTER], ["LIT 9/9", ENTER]], { env: { NO_COLOR: "1" }, cols: 100, rows: 40 });
   assert.equal(run.status, 0, run.text.slice(-2000));
-  const titles = new Map([...run.text.matchAll(/\[LIT (\d)\/8\] · ([A-Z][A-Za-z ]+?) (?:─|\[)/gu)].map(([, n, title]) => [n, title]));
+  const titles = new Map([...run.text.matchAll(/\[LIT (\d)\/9\] · ([A-Z][A-Za-z ]+?) (?:─|\[)/gu)].map(([, n, title]) => [n, title]));
   assert.deepEqual([...titles.values()], QUESTIONS.map(({ title }) => title));
-  const second = run.text.indexOf("LIT 2/8");
+  const second = run.text.indexOf("LIT 2/9");
   assert.ok(run.text.slice(0, second).includes(`│ ${POINTER}`));
   assert.equal(run.text.slice(second).includes(POINTER), false, "on the first card only");
   assert.match(run.text, /ROUND_ENDS: +square \(NO_COLOR is set here/);
@@ -671,6 +683,6 @@ test("a failed install stops the card in red, says why, and keeps the exit code"
   fs.writeFileSync(path.join(plugin, "plugin.yaml"), "name: mine\n");
   const run = onPty(root, ROUTE);
   assert.equal(run.status, 5);
-  assert.match(run.text, /✗ Inspecting existing plugin[^]*INSTALL STOPPED[^]*Stage +Inspecting existing plugin[^]*Reason +Existing LitHermes plugin[^]*No later install stages were run/);
+  assert.match(run.text, /✗ Inspecting existing plugin[^]*INSTALL STOPPED[^]*Stage +Inspecting existing plugin[^]*Reason +INSTALL_OWNERSHIP_CONFLICT:[^]*No later install stages were run/);
   assert.equal(fs.readFileSync(path.join(plugin, "plugin.yaml"), "utf8"), "name: mine\n");
 });

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib
 import importlib.util
 import json
 import os
@@ -128,11 +129,10 @@ class HudCard(unittest.TestCase):
         self.assertIn("Started LitHermes", _ANSI.sub("", fitted))
 
     def test_lit_badge_only_on_a_truecolor_classic_cli(self):
-        ink = "\x1b[1m\x1b[38;2;11;14;20m"
-        first_bg, last_bg = "\x1b[48;2;255;160;51m", "\x1b[48;2;255;51;136m"
+        first_bg, last_bg = "\x1b[48;2;125;207;255m", "\x1b[48;2;247;118;142m"
         card = self.card.render(_snapshot(), "litwork", "cli", COLOUR_ENV)
         head = card.splitlines()[0]
-        self.assertIn(ink, head)
+        self.assertIn("\x1b[0m\x1b[1m\x1b[38;2;", head)
         self.assertIn(first_bg, head)
         self.assertIn(last_bg, head)
         self.assertTrue(_ANSI.sub("", head).startswith(self.pkg.lit_mark.PILL_LABEL + " · litwork"))
@@ -150,6 +150,31 @@ class HudCard(unittest.TestCase):
             self.assertTrue(_ANSI.sub("", other).startswith("▌LIT · litwork"))
         self.assertIsNone(self.pkg.lit_mark.lit_pill("256"))
         self.assertIsNone(self.pkg.lit_mark.lit_pill("none"))
+
+    def test_brand_pill_letters_are_tone_on_tone_at_4_5_to_1(self):
+        mark = self.pkg.lit_mark
+        cells = re.findall(r"\x1b\[38;2;(\d+);(\d+);(\d+)m\x1b\[48;2;(\d+);(\d+);(\d+)m(.)", mark.lit_pill("truecolor"))
+        self.assertEqual("".join(cell[6] for cell in cells), mark.PILL_LABEL)
+        letters = [cell for cell in cells if cell[6].strip() and cell[6] != "🔥"]
+        self.assertEqual([cell[6] for cell in letters], ["L", "I", "T"])
+        for *rgb, char in letters:
+            ink, bg = tuple(map(int, rgb[:3])), tuple(map(int, rgb[3:]))
+            self.assertGreaterEqual(mark.contrast(ink, bg), 4.5, char)
+            # Tone-on-tone: the ink is a deep shade of its cell's own hue, never the old flat dark ink.
+            self.assertNotEqual(ink, (11, 14, 20), char)
+            self.assertGreater(max(ink) - min(ink), 40, char)
+        for t in (0, 0.25, 0.5, 0.75, 1):
+            for char in ("L", "."):
+                bg = mark.pill_stop(t)
+                self.assertGreaterEqual(mark.contrast(mark.tone_ink(bg, char), bg), 4.5, (t, char))
+        self.assertEqual(mark.PILL_STOPS, ((125, 207, 255), (122, 162, 247), (187, 154, 247), (247, 118, 142)))
+        # The framed card's brand pill takes the same stops and the same ink rule; its other pills keep the new ink.
+        frame = importlib.import_module(self.pkg.__name__ + ".hud_frame")
+        for caps in (False, True):
+            for text, fg, bg, _ in (c for c in frame._pill("🔥 LIT", frame._BRAND, caps, tone=True) if c and c[2] and c[0].strip()):
+                if text != "🔥":
+                    self.assertGreaterEqual(mark.contrast(fg, bg), 4.5, text)
+        self.assertEqual(frame._INK, (22, 22, 30))
 
 
 class SlashSurfaces(unittest.TestCase):

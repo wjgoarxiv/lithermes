@@ -35,15 +35,16 @@ const KEY = Symbol.for("lithermes.tui-card");
 const FAINT = "#30363d";
 const DIM = "#8b949e";
 const WHITE = "#e6edf3";
-const INK = "#0b0f14";
+const INK = "#16161e";
 const ACCENT = "#5fd7ff";
 const VIOLET = "#b48cff";
 const PINK = "#ff2d95";
 const TONES = { ok: "#6bdb8f", warn: "#ffaf3c", bad: "#ff5f5f", dim: DIM };
-const BRAND = ["#ffa033", "#ff6a55", "#ff3388"];
-const SEA = ["#ffdc73", "#ff9a4a", "#ff4f8b", "#b457d6", "#5a46a8"];
-const SUN_INK = [["#ffd24a", "#fff0a0"], ["#ff8f3c", "#ffc15a"], ["#ff2d8a", "#ff6b8f"]];
-const SUN_DARK = "#1a1030";
+// The LIT brand pill's Tokyo Night stops: cyan, blue, magenta, red.
+const BRAND = ["#7dcfff", "#7aa2f7", "#bb9af7", "#f7768e"];
+const SEA = ["#f7768e", "#bb9af7", "#7aa2f7", "#7dcfff", "#3d59a1"];
+const SUN_INK = [["#7dcfff", "#c0eeff"], ["#7aa2f7", "#b4c8ff"], ["#bb9af7", "#f7768e"]];
+const SUN_DARK = "#1a1b26";
 const STARS = [[0, -30], [1, -24], [0, -18], [1, -13], [0, -9], [1, -5], [0, 22], [1, 25], [0, 29], [1, 32], [0, 35]];
 const STAGE_KEYS = ["plan", "runs", "review", "gate", "handoff"];
 
@@ -87,6 +88,44 @@ const mix = (a, b, k) => {
 const ramp = (stops, k) => {
   const at = Math.min(stops.length - 1.001, Math.max(0, k) * (stops.length - 1));
   return mix(stops[Math.floor(at)], stops[Math.floor(at) + 1], at % 1);
+};
+// WCAG 2 contrast between two colours.
+const luminance = (hex) => rgb(hex).reduce((sum, value, i) => {
+  const c = value / 255;
+  return sum + (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4) * [0.2126, 0.7152, 0.0722][i];
+}, 0);
+export const contrast = (a, b) => {
+  const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (high + 0.05) / (low + 0.05);
+};
+const hsl = (h, s, l) => {
+  const a = s * Math.min(l, 1 - l);
+  const f = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
+  return `#${[f(0), f(8), f(4)].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+};
+const hueOf = (hex) => {
+  const [x, y, z] = rgb(hex).map((v) => v / 255);
+  const max = Math.max(x, y, z);
+  const d = max - Math.min(x, y, z);
+  if (d === 0) return 0;
+  return ((max === x ? ((y - z) / d) % 6 : max === y ? (z - x) / d + 2 : (x - y) / d + 4) * 60 + 360) % 360;
+};
+// A brand letter's ink: its cell's own hue at saturation 0.95, lightness stepped down from 0.40 (0.48 for a
+// dot) until it reads at 4.5:1 or better on that cell.
+const inks = new Map();
+export const toneInk = (bg, ch = "") => {
+  const start = ch === "." ? 0.48 : 0.4;
+  const key = bg + start;
+  if (!inks.has(key)) {
+    if (inks.size > 500) inks.clear();
+    let found = "#000000";
+    for (let step = 0; step <= 40; step += 1) {
+      const ink = hsl(hueOf(bg), 0.95, Math.max(0, start - step * 0.01));
+      if (contrast(ink, bg) >= 4.5) { found = ink; break; }
+    }
+    inks.set(key, found);
+  }
+  return inks.get(key);
 };
 
 // --- the scene --------------------------------------------------------------------------------
@@ -140,14 +179,14 @@ export const paintScene = (grids, at, t) => {
     const x = at + dx;
     if (x < 0 || x >= grids[r].length || !clear(text[r], x, 3)) continue;
     const twinkle = 0.5 + 0.5 * Math.sin(s * 1.7 + dx * 2.1);
-    grids[r][x] = { ch: twinkle > 0.85 ? "*" : twinkle > 0.45 ? "+" : ".", fg: mix(FAINT, dx % 2 ? "#a99bff" : "#ff9ad5", 0.35 + 0.65 * twinkle) };
+    grids[r][x] = { ch: twinkle > 0.85 ? "*" : twinkle > 0.45 ? "+" : ".", fg: mix(FAINT, dx % 2 ? "#bb9af7" : "#7dcfff", 0.35 + 0.65 * twinkle) };
   }
   const dash = t === null ? 9 : s % 9;
   if (dash < 1.1) {
     const head = Math.round(at + SUN_W + 22 - (dash / 1.1) * 34);
     ["*", "-", "-", "."].forEach((ch, i) => {
       const x = head + i;
-      if (x >= 0 && x < grids[0].length && clear(text[0], x, 3)) grids[0][x] = { ch, fg: mix("#fff4e0", "#b457d6", i / 3), bold: i === 0 };
+      if (x >= 0 && x < grids[0].length && clear(text[0], x, 3)) grids[0][x] = { ch, fg: mix("#c0caf5", "#7aa2f7", i / 3), bold: i === 0 };
     });
   }
   const mid = at + SUN_W / 2 - 0.5;
@@ -169,10 +208,11 @@ const clock = (ms) => {
   const total = Math.max(0, Math.floor(ms / 1000));
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 };
-const pill = (text, stops, caps) => {
+// Bold letters on a gradient; `tone` (the brand pill) inks each letter in its own cell's hue.
+const pill = (text, stops, caps, tone = false) => {
   const chars = [...text];
   const at = (i) => ramp(stops, chars.length < 2 ? 0 : i / (chars.length - 1));
-  const body = chars.map((ch, i) => ({ text: ch, fg: INK, bg: at(i), bold: true }));
+  const body = chars.map((ch, i) => ({ text: ch, fg: tone ? toneInk(at(i), ch) : INK, bg: at(i), bold: true }));
   return caps
     ? [{ text: "", fg: at(0) }, ...body, { text: "", fg: at(chars.length - 1) }]
     : [{ text: " ", bg: at(0) }, ...body, { text: " ", bg: at(chars.length - 1) }];
@@ -220,7 +260,7 @@ const plainRows = (model, { width, t, now }) => {
     if (right.length && 2 + size(left) + 2 + size(right) + 2 + 4 <= width) put(right, width - 4 - size(right));
     return cells;
   };
-  const state = model.done ? "DONE ✓" : model.working ? "WORK ●" : "YOUR TURN";
+  const state = model.wait || (model.done ? "DONE ✓" : model.working ? "WORK ●" : "YOUR TURN");
   const side = (cells) => [{ ch: "│" }, { ch: " " }, ...cells, { ch: " " }, { ch: "│" }];
   return [
     frame(false, [{ text: "LIT", bold: true }, { text: " · goal", bold: true }], [{ text: state, bold: true }]),
@@ -267,6 +307,7 @@ const FRAME = [PINK, VIOLET, ACCENT];
 // What the top edge says: one word and one mark, from the record alone. Third: the frame's own colours
 // where the state has some.
 const stateOf = (model, now) => {
+  if (model.wait) return [model.wait, model.waitAmber ? TONES.warn : ACCENT, model.waitAmber ? ["#ff8f3c", "#ffd24a"] : undefined];
   const busy = model.lanes.filter((lane) => lane.state === "running").length;
   const stage = model.stages.find((row) => row.state === "active")?.key ?? "work";
   if (model.done) return ["DONE ✓", TONES.ok];
@@ -324,6 +365,7 @@ const laneRows = (model, reach, room, t, now, caps) => {
       words(name + " ".repeat(nameW - textWidth(name) + 1), WHITE, true),
       ...(running ? walk(barW, t) : gauge(lane.state === "ok" ? 1 : 0, barW, caps, [TONES.ok, ACCENT])),
       words(` ${running ? "running" : lane.state === "ok" ? "done" : "stopped"}`, tone), words(time, WHITE),
+      ...(lane.quiet ? [words(` ${lane.quiet}`, TONES.warn), words(" wake it?", DIM)] : []),
       ...(lane.calls ? [words(" · ", DIM), words(String(lane.calls), WHITE), words(lane.calls === 1 ? " call" : " calls", DIM)] : []),
     ]);
   });
@@ -332,19 +374,13 @@ const laneRows = (model, reach, room, t, now, caps) => {
 };
 
 const skillChips = (model, reach, caps) => {
-  const draw = (mark) => {
-    const out = [words("skills ", DIM)];
-    let all = true;
-    for (const name of model.skills) {
-      const chip = [...(out.length > 1 ? [words(" ")] : []), ...pill(mark + name, [ACCENT, ACCENT, VIOLET], caps)];
-      all = size(out) + size(chip) <= reach;
-      if (!all) break;
-      out.push(...chip);
-    }
-    return { out: out.length > 1 ? out : [], all };
-  };
-  const marked = draw("⚡ ");
-  return marked.all ? marked.out : draw("").out;
+  const out = [words("skills ", DIM)];
+  for (const name of model.skills) {
+    const chip = [...(out.length > 1 ? [words(" ")] : []), ...pill(name, [ACCENT, ACCENT, VIOLET], caps)];
+    if (size(out) + size(chip) > reach) break;
+    out.push(...chip);
+  }
+  return out.length > 1 ? out : [];
 };
 
 // Full colour: the whole card. Between five and ten rows stand in the frame.
@@ -378,9 +414,14 @@ const richRows = (model, { width, t, now, caps, rows }) => {
     ? model.runs.flatMap((run, i) => [words(i ? " · " : "", DIM), words(run.text, TONES[run.tone])])
     : [words("no signed runs yet", DIM)])];
   const chips = skillChips(model, reach, caps);
+  const sessionLine = (model.sessions || []).slice(0, 3).map((row) => `${row.name} ${row.state}`).join(" · ");
+  const toastLine = model.toast ? [words(clip(model.toast, reach), TONES.warn)] : [];
   const room = Math.max(0, Math.min(6, rows - 24));
   const body = [pair(map, mapRight, inner), pair(task, tool, inner), fit(goal, inner), fit(runs, inner),
-    ...laneRows(model, reach, room, t, now, caps).map((row) => fit(row, inner)), fit(chips, inner)];
+    ...laneRows(model, reach, room, t, now, caps).map((row) => fit(row, inner)),
+    ...(sessionLine ? [fit([words(sessionLine, DIM)], inner)] : []),
+    ...(toastLine.length ? [fit(toastLine, inner)] : []),
+    fit(chips, inner)];
   // The sun stands in the last three rows; a row that needs its place keeps it away.
   const scene = body.slice(-3);
   const sun = paintScene(scene, at, t);
@@ -393,7 +434,7 @@ const richRows = (model, { width, t, now, caps, rows }) => {
       const dx = i - (at + 1.5 + SUN_W / 2);
       const near = Math.max(0, 1 - Math.abs(dx) / 26);
       const ring = 0.5 + 0.5 * Math.sin(Math.abs(dx) * 0.55 - (t ?? 0) * 2.6);
-      hue = mix(hue, near > 0.6 ? "#ffd24a" : "#ff8f3c", Math.min(1, near * (0.45 + 0.85 * ring)));
+      hue = mix(hue, near > 0.6 ? "#7dcfff" : "#7aa2f7", Math.min(1, near * (0.45 + 0.85 * ring)));
     }
     return model.working || busy || model.done || state[2] ? hue : mix(hue, FAINT, 0.45);
   };
@@ -406,12 +447,20 @@ const richRows = (model, { width, t, now, caps, rows }) => {
     if (right.length && size(left) + size(right) + 10 <= width) put(right, width - 4 - size(right));
     return cells;
   };
-  const route = model.route || "goal";
+  const route = model.spinner || model.route || "goal";
   const heat = model.context === null ? null : model.context >= 85 ? TONES.bad : model.context >= 65 ? TONES.warn : ACCENT;
+  const kept = new Set(readoutsFor(width));
   const parts = [
-    ...(heat ? [[words("ctx ", DIM), words(`${model.context}% `, heat, true), ...fineGauge(model.context / 100, 8, caps, heat === ACCENT ? [VIOLET, ACCENT] : [heat, heat])]] : []),
-    [words("gate ", DIM), words(model.gate ? "OPEN ✓" : "CLOSED", model.gate ? TONES.ok : TONES.bad, true)],
-    ...(model.branch ? [[words("⎇ ", DIM), words(clip(model.branch, 28), ACCENT)]] : []),
+    ...(heat && kept.has("context") ? [[words("ctx ", DIM), words(`${model.context}% `, heat, true), ...fineGauge(model.context / 100, 8, caps, heat === ACCENT ? [VIOLET, ACCENT] : [heat, heat])]] : []),
+    ...(kept.has("gate") ? [[words("gate ", DIM), words(model.gate ? "OPEN ✓" : "CLOSED", model.gate ? TONES.ok : TONES.bad, true)]] : []),
+    ...(model.branch && kept.has("branch") ? [[words("⎇ ", DIM), words(clip(model.branch, 28), ACCENT)]] : []),
+    ...(model.turn && kept.has("turn") ? [[words(model.turn, WHITE)]] : []),
+    ...(model.model && kept.has("model") ? [[words(clip(model.model, 24), WHITE)]] : []),
+    ...(model.window && kept.has("window") ? [[words(model.window, DIM)]] : []),
+    ...(model.limits && kept.has("limits") ? [[words(model.limits, DIM)]] : []),
+    ...(model.runOut && kept.has("runOut") ? [[words(model.runOut, TONES.warn)]] : []),
+    ...(model.handoff && kept.has("handoff") ? [[words(model.handoff, model.handoff.includes("⚠") ? TONES.warn : ACCENT)]] : []),
+    ...(model.prompt && kept.has("prompt") ? [[words(clip(model.prompt, 32), DIM)]] : []),
   ];
   const foot = parts.reduce((out, part) => {
     const next = out.length ? [...out, words(" · ", DIM), ...part] : part;
@@ -419,7 +468,10 @@ const richRows = (model, { width, t, now, caps, rows }) => {
   }, []);
   const side = (cells) => [{ ch: "│", fg: edge(0) }, { ch: " " }, ...cells, { ch: " " }, { ch: "│", fg: edge(width - 1) }];
   return [
-    frame(false, [...pill("🔥 LIT", BRAND, caps), words(" · ", DIM), words(route, state[2] ? state[1] : ACCENT, true)], [words(state[0], state[1], true)]),
+    frame(false, [
+      ...pill("🔥 LIT", BRAND, caps, true), words(" · ", DIM), words(route, state[2] ? state[1] : ACCENT, true),
+      ...(model.restart ? [words("  ", DIM), words(model.restart, TONES.warn)] : []),
+    ], [words(state[0], state[1], true)]),
     ...body.slice(0, -3).concat(scene).map(side),
     frame(true, foot, []),
   ].map(toSpans);
@@ -427,6 +479,13 @@ const richRows = (model, { width, t, now, caps, rows }) => {
 
 // The card's rows of spans, each exactly `width` cells. `t` is the motion's seconds or null at rest,
 // `now` the clock the running times are read from, `rows` the terminal's height.
+// Which footer readouts fit. A narrow card drops the prompt and the limits before the branch.
+export const readoutsFor = (width) => {
+  if (width < 64) return ["context", "gate", "branch"];
+  if (width < 84) return ["context", "gate", "branch", "turn", "model", "handoff"];
+  return ["context", "gate", "branch", "turn", "model", "window", "limits", "runOut", "handoff", "prompt"];
+};
+
 export const cardRows = (model, { width, t = null, now = Date.now(), rich = true, caps = false, rows = 40 }) => (
   rich ? richRows(model, { width, t, now, caps, rows }) : plainRows(model, { width, t, now }));
 
@@ -443,7 +502,7 @@ export const compactRow = (model, { width, now = Date.now(), rich = true, caps =
   const [state, ink] = stateOf(model, now);
   const gate = model.gate ? "gate OPEN ✓" : "gate CLOSED";
   const proof = `${model.passed}/${model.total}`;
-  const badge = rich ? pill("🔥 LIT", BRAND, caps) : [{ text: "🔥 LIT", bold: true }];
+  const badge = rich ? pill("🔥 LIT", BRAND, caps, true) : [{ text: "🔥 LIT", bold: true }];
   const tone = (text, fg, bold = false) => (rich ? words(text, fg, bold) : { text, ...(bold ? { bold } : {}) });
   const dim = (text) => tone(text, DIM);
   const wordings = [
@@ -514,10 +573,30 @@ export const toModel = (record, now = Date.now(), isAlive = alive) => {
       const live = now - seen < WORK_STALE_MS && isAlive(record.pid);
       const state = LANE_STATES.includes(lane?.state) ? (lane.state === "running" && !live ? "bad" : lane.state) : null;
       const since = Number(lane?.since) * 1000;
+      const touched = Number(lane?.touched) > 0 ? Number(lane.touched) * 1000 : since;
       if (!name || !state || !(since > 0)) return [];
-      return [{ name, state, since, ended: Math.max(since, Number(lane.ended) * 1000 || since), calls: count(lane.calls) }];
+      const silent = state === "running" ? Math.max(0, now - touched) : 0;
+      const quiet = silent >= 600_000 ? `quiet for ${Math.floor(silent / 60000)}m` : "";
+      return [{ name, state, since, ended: Math.max(since, Number(lane.ended) * 1000 || since), calls: count(lane.calls), quiet }];
     }),
     laneCount: count(record.lane_count),
+    model: named(record.model) ? clip(plainText(record.model), 40) : "",
+    prompt: typeof record.prompt === "string" ? clip(plainText(record.prompt), 48) : "",
+    window: /^[\d.]+[mk]?$/.test(String(record.window ?? "")) ? String(record.window) : "",
+    limits: typeof record.limits === "string" ? clip(plainText(record.limits), 40) : "",
+    runOut: typeof record.run_out === "string" ? clip(plainText(record.run_out), 40) : "",
+    turn: typeof record.turn === "string" && record.turn.startsWith("turn +") ? clip(record.turn, 40) : "",
+    handoff: typeof record.handoff === "string" && record.handoff.startsWith("handoff") ? clip(record.handoff, 24) : "",
+    restart: typeof record.restart === "string" && record.restart.startsWith("restart to ") ? clip(record.restart, 52) : "",
+    wait: typeof record.wait === "string" ? clip(plainText(record.wait), 40) : "",
+    waitAmber: record.wait_amber === true,
+    spinner: typeof record.spinner === "string" && record.spinner ? clip(plainText(record.spinner), 32) : "",
+    toast: typeof record.toast === "string" ? clip(plainText(record.toast), 80) : "",
+    sessions: (Array.isArray(record.sessions) ? record.sessions : []).slice(0, 6).flatMap((row) => {
+      const name = clip(plainText(row?.name), 40);
+      const state = ["running", "idle", "ended"].includes(row?.state) ? row.state : "";
+      return name && state ? [{ name, state, kind: row.kind === "pane" ? "pane" : "session" }] : [];
+    }),
   };
 };
 
@@ -550,11 +629,18 @@ export const cardDepth = (env, textColor) => {
   if (env.TERM === "dumb") return plain("TERM is dumb");
   const locale = env.LC_ALL || env.LC_CTYPE || env.LANG || "";
   if (locale && !/utf-?8/i.test(locale)) return plain("the locale is not UTF-8");
-  const word = (env.LITHERMES_HUD_COLOR ?? "").trim().toLowerCase();
-  const forced = word === "plain" || word === "256" || word === "truecolor" ? word : "";
+  const forcedWord = () => {
+    for (const key of ["LITHERMES_HUD_COLOR_DEPTH", "LITHERMES_HUD_COLOR"]) {
+      if (!(key in env)) continue;
+      const word = (env[key] ?? "").trim().toLowerCase();
+      if (word === "plain" || word === "16" || word === "256" || word === "truecolor") return word;
+    }
+    return "";
+  };
+  const forced = forcedWord();
   if (forced === "plain") return plain("LITHERMES_HUD_COLOR is plain");
   const announced = /truecolor|24bit/i.test(env.COLORTERM ?? "") || /direct/i.test(env.TERM ?? "") ? "truecolor" : /256color/i.test(env.TERM ?? "") ? "256" : "";
-  const depth = forced === "256" || forced === "truecolor" ? forced : announced;
+  const depth = forced === "16" || forced === "256" || forced === "truecolor" ? forced : announced;
   if (!depth) return plain("the terminal names no colour depth");
   const light = saysLight(env);
   if (light) return plain("the background is light");

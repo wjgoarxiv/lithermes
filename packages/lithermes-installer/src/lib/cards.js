@@ -25,16 +25,17 @@ function ink(hex, basic) {
   const near = BRIGHT.reduce((best, slot, i) => (distance(slot, rgb) < distance(BRIGHT[best], rgb) ? i : best), 0);
   return { rgb, basic: basic ?? 91 + near };
 }
-const PINK = ink("#ff2d95", 95);
-const VIOLET = ink("#b48cff", 94);
+// Tokyo Night, except the product's own gold.
+const PINK = ink("#bb9af7", 95);
+const VIOLET = ink("#7aa2f7", 94);
 const AMBER = ink("#ffd54f", 93); // the gold of this product's chrome mark
-const ORANGE = ink("#ff8f3c", 93);
-const NIGHT = ink("#0b0f14", 30);
-const IVORY = ink("#f2efdf", 97);
-const ROW = ink("#34205c", 35);
-const GOOD = ink("#50e68c", 92);
-const WARN = ink("#ffb02e", 93);
-const BAD = ink("#ff5577", 91);
+const ORANGE = ink("#ff9e64", 93);
+const NIGHT = ink("#16161e", 30);
+const IVORY = ink("#c0caf5", 97);
+const ROW = ink("#292e42", 35);
+const GOOD = ink("#9ece6a", 92);
+const WARN = ink("#e0af68", 93);
+const BAD = ink("#f7768e", 91);
 
 const PRETTY = Object.freeze({
   corners: "╭╮╰╯", across: "─", side: "│", at: "❯", done: "✓", stop: "✗", warn: "!", dot: "·", run: "▸",

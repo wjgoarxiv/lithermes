@@ -122,6 +122,17 @@ class RouteContextBudget(NaturalRoutingCase):
             "Current Hermes working directory is the default output root",
             "Do not copy or install into the account home",
             "Use the request language for user-facing artifact text",
+            "Small task: do it directly, run its own check once, and load no other skill.",
+            "original user task",
+            "<lithermes-reader-facing-communication>",
+        ):
+            self.assertIn(required, context)
+        # Row 9b: the loop, goal, reviewer and lit-code lines moved whole into the
+        # references file the route names; the route reads it before multi-step work.
+        reference = Path(_ASSET_DIR) / "references" / "lit-route.md"
+        self.assertIn(str(reference.resolve()), context)
+        moved = reference.read_text(encoding="utf-8")
+        for required in (
             "goal_set",
             "goal_complete is REFUSED",
             "/goal is user-managed",
@@ -134,10 +145,8 @@ class RouteContextBudget(NaturalRoutingCase):
             ".py",
             ".go",
             "lithermes:frontend-ui-ux",
-            "original user task",
-            "<lithermes-reader-facing-communication>",
         ):
-            self.assertIn(required, context)
+            self.assertIn(required, moved)
 
     def test_second_lit_prompt_in_one_session_stays_whole(self):
         self._turn(LITWORK_ROUTES["lit-en"], "budget-seq", first=True)
@@ -165,6 +174,37 @@ class RouteContextBudget(NaturalRoutingCase):
                 for required in ("login, paywall, CAPTCHA", "Attempt/Verdict", ".hermes/lithermes/litresearch/"):
                     self.assertIn(required, context)
                 self.assertIn('skill_view("lithermes:litresearch")', context)
+
+    def test_every_natural_skill_route_fits_the_host_and_keeps_the_request(self):
+        modes = [*self.core._SKILL_ROUTE_CONTRACTS, "lit-init", "lit-crucible", "lit-plan", "litresearch", "review-work", "litgoal"]
+        for mode in modes:
+            with self.subTest(mode=mode):
+                route = self.core.NaturalLitRoute(mode, "tidy the export module", f"{mode} tidy the export module")
+                context = self.core.build_natural_mode_context(
+                    route, reader_contract=self.core.reader_facing_contract_block(compact=True), session_id="budget-mode"
+                )
+                self.assertLessEqual(_size(context), self.pkg.MAX_HOST_CONTEXT_BYTES)
+                self.assertNotIn("<lithermes-skill-body", context)
+                self.assertIn("tidy the export module", context)
+                self._assert_pointers_resolve(context)
+
+    def test_routes_that_used_to_inline_a_body_reach_the_model_whole_on_a_later_turn(self):
+        for message, skill in (
+            ("lit refactor the export module", "refactor"),
+            ("lit debug the export module", "debugging"),
+            ("lit-burnoff the export module", "lit-burnoff"),
+            ("lit-init the export module", "lit-init"),
+            ("lit-crucible the export module", "lit-crucible"),
+            ("lit start work the export module", "start-work"),
+        ):
+            with self.subTest(skill=skill):
+                context = self._turn(message, f"budget-whole-{skill}", first=False)
+                self._assert_visible_route(context, self.pkg.MAX_HOST_CONTEXT_BYTES)
+                if skill == "start-work":
+                    self.assertNotIn("skill_view", context, "a blocked start must not hand over the execution rules")
+                    continue
+                self.assertIn(f'skill_view("lithermes:{skill}")', context)
+                self.assertIn("the export module", context)
 
     def test_plain_prompt_keeps_the_static_rules_lane_and_nothing_later(self):
         first = self._turn("what is 2+2", "budget-plain", first=True)

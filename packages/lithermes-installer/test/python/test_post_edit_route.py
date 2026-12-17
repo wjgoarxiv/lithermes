@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import os
 import shlex
+import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 try:
     from .plugin_register_test_support import _ASSET_DIR, _FakeCtx, _load_plugin_package, _skill_body
@@ -214,20 +217,50 @@ class PostToolCallDelivery(unittest.TestCase):
         self.assertIsNone(out, "post_tool_call must stay observational")
         self.assertEqual(self.core._PENDING_POST_EDIT["s1"], ["src/app.py"])
 
+    def _profile(self, *extras):
+        """An isolated Hermes profile holding the named extras."""
+        home = tempfile.TemporaryDirectory()
+        self.addCleanup(home.cleanup)
+        for name in extras:
+            skill = Path(home.name) / "skills" / name / "SKILL.md"
+            skill.parent.mkdir(parents=True)
+            skill.write_text(f"---\nname: {name}\n---\n", encoding="utf-8")
+        env = patch.dict(os.environ, {"HERMES_HOME": home.name})
+        env.start()
+        self.addCleanup(env.stop)
+
+    def _edit(self, path, session_id):
+        self.pkg._post_tool_call(tool_name="write_file", args={"path": path}, result="{}", session_id=session_id, status="ok")
+
     def test_next_pre_llm_call_delivers_the_named_skill_then_drains(self):
-        self.pkg._post_tool_call(
-            tool_name="write_file",
-            args={"path": "src/theme.css"},
-            result="{}",
-            session_id="s2",
-            status="ok",
-        )
+        self._profile("frontend-ui-ux", "visual-qa")
+        self._edit("src/theme.css", "s2")
         first = self.pkg._pre_llm_call(user_message="what next?", session_id="s2", platform="cli")
         self.assertIsInstance(first, dict)
         self.assertIn("lithermes:frontend-ui-ux", first["context"])
         self.assertIn("lithermes:visual-qa", first["context"])
         second = self.pkg._pre_llm_call(user_message="what next?", session_id="s2", platform="cli")
         self.assertIsNone(second, "the buffered route must be consumed exactly once")
+
+    def test_quiet_no_lit_s2_a_session_without_lit_names_no_extra_it_cannot_load(self):
+        self._profile()
+        self._edit("src/theme.css", "quiet-css")
+        self.assertIsNone(self.pkg._pre_llm_call(user_message="what next?", session_id="quiet-css", platform="cli"))
+        self._edit("src/App.tsx", "quiet-tsx")
+        context = self.pkg._pre_llm_call(user_message="what next?", session_id="quiet-tsx", platform="cli")["context"]
+        self.assertIn("lithermes:comment-checker", context)
+        self.assertNotIn("frontend-ui-ux", context)
+        self.assertNotIn("visual-qa", context)
+
+    def test_quiet_no_lit_s2_a_lit_session_still_names_both_extras(self):
+        self._profile()
+        self._edit("src/theme.css", "lit-css")
+        context = self.pkg._pre_llm_call(user_message="lit keep going", session_id="lit-css", platform="cli")["context"]
+        self.assertIn("lithermes:frontend-ui-ux", context)
+        self.assertIn("lithermes:visual-qa", context)
+        self._edit("src/other.css", "lit-css")
+        later = self.pkg._pre_llm_call(user_message="what next?", session_id="lit-css", platform="cli")["context"]
+        self.assertIn("lithermes:frontend-ui-ux", later, "lit fired earlier in this session")
 
     def test_model_context_renders_hostile_path_as_inert_data(self):
         hostile_path = (
@@ -435,7 +468,7 @@ class IntentShapedSkillRoutes(unittest.TestCase):
         cls.pkg = _load_plugin_package()
         cls.core = cls.pkg.core
 
-    def test_each_route_injects_its_own_skill_body(self):
+    def test_each_route_names_its_own_skill(self):
         for message, skill in self.ROUTES:
             with self.subTest(message=message):
                 route = self.core.detect_lit_mode(message)
@@ -448,8 +481,8 @@ class IntentShapedSkillRoutes(unittest.TestCase):
                     self.assertIn(f"variants/lithermes/{skill}", context)
                     self.assertNotIn(f'<lithermes-skill-body name="{skill}">', context)
                 else:
-                    self.assertIn(f'<lithermes-skill-body name="{skill}">', context)
-                    self.assertIn(_skill_body(skill), context)
+                    self.assertIn(f'skill_view("lithermes:{skill}")', context)
+                    self.assertNotIn("<lithermes-skill-body", context)
                 self.assertIn("#contract.activation", context)
 
     def test_substrings_compounds_and_code_spans_do_not_route(self):
@@ -617,11 +650,13 @@ class ProgrammingAndScopeDoctrine(unittest.TestCase):
         # The 42 KB lit-code body never reached the model on a lit route (cut on
         # turn 1, spilled later). One visible line now names the skill and the
         # file types its contract claims; the post-edit route still fires after a
-        # code edit.
-        context = self.core.LIT_CONTEXT
+        # code edit. Row 9b: that line moved whole into the references file
+        # LIT_CONTEXT names, read before multi-step work.
+        self.assertNotIn("<lithermes-skill-body", self.core.LIT_CONTEXT)
+        self.assertIn(str(self.core.LIT_ROUTE_REFERENCE), self.core.LIT_CONTEXT)
+        context = self.core.LIT_ROUTE_REFERENCE.read_text(encoding="utf-8")
         self.assertIn('skill_view("lithermes:lit-code")', context)
         self.assertIn('skill_view("lithermes:litwork")', context)
-        self.assertNotIn("<lithermes-skill-body", context)
         for extension in (".py", ".pyi", ".rs", ".ts", ".tsx", ".mts", ".cts", ".go"):
             self.assertIn(extension, context)
             self.assertIn(extension, _skill_body("lit-code").split("---")[1])

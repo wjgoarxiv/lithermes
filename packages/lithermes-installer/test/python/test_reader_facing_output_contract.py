@@ -51,9 +51,13 @@ class ReaderFacingOutputContract(unittest.TestCase):
                 os.chdir(previous)
 
     def _lit_root_context(self, session: str) -> str:
+        """The bare `lit` context plus the full reader contract file it names (row 9b)."""
         result = self._pre_llm_call(user_message="lit", session_id=session)
         self.assertIsInstance(result, dict)
-        return str(result["context"])
+        context = str(result["context"])
+        reference = self.core.READER_CONTRACT_REFERENCE
+        self.assertIn(str(reference), context)
+        return context + "\n" + reference.read_text(encoding="utf-8")
 
     def _contract(self, mode=None, authority=None, boundary="parent_final_answer") -> str:
         render = getattr(self.core, "reader_facing_contract_block", None)
@@ -143,6 +147,19 @@ class ReaderFacingOutputContract(unittest.TestCase):
             return_mode_authority="explicit_parent_to_child_return_mode",
         )
         self.assertIn("selected_mode: audit", explicit_parent_message)
+
+    def test_run_packet_bounds_the_review_loop_like_the_skill_it_carries(self):
+        for command in ("lit", "start-work"):
+            with self.subTest(command=command):
+                message = self.core.build_run_agent_message({
+                    "task": "repair the parser", "run_id": "r", "workspace": "/tmp/r", "evidence_dir": "/tmp/r/evidence",
+                    "strategy": "continue", "command": command, "criteria": [],
+                })
+                wrapper = message.split("<lithermes-skill-body", 1)[0]
+                self.assertNotIn("UNCONDITIONAL", wrapper)
+                self.assertIn("run the reviewer gate (delegate_task a strict reviewer)", wrapper)
+                self.assertIn("at most twice", wrapper)
+                self.assertIn("ask the user", wrapper)
 
     def test_F_clean_human_reply_keeps_detailed_internal_handoff_and_run_state(self):
         state = {

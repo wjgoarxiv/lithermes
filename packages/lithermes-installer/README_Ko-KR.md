@@ -1,13 +1,13 @@
-<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.0.61/readme-assets/cover-motion-still.webp" /><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.0.61/readme-assets/cover-motion.webp" width="100%" alt="LitFamily 모션 커버: 노을빛 터미널 화면입니다. LitHermes의 모서리가 둥근 목표 카드가 단계 지도, 증명 게이지, 목표, 실행 기록, 게이트와 함께 화면을 두르고, 가운데는 픽셀 글자 LITFAMILY와 줄무늬 해가 채우며, 일곱 제품 이름 줄에서 LITHERMES가 켜지고, 아래에서는 Hermes 프롬프트에 요청이 입력됩니다." /></picture></p>
+<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.0/readme-assets/cover-motion-still.webp" /><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.0/readme-assets/cover-motion.webp" width="100%" alt="LitFamily 모션 커버: 노을빛 터미널 화면입니다. LitHermes의 모서리가 둥근 목표 카드가 단계 지도, 증명 게이지, 목표, 실행 기록, 게이트와 함께 화면을 두르고, 가운데는 픽셀 글자 LITFAMILY와 줄무늬 해가 채우며, 일곱 제품 이름 줄에서 LITHERMES가 켜지고, 아래에서는 Hermes 프롬프트에 요청이 입력됩니다." /></picture></p>
 
 <p align="center">
-<a href="#설치"><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.0.61/readme-assets/badge-version.svg" alt="1.0.61" /></a>
-<a href="https://github.com/wjgoarxiv/lithermes/blob/main/LICENSE"><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.0.61/readme-assets/badge-license.svg" alt="MIT license" /></a>
+<a href="#설치"><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.0/readme-assets/badge-version.svg" alt="1.1.0" /></a>
+<a href="https://github.com/wjgoarxiv/lithermes/blob/main/LICENSE"><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.0/readme-assets/badge-license.svg" alt="MIT license" /></a>
 </p>
 
 <p align="center">
-<a href="https://github.com/wjgoarxiv/lithermes/blob/main/docs/guide.ko.md"><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.0.61/readme-assets/lucide-book-open.svg" width="16" alt="" /> 안내</a> &nbsp;
-<a href="https://github.com/wjgoarxiv/lithermes/blob/main/LICENSE"><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.0.61/readme-assets/lucide-shield-check.svg" width="16" alt="" /> MIT</a>
+<a href="https://github.com/wjgoarxiv/lithermes/blob/main/docs/guide.ko.md"><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.0/readme-assets/lucide-book-open.svg" width="16" alt="" /> 안내</a> &nbsp;
+<a href="https://github.com/wjgoarxiv/lithermes/blob/main/LICENSE"><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.0/readme-assets/lucide-shield-check.svg" width="16" alt="" /> MIT</a>
 </p>
 
 # LitHermes
@@ -18,11 +18,11 @@ LitHermes는 [Hermes Agent](https://github.com/NousResearch/hermes-agent)에 붙
 
 Hermes에게 기능 하나를 맡기면 코드를 쓰고 끝났다고 말합니다. 그런데 다음 날 보면 테스트는 한 번도 돌지 않았고, 새 세션을 열면 프로젝트 설명을 처음부터 다시 해야 합니다. LitHermes가 있으면 같은 요청에 `lit`만 붙이면 됩니다. Hermes는 이 작업에서 "끝났다"가 무슨 뜻인지부터 적고, 실패하는 테스트를 추가해 통과시킨 다음, 무엇을 확인했고 무엇은 확인하지 못했는지 알려 줍니다. 세션이 닫힐 때는 핸드오프 메모를 남기고, 같은 프로젝트의 다음 세션이 그 메모를 읽고 이어서 일합니다.
 
-**[GitHub의 README와 문서](https://github.com/wjgoarxiv/lithermes/blob/main/README_Ko-KR.md)** · [English](https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.0.61/README.md)
+**[GitHub의 README와 문서](https://github.com/wjgoarxiv/lithermes/blob/main/README_Ko-KR.md)** · [English](https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.0/README.md)
 
 ## 설치
 
-Hermes Agent 0.21.3 이상과 Node.js 18 이상, 그리고 Hermes 홈(기본 `~/.hermes`)에 쓸 권한이 필요합니다.
+Hermes Agent 0.21.3 이상과 Node.js 18 이상, 그리고 Hermes 홈(기본 `~/.hermes`)에 쓸 권한이 필요합니다. LitHermes 플러그인은 Hermes에 내장된 Python 인터프리터 위에서 실행되며, 해당 인터프리터는 Python 3.10 이상이어야 합니다.
 
 ```sh
 npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes --no-style
@@ -60,6 +60,8 @@ src/dates.py의 날짜 파싱 버그 고쳐줘 lit
 | 6. 넘겨주기 | `/lit-handoff` | 결과와 다음 할 일을 프로젝트의 `HANDOFF.md`에 남깁니다 |
 
 두 방법 모두 [설치](#설치)의 한 줄로 시작합니다.
+
+**계획은 질문 없이 실행됩니다.** `/start-work <계획 파일>`, 또는 `lit plan`이 끝에 던지는 질문에 `yes`나 `go`로 답하면 계획을 한 줄씩 실행하며 도중에 아무것도 묻지 않습니다. 먼저 프로젝트의 되돌릴 지점을 저장합니다. 그 뒤 로컬 단계는 모두 스스로 하고, push, 태그, 배포, 버전 올리기, 기록 고쳐 쓰기, 비밀과 설정 파일, 프로젝트 밖에 쓰기, `sudo`만 건너뜁니다. 끝에 나오는 보고 하나에 건너뛴 단계와 되돌리는 명령 `hermes lithermes restore <run id>`가 적혀 있습니다(`--exact`는 실행이 만든 파일도 지웁니다). `hermes lithermes config autonomy ask`로 바꾸면 그 단계들을 보류했다가 끝에 한 번 묻는 실행이 되고, `config autonomy zero-touch`로 되돌립니다. `lit` 없는 프롬프트는 작업 흐름을 시작하지 않고, 스킬 단계를 싣지 않고, helper를 부르지 않습니다. 자세한 내용과 helper 사다리, 모든 명령은 [GitHub의 README](https://github.com/wjgoarxiv/lithermes/blob/main/README_Ko-KR.md)에 있습니다.
 
 ## 할 수 있는 일
 
@@ -115,6 +117,14 @@ npx --yes --package @litfamily/lithermes@latest -- lithermes uninstall --yes
 ```
 
 `doctor --offline`은 인터넷에 나가지 않고 설치 상태를 확인합니다. 설치 프로그램이 Hermes에 호환성 수정을 했다면 삭제할 때 `--rollback-patches`를 붙이세요. 업데이트는 백업과 되돌리기를 거쳐 스스로 하고, 직접 하려면 `LITHERMES_NO_AUTO_UPDATE=1`을 설정하세요. 중간에 멈춘 설치가 남긴 잠금은 다음 실행 때 저절로 풀립니다. 자세한 내용과 문제 해결은 [설치 문서](https://github.com/wjgoarxiv/lithermes/blob/main/docs/install.ko.md)에 있습니다.
+
+## 설치 경로와 앱 표면
+
+설치 경로는 하나뿐입니다. 위의 설치 프로그램입니다. Hermes 0.23은 `hermes plugins install`로 Git URL에서 플러그인을 추가할 수도 있습니다. 하지만 이 명령은 플러그인 폴더만 복사하고, 설치 프로그램이 함께 맞추는 HUD, 모델 경로, 자동 업데이트, Hermes 패치는 빠집니다. 그래서 LitHermes는 그 경로로 배포하지 않습니다. 경로 하나를 골라 그대로 유지하세요. 플러그인 폴더를 설치와 별도로 손으로 복사해 두면 두 복사본이 모두 떠서 훅이 두 번 돕니다. `lithermes doctor`는 매번 이 경로와 경고를 함께 출력합니다.
+
+`npm install -g @litfamily/lithermes`로 전역 설치하면 패키지만 내려받아질 뿐, 스스로 아무것도 설정하지 않습니다. 현재 npm은 postinstall이 출력한 줄을 숨기므로, 전역 설치 뒤에는 위의 설치 줄을 직접 실행하세요.
+
+앱 표면: 앱용 에디션이 따로 있지는 않고 같은 플러그인이 둘 다 그립니다. 터미널 카드는 `hermes --tui`에서 동작합니다. Hermes 데스크톱 창(기준·레인·게이트를 보여 주는 목표 창)은 만들어져 테스트로 덮여 있지만 아직 실제 데스크톱 앱에서 확인하지 않았으니, 그 표면은 미검증으로 보세요. 앱에는 카드 옵션을 고치는 편집기가 없습니다. 터미널에서 `lithermes config`로 바꾸면 다음 세션의 카드가 따라갑니다.
 
 ## 더 알아보기
 

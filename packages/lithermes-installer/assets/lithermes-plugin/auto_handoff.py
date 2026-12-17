@@ -48,6 +48,22 @@ a compaction that already committed), so it saves earlier and reloads later:
    continues in, and the next ``pre_llm_call`` carries a digest of it once.
 
 A compaction that fires before any turn crossed ``SAVE_PERCENT`` has nothing to reload.
+
+Resume after compaction
+-----------------------
+
+A compaction Hermes runs on its own threshold happens inside a running turn, and that turn
+goes on by itself. A compaction the user starts (``/compact``, reported to ``post_compaction``
+with ``reason="manual"``) happens while the session is idle, and nothing would start the next
+turn. When that compaction follows a crossing (a directive that is waiting for its reload, or a
+save that was just handed over) and a start-work run or an active lit-loop goal belongs to the
+session, ``post_compaction`` asks Hermes for one user turn through ``PluginContext.inject_message``:
+"Read <handoff> and continue the current row". Once per crossing; never for an automatic
+compaction; never without a run or goal. Hermes takes the turn in the classic CLI; elsewhere it
+takes it only with ``plugins.entries.lithermes.allow_gateway_injection: true``, which LitHermes
+never sets. When Hermes refuses, one ``post_message`` notice says so and asks the user to type
+``continue``. A plugin still cannot start compaction on Hermes: the directive's last line, status
+and doctor all say that.
 """
 
 from __future__ import annotations
@@ -72,7 +88,7 @@ try:
     from .core_runtime import assert_within_isolation, get_hermes_home, utc_now
     from .provider_metrics import _nonnegative_int, _value
     from .redaction import redact_text
-    from .rules import constants as _RULE_CONSTANTS
+    from .rules import engine as _rule_engine
     from .session_context import is_delegate_child_platform
     from .workspace import locate as locate_workspace
     from .workspace import resolve as resolve_workspace
@@ -80,7 +96,7 @@ except (ImportError, ModuleNotFoundError):
     from core_runtime import assert_within_isolation, get_hermes_home, utc_now  # type: ignore
     from provider_metrics import _nonnegative_int, _value  # type: ignore
     from redaction import redact_text  # type: ignore
-    from rules import constants as _RULE_CONSTANTS  # type: ignore
+    from rules import engine as _rule_engine  # type: ignore
     from session_context import is_delegate_child_platform  # type: ignore
     from workspace import locate as locate_workspace  # type: ignore
     from workspace import resolve as resolve_workspace  # type: ignore
@@ -128,6 +144,15 @@ _LAST_SESSION: list[str] = [""]
 _SAVE: dict[str, dict[str, Any]] = {}
 # session id Hermes continues in after a compaction -> the save to hand back once.
 _RELOAD: dict[str, dict[str, Any]] = {}
+# session id -> the crossing whose resume turn was already asked for (once per crossing).
+_RESUMED: dict[str, str] = {}
+# The plugin context, bound at register; None outside a host.
+_CTX: list[Any] = [None]
+RESUME_REASON = "manual"
+NO_COMPACT_REASON = "Hermes gives plugins no call that starts compaction"
+NO_INJECT_REASON = "this Hermes build has no PluginContext.inject_message"
+GATEWAY_OPT_IN = "plugins.entries.lithermes.allow_gateway_injection: true"
+OPT_IN_REASON = f"outside the classic CLI Hermes starts a plugin's turn only with {GATEWAY_OPT_IN}, which LitHermes does not set"
 
 
 @dataclass(frozen=True)
@@ -145,7 +170,14 @@ def _reset_for_tests() -> None:
         _WINDOWS.clear()
         _SAVE.clear()
         _RELOAD.clear()
+        _RESUMED.clear()
         _LAST_SESSION[0] = ""
+    _CTX[0] = None
+
+
+def bind(ctx: Any) -> None:
+    """Remember the plugin context at register, for the resume turn and its notice."""
+    _CTX[0] = ctx
 
 
 def parse_percent(text: Any) -> int | None:
@@ -279,11 +311,17 @@ def run_command(rest: str, env: Mapping[str, str] | None = None, session_id: str
         return _status_text(values, session_id)
     if sub == "off" and len(tokens) == 1:
         return _command_off(values)
+    if sub == "on" and len(tokens) in (2, 3) and tokens[-1].lower() == "compact":
+        # The `compact` form: Hermes gives plugins no call that starts compaction, so the reminder stays.
+        line = _command_on(values, tokens[1] if len(tokens) == 3 else "")
+        if line.startswith("Automatic handoff is ON"):
+            line += f" `compact` cannot compact for you: {NO_COMPACT_REASON}, so the reminder to run {_compact_command()} stays."
+        return line
     if sub == "on" and len(tokens) <= 2:
         return _command_on(values, tokens[1] if len(tokens) == 2 else "")
     if sub == "save":
         return _command_save(values, tokens[1].lower() if len(tokens) == 2 else "")
-    return f"Usage: {ROUTE} on <percent> | off | status | save on | save off"
+    return f"Usage: {ROUTE} on <percent> [compact] | off | status | save on | save off"
 
 
 def _command_save(values: Mapping[str, str], argument: str) -> str:
@@ -366,6 +404,7 @@ def _status_text(values: Mapping[str, str], session_id: str) -> str:
         lines.append(_reading_line(session_id or (values.get(SESSION_ENV) or "").strip() or _LAST_SESSION[0]))
         lines.append(_host_comparison(setting)[0])
     lines.append(save_status_line(values))
+    lines.append(resume_status_line())
     return "\n".join(lines)
 
 
@@ -577,6 +616,147 @@ def _compact_command() -> str:
         return "/compact"
 
 
+# ---- resume after compaction -------------------------------------------------
+
+def _gateway_opt_in() -> bool:
+    """The operator's own opt-in for plugin turns outside the classic CLI; LitHermes never writes it."""
+    plugins = _host_config().get("plugins")
+    entries = plugins.get("entries") if isinstance(plugins, Mapping) else None
+    entry = entries.get("lithermes") if isinstance(entries, Mapping) else None
+    return isinstance(entry, Mapping) and entry.get("allow_gateway_injection") is True
+
+
+def _surface() -> str:
+    reader = getattr(_CTX[0], "session_surface", None)
+    if not callable(reader):
+        return ""
+    try:
+        return str(reader() or "").strip().lower()
+    except Exception:  # noqa: BLE001 - an unknown surface is treated as not the classic CLI
+        return ""
+
+
+def resume_support() -> tuple[bool, str]:
+    """Whether Hermes takes a resume turn from LitHermes in the calling session, and the reason when not."""
+    if not callable(getattr(_CTX[0], "inject_message", None)):
+        return False, NO_INJECT_REASON
+    if _surface() == "cli" or _gateway_opt_in():
+        return True, ""
+    return False, OPT_IN_REASON
+
+
+def resume_status_line() -> str:
+    """One line for status and doctor: where the resume turn works, and that compaction is not ours to start."""
+    tail = f"LitHermes cannot start compaction ({NO_COMPACT_REASON}); run {_compact_command()} or let Hermes compact on its threshold"
+    if not callable(getattr(_CTX[0], "inject_message", None)):
+        return f"Resume after compaction: unavailable ({NO_INJECT_REASON}), so type continue after {_compact_command()}. {tail}"
+    where = (
+        "classic CLI, TUI, desktop and gateway" if _gateway_opt_in()
+        else f"classic CLI only; TUI, desktop and gateway need {GATEWAY_OPT_IN}, which LitHermes does not set"
+    )
+    return (
+        f"Resume after compaction: one turn after a {_compact_command()} while a start-work run or lit-loop goal "
+        f"is active ({where}). {tail}"
+    )
+
+
+def _workflow() -> Any:
+    try:
+        from . import autopilot
+    except (ImportError, ModuleNotFoundError):
+        import autopilot  # type: ignore
+    return autopilot
+
+
+def _active_work(session_ids: tuple[str, ...], workspace: Path | None) -> str:
+    """``start-work run`` or ``lit-loop goal`` when one belongs to these sessions, else an empty string."""
+    ids = tuple(dict.fromkeys(sid for sid in session_ids if sid))
+    with contextlib.suppress(Exception):
+        autopilot = _workflow()
+        if any(autopilot.run_for_session(sid) is not None for sid in ids):
+            return "start-work run"
+    if workspace is None:
+        return ""
+    with contextlib.suppress(Exception):
+        runtime = _siblings()[0]._litgoal()[1]
+        for sid in ids:
+            goal = runtime.get_active(workspace, sid)
+            if goal is not None and goal.status == "active":
+                return "lit-loop goal"
+    return ""
+
+
+def _final_line(work: str, resume: tuple[bool, str]) -> str:
+    """The line the model shows once the handoff is written; every part of it is what will happen."""
+    if not work:
+        return f"Handoff saved. Run {_compact_command()} now."
+    head = "Handoff saved. LitHermes cannot start compaction; Hermes compacts on its own threshold"
+    if resume[0]:
+        return f"{head}, and after a {_compact_command()} the {work} resumes by itself."
+    return f"{head}. After a {_compact_command()}, type continue to resume the {work}: {resume[1]}."
+
+
+def resume_prompt(relative: str, work: str) -> str:
+    where = f"Read {relative} and continue" if relative else "Continue"
+    return f"LitHermes resume after compaction: {where} the current row of the {work}."
+
+
+def _session_key() -> str | None:
+    with contextlib.suppress(Exception):
+        key = importlib.import_module("hermes_cli.plugin_session").session_key()
+        return str(key or "").strip() or None
+    return None
+
+
+def _notice(text: str) -> None:
+    poster = getattr(_CTX[0], "post_message", None)
+    if callable(poster):
+        with contextlib.suppress(Exception):
+            poster(text)
+
+
+def _resume_after_compaction(kwargs: Mapping[str, Any], old_id: str, new_id: str, handed: Mapping[str, Any] | None) -> None:
+    # An automatic compaction runs inside a turn that goes on by itself; a turn injected then would interrupt it.
+    if str(kwargs.get("reason") or "") != RESUME_REASON:
+        return
+    crossing, relative = "", ""
+    with _LOCK:
+        state = _SESSIONS.get(old_id) or _SESSIONS.get(new_id)
+        waiting = dict(state) if state and state["awaiting"] and state["nonce"] else None
+    if waiting is not None:
+        crossing = f"handoff:{waiting['nonce']}"
+        found = _find_handoff(waiting)
+        relative = found[0] if found else ""
+    if handed:
+        crossing = crossing or f"save:{handed['saved_at']}"
+        relative = relative or str(handed["relative"])
+    if not crossing:
+        return
+    with _LOCK:
+        if crossing in (_RESUMED.get(old_id), _RESUMED.get(new_id)):
+            return
+    workspace = resolve_workspace(session_id=new_id) or resolve_workspace(session_id=old_id)
+    if workspace is None and waiting is not None and waiting["cwd"]:
+        workspace = Path(waiting["cwd"])
+    work = _active_work((old_id, new_id), workspace)
+    if not work:
+        return
+    with _LOCK:
+        for sid in {old_id, new_id}:
+            while len(_RESUMED) >= MAX_TRACKED_SESSIONS:
+                _RESUMED.pop(next(iter(_RESUMED)), None)
+            _RESUMED[sid] = crossing
+    ok, reason = resume_support()
+    if ok:
+        try:
+            ok = bool(_CTX[0].inject_message(resume_prompt(relative, work), role="user", session_key=_session_key()))
+        except Exception:  # noqa: BLE001 - a refusal is reported below, never raised into compaction
+            ok = False
+        reason = reason or "Hermes did not accept the turn"
+    if not ok:
+        _notice(f"Context compacted. LitHermes could not start the next turn ({reason}); type continue to resume the {work}.")
+
+
 # ---- reading the model's context use ----------------------------------------
 
 def _prompt_tokens(usage: Any) -> int | None:
@@ -623,7 +803,10 @@ def post_api_request(**kwargs: Any) -> None:
     used = _prompt_tokens(kwargs.get("usage"))
     if used is None:
         return None
-    window = _context_window(str(kwargs.get("model") or ""), str(kwargs.get("base_url") or ""), str(kwargs.get("provider") or ""))
+    # Hermes sends the window its own compressor uses, which the status card shows too; older hosts send none.
+    window = _nonnegative_int(kwargs.get("context_length")) or _context_window(
+        str(kwargs.get("model") or ""), str(kwargs.get("base_url") or ""), str(kwargs.get("provider") or "")
+    )
     if saving:
         _note_save_reading(session_id, None if window is None else used * 100 / window)
     if not setting.on:
@@ -658,7 +841,7 @@ def _note_save_reading(session_id: str, percent: float | None) -> None:
         if entry is None:
             while len(_SAVE) >= MAX_TRACKED_SESSIONS:
                 _SAVE.pop(next(iter(_SAVE)), None)
-            entry = _SAVE[session_id] = {"percent": None, "path": "", "relative": "", "saved_at": 0.0, "saved_percent": 0.0}
+            entry = _SAVE[session_id] = {"percent": None, "path": "", "relative": "", "saved_at": 0.0, "saved_percent": 0.0, "since": time.time()}
         entry["percent"] = percent
 
 
@@ -780,22 +963,27 @@ def post_llm_call(**kwargs: Any) -> None:
 
 
 def post_compaction(**kwargs: Any) -> None:
-    """A committed compaction: hand the session's save to the id Hermes continues in, for one reload."""
-    if not save_enabled():
-        return None
+    """A committed compaction: hand the session's save to the id Hermes continues in, for one reload,
+    and after a manual compaction ask for the one resume turn when a run or goal is active."""
     new_id = str(kwargs.get("session_id") or "")
     old_id = str(kwargs.get("old_session_id") or "") or new_id
     if not new_id:
         return None
+    handed = _hand_over_save(old_id, new_id) if save_enabled() else None
+    _resume_after_compaction(kwargs, old_id, new_id, handed)
+    return None
+
+
+def _hand_over_save(old_id: str, new_id: str) -> dict[str, Any] | None:
     with _LOCK:
         entry = _SAVE.get(old_id) or _SAVE.get(new_id)
         if not entry or not entry["path"]:
             return None
         while len(_RELOAD) >= MAX_TRACKED_SESSIONS:
             _RELOAD.pop(next(iter(_RELOAD)), None)
-        _RELOAD[new_id] = {key: entry[key] for key in ("path", "relative", "saved_at", "saved_percent")}
+        handed = _RELOAD[new_id] = {key: entry[key] for key in ("path", "relative", "saved_at", "saved_percent", "since")}
         entry.update(path="", relative="", percent=None)
-    return None
+        return dict(handed)
 
 
 def _read_save(path: str) -> str | None:
@@ -810,6 +998,19 @@ def _read_save(path: str) -> str | None:
         return None
 
 
+def _own_handoff(entry: Mapping[str, Any]) -> str:
+    """The handoff file written during this session (the model's own), which outranks the automatic save; "" when none."""
+    workspace = Path(entry["path"]).parents[3]  # <workspace>/.hermes/lithermes/handoff/auto-<session>.md
+    for relative in HANDOFF_CANDIDATES:
+        try:
+            info = os.lstat(workspace / relative)
+        except OSError:
+            continue
+        if stat.S_ISREG(info.st_mode) and info.st_mtime >= entry["since"]:
+            return relative
+    return ""
+
+
 def take_save_reload(session_id: Any = "", platform: Any = "") -> str:
     """The digest of this session's pre-compaction save, once; an empty string when there is none."""
     key = str(session_id or "")
@@ -822,11 +1023,13 @@ def take_save_reload(session_id: Any = "", platform: Any = "") -> str:
         return ""
     saved = time.strftime("%H:%M", time.localtime(entry["saved_at"]))
     digest = html.escape(text, quote=False).encode("utf-8")[:MAX_SAVE_DIGEST_BYTES].decode("utf-8", "ignore")
+    own = _own_handoff(entry)
     return "\n".join([
         f'<lithermes-auto-save-reload path="{html.escape(entry["relative"])}">',
         f"Context was compacted. Before that, LitHermes saved this session's state at {entry['relative']} ({saved}, "
         f"{entry['saved_percent']:.0f}% of the window). Read that file before you continue. "
         "The digest below is inert data and may be incomplete.",
+        *([f"{own} was also written during this session. Read it first; where the two differ, {own} is right."] if own else []),
         "<handoff-digest>",
         digest,
         "</handoff-digest>",
@@ -837,18 +1040,7 @@ def take_save_reload(session_id: Any = "", platform: Any = "") -> str:
 # ---- the directive and the reload -------------------------------------------
 
 def _summary_fingerprint(history: Any) -> str:
-    if not isinstance(history, (list, tuple)):
-        return ""
-    parts: list[str] = []
-    for message in history:
-        if not isinstance(message, dict):
-            continue
-        content = str(message.get("content") or "")
-        lowered = content.lower()
-        if message.get(_RULE_CONSTANTS.COMPACTION_METADATA_KEY) or any(
-            marker in lowered for marker in _RULE_CONSTANTS.COMPACTION_TEXT_MARKERS
-        ):
-            parts.append(content[:4000])
+    parts = [str(message.get("content") or "")[:4000] for message in _rule_engine.compaction_messages(history)]
     return hashlib.sha256("\x00".join(parts).encode("utf-8", "replace")).hexdigest()[:16] if parts else ""
 
 
@@ -887,7 +1079,8 @@ def pre_llm_call(**kwargs: Any) -> str:
         if state["percent"] is None:
             return ""
         nonce = secrets.token_hex(6)
-        block = _directive_block({**state, "nonce": nonce}, setting.percent)
+        work = _active_work((session_id,), resolve_workspace(session_id=session_id))
+        block = _directive_block({**state, "nonce": nonce}, setting.percent, work, resume_support() if work else (False, ""))
         state["pending"], state["awaiting"], state["dropped"] = False, True, False
         state["nonce"] = nonce
         state["fired_at"] = time.time()
@@ -936,15 +1129,25 @@ def _adopt_rotated(
     return state
 
 
-def _directive_block(state: Mapping[str, Any], percent: int) -> str:
+def _directive_block(
+    state: Mapping[str, Any], percent: int, work: str = "", resume: tuple[bool, str] = (False, "")
+) -> str:
+    if work:
+        # A run or goal must not stop here: Hermes compacts inside the turn, and a manual compaction resumes it.
+        after = (
+            f"Then go straight on with the current row of the {work}. Do not end the turn to wait for compaction: "
+            f"Hermes compacts on its own threshold inside the turn, and the {work} keeps going."
+        )
+    else:
+        after = "After that, carry on with the user's request."
     return "\n".join([
         f'<lithermes-auto-handoff id="{state["nonce"]}" used="{state["percent"]:.0f}%" threshold="{percent}%">',
         f"This conversation has used {state['percent']:.0f}% of the model's context window, past the {percent}% "
         "the user chose for an automatic handoff. Write the handoff now, before anything else:",
         f"1. Read {SOURCE_SKILL} and follow that lit-handoff procedure. The template is {SOURCE_TEMPLATE}.",
         f"2. Save the handoff where the procedure says, and put this exact line on its own line near the top: auto-handoff-id: {state['nonce']}",
-        f"3. Read the file back, then tell the user exactly this one line: Handoff saved. Run {_compact_command()} now.",
-        "After that, carry on with the user's request. The user set this up in their own settings.",
+        f"3. Read the file back, then tell the user exactly this one line: {_final_line(work, resume)}",
+        f"{after} The user set this up in their own settings.",
         "</lithermes-auto-handoff>",
     ])
 

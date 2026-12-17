@@ -64,6 +64,15 @@ const CSS = `
   50% { box-shadow: 0 0 18px 0 color-mix(in srgb, var(--ui-orange, var(--ui-accent)) 28%, transparent); }
 }
 @keyframes lithermes-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.lithermes-still .lithermes-in, .lithermes-still .lithermes-pulse, .lithermes-still .lithermes-flip,
+.lithermes-still .lithermes-sweep, .lithermes-still .lithermes-glow, .lithermes-still .lithermes-grow,
+.lithermes-look-off .lithermes-in, .lithermes-look-off .lithermes-pulse, .lithermes-look-off .lithermes-flip,
+.lithermes-look-off .lithermes-sweep, .lithermes-look-off .lithermes-glow, .lithermes-look-off .lithermes-grow { animation: none; }
+.lithermes-plate {
+  height: 2.5rem; border-radius: 10px; background: var(--ui-bg-card, transparent);
+  border: 1px solid var(--ui-stroke-secondary);
+}
+.lithermes-backdrop { animation: lithermes-glow 2.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
   .lithermes-in, .lithermes-pulse, .lithermes-flip, .lithermes-sweep, .lithermes-glow, .lithermes-grow { animation: none; }
   .lithermes-ring-arc { transition: none; }
@@ -595,15 +604,35 @@ function GoalPane({ ctx }) {
   const others = (gate.reasons || []).filter(reason => !urgent.includes(reason))
   const blocks = [header(data), urgentStrip(gate)]
 
+  const look = data.look === 'still' || data.look === 'off' ? data.look : 'on'
+  const theme = data.theme !== undefined ? data.theme === true : look !== 'off'
+  const motion = data.motion !== undefined ? data.motion === true : look === 'on'
+  if (theme) {
+    blocks.unshift(jsx('div', {
+      className: 'lithermes-plate' + (motion ? ' lithermes-backdrop' : ''),
+      'aria-hidden': 'true'
+    }))
+  }
   if (stages.length) blocks.push(section('Timeline', [...stages.map(stageRow), ...reportedNote(gate)]))
   if (receipts.length) blocks.push(section('Receipts', receipts.map((run, index) => receiptRow({ ...run, blocking: blocking(run, gate) }, index)), receipts.length))
   blocks.push(section('Criteria', criteria.map(criterionRow), progress(data).passed + '/' + criteria.length))
+  const lanes = Array.isArray(data.lanes) ? data.lanes : []
+  const gates = Array.isArray(data.gates) ? data.gates : []
+  const laneRows = lanes.length
+    ? lanes.map((lane, index) => text(String(lane.name || lane), { color: colour.muted, fontSize: '0.75rem' }, index))
+    : [text('empty', { color: colour.faint, fontSize: '0.75rem' }, 'lanes')]
+  const gateRows = gates.length
+    ? gates.map((row, index) => text(String(row.name || row), { color: colour.muted, fontSize: '0.75rem' }, index))
+    : [text('empty', { color: colour.faint, fontSize: '0.75rem' }, 'gates')]
+  blocks.push(section('Lanes', laneRows))
+  blocks.push(section('Gates', gateRows))
   if (others.length) {
     blocks.push(section('Why the gate is closed', others.map((reason, index) => text(reason, { color: colour.muted, fontSize: '0.75rem' }, index))))
   }
 
+  const paneLook = !theme ? ' lithermes-look-off' : motion ? '' : ' lithermes-still'
   return jsx('div', {
-    className: 'lithermes-pane flex h-full flex-col',
+    className: 'lithermes-pane flex h-full flex-col' + paneLook,
     style: { padding: '0.75rem', fontSize: '0.8125rem', display: 'flex', flexDirection: 'column', gap: '0.875rem', overflowY: 'auto' },
     children: blocks
   })

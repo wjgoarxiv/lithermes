@@ -21,9 +21,16 @@ Hermes에서 플러그인이 할 수 있는 일은 지켜보고 요청하는 것
 | 대화 압축하기 | 사용자가 `/compact`를 실행하거나 Hermes가 자체 기준으로 압축합니다. Hermes에서는 플러그인이 압축을 시작할 수 없습니다. |
 | 핸드오프 다시 불러오기 | 압축 뒤 첫 메시지에 자동으로 불러옵니다. 이 세션의 ID가 들어 있고 요청 뒤에 쓴 파일만 불러오며, 그런 파일이 없으면 불러올 것이 없었다고 알려 줍니다. |
 
+### start-work 실행이나 lit-loop 목표가 진행 중일 때
+
+컨텍스트가 찼다고 실행이 멈추면 안 됩니다. 세션에 start-work 실행이나 진행 중인 lit-loop 목표가 있으면, 요청은 핸드오프를 쓴 다음 현재 행을 바로 이어 가라고 합니다. Hermes는 진행 중인 턴 안에서 자체 기준으로 압축하고, 그 턴은 알아서 계속됩니다. 이때 보이는 줄은 `Handoff saved. LitHermes cannot start compaction; Hermes compacts on its own threshold, and after a /compact the start-work run resumes by itself.`입니다.
+
+턴 사이에 직접 `/compact`를 실행하면 다음 턴을 시작할 것이 없으므로, LitHermes가 `PluginContext.inject_message`(Hermes 0.21 이상)로 `Read <handoff> and continue the current row` 턴 하나를 Hermes에 요청합니다. 기준을 넘을 때마다 한 번, 직접 시작한 압축 뒤에만, 실행이나 목표가 진행 중일 때만 요청합니다. 기본 `hermes` CLI는 이 턴을 받습니다. TUI, 데스크톱 앱, 메시징 게이트웨이는 설정에 `plugins.entries.lithermes.allow_gateway_injection: true`가 있을 때만 플러그인의 턴을 받으며, LitHermes는 이 설정을 대신 켜지 않습니다. 설정이 없으면 표시되는 줄이 `type continue`와 그 이유를 알려 주고, 압축 뒤 알림도 같은 내용을 말합니다. `hermes lithermes status`와 `doctor`는 이 내용을 `Resume after compaction:` 줄로 출력합니다.
+
 설정은 다음 스위치로 합니다.
 
 - `/lit-handoff auto on <percent>`는 1에서 99 사이의 정수 퍼센트로 켭니다. 숫자를 빼면 마지막으로 고른 값을 다시 쓰고, 고른 적이 없으면 숫자를 물어봅니다.
+- `/lit-handoff auto on <percent> compact`는 같은 방식으로 켜고, Hermes가 플러그인에게 압축을 시작하는 호출을 주지 않으므로 `/compact`를 실행하라는 안내는 그대로 남는다고 분명히 말해 줍니다. 퍼센트 없이 `on compact`만 쓰면 아무것도 바꾸지 않습니다.
 - `/lit-handoff auto off`는 끄고, 다음에 켤 때를 위해 퍼센트를 기억해 둡니다.
 - `/lit-handoff auto status`는 켜져 있는지, 이 세션의 최근 측정값, Hermes 자체 압축 시점과의 비교를 보여 줍니다.
 - `LITHERMES_AUTO_HANDOFF=1`과 `LITHERMES_AUTO_HANDOFF_PERCENT=60`을 함께 설정하면 Hermes를 실행하는 환경에서 같은 설정을 할 수 있어, 셸 프로필에 넣기 좋습니다. 환경 변수가 명령보다 우선합니다. 앞의 변수가 `1`이 아닌 값이면 꺼진 채로 있고, 퍼센트가 1에서 99 사이의 정수가 아니어도 꺼진 채로 있으며 `hermes lithermes doctor`에 경고가 뜹니다.

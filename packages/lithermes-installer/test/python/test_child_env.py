@@ -6,6 +6,7 @@ import ast
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -24,6 +25,7 @@ import core_contexts  # noqa: E402
 import core_review  # noqa: E402
 import deliverable_hedge_guard  # noqa: E402
 import diagnostics  # noqa: E402
+import start_work_snapshot  # noqa: E402
 
 # Canary values are built so no real credential-shaped literal sits in the repo.
 CANARY = "canary-" + "value"
@@ -173,6 +175,14 @@ class CallSiteTests(unittest.TestCase):
         self.assertEqual(self.rec.calls[0][0][0], "/usr/bin/pdftotext")
         self.assertTrue(self.rec.calls[0][1].get("timeout"))
 
+    def test_start_work_snapshot_git_calls(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "a.txt").write_text("a\n", encoding="utf-8")
+            start_work_snapshot.take_snapshot(Path(tmp), "work-env")
+        self.assert_every_call_scrubbed(3)
+        self.assertTrue(all(kwargs.get("timeout") for _argv, kwargs in self.rec.calls))
+        self.assertTrue(all(argv[0] == "git" for argv, _kwargs in self.rec.calls))
+
     def test_browser_driver_probe_from_the_plugin(self):
         with mock.patch("shutil.which", return_value="/usr/bin/agent-browser"):
             core_contexts._probe_browser_driver_report()
@@ -252,8 +262,10 @@ class InventoryGuardTests(unittest.TestCase):
         # allowlist (PATH, HOME, LANG, LC_ALL): it must stay importable by file path in the
         # gateway, where child_env is not reachable, and the allowlist is stricter.
         # autopilot.py runs the plan's Done-when check and the steps the user approved by name,
-        # each with the scrubbed environment.
-        known = {"autopilot.py", "core_review.py", "deliverable_hedge_guard.py", "fingerprint.py"}
+        # each with the scrubbed environment. start_work_snapshot.py runs git against the private
+        # snapshot store of a zero-touch start-work run, with the scrubbed environment and a timeout.
+        # litgoal/cli.py starts `hermes -z "/goal ..."` only for `goal native-worker --execute`, with the scrubbed environment.
+        known = {"autopilot.py", "cli.py", "core_review.py", "deliverable_hedge_guard.py", "fingerprint.py", "start_work_snapshot.py"}
         actual = {path.name for path in self._plugin_python_files() if _spawn_calls(path)}
         self.assertEqual(actual, known)
 

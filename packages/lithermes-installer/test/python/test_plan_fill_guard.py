@@ -42,7 +42,7 @@ class PlanFillGuard(NaturalRoutingCase):
         return plans[0]
 
     def verify(self, session: str, **extra):
-        return self.pkg._pre_verify(session_id=session, platform="cli", final_response="Proceed?", **extra)
+        return self.pkg._pre_verify(**{"session_id": session, "platform": "cli", "final_response": "Proceed?", **extra})
 
     def test_a_stamped_plan_holds_the_turn_once_and_names_the_file(self):
         plan = self.stamp("fill-1")
@@ -52,6 +52,31 @@ class PlanFillGuard(NaturalRoutingCase):
         self.assertIn(f"plans/{plan.name}", held["message"])
         self.assertIn("stamped", held["message"])
         self.assertIsNone(self.verify("fill-1"), "the hold is spent once so a real question can still go out")
+
+    def test_q08_a_turn_ending_on_an_interview_question_is_not_held_and_stays_armed(self):
+        plan = self.stamp("fill-q1")
+        self.assertIsNone(self.verify("fill-q1", **{"final_response": "Two things first.\nQ1. Which database should it use?"}))
+        self.pkg._post_llm_call(session_id="fill-q1", platform="cli", assistant_response="Q1. Which database should it use?")
+        out = self._hook("postgres", session="fill-q1", isolated=False)
+        self.assertNotIn("stamped plan template", str((out or {}).get("context")))
+        held = self.verify("fill-q1")
+        self.assertIsInstance(held, dict, "the answered interview turn still needs the plan on disk")
+        self.assertIn(f"plans/{plan.name}", held["message"])
+
+    def test_q08_an_approval_question_is_not_an_interview(self):
+        self.stamp("fill-q2")
+        held = self.verify("fill-q2", **{"final_response": "Plan below.\nQ1. Approve plan and start work?"})
+        self.assertIsInstance(held, dict)
+
+    def test_q08_at_most_two_holds_per_session(self):
+        self.stamp("fill-q3")
+        self.assertIsInstance(self.verify("fill-q3"), dict)
+        self.pkg._post_llm_call(session_id="fill-q3", platform="cli", assistant_response="Q1. Which region?")
+        self._hook("eu", session="fill-q3", isolated=False)
+        self.assertIsInstance(self.verify("fill-q3"), dict)
+        self.pkg._post_llm_call(session_id="fill-q3", platform="cli", assistant_response="Q2. Which tier?")
+        self._hook("pro", session="fill-q3", isolated=False)
+        self.assertIsNone(self.verify("fill-q3"))
 
     def test_a_filled_plan_is_not_held(self):
         plan = self.stamp("fill-2")

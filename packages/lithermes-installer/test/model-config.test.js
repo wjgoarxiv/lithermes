@@ -18,17 +18,17 @@ const VERIFIED = {
 const RUNTIME_STEM = ["co", "dex"].join("");
 const OPENAI_PROVIDER = `openai-${RUNTIME_STEM}`;
 const RESPONSES_MODE = `${RUNTIME_STEM}_responses`;
-const ASTRA_MODEL = "gpt-6.2-astra";
+const ASTRA_MODEL = "gpt-6.3-astra";
 
-test("GPT-6.2 Astra and Sol lead the catalog, previous generations stay offered, and fresh installs use Luna helpers", () => {
+test("GPT-6.3 Astra and GPT-6.2 Sol lead the catalog, previous generations stay offered, and fresh installs use Luna helpers", () => {
   // Given: the OpenAI installer catalog
   const rows = ROUTE_CATALOG[OPENAI_PROVIDER].rows;
   // When: the default managed route is resolved
   const route = managedRequest();
-  // Then: GPT-6.2 leads, older Astra/Sol rows are labelled previous generation, and Luna stays the helper
-  assert.ok(rows.some((row) => row.model === "gpt-6.2-astra" && row.effort === "xhigh" && /recommended lead/.test(row.note)));
+  // Then: GPT-6.3 Astra leads, older Astra/Sol rows are labelled previous generation, and Luna stays the helper
+  assert.ok(rows.some((row) => row.model === "gpt-6.3-astra" && row.effort === "xhigh" && /recommended lead/.test(row.note)));
   assert.ok(rows.some((row) => row.model === "gpt-6.2-sol" && row.effort === "xhigh" && /coding lead alternative/.test(row.note)));
-  for (const model of ["gpt-6-astra", "gpt-6.1-sol", "gpt-6-sol"]) {
+  for (const model of ["gpt-6.2-astra", "gpt-6-astra", "gpt-6.1-sol", "gpt-6-sol"]) {
     assert.ok(rows.some((row) => row.model === model && row.effort === "xhigh" && /previous-generation/.test(row.note)), model);
     assert.ok(!rows.some((row) => row.model === model && /recommended|alternative/.test(row.note)), model);
   }
@@ -41,8 +41,8 @@ test("GPT-6.2 Astra and Sol lead the catalog, previous generations stay offered,
   );
 });
 
-test("an existing previous-generation Astra or Sol route is preserved, not moved to GPT-6.2", () => {
-  for (const model of ["gpt-6-astra", "gpt-6.1-sol", "gpt-6-sol"]) {
+test("an existing previous-generation Astra or Sol route is preserved, not moved to GPT-6.3 Astra", () => {
+  for (const model of ["gpt-6.2-astra", "gpt-6-astra", "gpt-6.1-sol", "gpt-6-sol"]) {
     // Given: a managed config that names a previous-generation lead
     const before = managedAstraConfig().replace(`  default: ${ASTRA_MODEL}\n`, `  default: ${model}\n`);
     // When: an ordinary reinstall plans the model config
@@ -51,7 +51,7 @@ test("an existing previous-generation Astra or Sol route is preserved, not moved
     // Then: the bytes stay as they are and the route stays a safe catalog route
     assert.equal(plan.action, "preserve", model);
     assert.equal(plan.text, before, model);
-    assert.doesNotMatch(plan.text, /gpt-6\.2/, model);
+    assert.doesNotMatch(plan.text, /gpt-6\.3/, model);
     assert.equal(capabilities.modelSafety.status, "safe", model);
   }
 });
@@ -187,7 +187,7 @@ test("approved routes use Astra xhigh for the lead and Luna max for ordinary wor
   const plan = planModelConfig("", VERIFIED);
   // When: the installer builds the managed route
   // Then: only the host-backed parent and global child surfaces are configured
-  assert.match(plan.text, /default: gpt-6\.2-astra/);
+  assert.match(plan.text, /default: gpt-6\.3-astra/);
   assert.match(plan.text, /agent:\n  reasoning_effort: xhigh/);
   assert.match(plan.text, new RegExp(`delegation:\\n  provider: ${OPENAI_PROVIDER}\\n  model: gpt-6-luna\\n  reasoning_effort: max`));
   assert.equal(plan.capabilities.leadRoute.status, "configured");
@@ -395,7 +395,7 @@ test("fresh verified config plans lead Astra xhigh, global child Luna max, and h
   // Then: exact defaults are written without context or token-limit inventions
   assert.equal(plan.action, "write");
   assert.equal(plan.classification.class, "fresh");
-  assert.match(plan.text, /default: gpt-6\.2-astra/);
+  assert.match(plan.text, /default: gpt-6\.3-astra/);
   assert.match(plan.text, /agent:\n  reasoning_effort: xhigh/);
   assert.match(plan.text, new RegExp(`delegation:\\n  provider: ${OPENAI_PROVIDER}\\n  model: gpt-6-luna\\n  reasoning_effort: max`));
   assert.match(plan.text, /max_concurrent_children: 20/);
@@ -504,7 +504,7 @@ test("credential-shaped preferences with placeholders and environment names rema
   const plan = planModelConfig(before, { ...VERIFIED, reconfigure: true });
   // Then: non-secret settings do not disable the managed write
   assert.equal(plan.action, "write", plan.reason);
-  assert.match(plan.text, /default: gpt-6\.2-astra/);
+  assert.match(plan.text, /default: gpt-6\.3-astra/);
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "lithermes-model-preferences-"));
   fs.writeFileSync(path.join(home, "config.yaml"), before, { mode: 0o600 });
   const receipt = applyModelConfigPlan(home, plan);
@@ -638,7 +638,7 @@ test("explicit reconfigure rewrites a managed-provider child route instead of tr
     .replace("delegation:\n", `delegation:\n  provider: ${OPENAI_PROVIDER}\n  model: gpt-5.6-luna\n`);
   const plan = planModelConfig(before, { ...VERIFIED, reconfigure: true });
   assert.equal(plan.action, "write");
-  assert.match(plan.text, /default: gpt-6\.2-astra/);
+  assert.match(plan.text, /default: gpt-6\.3-astra/);
 });
 
 test("exact version without verified host runtime markers cannot plan a write", () => {
@@ -681,7 +681,7 @@ test("schema 45 plans a managed write and uses one shared 20-child concurrency c
   });
   // Then: schema acceptance reaches the installer write path and reports Hermes' shared cap
   assert.equal(plan.action, "write");
-  assert.match(plan.text, /default: gpt-6\.2-astra/);
+  assert.match(plan.text, /default: gpt-6\.3-astra/);
   assert.equal(plan.capabilities.leadRoute.status, "configured");
   assert.equal(plan.capabilities.delegationRoute.status, "configured");
   assert.equal(plan.capabilities.concurrency.status, "hard");

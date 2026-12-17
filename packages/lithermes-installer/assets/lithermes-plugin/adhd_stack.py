@@ -12,7 +12,9 @@ A bare ``go`` (also ``lit go``, ``ㄱㄱ``, ``고``, ``진행``, as the whole pr
 step the last brief offered: the hook reads the next-step record the collector wrote for this
 session (``.hermes/lithermes/adhd/next-<session>.json``) and returns a short context note for
 the model. A plan saved under ``plans/`` during a lit-plan turn writes the same record
-(``start-plan``), so ``go`` right after planning shows that plan's ``/start-work`` command. A record older than 30 minutes, or no record at all, reads as no next step on
+(``start-plan``). A ``go`` that answers the plan's waiting approval question is taken earlier, by
+``goal_pipeline.answer_consent`` as a ``yes``; only a ``go`` that answered no question reaches this
+record. A record older than 2 hours, or no record at all, reads as no next step on
 record. A ``continue-work`` record is re-checked against the run's state first: a run that is no
 longer active or no longer bound to this session starts nothing, and a ``wait-lanes`` record
 (other lanes were at work) starts nothing either. Hermes has no typed ``go`` command; ``go`` is
@@ -33,7 +35,7 @@ STACK_FILENAME = "stack.json"
 MAX_SESSIONS = 64
 MAX_FRAMES_PER_SESSION = 20
 MAX_STATE_BYTES = 2 * 1024 * 1024
-GO_TTL_SECONDS = 30 * 60
+GO_TTL_SECONDS = 2 * 60 * 60
 
 # Read-only disciplines never push a stack frame.
 READ_ONLY_DISCIPLINES = frozenset({"lit-adhd"})
@@ -272,7 +274,7 @@ def go_note(workspace: Path | str, session_id: Any, *, now: float | None = None)
             raise ValueError("expired")
     except (ValueError, OverflowError, TypeError):
         return (
-            "The user typed `go` but the brief's next-step record is older than 30 minutes: it "
+            "The user typed `go` but the brief's next-step record is older than 2 hours: it "
             "has expired. Offer `lit adhd` for a fresh brief instead of continuing the old step."
         )
     kind = str(record.get("kind", "none")).replace("-", " ")

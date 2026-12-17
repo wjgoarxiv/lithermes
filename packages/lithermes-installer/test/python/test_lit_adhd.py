@@ -47,7 +47,7 @@ class AdhdSkillRoutes(NaturalRoutingCase):
                 context = result["context"]
                 self.assertIn('mode="lit-adhd"', context)
                 self.assertIn('name="lit-adhd"', context)
-                self.assertIn("skills/lit-adhd/SKILL.md", context)
+                self.assertIn('skill_view("lithermes:lit-adhd")', context)
                 self.assertIn("adhd.mjs --json", context)
                 self.assertIn("READ-ONLY", context.upper() + "READ-ONLY")
                 self.assertLessEqual(len(context.encode("utf-8")), self.pkg.MAX_HOST_CONTEXT_BYTES)
@@ -172,7 +172,7 @@ class AdhdSkillRoutes(NaturalRoutingCase):
         ctx = _FakeCtx()
         self.pkg.register(ctx)
         result = ctx.command_handlers["lit-adhd"]("--detail")
-        self.assertIn("KPI board", result["display"])
+        self.assertIn("collector once for the brief", result["display"])
         self.assertIn("[--detail]", result["agent_message"])
         self.assertIn("--detail", result["agent_message"])
 
@@ -347,7 +347,9 @@ class AdhdPlanGo(NaturalRoutingCase):
         other = self._hook("go", session="someone-else", isolated=False)
         self.assertNotIn("plans/widget.md", other["context"])
         self.assertIn("lit adhd", other["context"])
-        late = adhd_stack.go_note(self.root, "planner", now=time.time() + 31 * 60)
+        still = adhd_stack.go_note(self.root, "planner", now=time.time() + 90 * 60)
+        self.assertIn("/start-work plans/widget.md", still, "a `go` 90 minutes after the brief still starts")
+        late = adhd_stack.go_note(self.root, "planner", now=time.time() + 121 * 60)
         self.assertIn("expired", late)
         self.assertNotIn("/start-work", late)
 
@@ -390,7 +392,7 @@ class AdhdPlanGo(NaturalRoutingCase):
 
     def test_the_lit_plan_skill_closes_with_go(self):
         body = (_PLUGIN / "skills" / "lit-plan" / "SKILL.md").read_text(encoding="utf-8")
-        self.assertTrue("type `go` within 30 minutes" in body, "lit-plan closing must offer `go`")
+        self.assertTrue("type `go` within 2 hours" in body, "lit-plan closing must offer `go`")
 
 
 class AdhdStack(NaturalRoutingCase):

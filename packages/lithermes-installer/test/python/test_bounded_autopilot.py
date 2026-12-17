@@ -271,7 +271,8 @@ class PromptCancel(_AutopilotCase):
         before = state_path.read_bytes()
         result = self._prompt("lit cancel", session="x", turn="x1")
         self.assertEqual(result["action"], "block")
-        self.assertIn("nothing to cancel", result["message"])
+        self.assertIn("no run is open in this project", result["message"])
+        self.assertIn("so nothing was closed.", result["message"])
         self.assertEqual(state_path.read_bytes(), before)
 
     def test_a_held_lock_reports_busy_within_seconds(self):

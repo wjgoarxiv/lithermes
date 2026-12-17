@@ -22,9 +22,9 @@ MIN_WIDTH, MAX_WIDTH = 60, 100
 _STAGES = ("plan", "runs", "review", "gate", "handoff")
 _PINK, _VIOLET, _ACCENT = (255, 45, 149), (180, 140, 255), (95, 215, 255)
 _WARM, _TRACK = (255, 99, 55), (42, 35, 64)
-_INK, _DIM, _WHITE = (11, 15, 20), (139, 148, 158), (230, 237, 243)
+_INK, _DIM, _WHITE = (22, 22, 30), (139, 148, 158), (230, 237, 243)
 _TONE = {"ok": (107, 219, 143), "warn": (255, 175, 60), "bad": (255, 95, 95), "dim": _DIM}
-_BRAND = ((255, 160, 51), (255, 106, 85), (255, 51, 136))
+_BRAND = lit_mark.PILL_STOPS
 _STARS = ((0, -22, "."), (0, -9, "*"), (1, -15, "+"), (1, -5, "."), (0, 21, "+"), (1, 23, "*"), (0, 27, "."))
 Cell = tuple  # (text, fg, bg, bold); a wide character's second cell is None
 
@@ -56,10 +56,13 @@ def _clip(text: Any, width: int) -> str:
     return plain + "…"
 
 
-def _pill(text: str, stops, caps: bool) -> list:
+def _pill(text: str, stops, caps: bool, tone: bool = False) -> list:
+    """Bold letters on a gradient; ``tone`` (the brand pill) inks each letter in its own cell's hue."""
     body = _words(text, _INK, True)
     last = max(1, len(body) - 1)
     body = [cell and (cell[0], cell[1], _ramp(stops, i / last), True) for i, cell in enumerate(body)]
+    if tone:
+        body = [cell and (cell[0], lit_mark.tone_ink(cell[2], cell[0]), cell[2], True) for cell in body]
     if caps:
         return [(round_caps.LEFT, stops[0], None, False), *body, (round_caps.RIGHT, stops[-1], None, False)]
     return [(" ", None, stops[0], False), *body, (" ", None, stops[-1], False)]
@@ -113,7 +116,7 @@ def _scene(rows: list, at: int) -> bool:
     for r, dx, glyph in _STARS:
         x = at + dx
         if 0 <= x < len(rows[r]) and _clear(text[r], x):
-            rows[r][x] = (glyph, sunset.mix(sunset.FAINT, (169, 155, 255), 0.7), None, False)
+            rows[r][x] = (glyph, sunset.mix(sunset.FAINT, (125, 207, 255) if dx % 2 == 0 else (187, 154, 247), 0.7), None, False)
     for x in range(len(rows[2])):
         wave = sunset.sea(x - (at + sunset.SUN_W / 2 - 0.5)) if _clear(text[2], x) else None
         if wave:
@@ -121,14 +124,32 @@ def _scene(rows: list, at: int) -> bool:
     for r, row in enumerate(rows):
         for x, (glyph, slit) in enumerate(sunset.sun_cells(r)):
             if glyph != " ":
-                row[at + x] = (glyph, sunset.SUN_INK[r], (26, 16, 48) if slit else None, False)
+                row[at + x] = (glyph, sunset.SUN_INK[r], sunset.SUN_DARK if slit else None, False)
     return True
 
 
+# The 16-colour ANSI palette, normal then bright, used when the terminal or the user asks for 16.
+_ANSI16 = (
+    (0, 0, 0), (128, 0, 0), (0, 128, 0), (128, 128, 0), (0, 0, 128), (128, 0, 128), (0, 128, 128), (192, 192, 192),
+    (128, 128, 128), (255, 0, 0), (0, 255, 0), (255, 255, 0), (0, 0, 255), (255, 0, 255), (0, 255, 255), (255, 255, 255),
+)
+
+
+def _nearest_16(rgb) -> int:
+    best, score = 7, 10 ** 9
+    for index, colour in enumerate(_ANSI16):
+        dist = sum((part - ink) ** 2 for part, ink in zip(rgb, colour))
+        if dist < score:
+            best, score = index, dist
+    return best
+
+
 def _ink(rgb, layer: int, depth: str) -> str:
-    """One colour as SGR: the exact value on a truecolor terminal, the nearest of the 256 otherwise."""
+    """One colour as SGR: exact on truecolor, the nearest of 16, else the nearest of the 256."""
     if depth == "truecolor":
         return "%d;2;%d;%d;%d" % (layer, *rgb)
+    if depth == "16":
+        return "%d;5;%d" % (layer, _nearest_16(rgb))
     return "%d;5;%d" % (layer, lit_mark._nearest_256(rgb))
 
 
@@ -198,7 +219,7 @@ def render(snapshot: Mapping[str, Any] | None, label: str, *, width: int, caps: 
                 cells[start:start + len(spans) + 2] = gap + spans + gap
         return cells
 
-    top = _pill("🔥 LIT", _BRAND, caps) + _words(" · ", _DIM) + _words(_clip(label, 24), _ACCENT, True)
+    top = _pill("🔥 LIT", _BRAND, caps, tone=True) + _words(" · ", _DIM) + _words(_clip(label, 24), _ACCENT, True)
     word = _words(state[0], _TONE[state[1]] if state[1] else _ACCENT, True)
     sides = [("│", edge(0), None, False), (" ", None, None, False)], [(" ", None, None, False), ("│", edge(width - 1), None, False)]
     return [_paint(row, depth) for row in (frame(False, top, word), *(sides[0] + row + sides[1] for row in grid), frame(True, foot, []))]

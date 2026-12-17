@@ -37,21 +37,21 @@
       "maxBytes": 49000
     },
     "comment-checker": {
-      "minSkillBytes": 7300,
+      "minSkillBytes": 2500,
       "maxSkillBytes": 11000,
       "minFiles": 1,
       "maxFiles": 2,
       "maxBytes": 11000
     },
     "debugging": {
-      "minSkillBytes": 19000,
+      "minSkillBytes": 13000,
       "maxSkillBytes": 29000,
       "minFiles": 19,
       "maxFiles": 29,
       "maxBytes": 263000
     },
     "deep-interview": {
-      "minSkillBytes": 22000,
+      "minSkillBytes": 15700,
       "maxSkillBytes": 34000,
       "minFiles": 1,
       "maxFiles": 2,
@@ -72,35 +72,35 @@
       "maxBytes": 224000
     },
     "lit-brainstorm": {
-      "minSkillBytes": 19400,
+      "minSkillBytes": 16600,
       "maxSkillBytes": 30000,
       "minFiles": 1,
       "maxFiles": 2,
       "maxBytes": 30000
     },
     "lit-burnoff": {
-      "minSkillBytes": 25400,
+      "minSkillBytes": 18800,
       "maxSkillBytes": 39000,
       "minFiles": 1,
       "maxFiles": 2,
       "maxBytes": 39000
     },
     "lit-burnoff-file": {
-      "minSkillBytes": 9600,
+      "minSkillBytes": 4600,
       "maxSkillBytes": 15000,
       "minFiles": 1,
       "maxFiles": 2,
       "maxBytes": 15000
     },
     "lit-code": {
-      "minSkillBytes": 42200,
+      "minSkillBytes": 33900,
       "maxSkillBytes": 64000,
       "minFiles": 72,
       "maxFiles": 108,
       "maxBytes": 1000000
     },
     "lit-commit": {
-      "minSkillBytes": 10400,
+      "minSkillBytes": 5300,
       "maxSkillBytes": 16000,
       "minFiles": 1,
       "maxFiles": 2,
@@ -114,7 +114,7 @@
       "maxBytes": 61000
     },
     "lit-crucible": {
-      "minSkillBytes": 13000,
+      "minSkillBytes": 8200,
       "maxSkillBytes": 20000,
       "minFiles": 1,
       "maxFiles": 2,
@@ -149,14 +149,14 @@
       "maxBytes": 151000
     },
     "lit-humanizer": {
-      "minSkillBytes": 10800,
+      "minSkillBytes": 9400,
       "maxSkillBytes": 17000,
       "minFiles": 65,
       "maxFiles": 98,
       "maxBytes": 424000
     },
     "lit-init": {
-      "minSkillBytes": 14500,
+      "minSkillBytes": 9000,
       "maxSkillBytes": 22000,
       "minFiles": 1,
       "maxFiles": 2,
@@ -191,7 +191,7 @@
       "maxBytes": 9000
     },
     "lit-team": {
-      "minSkillBytes": 14300,
+      "minSkillBytes": 12400,
       "maxSkillBytes": 22000,
       "minFiles": 1,
       "maxFiles": 2,
@@ -212,35 +212,35 @@
       "maxBytes": 12000
     },
     "litgoal": {
-      "minSkillBytes": 28200,
+      "minSkillBytes": 21300,
       "maxSkillBytes": 43000,
       "minFiles": 2,
       "maxFiles": 3,
       "maxBytes": 43000
     },
     "litresearch": {
-      "minSkillBytes": 45300,
+      "minSkillBytes": 38400,
       "maxSkillBytes": 69000,
       "minFiles": 2,
       "maxFiles": 3,
       "maxBytes": 72000
     },
     "litwork": {
-      "minSkillBytes": 26000,
+      "minSkillBytes": 18100,
       "maxSkillBytes": 40000,
       "minFiles": 1,
       "maxFiles": 2,
       "maxBytes": 40000
     },
     "lsp": {
-      "minSkillBytes": 7900,
+      "minSkillBytes": 3100,
       "maxSkillBytes": 12000,
       "minFiles": 1,
       "maxFiles": 2,
       "maxBytes": 12000
     },
     "lsp-setup": {
-      "minSkillBytes": 12700,
+      "minSkillBytes": 7300,
       "maxSkillBytes": 20000,
       "minFiles": 25,
       "maxFiles": 38,
@@ -254,21 +254,21 @@
       "maxBytes": 9000
     },
     "refactor": {
-      "minSkillBytes": 32800,
+      "minSkillBytes": 25500,
       "maxSkillBytes": 50000,
       "minFiles": 1,
       "maxFiles": 2,
       "maxBytes": 50000
     },
     "review-work": {
-      "minSkillBytes": 22300,
+      "minSkillBytes": 18900,
       "maxSkillBytes": 34000,
       "minFiles": 1,
       "maxFiles": 2,
       "maxBytes": 34000
     },
     "rules": {
-      "minSkillBytes": 9500,
+      "minSkillBytes": 4500,
       "maxSkillBytes": 15000,
       "minFiles": 1,
       "maxFiles": 2,
@@ -282,7 +282,7 @@
       "maxBytes": 43000
     },
     "structural-search": {
-      "minSkillBytes": 14000,
+      "minSkillBytes": 12000,
       "maxSkillBytes": 22000,
       "minFiles": 1,
       "maxFiles": 2,
@@ -326,8 +326,8 @@
         "sha256": "515807611300006a24f18c51e835c51cea101a4772304553796add06cb1b4835"
       },
       "files": 30,
-      "bytes": 191814,
-      "sha256": "800cf0bb2068170b8b58fb4aae558571b056a3951bca73df99dd7073c763c697"
+      "bytes": 191897,
+      "sha256": "44504fe253ed02a495f8e43e58480da63e6c8f37cc1aad85de7c5b50b38ea223"
     },
     "browser-drive": {
       "skillMd": {
@@ -340,30 +340,30 @@
     },
     "comment-checker": {
       "skillMd": {
-        "bytes": 7331,
-        "sha256": "c10b2a1f4101161ba7df4964179e4f8658d09ea11599d8b0af666e055a1eb903"
+        "bytes": 2774,
+        "sha256": "9b69a841dba138fa7f7fa6b537d630a2852cb756fe7e6561256ec1845730e60c"
       },
       "files": 1,
-      "bytes": 7331,
-      "sha256": "72da8439c7b6d9fd8eafc7ea8de56770a062f45392eb074052ad2295608a70b6"
+      "bytes": 2774,
+      "sha256": "af9967885e8f37d7736819d13a81f647c8e3e5517a03ae4a750df584392a88e6"
     },
     "debugging": {
       "skillMd": {
-        "bytes": 19039,
-        "sha256": "5ffdf6ef1d422f521dda18a6053efff853a132ba2503a5562fb840864079c911"
+        "bytes": 14498,
+        "sha256": "de785478aa4a93e59bec1ea7958c6e3f5fa6d49adcae832fb06ce73828164a28"
       },
       "files": 19,
-      "bytes": 174693,
-      "sha256": "1853340d2871fcb56651a7197adad8b99c5b3f5040620f49c76bda431d4780ef"
+      "bytes": 170834,
+      "sha256": "f74935e2938f939d9fb7c8b470b3ecba9c7faf620e4e3fe79c236464fa2356a4"
     },
     "deep-interview": {
       "skillMd": {
-        "bytes": 22007,
-        "sha256": "686401d29a2507235ba92b466d9c67b2ec153f72c214cac752bb62d5d7c214eb"
+        "bytes": 17466,
+        "sha256": "0b0a38132b0e1b1e742e4639b9505330cbf377bfe1c848c7569a14bf2646d3ce"
       },
       "files": 1,
-      "bytes": 22007,
-      "sha256": "fa1548170315811392c14719bfa8747d2efd2823ae9545230298bfd3244d43c0"
+      "bytes": 17466,
+      "sha256": "fa8e10ba88836b52adb3f27b485ba0cc2787b2883c31e8fc8eb1cbff6c80ff39"
     },
     "frontend-ui-ux": {
       "skillMd": {
@@ -376,57 +376,57 @@
     },
     "lit-adhd": {
       "skillMd": {
-        "bytes": 33789,
-        "sha256": "5fbd0f75c582a42c236dbbb4f5d08826e54d6381d78fa9ea3f160179e563865f"
+        "bytes": 33912,
+        "sha256": "d6b2733db531519494fa3b1b58466af5ae6fc33dccdef7a10df276fd5275ad30"
       },
       "files": 15,
-      "bytes": 176323,
-      "sha256": "662aaa9d30c5f946f26793751292905cdba2e086eb825a8656c3a18715eabec6"
+      "bytes": 176446,
+      "sha256": "4ba352ab782a8d14361f97eedd7bdf2dd8a315e9e874680629aa91c24721ee06"
     },
     "lit-brainstorm": {
       "skillMd": {
-        "bytes": 19455,
-        "sha256": "020c3e837a7024ad338a06893654a0307b6feeb1149cafd9c85724a9d54926a3"
+        "bytes": 18499,
+        "sha256": "b18d387402a56918c36807bf6b003c76928d89bfefd928e4fc1fcde18e91fa60"
       },
       "files": 1,
-      "bytes": 19455,
-      "sha256": "f584be7652e13921c0dbb82599084765b3b1e26db94ed0e0f72c426660c601bb"
+      "bytes": 18499,
+      "sha256": "a08ebf0d0dfdb25c26990b8c9b92f0246c7cda81825096055f0247011454f701"
     },
     "lit-burnoff": {
       "skillMd": {
-        "bytes": 25486,
-        "sha256": "bd50b2a6aaf0de12b8394867916531fc985f0a3510678d880c1a926834a5fadb"
+        "bytes": 20983,
+        "sha256": "1fe84f471bc9156519f968abbb54dc3e79d2b0e51056375e404869be82b54886"
       },
       "files": 1,
-      "bytes": 25486,
-      "sha256": "06112fc678993d430536678909da787315032a404ed1680680a8669517c6da12"
+      "bytes": 20983,
+      "sha256": "46a7a9ebf05a9f178d42347376175d52d4d7fa2c2e525dae984c680c552a20ce"
     },
     "lit-burnoff-file": {
       "skillMd": {
-        "bytes": 9676,
-        "sha256": "10a3d730e12ea3ef117d3632cde5003f73177ba8bf3f3c04cc07e2750fd96882"
+        "bytes": 5135,
+        "sha256": "7c838daaad6ea8475488baf571f0c0d39d222a0f936318349818bd76df3f56e7"
       },
       "files": 1,
-      "bytes": 9676,
-      "sha256": "ec5d7b81d03d382d5b99e31246026a1d0b6cd139f9c9de88b1c8b8e0149e30b5"
+      "bytes": 5135,
+      "sha256": "73bba79259a50801f18f4c95acfbcdc2a85973099b5dd905bccc0bef10fe9135"
     },
     "lit-code": {
       "skillMd": {
-        "bytes": 42239,
-        "sha256": "6cd781ed5035abe6679277cad9fe1fb7a905201b1ee1d6943d3ec009f133e34d"
+        "bytes": 37486,
+        "sha256": "829cb6e807111f978d5611090eb339ed4b31f684f75d89b987a575a9e2ea00e3"
       },
       "files": 72,
-      "bytes": 666350,
-      "sha256": "d04869390d88a8ab731b78c7dea17fc9e453616ff96abf14540d0bab8385b3a2"
+      "bytes": 661774,
+      "sha256": "044ff2044d9228ca075939db69034d561fac73171d9587fb0c7cb086a4d4f3de"
     },
     "lit-commit": {
       "skillMd": {
-        "bytes": 10469,
-        "sha256": "2f7bee96ca1afcea5d1812e4d4c3e928dfbbf37b8d9538e3d6ccdc87742f8d65"
+        "bytes": 5928,
+        "sha256": "6fb448396c0c8afa0d8e0b5318fd7be92f84062746ad14376d7a37756fca650e"
       },
       "files": 1,
-      "bytes": 10469,
-      "sha256": "fbec3edf43c9d2c84e082036e4588c644f566e0e9e0563f549fc674e49598f6f"
+      "bytes": 5928,
+      "sha256": "8594498172fb7709d37bd46f08b82fdaf3ccd76f27d566bc0e9061e6d2a1af4f"
     },
     "lit-comprehend": {
       "skillMd": {
@@ -439,12 +439,12 @@
     },
     "lit-crucible": {
       "skillMd": {
-        "bytes": 13652,
-        "sha256": "759e9f44b997d2af3916bbfdc8d5f630cef91249a1e3a1fcc296f4c28b587ec1"
+        "bytes": 8998,
+        "sha256": "88e0a9cfdcabda21a13c7d4dd68c6795ebda27812b3ae91e793f397229440452"
       },
       "files": 1,
-      "bytes": 13652,
-      "sha256": "5e0de1c2bc63f5d30b0187a260586593aee6e83bab313fd07a827df45ba540cf"
+      "bytes": 8998,
+      "sha256": "01c5addf4583395aca3f4fa0340bedf812a59400cd01237cf60713906c9f4399"
     },
     "lit-diagram-drawer": {
       "skillMd": {
@@ -466,12 +466,12 @@
     },
     "lit-handoff": {
       "skillMd": {
-        "bytes": 7466,
-        "sha256": "d49141a84537cfa5dc36be0adb72fc57fb6ab4af97c1a75e82b84b4fa5983dd6"
+        "bytes": 7877,
+        "sha256": "24e4d8bc9e6766d7b9713f3a6b85615cb09efcce2a7fea4339c9411be83795bc"
       },
       "files": 2,
-      "bytes": 8183,
-      "sha256": "ace7d152a722ab8dfd0ae9672691590c73c64292326a7ce33e546b25e268dc29"
+      "bytes": 8594,
+      "sha256": "740a86c8c378207fd38cbef182a26e3ec16c8dca589ec4787ec1e5baf9719635"
     },
     "lit-hijack": {
       "skillMd": {
@@ -484,30 +484,30 @@
     },
     "lit-humanizer": {
       "skillMd": {
-        "bytes": 11055,
-        "sha256": "5319850b89b349c5f8b13519ab9cac2a224d6fa5729c82ea301f3bbb308d2ddd"
+        "bytes": 10748,
+        "sha256": "026bf146f2125afd52f9805da2b727d45ab250a2d8168d277abf556052195cd6"
       },
-      "files": 65,
-      "bytes": 282659,
-      "sha256": "300d4d5fd5068c6b5a7c3df8c8ff48212b63e0007d03d4f8d95016ad25a8806b"
+      "files": 66,
+      "bytes": 284062,
+      "sha256": "072127ce0fd0f229847b2ff28e0595550469542099b33dd2599eb728f8fbd94f"
     },
     "lit-init": {
       "skillMd": {
-        "bytes": 14562,
-        "sha256": "af0a4fcf00ad42b72e7a9a2737a28ed1d3a37454380ce2b21549fa9b368f67cd"
+        "bytes": 10327,
+        "sha256": "e66a73eae617d539be468086bd65cda2e9b5ade0490374ad9c7c686e45c3f4bd"
       },
       "files": 1,
-      "bytes": 14562,
-      "sha256": "d8ac4921cd92cf9ea6d2e20cc35d301c98d98e1f0687cb67c18e14680e363f0b"
+      "bytes": 10327,
+      "sha256": "6c1cedc76f790bb8ec2fa23ac85d3522eec2542d6b3838dd9e18ad4192cbb9ac"
     },
     "lit-plan": {
       "skillMd": {
-        "bytes": 39845,
-        "sha256": "5a83e658a5b80f662f392f233df73b313a269ade31746d59c68d747887d482e4"
+        "bytes": 34991,
+        "sha256": "6b17b47dfc723da5b0c715669d51a803bf04bc365ff930563b628c6c90bb0bb5"
       },
       "files": 1,
-      "bytes": 39845,
-      "sha256": "ebc0f4d6ce543f691f04fda9a6d1ed86de696ea53766f551f9b0c153e693552a"
+      "bytes": 34991,
+      "sha256": "b6479b12408b5fa30eaa0cdfdd6097ccb64d0a5b1efddec765984e988a20b136"
     },
     "lit-pptx": {
       "skillMd": {
@@ -538,12 +538,12 @@
     },
     "lit-team": {
       "skillMd": {
-        "bytes": 14517,
-        "sha256": "def40662df13a6e252470b94d9639ebf7b311adbd4675240eaa6f277f4c210ad"
+        "bytes": 13845,
+        "sha256": "924f091122bd7a8d1a7b6557220023a50be7b87cf0ae549a9ef7dfcc3a0e537f"
       },
       "files": 2,
-      "bytes": 17686,
-      "sha256": "e009266f9abde8d13b9910b0f2534e606f8aba21e1e504fd41c2ff714f366413"
+      "bytes": 17014,
+      "sha256": "431405b270872c786eaff6a5c4bd65b66a7a2a6329410dd1c2f909ffc86831d2"
     },
     "lit-typographic-motion": {
       "skillMd": {
@@ -565,48 +565,48 @@
     },
     "litgoal": {
       "skillMd": {
-        "bytes": 28247,
-        "sha256": "89a6c008a38abe5a3f7beb8280c504d55289ee25f2c3a66971fa2ec448498414"
+        "bytes": 23249,
+        "sha256": "b275a3dde8858f3a3478b1ba49ffaf0c3b5756281e649ced08a69a0591073ba0"
       },
       "files": 2,
-      "bytes": 28247,
-      "sha256": "5c658b14cba18b96a220775e6edf9ef9090780d6b8f22cbf0b72af4c0f8c7e46"
+      "bytes": 23249,
+      "sha256": "f0c9b42be4160fc6094b04ae881cc560124e69c0e29b7f2a977d30234f9370de"
     },
     "litresearch": {
       "skillMd": {
-        "bytes": 45407,
-        "sha256": "83c4257ffe81f7484c0106990e141577cece63db7991db719c32e9791086843f"
+        "bytes": 41925,
+        "sha256": "69c6692a95ffa1c2cdbb6c2a814230a330655d02d9d5017159286807e7552c02"
       },
       "files": 2,
-      "bytes": 47890,
-      "sha256": "878bcfb1517a7345dc7b9034d5ebe4cd6ebd61e0cf811e706866b752858c4e3a"
+      "bytes": 44408,
+      "sha256": "f389e93c81e914fe0c16aa7ecf126fc626a40c6c6a29b424f615c9ff46ca16a6"
     },
     "litwork": {
       "skillMd": {
-        "bytes": 27744,
-        "sha256": "bbff26e3465794d7656264196529c2cff23560c4394186701a980b307ca3c378"
+        "bytes": 19233,
+        "sha256": "e523c4c9c5e8a30920c867ee34b5846f4b317a43ea4a2f736d4d31df5daa7c2a"
       },
       "files": 1,
-      "bytes": 27744,
-      "sha256": "4bb163c65c2af4a875a1508c0baaba1f78d21f706f15243a8abf061aff685365"
+      "bytes": 19233,
+      "sha256": "657a0bc15c0aa1165751cc68167a6e370d2df25731f8e0e985537fc5addc0ce5"
     },
     "lsp": {
       "skillMd": {
-        "bytes": 7990,
-        "sha256": "7c3b00497d61e3769c28804aaae6ee0dd7ed3d7acde3bf0fd4dc4678195fb0a3"
+        "bytes": 3449,
+        "sha256": "7c4897b0bcabc505557d41c89d99b1b4684a6d95d5abf100dcf5e0ae48862352"
       },
       "files": 1,
-      "bytes": 7990,
-      "sha256": "ed6a05a4f0dc3ace51d467fceea6903515cd51d1864615fcc2fff5fe7b52e222"
+      "bytes": 3449,
+      "sha256": "70c8b738296f007f5c9a364611ee2275eb7cc1385686c0603960ce9c187cb74e"
     },
     "lsp-setup": {
       "skillMd": {
-        "bytes": 12706,
-        "sha256": "a7750246209e03ffa08f824e730c0df80e31c6b956a54650f8024647f75335a2"
+        "bytes": 8165,
+        "sha256": "540c4a0d1debe1c9e50de38d96199a446e0ebcbde980f808d92d389c368638e5"
       },
       "files": 25,
-      "bytes": 79537,
-      "sha256": "e3d085805311733d51ff5d6aedf38eb3575e15e08e87c87041d5fd52b3ecb31d"
+      "bytes": 74996,
+      "sha256": "6fd7479415f74eceb28c0379aad2cb99931af210666efccb693b6bc5ebd905e0"
     },
     "readme-studio": {
       "skillMd": {
@@ -619,57 +619,57 @@
     },
     "refactor": {
       "skillMd": {
-        "bytes": 32889,
-        "sha256": "69c88d150705f1a2bd7003096f9137fe76c2e1a3c5f67284f90a43fc72039e8a"
+        "bytes": 28348,
+        "sha256": "b3c7b18fde314e63468e813a1680aadcce55436662eb22a12449d9b8de40a129"
       },
       "files": 1,
-      "bytes": 32889,
-      "sha256": "0f5f40a3bf4e7b36291ff8a376293f115c6eb431a714f393e084755d43de0b6f"
+      "bytes": 28348,
+      "sha256": "45d7b1cb58ed3f3d0a635f757e4c56c95240371ffd2f9575a6fccb237ae83e16"
     },
     "review-work": {
       "skillMd": {
-        "bytes": 24523,
-        "sha256": "9bdef5045170843f6fff9895ca9d5277087795e61d984f749c83a4b7bfa0aa73"
+        "bytes": 20675,
+        "sha256": "e11d6072f00ce978210e46ca049b7936c326fa3a39e32af2362c5d287641d10f"
       },
       "files": 1,
-      "bytes": 24523,
-      "sha256": "86ab97b3d348874085d8108775d5709781fe18e579f39bf928ec39544c147045"
+      "bytes": 20675,
+      "sha256": "b5ef42dce05a3a668453952586bf0c5500b2b5fd627f9c6a1523a85a1baae17d"
     },
     "rules": {
       "skillMd": {
-        "bytes": 9540,
-        "sha256": "81ef82aa8c819dc3f48841afa6cbcd5969717dcb7e6e2779ca8c353967916325"
+        "bytes": 4965,
+        "sha256": "bf7c2a5cb52ca797b33f2ddca5ba33e6090c17d02a4c427645b8adf312fe3a98"
       },
       "files": 1,
-      "bytes": 9540,
-      "sha256": "45fe4e85a934df8c09a47625f67f6dfc590f0e99a80c5861df75c0f3bd63c588"
+      "bytes": 4965,
+      "sha256": "aaf0be12e317108bf2e4056f35258b47d51c1d4a6558a0241759cfbc0d02f3f0"
     },
     "start-work": {
       "skillMd": {
-        "bytes": 38371,
-        "sha256": "18a7ea9e8ed1cc95ef4825eaf85b0f00113f1884a3a8a09aa6eb9068109c3f00"
+        "bytes": 35967,
+        "sha256": "20d8a871df7c003e7124f7f683fc74d0b9c0bafc20b5582d301d11d2296c3bb0"
       },
       "files": 1,
-      "bytes": 38371,
-      "sha256": "63238426184cfe71f77cb28b378e1f68524edee1d03f00ce0076617032591c03"
+      "bytes": 35967,
+      "sha256": "2ec1329c51a76085fdae8babbdfe602a546d94053cf4b3d041edf7c57595a02d"
     },
     "structural-search": {
       "skillMd": {
-        "bytes": 14004,
-        "sha256": "1e8aebdc21709e2945e2ebd3e96f1c94a4601a202f298288a97965134e0c1494"
+        "bytes": 13394,
+        "sha256": "25a910ee24cbc70a6cd5bb4f9aa327ddc69eba18bd8e3d293724a209d2ac1fa2"
       },
       "files": 1,
-      "bytes": 14004,
-      "sha256": "93c91233b6e2f90a295f9b16c592f349d23b76b6067b3e7809bde444e3a5da94"
+      "bytes": 13394,
+      "sha256": "20372cb92a803b83a59cd519c45caa2530f98fd6c9b7dbd6a92afb3c194fe22f"
     },
     "ultra-brainstorm": {
       "skillMd": {
-        "bytes": 13670,
-        "sha256": "909de2c1aa7a7ea01b56ddc9ddde0bee91ffbd78282a5a6d201de3364e3818d9"
+        "bytes": 13022,
+        "sha256": "0e480ae7be26da1ec6e0bc0c0b8e02ed1e1c00d7ee5bb9b93e8d5f1fe11335c8"
       },
       "files": 5,
-      "bytes": 28115,
-      "sha256": "f3616f2f3a430a088aa1b604df543d5b8081c3589b701bced35b852bbb4980fa"
+      "bytes": 27467,
+      "sha256": "a508e7718e694328af49a9cf806661f1297f4399a97203ed374cc62474a96631"
     },
     "visual-qa": {
       "skillMd": {
@@ -698,6 +698,8 @@
     "assets/lithermes-plugin/README.md",
     "assets/lithermes-plugin/__init__.py",
     "assets/lithermes-plugin/adhd_stack.py",
+    "assets/lithermes-plugin/agent-block.md",
+    "assets/lithermes-plugin/agent_block.py",
     "assets/lithermes-plugin/auto_handoff.py",
     "assets/lithermes-plugin/autopilot.py",
     "assets/lithermes-plugin/autopilot_shell.py",
@@ -734,6 +736,7 @@
     "assets/lithermes-plugin/humanizer_ko_metrics.py",
     "assets/lithermes-plugin/humanizer_office.py",
     "assets/lithermes-plugin/install_notices.py",
+    "assets/lithermes-plugin/invite.py",
     "assets/lithermes-plugin/knowledge.py",
     "assets/lithermes-plugin/knowledge_tools.py",
     "assets/lithermes-plugin/lit_mark.py",
@@ -751,6 +754,7 @@
     "assets/lithermes-plugin/litgoal/store.py",
     "assets/lithermes-plugin/litgoal/testguard.py",
     "assets/lithermes-plugin/litgoal/tools.py",
+    "assets/lithermes-plugin/litgoal/unknowns.py",
     "assets/lithermes-plugin/output-styles/asd-ste100-ko.md",
     "assets/lithermes-plugin/output-styles/asd-ste100.md",
     "assets/lithermes-plugin/output-styles/eli5-ko.md",
@@ -760,8 +764,17 @@
     "assets/lithermes-plugin/payload-version.json",
     "assets/lithermes-plugin/plugin.yaml",
     "assets/lithermes-plugin/provider_metrics.py",
+    "assets/lithermes-plugin/prune_report.py",
+    "assets/lithermes-plugin/public_read.py",
+    "assets/lithermes-plugin/quality_gates.py",
     "assets/lithermes-plugin/redaction.py",
+    "assets/lithermes-plugin/references/build-decision-gate.md",
+    "assets/lithermes-plugin/references/lit-humanizer-rule.md",
+    "assets/lithermes-plugin/references/lit-route.md",
+    "assets/lithermes-plugin/references/reader-contract.md",
     "assets/lithermes-plugin/round_caps.py",
+    "assets/lithermes-plugin/route_ladder.py",
+    "assets/lithermes-plugin/route_why.py",
     "assets/lithermes-plugin/rules/__init__.py",
     "assets/lithermes-plugin/rules/bundled-rules/baseline-discipline.md",
     "assets/lithermes-plugin/rules/bundled-rules/build-decision-gate.md",
@@ -773,7 +786,10 @@
     "assets/lithermes-plugin/rules/frontmatter.py",
     "assets/lithermes-plugin/rules/globmatch.py",
     "assets/lithermes-plugin/scientific_visualization.py",
+    "assets/lithermes-plugin/screen_facts.py",
     "assets/lithermes-plugin/session_context.py",
+    "assets/lithermes-plugin/settings-keys.json",
+    "assets/lithermes-plugin/settings_cmd.py",
     "assets/lithermes-plugin/shown_record.py",
     "assets/lithermes-plugin/skill_plan.py",
     "assets/lithermes-plugin/skills/autoconference/LICENSE",
@@ -1034,6 +1050,7 @@
     "assets/lithermes-plugin/skills/lit-humanizer/references/ko-patterns-a-d.md",
     "assets/lithermes-plugin/skills/lit-humanizer/references/ko-patterns-e-j.md",
     "assets/lithermes-plugin/skills/lit-humanizer/references/ko-patterns.md",
+    "assets/lithermes-plugin/skills/lit-humanizer/references/prose-lane-briefs.md",
     "assets/lithermes-plugin/skills/lit-humanizer/references/rewrite-playbook.md",
     "assets/lithermes-plugin/skills/lit-humanizer/references/taxonomy.md",
     "assets/lithermes-plugin/skills/lit-humanizer/rules.json",
@@ -1106,6 +1123,7 @@
     "assets/lithermes-plugin/skills/wikify/modes/query/SKILL.md",
     "assets/lithermes-plugin/skills/wikify/modes/save/SKILL.md",
     "assets/lithermes-plugin/skills/wikify/references/full-contract.md",
+    "assets/lithermes-plugin/start_work_snapshot.py",
     "assets/lithermes-plugin/suggestions.py",
     "assets/lithermes-plugin/sunset.py",
     "assets/lithermes-plugin/tui-widgets/lit-card.mjs",
@@ -1117,11 +1135,14 @@
     "assets/lithermes-plugin/vendor/handoff/templates/HANDOFF.md",
     "assets/lithermes-plugin/vendor/licenses/022_handoff-MIT.txt",
     "assets/lithermes-plugin/vendor/provenance/022_handoff.md",
+    "assets/lithermes-plugin/workflow_cmds.py",
     "assets/lithermes-plugin/workflow_map.py",
     "assets/lithermes-plugin/workspace.py",
+    "assets/lithermes-plugin/zero_touch.py",
     "assets/npm-channel/auto_update.py",
     "bin/lithermes.js",
     "package.json",
+    "postinstall.mjs",
     "readme-assets/Lucide-LICENSE.txt",
     "readme-assets/badge-license.svg",
     "readme-assets/badge-version.svg",
@@ -1160,6 +1181,7 @@
     "readme-assets/skills/structural-search.webp",
     "readme-assets/skills/wikify.webp",
     "src/cli.js",
+    "src/lib/agentFile.js",
     "src/lib/agentGuide.js",
     "src/lib/autoUpdate.js",
     "src/lib/canonicalCorpus.js",
@@ -1181,6 +1203,7 @@
     "src/lib/patch.js",
     "src/lib/roundEnds.js",
     "src/lib/sessionNotices.js",
+    "src/lib/settings.js",
     "src/lib/skillPayload.js",
     "src/lib/skins.js",
     "src/lib/spinner.js",

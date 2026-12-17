@@ -23,7 +23,7 @@ import stat
 import subprocess
 import sys
 import time
-from collections import deque
+from collections import Counter, deque
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
@@ -377,15 +377,20 @@ def _path_is_reader_copy(path_text: str, workspace: Path) -> bool:
     return _relative_artifact_path(path_text, workspace) is not None
 
 
-def _changed_lines(previous: str, proposed: str) -> set[int]:
+def _changed_lines(previous: str, proposed: str) -> dict[int, str]:
+    """Each added or rewritten line of ``proposed``, with the old text it took the place of. A moved line is not a change."""
     old_lines = previous.splitlines(keepends=True)
     new_lines = proposed.splitlines(keepends=True)
-    changed: set[int] = set()
-    for tag, _old_start, _old_end, new_start, new_end in difflib.SequenceMatcher(
+    before, after = (Counter(line.strip() for line in lines) for lines in (old_lines, new_lines))
+    changed: dict[int, str] = {}
+    for tag, old_start, old_end, new_start, new_end in difflib.SequenceMatcher(
         None, old_lines, new_lines, autojunk=True
     ).get_opcodes():
         if tag in {"replace", "insert"}:
-            changed.update(range(new_start + 1, new_end + 1))
+            replaced = "".join(old_lines[old_start:old_end])
+            changed.update({
+                at + 1: replaced for at in range(new_start, new_end) if after[new_lines[at].strip()] > before[new_lines[at].strip()]
+            })
     return changed
 
 
@@ -432,14 +437,18 @@ def _run_detector(text: str, path_text: str) -> list[dict] | None:
     return findings
 
 
-def _touches_changed(finding: dict, changed: set[int]) -> bool:
-    """A document-scope finding lists its occurrence lines; any other finding counts its whole span."""
+def _touches_changed(finding: dict, changed: dict[int, str]) -> bool:
+    """A document-scope finding lists its occurrence lines; any other finding counts its whole span.
+
+    Wording that already stood in the text an edit replaced is not the edit's own, so it does not count.
+    """
     if "lines" in finding:
         return any(line in changed for line in finding["lines"])
-    return any(finding["line"] <= line <= finding["line_end"] for line in changed)
+    touched = [line for line in changed if finding["line"] <= line <= finding["line_end"]]
+    return any(not finding["match"].strip() or finding["match"] not in changed[line] for line in touched)
 
 
-def _changed_findings(text: str, path_text: str, changed: set[int], session_id: str) -> list[dict] | None:
+def _changed_findings(text: str, path_text: str, changed: dict[int, str], session_id: str) -> list[dict] | None:
     findings = _run_detector(_mask_exact_user_quotes(text, session_id), path_text)
     if findings is None:
         return None
@@ -461,7 +470,7 @@ def _block_message(findings: list[dict]) -> dict[str, str] | None:
     advice = f" {NEGATION_ADVICE}" if any(item["rule"] == "negation-cluster" for item in blocks) else ""
     return {
         "action": "block",
-        "message": f"LitHumanizer blocked {len(blocks)} block-tier finding(s) in added prose ({refs}{extra}). Revise the added wording; warnings remain contextual review signals.{advice}",
+        "message": f"LitHumanizer blocked {len(blocks)} block-tier finding(s) in added prose ({refs}{extra}). Revise the added wording; warnings remain contextual review signals. Words the user gave you stay as they are: ask the user to send them in quotation marks, which this check skips.{advice}",
     }
 
 
@@ -571,11 +580,13 @@ def _apply_hunks(previous: str, hunks: list[tuple[str, list[tuple[str, str]]]]) 
     return text
 
 
-def _hunk_text(hunks: list[tuple[str, list[tuple[str, str]]]]) -> tuple[str, set[int]]:
-    """Context and added lines with a blank line at every hunk break; the added lines count as changed."""
+def _hunk_text(hunks: list[tuple[str, list[tuple[str, str]]]]) -> tuple[str, dict[int, str]]:
+    """Context and added lines with a blank line at every hunk break; the added lines count as changed, each with the
+    text its hunk removed."""
     lines: list[str] = []
-    changed: set[int] = set()
+    changed: dict[int, str] = {}
     for _hint, hunk in hunks:
+        removed = "\n".join(content for prefix, content in hunk if prefix == "-")
         if lines:
             lines.append("")
         for prefix, content in hunk:
@@ -583,7 +594,7 @@ def _hunk_text(hunks: list[tuple[str, list[tuple[str, str]]]]) -> tuple[str, set
                 continue
             lines.append(content)
             if prefix == "+":
-                changed.add(len(lines))
+                changed[len(lines)] = removed
     return "\n".join(lines) + "\n", changed
 
 
@@ -819,6 +830,18 @@ def _recent_deliverables(
     return found
 
 
+def _committed_text(root: Path, relative: Path) -> str | None:
+    """The file's last committed text, so a script check judges only what changed since; None when Git holds none."""
+    try:
+        result = subprocess.run(
+            ["git", "show", "--no-textconv", f"HEAD:./{relative.as_posix()}"], cwd=root, env=scrubbed_env(),
+            stdin=subprocess.DEVNULL, capture_output=True, timeout=DETECT_TIMEOUT_SECONDS, check=False,
+        )
+        return result.stdout.decode("utf-8") if result.returncode == 0 and len(result.stdout) <= MAX_FILE_BYTES else None
+    except (OSError, UnicodeError, subprocess.TimeoutExpired):
+        return None
+
+
 def _script_block_message(hits: list[tuple[str, list[dict]]]) -> str:
     parts = []
     for name, blocks in hits:
@@ -830,7 +853,7 @@ def _script_block_message(hits: list[tuple[str, list[dict]]]) -> str:
     return (
         "LIT_HUMANIZER_SCRIPT_DELIVERABLE_BLOCK: this call wrote reader-facing file(s) with block-tier "
         f"LitHumanizer findings: {'; '.join(parts)}. The file is already on disk and is not ready to present. "
-        "Rewrite those sentences in the build source, then rebuild: state a real limit once as a fact beside "
+        "Rewrite the ones you wrote in the build source, then rebuild, and leave text the user wrote as it is: state a real limit once as a fact beside "
         "the number it affects, and say what the document is not for in your chat reply, not in the file."
     )
 
@@ -886,6 +909,10 @@ def transform_tool_result(
         if key:
             _bounded_set(_SCRIPT_CHECKED, key, checked)
         blocks = [item for item in findings if item["severity"] == "block"]
+        committed = _committed_text(root, relative) if blocks and suffix == ".md" else None
+        if committed is not None:
+            changed = _changed_lines(committed, content)
+            blocks = [item for item in blocks if _touches_changed(item, changed)]
         if blocks:
             hits.append((relative.as_posix(), blocks))
     if not hits:

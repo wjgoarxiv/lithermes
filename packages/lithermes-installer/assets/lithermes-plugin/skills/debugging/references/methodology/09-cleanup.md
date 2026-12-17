@@ -12,28 +12,23 @@ Open the journal's "Artifacts to revert" list. Walk it top to bottom. Check each
 
 ### Standard revert operations
 
-Most sessions create some combination of these artifacts. The commands below are the defaults — your journal should have the exact commands for this session.
+Most sessions create some combination of these artifacts. Fill each `<...>` from the journal. Act only on what it lists: a name pattern or a wildcard would also end the user's own debugger or delete files this session did not make.
 
 ```bash
 # --- Temporary source edits (instrumentation statements, debug prints) ---
-git checkout <file>                              # reverts only that file
-git diff <file>                                  # verify clean
+# Delete the lines you added by editing the file. `git checkout <file>` would also drop the fix and the user's own changes.
+git diff <file>                                  # only the fix and earlier changes remain
 
 # --- tmux sessions ---
 tmux kill-session -t <session-name>
 tmux ls                                          # confirm gone
 
 # --- Temp fixtures / scratch scripts ---
-rm -f /tmp/debug-*.*
-ls /tmp/debug-*.* 2>/dev/null                    # confirm gone (ls returns non-zero when no match)
+rm -f <temp file in the journal>
+ls <temp file in the journal> 2>/dev/null        # confirm gone (ls returns non-zero when no match)
 
 # --- Background processes (debugger-attached runtimes) ---
-pkill -f 'node --inspect' || true
-pkill -f 'python -m pdb' || true
-pkill -f 'debugpy' || true
-pkill -f 'dlv' || true
-pkill -f 'gdb' || true
-pkill -f 'lldb' || true
+kill <PID in the journal>                        # never by name: another debugger may be the user's
 
 # --- Debug-relevant ports confirmed free ---
 lsof -iTCP:9229 -sTCP:LISTEN -nP 2>/dev/null     # Node inspector default
@@ -51,10 +46,10 @@ unset DEBUG
 # delete the scratch project directory the journal names under ~/ghidra-projects
 
 # --- Core dumps from debugging (if any) ---
-rm -f ./core ./core.* ~/core.*
+rm -f <core file in the journal>                 # older dumps are not yours
 
 # --- Playwright trace files ---
-rm -rf playwright-report/ test-results/
+rm -rf <report folder in the journal>            # only if this session created it
 ```
 
 ### The verify command

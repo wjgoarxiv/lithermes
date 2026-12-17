@@ -251,13 +251,12 @@ gdb ./target
 ## Phase 9 cleanup specifics
 
 ```bash
-# Kill gdb / pwndbg sessions
-pkill -f 'gdb' || true
-pkill -f 'gdbserver' || true
+# Kill the gdb / gdbserver processes this session started (the user may have others open)
+kill <PID in the journal>
 
 # Remove core dumps generated during session
-rm -f ./core ./core.* ~/core.*
+rm -f <core file in the journal>
 
 # Remove any scripted GDB files
-rm -f /tmp/debug-*.gdb
+rm -f <gdb script in the journal>
 ```

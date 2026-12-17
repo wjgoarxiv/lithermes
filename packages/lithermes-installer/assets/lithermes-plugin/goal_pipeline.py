@@ -47,7 +47,7 @@ except (ImportError, ModuleNotFoundError):
 GOAL_MAX_CHARS = 500
 FALSIFY_TIMEOUT_SECONDS = 120
 LOOP_OBJECTIVE_CHARS = 180
-LOOP_CONSENT_TTL_SECONDS = 30 * 60
+LOOP_CONSENT_TTL_SECONDS = 2 * 60 * 60
 LOOP_INTENT_TTL_SECONDS = 24 * 60 * 60
 
 _JUDGMENT_WORDS = (
@@ -216,6 +216,10 @@ def compile_condition(plan: str, check: str) -> dict[str, Any]:
     return {"ok": True, "condition": condition, "id": ident}
 
 
+def check_allowlisted(check: str) -> bool:
+    return any(re.fullmatch(pattern, str(check)) for pattern in _CHECK_ALLOWLIST)
+
+
 def lint_condition(condition: str, check: str) -> dict[str, Any]:
     reasons = []
     if len(str(condition)) > GOAL_MAX_CHARS:
@@ -225,8 +229,8 @@ def lint_condition(condition: str, check: str) -> dict[str, Any]:
         reasons.append(f"judgment words cannot be checked ({', '.join(words)})")
     if _OUTWARD_ONLY.search(str(check)):
         reasons.append("a push, publish or release is not a check of the work")
-    if not any(re.fullmatch(pattern, str(check)) for pattern in _CHECK_ALLOWLIST):
-        reasons.append(f"`{check}` is not an allowlisted test command")
+    if not check_allowlisted(check):
+        reasons.append(f"`{check}` is not an allowlisted test command (use one such as npm test, pytest, cargo test or go test, or go on without a goal)")
     return {"ok": not reasons, "reasons": reasons}
 
 
@@ -269,6 +273,23 @@ def loop_objective(text: str) -> str:
     cleaned = " ".join(cleaned.split())
     cleaned = _LOOP_LEAD.sub("", cleaned, count=1)
     return cleaned[:LOOP_OBJECTIVE_CHARS].strip()
+
+
+_READ_ONLY_LEAD = re.compile(
+    r"^(?:please\s+|can you\s+|could you\s+)?(?:explain|review|research|investigate|summari[sz]e|describe|plan|audit|"
+    r"analy[sz]e|compare|study|look into|tell me|what|why|how|where|which|who|when)\b",
+    re.IGNORECASE,
+)
+_READ_ONLY_KO = re.compile(r"설명|리뷰|검토|조사|분석|요약|계획|비교|알려")
+_WRITE_KO = re.compile(r"고쳐|고치|수정|구현|추가|만들|바꿔|변경|삭제|작성|짜줘")
+
+
+def read_only_request(objective: str) -> bool:
+    """An explain, review, research or plan request: it gets no goal question, since there is nothing to finish."""
+    text = loop_objective(objective)
+    if _READ_ONLY_LEAD.match(text):
+        return True
+    return bool(_READ_ONLY_KO.search(text)) and not _WRITE_KO.search(text)
 
 
 def compile_loop_condition(objective: str, check: str) -> dict[str, Any]:
@@ -363,13 +384,14 @@ def propose(workspace: Path, plan_arg: str, *, now: float | None = None, timeout
 
 def propose_loop(
     workspace: Path, check: str, objective: str, *, session_id: str = "", now: float | None = None,
-    timeout: int = FALSIFY_TIMEOUT_SECONDS, run=subprocess.run, falsify_now: bool = True,
+    timeout: int = FALSIFY_TIMEOUT_SECONDS, run=subprocess.run, falsify_now: bool = True, shown: bool = True,
 ) -> dict[str, Any]:
     """The lit-loop question once its check exists; records it, or records nothing and says why.
 
     `falsify_now=False` skips the dry run: the prompt hook cannot wait on a test run, and the
     objective clause keeps such a goal false until the work is done. A hook-asked question carries
-    its session at once; one asked through the CLI is bound when its turn ends, like a plan's.
+    its session at once, and `shown=False` until the row is drawn under the reply (`mark_shown`): no `yes`
+    answers it before that. One asked through the CLI is bound when its turn ends, like a plan's.
     """
     workspace = Path(workspace).resolve()
     goal = loop_objective(objective)
@@ -392,6 +414,8 @@ def propose_loop(
     }
     if session_id:
         consent["session"] = session_id
+    if not shown:
+        consent["shown"] = False
     consent["hash"] = consent_hash(consent)
     _write_json(goal_dir(workspace) / "consent.json", consent)
     line = STATUS["loop_asked"].format(condition=built["condition"])
@@ -404,7 +428,7 @@ def offer_loop(workspace: Path, session_id: str, objective: str, *, now: float |
     It asks only with an objective, a project test command, and no goal owned (an accepted intent)
     or pending (a live question). An accepted loop goal counts as owned for a day. Nothing runs here.
     """
-    if not session_id or not loop_objective(objective):
+    if not session_id or not loop_objective(objective) or read_only_request(objective):
         return None
     folder = goal_dir(workspace)
     stamp = now if now is not None else time.time()
@@ -414,14 +438,22 @@ def offer_loop(workspace: Path, session_id: str, objective: str, *, now: float |
         (folder / "intent.json").unlink(missing_ok=True)
     pending = _read_json(folder / "consent.json")
     if (folder / "consent.json").exists() and not (
-        pending and pending.get("kind") == "loop" and not _loop_is_live(pending, stamp)
+        pending and pending.get("kind") == "loop" and (pending.get("shown") is False or not _loop_is_live(pending, stamp))
     ):
         return None
     check = detect_check(workspace)
     if not check:
         return None
-    offer = propose_loop(workspace, check, objective, session_id=session_id, now=now, falsify_now=False)
+    offer = propose_loop(workspace, check, objective, session_id=session_id, now=now, falsify_now=False, shown=False)
     return offer if offer.get("consent") else None
+
+
+def mark_shown(workspace: Path, session_id: str) -> None:
+    """The loop question was drawn under the reply, so this session's next prompt may answer it."""
+    path = goal_dir(workspace) / "consent.json"
+    consent = _read_json(path)
+    if consent and consent.get("kind") == "loop" and consent.get("session") == session_id and consent.pop("shown", True) is False:
+        _write_json(path, consent)
 
 
 def _loop_intent_is_spent(intent: dict[str, Any] | None, now: float) -> bool:
@@ -482,13 +514,18 @@ def consent_is_intact(consent: dict[str, Any] | None) -> bool:
     return consent.get("hash") == consent_hash(consent) and isinstance(consent.get("askedAt"), (int, float))
 
 
-def bind_consent(workspace: Path, session_id: str, *, since: float | None) -> bool:
+# The question in the model's own words still names the answer the user types.
+_NAMES_YES = re.compile(r"(?<![a-z])yes(?![a-z])", re.IGNORECASE)
+
+
+def bind_consent(workspace: Path, session_id: str, *, since: float | None, reply: str | None = None) -> bool:
     """At the end of the turn that asked, tie the open question to that session. True when bound.
 
     Only a question recorded during this turn (`askedAt >= since`) and not yet bound is taken, so
-    a session never claims a question another session asked.
+    a session never claims a question another session asked. A ``reply`` that never showed the question
+    binds nothing: the user's next `yes` answers something else.
     """
-    if not session_id or since is None:
+    if not session_id or since is None or (reply is not None and not _NAMES_YES.search(reply)):
         return False
     path = goal_dir(workspace) / "consent.json"
     consent = _read_json(path)
@@ -498,8 +535,49 @@ def bind_consent(workspace: Path, session_id: str, *, since: float | None) -> bo
     return True
 
 
+GO_WINDOW_SECONDS = 2 * 60 * 60
+_MAX_QUESTION_LEVELS = 32
+_MAX_PLANS_READ = 64
+
+
+def newest_open_plan(workspace: Path) -> str:
+    """`plans/<f>.md` of the newest plan in this folder with an unticked row, or "" when there is none."""
+    try:
+        plans = sorted(
+            (p for p in (Path(workspace) / "plans").glob("*.md") if p.is_file() and _PLAN_PATH.match(f"plans/{p.name}")),
+            key=lambda p: p.stat().st_mtime, reverse=True,
+        )
+    except OSError:
+        return ""
+    for plan in plans[:_MAX_PLANS_READ]:
+        try:
+            ticked, total = plan_rows(plan.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError):
+            continue
+        if ticked < total:
+            return f"plans/{plan.name}"
+    return ""
+
+
+def question_folder(workspace: Path) -> Path:
+    """The folder whose plan question this session folder answers: itself, or the nearest folder above it that asked one.
+
+    Hermes follows the session's last terminal folder, so a session that moved into a nested folder still
+    finds the question its project asked. The Hermes home and the filesystem root end the walk.
+    """
+    start = Path(workspace).resolve()
+    home = _hermes_home().resolve()
+    for level, folder in enumerate((start, *start.parents)):
+        if level >= _MAX_QUESTION_LEVELS or folder == home or folder == folder.parent:
+            break
+        if (goal_dir(folder) / "consent.json").exists():
+            return Path(workspace) if level == 0 else folder
+    return Path(workspace)
+
+
 def answer_consent(
-    workspace: Path, prompt: str, *, session_id: str = "", now: float | None = None, start=None
+    workspace: Path, prompt: str, *, session_id: str = "", now: float | None = None, start=None,
+    go: bool = False, parent_session_id: str = "",
 ) -> dict[str, str]:
     """{line, context} for a whole-prompt answer to the question this session was asked; {} when
     there is no question or no answer. A `yes` or `yes goal` from any other session, or to a question
@@ -508,9 +586,15 @@ def answer_consent(
     `yes` starts the plan through ``start(workspace, plan) -> (ok, context_or_reason)`` (the same
     code path as typing `/start-work <plan>`) and sets no goal. `yes goal` starts it the same way
     and only after the start succeeded records the goal. A question that offered no goal takes no
-    `yes goal`. A refused start records nothing and says why.
+    `yes goal`. A refused start records nothing, says why and keeps the question for the next try.
+
+    Every answer to a plan question counts only within 2 hours of the question. ``go`` (the caller matched
+    `go`, `lit go`, `ㄱㄱ`, `고` or `진행`) answers it as `yes` does, from the same record, never a lit-loop question:
+    `go` never takes a goal. The question is looked for in the session folder and the folders above it,
+    and ``parent_session_id`` (the session Hermes continued after a compaction) owns it as the session does.
     """
-    answer = consent_answer(prompt)
+    answer = "yes" if go else consent_answer(prompt)
+    workspace = question_folder(workspace)
     folder = goal_dir(workspace)
     consent = _read_json(folder / "consent.json")
     now = time.time() if now is None else now
@@ -519,16 +603,18 @@ def answer_consent(
     if not consent_is_intact(consent):
         return {}
     if consent.get("kind") == "loop":
-        return _answer_loop(folder, consent, answer, session_id, now)
+        return _answer_loop(folder, consent, None if go else answer, session_id, now)
     if answer == "yes goal" and not consent.get("condition"):
         return {}
-    if not session_id or consent.get("session") != session_id:
+    # A plan question is answered only within 2 hours of being asked, by `go` and `yes` alike.
+    if not 0 <= now - consent["askedAt"] <= GO_WINDOW_SECONDS:
+        return {}
+    owners = {session_id, parent_session_id} - {""}
+    if not owners or consent.get("session") not in owners:
         return {"line": STATUS["other_session"].format(plan=consent["plan"])} if answer in {"yes", "yes goal"} else {}
-    (folder / "consent.json").unlink(missing_ok=True)
-    if answer == "edit":
-        return {"line": STATUS["edit"]}
-    if answer == "no":
-        return {"line": STATUS["declined"]}
+    if answer in {"edit", "no"}:
+        (folder / "consent.json").unlink(missing_ok=True)
+        return {"line": STATUS["edit" if answer == "edit" else "declined"]}
     if start is None:
         return {"line": STATUS["start_failed"].format(reason="this host has no start path")}
     try:
@@ -537,6 +623,7 @@ def answer_consent(
         ok, detail = False, str(exc) or exc.__class__.__name__
     if not ok:
         return {"line": STATUS["start_failed"].format(reason=_one_line(detail))}
+    (folder / "consent.json").unlink(missing_ok=True)
     if answer == "yes" or not consent.get("condition"):
         return {"line": STATUS["started"].format(plan=consent["plan"]), "context": detail}
     _write_json(folder / "intent.json", {**consent, "acceptedAt": now})
@@ -556,7 +643,7 @@ def _answer_loop(folder: Path, consent: dict[str, Any], answer: str | None, sess
     if not session_id or consent.get("session") != session_id:
         return {}
     (folder / "consent.json").unlink(missing_ok=True)
-    if answer not in {"yes", "no"} or not _loop_is_live(consent, now):
+    if answer not in {"yes", "no"} or consent.get("shown") is False or not _loop_is_live(consent, now):
         return {}
     if answer == "no":
         return {"line": STATUS["loop_declined"]}

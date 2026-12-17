@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -25,8 +26,12 @@ APPROVED_PLAN = (
 )
 
 
+_RULES_BLOCK = re.compile(r"<lithermes-rules [^>]*>.*?</lithermes-rules>\s*", re.DOTALL)
+
+
 def _size(out) -> int:
-    return len(out["context"].encode("utf-8"))
+    """Bytes of the route itself: the lit rule that rides the session's first `lit` turn is not part of the note."""
+    return len(_RULES_BLOCK.sub("", out["context"]).encode("utf-8"))
 
 
 class LitReentry(NaturalRoutingCase):

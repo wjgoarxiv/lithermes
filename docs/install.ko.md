@@ -64,6 +64,7 @@ npm exec --yes --package "$LITHERMES_PACK" -- lithermes hud off
    - HUD 색상: 지금 스킨 그대로, --hud <accent>
    - 답변 문체: 지금 문체 그대로, --style ID
    - 완료 벨: 끔, --bell
+   - 권한 모드: 기록하지 않음, --permission-mode safe|balanced|yolo (Hermes는 실행마다 받습니다. 예: hermes --yolo)
    이미 모델 경로가 있는 Hermes에서 다른 경로로 바꾸려면 --reconfigure-model도 붙여야 해.
    아이콘 글꼴: --round는 아이콘 글꼴이 하나도 없을 때만 SymbolsNerdFontMono-Regular.ttf와 라이선스 파일을
    macOS에서는 ~/Library/Fonts, Linux에서는 ${XDG_DATA_HOME:-~/.local/share}/fonts에 추가해.
@@ -92,6 +93,8 @@ npm exec --yes --package "$LITHERMES_PACK" -- lithermes hud off
 LitHermes는 스스로 업데이트하는데, 조심스럽게 합니다. 실제로 무슨 일이 일어나는지 순서대로 설명합니다.
 
 새 버전을 확인하는 때는 두 가지입니다. 터미널에서 `lithermes install`, `check`, `doctor`를 실행할 때, 그리고 대화형 Hermes CLI 세션에서 첫 메시지를 보낼 때입니다. npm 레지스트리에 최신 안정 버전을 물어보고 답을 최대 3초까지 기다립니다. 지금 쓰는 것보다 새 버전이면 그 자리에서 바로 설치하고, 설치가 끝날 때까지 실행한 명령(또는 첫 응답)이 기다립니다. Hermes 안에서는 이 기다림이 최대 90초입니다.
+
+직접 요청할 수도 있습니다. `lithermes update`는 지금 npm에 물어 최신 버전을 저장된 선택 그대로 설치하고, `--dry-run`을 붙이면 할 일만 출력합니다. `lithermes run -- <인자>`는 인자를 그대로 넣어 `hermes`를 시작합니다.
 
 설치는 되돌릴 수 있게 짜여 있습니다.
 
@@ -135,6 +138,10 @@ Lit 스킬이 보이지 않으면 Hermes에 `skills_list` 도구를 불러 LitHe
 다른 곳에 같은 이름의 스킬이 있으면 LitHermes 스킬 대신 그쪽이 잡힐 수 있습니다. 스킬을 이름만으로 부르면 Hermes는 `config.yaml`의 `skills.external_dirs`에 적힌 폴더와 `<HERMES_HOME>/skills`를 먼저 뒤진 다음에야 플러그인으로 넘어옵니다. 앞에 접두어를 붙인 `lithermes:<name>` 형태는 이 탐색을 건너뜁니다. 이름이 겹치면 `lithermes doctor`가 `skill shadow check: WARNING` 줄에 해당 스킬과 그 스킬을 가리는 경로를 적어 줍니다. `lithermes:<name>`으로 불러오거나, 다른 쪽 사본을 지우거나 이름을 바꾸세요. 이 경고는 알려 주기만 할 뿐, doctor의 성공/실패 종료 상태는 그대로입니다.
 
 설치나 업데이트가 `LitHermes install lock already exists at <path> (held by …)`로 멈출 수 있습니다. 이 잠금은 두 설치가 한꺼번에 플러그인을 쓰지 못하게 막는 장치이고, 메시지 끝에 잠금을 쥔 쪽이 적힙니다. pid와 잠금이 생긴 지 얼마나 됐는지, 또는 `no owner record`입니다. 멈춘 실행이 남긴 잠금은 저절로 풀립니다. 잠금을 쥔 프로세스가 사라졌거나, 주인 기록 없이 30초가 지났거나, 10분이 넘었으면 다음 실행이 잠금을 넘겨받습니다. 10분이 넘은 잠금은 그 pid를 다른 프로그램이 쓰고 있어도 넘겨받습니다. 자동 업데이트와 업데이트 확인도 남겨진 자기 잠금을 스스로 되찾습니다. 그래도 메시지가 계속 나오면 다른 설치가 끝나기를 기다리세요. 돌고 있는 설치가 없다면 `lithermes` 명령을 모두 닫고 메시지에 적힌 파일을 지우면 됩니다.
+
+설치나 업데이트가 `INSTALL_OWNERSHIP_CONFLICT: <경로>; lithermes stopped and changed nothing`으로 멈출 수도 있습니다. 설치된 플러그인 폴더 안의 파일을 직접 추가하거나 고쳤다는 뜻이며, LitHermes는 그런 파일을 절대 덮어쓰지 않습니다. 고친 내용을 다른 곳에 두거나 지우고 설치를 다시 실행하세요. 같은 상황에서 삭제하면 설치 기록과 바이트가 그대로인 파일만 지우고 내 파일은 그대로 둡니다. `lithermes doctor`는 패키지 이름, 출처 저장소, 지금 쓰는 복사본을 알려 주는 `OFFICIAL_BUILD:` 줄을 출력합니다. 디스크의 패키지에서만 읽으며 네트워크를 쓰지 않습니다. `OFFICIAL_BUILD_WARNING:`으로 시작하는 줄은 이름이나 저장소가 공식과 다르다는 뜻입니다.
+
+`npm install -g @litfamily/lithermes`로 전역 설치하면 패키지만 내려받아집니다. postinstall이 설치 줄을 출력하고 아무것도 쓰지 않지만, 지금의 npm은 그 출력을 숨기므로 그 뒤에 설치 줄을 직접 실행하세요. `lithermes path`는 설치된 플러그인 폴더를 출력하고, 설치되어 있지 않으면 그렇다고 알려 줍니다.
 
 Hermes 로그에 import 오류가 보이면 플러그인을 불러오지 못한 것입니다. 짐작으로 pip 패키지를 설치하기보다는, 오류 메시지를 보관해 두고 [운영 안내](./guide.ko.md)를 확인하세요.
 

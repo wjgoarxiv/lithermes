@@ -23,7 +23,7 @@ class DiagramSkillRoutes(NaturalRoutingCase):
                 context = result["context"]
                 self.assertIn('mode="lit-diagram-drawer"', context)
                 self.assertIn('name="lit-diagram-drawer"', context)
-                self.assertIn("skills/lit-diagram-drawer/SKILL.md", context)
+                self.assertIn('skill_view("lithermes:lit-diagram-drawer")', context)
                 self.assertIn(_STUB_PATH, context)
                 self.assertLessEqual(len(context.encode("utf-8")), self.pkg.MAX_HOST_CONTEXT_BYTES)
 
@@ -38,7 +38,7 @@ class DiagramSkillRoutes(NaturalRoutingCase):
                 result = self._hook(request, session=f"diagram-intent-{len(request)}")
                 context = result["context"]
                 self.assertIn('mode="lit-diagram-drawer"', context)
-                self.assertIn("skills/lit-diagram-drawer/SKILL.md", context)
+                self.assertIn('skill_view("lithermes:lit-diagram-drawer")', context)
                 self.assertIn(_STUB_PATH, context)
                 self.assertLessEqual(len(context.encode("utf-8")), self.pkg.MAX_HOST_CONTEXT_BYTES)
 

@@ -1,6 +1,6 @@
-"""One message per parked step, off by default, never an approval.
+"""One message per parked step, on by default, never an approval.
 
-A bounded run parks a call its grants do not cover. With `/lit-loop ping on` (or LITHERMES_PARK_PING=1)
+A bounded run parks a call its grants do not cover. Unless `/lit-loop ping off` (or LITHERMES_PARK_PING=0)
 the hook call that parks it posts one line through ctx.post_message naming the step and the words to
 type; a retry of the same call posts nothing. Off, nothing is posted or recorded. Without a session or
 gateway Hermes refuses the post and the plugin records `no signal` in shown.jsonl. Scratch folders only.
@@ -85,11 +85,15 @@ class ParkPing(_AutopilotCase):
         self._write(self.ws / "docs" / "a.md")
         self.assertEqual(len(self.ctx.posted), 2)
 
-    def test_off_by_default_nothing_is_posted_or_recorded(self):
+    def test_on_by_default_and_a_saved_off_posts_or_records_nothing(self):
         self._start()
         self._write(self.ws / "docs" / "a.md")
-        self.assertEqual(self.ctx.posted, [])
-        self.assertEqual(self.pings(), [])
+        self.assertEqual(len(self.ctx.posted), 1, "on by default, like start-work's line")
+        self.pkg.park_ping.run_command("ping off")
+        before = len(self.pings())
+        self._write(self.ws / "docs" / "b.md")
+        self.assertEqual(len(self.ctx.posted), 1)
+        self.assertEqual(len(self.pings()), before)
 
     def test_the_environment_zero_wins_over_a_saved_on(self):
         self.assertIn("is on", self.pkg.park_ping.run_command("ping on"))
@@ -102,13 +106,13 @@ class ParkPing(_AutopilotCase):
 
     def test_the_saved_switch_turns_it_on_and_off(self):
         ping = self.pkg.park_ping
-        self.assertIn("is off (the default)", ping.run_command("ping"))
-        self.assertIn("is on", ping.run_command("ping on"))
-        self.assertIn("is on (your saved setting)", ping.run_command("ping status"))
+        self.assertIn("is on (the default)", ping.run_command("ping"))
+        self.assertIn("is off", ping.run_command("ping off"))
+        self.assertIn("is off (your saved setting)", ping.run_command("ping status"))
         self._start()
         self._write(self.ws / "docs" / "a.md")
-        self.assertEqual(len(self.ctx.posted), 1)
-        self.assertIn("is off", ping.run_command("ping off"))
+        self.assertEqual(len(self.ctx.posted), 0)
+        self.assertIn("is on", ping.run_command("ping on"))
         self._write(self.ws / "docs" / "b.md")
         self.assertEqual(len(self.ctx.posted), 1)
 
@@ -119,13 +123,11 @@ class ParkPing(_AutopilotCase):
         self.assertEqual(self.pkg.park_ping.run_command("pong on"), None)
         self.assertIn("Usage", self.pkg.park_ping.run_command("ping maybe"))
 
-    def test_a_damaged_settings_file_leaves_it_off(self):
+    def test_a_damaged_settings_file_counts_as_no_setting(self):
         path = self.pkg.park_ping.settings_path()
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("{broken", encoding="utf-8")
-        self._start()
-        self._write(self.ws / "docs" / "a.md")
-        self.assertEqual(self.ctx.posted, [])
+        self.assertEqual(self.pkg.park_ping.enabled(), (True, "default"))
 
     def test_no_gateway_records_no_signal_and_does_nothing_else(self):
         refusing = _PostingCtx(refuse="gateway_unavailable")
@@ -183,15 +185,14 @@ class ParkPing(_AutopilotCase):
         )
         self.assertEqual(len(self.ctx.posted), 1, "a replay posts nothing")
 
-    def test_the_help_epilog_names_both_defaults(self):
+    def test_the_help_epilog_names_the_one_default(self):
         import argparse
 
         parser = argparse.ArgumentParser()
         self.pkg._setup_lithermes_cli(parser)
         epilog = " ".join(parser.epilog.split())
         self.assertNotIn("(off by default)", epilog)
-        self.assertIn("start-work pings each parked step unless LITHERMES_PARK_PING=0", epilog)
-        self.assertIn("the /lit-loop ping is off unless /lit-loop ping on or LITHERMES_PARK_PING=1", epilog)
+        self.assertIn("start-work and /lit-loop ping each parked step unless /lit-loop ping off or LITHERMES_PARK_PING=0", epilog)
 
     def test_the_message_is_one_plain_bounded_line(self):
         text = self.pkg.park_ping.message("w1", "write", "/x/" + "y" * 400 + "\x1b[31m")

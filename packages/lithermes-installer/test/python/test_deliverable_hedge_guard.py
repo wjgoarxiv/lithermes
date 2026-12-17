@@ -278,6 +278,17 @@ class NegativePledgeGuard(unittest.TestCase):
         clean = self._patch(existing, mode="replace", old_string="표 1은 수율을 보인다.", new_string="표 1은 수율이 41%이다.")
         self.assertIsNone(clean, "an edit that leaves the old pledge alone was refused")
 
+    def test_an_edit_beside_or_a_move_of_the_users_own_wording_is_not_blamed_on_the_edit(self):
+        existing = f"## 방법\n\n{USER_PLEDGE}\n\n표 1은 수율을 보인다.\n"
+        beside = self._patch(existing, mode="replace", old_string=USER_PLEDGE, new_string=f"{USER_PLEDGE} 표본은 41개이다.")
+        self.assertIsNone(beside, "words added beside the old pledge were refused for it")
+        moved = f"## 방법\n\n표 1은 수율을 보인다.\n\n{USER_PLEDGE}\n"
+        self.assertIsNone(self._write(moved), "a moved paragraph was refused")
+
+    def test_the_refusal_leaves_the_users_words_alone(self):
+        denied = self._write(f"{USER_PLEDGE}\n")
+        self.assertIn("Words the user gave you stay as they are", denied["message"])
+
     def test_replace_edit_that_completes_a_repeated_pledge_pair_is_refused(self):
         # Replace mode scans the whole proposed text, so the document-scope rule sees the old and the new sentence.
         existing = "## 방법\n\n측정값은 인과관계를 주장하지 않음.\n\n표 1은 수율을 보인다.\n"
@@ -468,6 +479,20 @@ class ScriptBuiltDeliverableGuard(unittest.TestCase):
         self.assertIsNotNone(replaced)
         self.assertIn("deck.pptx", replaced)
         self.assertIn("notes/summary.md", replaced)
+
+    def test_a_script_edit_of_a_committed_file_judges_only_what_it_changed(self):
+        (self.root / "README.md").write_text(f"## 요약\n\n{USER_PLEDGE}\n\n표 1.\n", encoding="utf-8")
+        for args in (["init", "-q"], ["add", "README.md"], ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "base"]):
+            subprocess.run(["git", *args], cwd=self.root, check=True, capture_output=True)
+        edit = "from pathlib import Path\np = Path('README.md')\np.write_text(p.read_text(encoding='utf-8').replace('표 1.', {!r}), encoding='utf-8')\n"
+        clean, _ = self._terminal(edit.format("표 2."))
+        self.assertIsNone(clean, clean)
+        time.sleep(0.01)
+        own, _ = self._terminal(edit.replace("표 1.", "표 2.").format("이 자료는 비교로 해석하지 않음."))
+        self.assertIsNotNone(own, "the sentence the script added was not reported")
+        self.assertIn("ko-negative-pledge:5", own)
+        self.assertNotIn(":3", own)
+        self.assertIn("leave text the user wrote as it is", own)
 
     def test_terminal_built_markdown_callout_pledge_is_reported_and_a_plain_quote_is_not(self):
         callout = "> **주의:** 이 표는 순위가 아닙니다.\n"

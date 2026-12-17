@@ -67,9 +67,11 @@ class RunStateNotepad(unittest.TestCase):
 
 class GoalIntegratedMessages(unittest.TestCase):
     def test_litwork_context_documents_manual_qa_and_cleanup(self):
-        ctx = core.LIT_CONTEXT
+        # Row 9b: the loop line moved whole into the references file LIT_CONTEXT names.
+        self.assertIn(str(core.LIT_ROUTE_REFERENCE), core.LIT_CONTEXT)
+        ctx = core.LIT_ROUTE_REFERENCE.read_text(encoding="utf-8")
         for token in ["RED", "GREEN", "tmux", "curl", "cleanup receipt"]:
-            self.assertIn(token, ctx, f"LIT_CONTEXT missing '{token}'")
+            self.assertIn(token, ctx, f"lit-route.md missing '{token}'")
 
     def test_goal_instruction_references_durable_goal_tools_and_worktree(self):
         msg = core.build_goal_instruction("ship it", workspace=Path("/tmp/ws"))

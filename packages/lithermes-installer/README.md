@@ -1,13 +1,13 @@
-<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.0.61/readme-assets/cover-motion-still.webp" /><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.0.61/readme-assets/cover-motion.webp" width="100%" alt="LitFamily motion cover: a terminal in a sunset look. LitHermes's round-cornered goal card frames the screen with its stage map, proof gauge, goal, runs and gate, a pixel LITFAMILY wordmark and a striped half-sunk sun fill the middle, the row of seven product names lights LITHERMES, and a Hermes prompt types a request at the bottom." /></picture></p>
+<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.0/readme-assets/cover-motion-still.webp" /><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.0/readme-assets/cover-motion.webp" width="100%" alt="LitFamily motion cover: a terminal in a sunset look. LitHermes's round-cornered goal card frames the screen with its stage map, proof gauge, goal, runs and gate, a pixel LITFAMILY wordmark and a striped half-sunk sun fill the middle, the row of seven product names lights LITHERMES, and a Hermes prompt types a request at the bottom." /></picture></p>
 
 <p align="center">
-<a href="#install"><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.0.61/readme-assets/badge-version.svg" alt="1.0.61" /></a>
-<a href="https://github.com/wjgoarxiv/lithermes/blob/main/LICENSE"><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.0.61/readme-assets/badge-license.svg" alt="MIT license" /></a>
+<a href="#install"><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.0/readme-assets/badge-version.svg" alt="1.1.0" /></a>
+<a href="https://github.com/wjgoarxiv/lithermes/blob/main/LICENSE"><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.0/readme-assets/badge-license.svg" alt="MIT license" /></a>
 </p>
 
 <p align="center">
-<a href="https://github.com/wjgoarxiv/lithermes/blob/main/docs/guide.md"><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.0.61/readme-assets/lucide-book-open.svg" width="16" alt="" /> Guide</a> &nbsp;
-<a href="https://github.com/wjgoarxiv/lithermes/blob/main/LICENSE"><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.0.61/readme-assets/lucide-shield-check.svg" width="16" alt="" /> MIT</a>
+<a href="https://github.com/wjgoarxiv/lithermes/blob/main/docs/guide.md"><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.0/readme-assets/lucide-book-open.svg" width="16" alt="" /> Guide</a> &nbsp;
+<a href="https://github.com/wjgoarxiv/lithermes/blob/main/LICENSE"><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.0/readme-assets/lucide-shield-check.svg" width="16" alt="" /> MIT</a>
 </p>
 
 # LitHermes
@@ -18,11 +18,11 @@ LitHermes is an add-on for [Hermes Agent](https://github.com/NousResearch/hermes
 
 You ask Hermes for a feature. It writes the code and says it is finished, and a day later you find the tests never ran. You open a new session and explain the whole project again. With LitHermes you add `lit` to the same request. Hermes first writes down what "finished" means for this task, adds a test that fails, makes it pass, and ends by telling you what it checked and what it could not. When the session closes, it leaves a handoff note, and the next session in that project reads it and carries on.
 
-**[README and docs on GitHub](https://github.com/wjgoarxiv/lithermes#readme)** · [한국어](https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.0.61/README_Ko-KR.md)
+**[README and docs on GitHub](https://github.com/wjgoarxiv/lithermes#readme)** · [한국어](https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.0/README_Ko-KR.md)
 
 ## Install
 
-You need Hermes Agent 0.21.3 or later, Node.js 18 or later, and write access to your Hermes home (normally `~/.hermes`).
+You need Hermes Agent 0.21.3 or later, Node.js 18 or later, and write access to your Hermes home (normally `~/.hermes`). The LitHermes plugin runs in Hermes' built-in Python interpreter, which must be Python 3.10 or later.
 
 ```sh
 npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes --no-style
@@ -60,6 +60,8 @@ fix the date parsing bug in src/dates.py lit
 | 6. Hand off | `/lit-handoff` | The result and the next step go into `HANDOFF.md` in the project |
 
 Both start from the one install line under [Install](#install).
+
+**A plan runs without asking.** `/start-work <plan file>`, or `yes` or `go` to the question that `lit plan` ends with, runs the plan row by row and asks nothing on the way. First it saves a restore point of your project. Then it does every local step itself and skips only a short list: pushes, tags, publishes, version bumps, history rewrites, secrets and settings files, writes outside the project and `sudo`. One report at the end lists what was skipped and prints the way back, `hermes lithermes restore <run id>` (`--exact` also removes the files the run made). `hermes lithermes config autonomy ask` switches to a run that parks those steps and asks once at the end, and `config autonomy zero-touch` switches back. A prompt without the word `lit` starts no workflow, loads no skill steps and calls no helpers. The [README on GitHub](https://github.com/wjgoarxiv/lithermes#readme) has the details, the helper ladder and every command.
 
 ## What you get
 
@@ -115,6 +117,14 @@ npx --yes --package @litfamily/lithermes@latest -- lithermes uninstall --yes
 ```
 
 `doctor --offline` checks the install without going online; add `--rollback-patches` when uninstalling if the installer patched Hermes. LitHermes updates itself with a backup and a rollback; set `LITHERMES_NO_AUTO_UPDATE=1` to update by hand. An install lock left by a crashed run clears itself on a later run. [Details and troubleshooting](https://github.com/wjgoarxiv/lithermes/blob/main/docs/install.md).
+
+## Install route and app surfaces
+
+There is one install route: the installer above. Hermes 0.23 can also add a plugin from a Git URL with `hermes plugins install`, but that copies only the plugin folder, without the HUD, model route, auto-update and Hermes patches the installer sets up, so LitHermes does not ship that way. Pick one route and keep it: if the plugin folder were ever copied by hand as well as installed, both copies would load and the hooks would run twice. `lithermes doctor` names the route and this warning on every run.
+
+A global `npm install -g @litfamily/lithermes` only downloads the package; it sets nothing up by itself. Current npm hides the postinstall's printed line, so run the install line above yourself after a global install.
+
+App surfaces: there is no separate app edition, and the same plugin draws both. The terminal card works in `hermes --tui`. The Hermes desktop pane (the goal pane with criteria, lanes and gates) is built and covered by tests, but it has not been probed in the live desktop app yet, so treat that surface as untested. The app has no editor for the card options; change them from a terminal with `lithermes config`, and the next session's card follows.
 
 ## Learn more
 

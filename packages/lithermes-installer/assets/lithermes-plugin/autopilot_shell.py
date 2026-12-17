@@ -5,7 +5,12 @@ optional ``workdir``. This module reads that string without running it and
 answers one question: may the call run now, is it parked for the user (tier B,
 tier X, or held), or is it refused outright?
 
-- ``allow``: a reader, an in-project script runner, or a charter commit.
+- ``allow``: a reader, an in-project script runner, or a charter commit. A line the
+  plain checks refuse only for its shape (``;``, ``||``, a pipe, a glob, a flat ``for``
+  loop) is read again by meaning (``meaning_verdict``) and runs when every command in it does.
+- ``unasked``: a local step onto a new path inside the project (``touch``, ``mkdir``,
+  ``cp``, ``mv``, an output redirect, ``git switch -c``, ``git mv``). It runs at once and
+  the run logs it as ``command_ran_unasked``.
 - ``B``: every ``&&`` step is cd/touch/mkdir/cp/mv/git add on real paths inside
   the project, outside ``.git`` and outside every protected path. Replayed by
   plain ``lit approve``, natively in Python, never through a shell.
@@ -22,6 +27,8 @@ Nothing here executes a command. Replays live in ``autopilot.py``.
 from __future__ import annotations
 
 import errno
+import glob
+import json
 import os
 import re
 import shlex
@@ -77,7 +84,7 @@ SECRET_NAMES = frozenset({".envrc", ".mcp.json", "id_rsa", "id_dsa", "id_ecdsa",
 
 @dataclass
 class Verdict:
-    kind: str  # allow | B | X | held | refused | hint
+    kind: str  # allow | unasked | B | X | held | refused | hint
     reason: str = ""
     hint_parts: list[str] = field(default_factory=list)
     outward: bool = True
@@ -741,9 +748,17 @@ def b_tier(command: str, cwd: Path, root: Path) -> bool:
 # --- direct allow ------------------------------------------------------------------------------
 
 
+def _lands_inside(word: str, cwd: Path, root: Path) -> bool:
+    """Where the word really lands: `link/../x` is resolved through the link before `..`, as the shell does."""
+    raw = _expand_user(word) or Path(word)
+    if not raw.is_absolute():
+        raw = cwd / raw
+    return _inside(_real(raw), _real(root))
+
+
 def _in_project_file(word: str, cwd: Path, root: Path) -> bool:
     target = resolve_word(word, cwd)
-    return target.is_file() and _local_path(target, root)
+    return target.is_file() and _local_path(target, root) and _lands_inside(word, cwd, root)
 
 
 _VENV_TOOL = re.compile(r"python3?(?:\.\d+)?|pytest")
@@ -782,22 +797,249 @@ def runner_allowed(words: list[str], cwd: Path, root: Path) -> bool:
     # A script runs bare: an extra argument such as `--write x` turns a check into a tool.
     if verb == "node":
         if args[:1] == ["--test"]:
-            return all(not item.startswith("-") and _local_path(resolve_word(item, cwd), root) for item in args[1:])
+            return all(
+                not item.startswith("-") and _local_path(resolve_word(item, cwd), root) and _lands_inside(item, cwd, root)
+                for item in args[1:]
+            )
         return len(args) == 1 and not args[0].startswith("-") and _in_project_file(args[0], cwd, root)
     if verb in {"python", "python3"}:
-        if args[:2] in (["-m", "pytest"], ["-m", "unittest"]):
-            return all(not item.startswith("-") or item in {"-q", "-v"} for item in args[2:])
-        return len(args) == 1 and not args[0].startswith("-") and _in_project_file(args[0], cwd, root)
+        if args[:2] == ["-m", "pytest"]:
+            return _pytest_allowed(args[2:], cwd, root)
+        if args[:2] == ["-m", "unittest"]:
+            return _unittest_allowed(args[2:], cwd, root)
+        # `python <script>.py [args]`: an existing project script, its path arguments inside the project too.
+        return (
+            bool(args) and not args[0].startswith("-") and args[0].endswith(".py")
+            and _in_project_file(args[0], cwd, root) and _python_words_local(args[1:], cwd, root, test_ids=False)
+        )
     if verb == "pytest":
-        return all(not item.startswith("-") or item in {"-q", "-v", "-x"} for item in args)
+        return _pytest_allowed(args, cwd, root)
+    if verb in SHELLS:
+        # A project shell script runs like a project node script: one existing file inside the project, no flag.
+        return len(args) == 1 and not args[0].startswith("-") and _in_project_file(args[0], cwd, root)
     if verb == "npm":
+        prefix, args = _npm_prefix(args)
+        if prefix is not None:
+            if not _NPM_PREFIX_DIR.fullmatch(prefix) or prefix.startswith("-") or ".." in Path(prefix).parts:
+                return False
+            cwd = resolve_word(prefix, cwd)
+        if not (_inside(_real(cwd), _real(root)) and (cwd / "package.json").is_file()):
+            return False
+        declared = _npm_declared_run(args, cwd, root)
+        if declared is not None:
+            return declared
         # The repo's own test and check scripts (C-1), run bare from a folder inside the project.
-        own = args == ["test"] or (len(args) == 2 and args[0] == "run" and args[1] in _NPM_CHECK_SCRIPTS)
-        return own and _inside(_real(cwd), _real(root)) and (cwd / "package.json").is_file()
+        return args == ["test"] or (len(args) == 2 and args[0] == "run" and _npm_check_script(args[1], cwd))
     return False
 
 
+_PATH_LIKE = re.compile(r"^[./~]|/")
+# pytest options that import code by module name or move the root the run would check.
+_PYTEST_PARKED = frozenset({"--pyargs", "--rootdir"})
+
+
+def _python_words_local(args: list[str], cwd: Path, root: Path, *, test_ids: bool) -> bool:
+    """Every path-looking word (or `--flag=value` value) lands inside the project; other words are data.
+
+    A flag without `=` that holds a `/` hides a path this reader cannot split, so it parks. With ``test_ids``
+    a pytest node id such as `tests/test_a.py::test_one` is checked as the file before `::`.
+    """
+    paths: list[str] = []
+    for item in args:
+        if item.startswith("-"):
+            name, eq, value = item.partition("=")
+            if not eq:
+                if "/" in item:
+                    return False
+                continue
+            item = value
+        if _PATH_LIKE.search(item):
+            paths.append(item.split("::", 1)[0] if test_ids else item)
+    return all(_local_path(resolve_word(p, cwd), root) and _lands_inside(p, cwd, root) for p in paths)
+
+
+_UNITTEST_SWITCHES = frozenset({"-q", "-v", "-f", "-b", "-c", "--quiet", "--verbose", "--failfast", "--buffer", "--catch"})
+_UNITTEST_DATA = frozenset({"-k", "-p", "--pattern"})
+_UNITTEST_DIRS = frozenset({"-s", "-t", "--start-directory", "--top-level-directory"})
+
+
+def _unittest_allowed(args: list[str], cwd: Path, root: Path) -> bool:
+    """`python -m unittest [discover] [options] [names]`: the project's tests; `-s`/`-t` folders stay inside it."""
+    paths: list[str] = []
+    index = 0
+    while index < len(args):
+        item = args[index]
+        if item in _UNITTEST_SWITCHES:
+            index += 1
+        elif item in _UNITTEST_DATA or item in _UNITTEST_DIRS:
+            if index + 1 >= len(args):
+                return False
+            if item in _UNITTEST_DIRS:
+                paths.append(args[index + 1])
+            index += 2
+        elif item.startswith("-"):
+            return False
+        else:
+            if _PATH_LIKE.search(item):
+                paths.append(item)
+            index += 1
+    return _inside(_real(cwd), _real(root)) and all(_local_path(resolve_word(p, cwd), root) and _lands_inside(p, cwd, root) for p in paths)
+
+
+def _pytest_allowed(args: list[str], cwd: Path, root: Path) -> bool:
+    """`pytest [args]` and `python -m pytest [args]`: the project's tests, run from a folder inside it.
+
+    `-p` may only turn a plugin off (`-p no:cacheprovider`); loading one by name parks, as do `--pyargs` and `--rootdir`.
+    """
+    for index, item in enumerate(args):
+        if item.partition("=")[0] in _PYTEST_PARKED:
+            return False
+        if item.startswith("-") and not item.startswith("--") and "p" in item:
+            plugin = args[index + 1] if item == "-p" and index + 1 < len(args) else item[2:] if item.startswith("-p") else ""
+            if not plugin.startswith("no:"):
+                return False
+    return _inside(_real(cwd), _real(root)) and _python_words_local(args, cwd, root, test_ids=True)
+
+
 _NPM_CHECK_SCRIPTS = frozenset({"test", "check", "lint", "build", "typecheck"})
+# A suffix that turns a check into a writer (`lint:fix`, `check:write`) keeps the script parked.
+# A name deny-list on purpose: the project's own scripts are trusted like `node <script>`; this guard is an accident check, not a sandbox.
+_NPM_WRITING_SUFFIX = re.compile(r"(?:^|[:-])(?:fix|write|update|sync)(?:$|[:-])")
+_NPM_PREFIX_DIR = re.compile(r"[A-Za-z0-9._/@+-]+")
+
+
+def _npm_prefix(args: list[str]) -> tuple[str | None, list[str]]:
+    """`npm --prefix <dir> ...` and `npm --prefix=<dir> ...`: the folder npm runs in, and the words after it."""
+    if args[:1] == ["--prefix"]:
+        return (args[1], args[2:]) if len(args) > 1 else ("", [])
+    if args[:1] and args[0].startswith("--prefix="):
+        return args[0][len("--prefix="):], args[1:]
+    return None, args
+
+
+def _npm_check_script(name: str, cwd: Path) -> bool:
+    """A check script by name, `<check>:<suffix>` too (`test:python`, `check:lock`), or a dry-run `pack:dry`."""
+    if name in _NPM_CHECK_SCRIPTS:
+        return True
+    head, _, suffix = name.partition(":")
+    if head in _NPM_CHECK_SCRIPTS and suffix and not _NPM_WRITING_SUFFIX.search(suffix):
+        return True
+    if name != "pack:dry":
+        return False
+    # `pack:dry` runs only when the package's own script is `npm pack --dry-run` (it writes no tarball).
+    try:
+        script = json.loads((cwd / "package.json").read_text(encoding="utf-8")).get("scripts", {}).get(name, "")
+    except (OSError, ValueError, AttributeError):
+        return False
+    return isinstance(script, str) and "npm pack --dry-run" in script and "publish" not in script
+
+
+# `npm test [-- args]` and `npm run|run-script <name> [-- args]` for a script the folder's package.json declares.
+_NPM_SCRIPT_NAME = re.compile(r"[A-Za-z0-9_.:@+-]+")
+_NPM_RELEASE_NAME = re.compile(r"publish|release|deploy|version|push|tag|bump", re.IGNORECASE)
+# A body step outside the package manager that commits, pushes, tags, resets, cleans, configures or cuts a release.
+_NPM_RELEASE_BODY = re.compile(
+    r"\bgit\b[^\n;&|]*\b(?:commit|push|tag|reset|clean|config)\b|\bgh\b[^\n;&|]*\brelease\b"
+    r"|\bchangeset\b[^\n;&|]*\b(?:publish|version)\b",
+    re.IGNORECASE,
+)
+_NPM_MANAGERS = frozenset({"npm", "pnpm", "yarn"})
+_NPM_RELEASE_WORDS = frozenset({"publish", "version", "dist-tag"})
+# A call into another package's scripts, or through npm's own path variable, cannot be followed.
+_NPM_UNFOLLOWED = re.compile(
+    r"\b(?:npm|pnpm|yarn)\b[^\n;&|]*[ \t](?:--prefix|--workspace|--workspaces|-w|-ws|-C|--dir|--filter|--cwd)\b"
+    r"|\$npm_execpath|\$\{npm_execpath\}",
+    re.IGNORECASE,
+)
+_NPM_SCRIPT_CALL = re.compile(
+    r"\b(?:npm|pnpm|yarn)[ \t]+(?:run(?:-script)?[ \t]+([^\s;&|]+)|(test|t|start|stop|restart)\b)"
+    r"|\b(?:npm-run-all|run-s|run-p)((?:[ \t]+[^\s;&|]+)*)"
+)
+_NPM_SCRIPT_DEPTH = 3
+
+
+def _npm_scripts(cwd: Path) -> dict | None:
+    try:
+        scripts = json.loads((cwd / "package.json").read_text(encoding="utf-8")).get("scripts")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return scripts if isinstance(scripts, dict) else None
+
+
+_NPM_VALUE_FLAGS = frozenset({"--registry", "--tag", "--otp", "--access", "--loglevel", "--userconfig", "--cache", "--scope"})
+
+
+def _npm_manager_releases(body: str) -> bool:
+    """An npm/pnpm/yarn step whose subcommand, or any whole word up to the next `;`, `&` or `|`, is
+    `publish`, `version` or `dist-tag`. `--version`, `check:version` and `version:check` are other words."""
+    for segment in re.split(r"[;&|\n]", body):
+        words = [word.strip("'\"") for word in segment.split()]
+        for index, word in enumerate(words):
+            if os.path.basename(word) not in _NPM_MANAGERS:
+                continue
+            rest = words[index + 1 :]
+            if _NPM_RELEASE_WORDS.intersection(rest):
+                return True
+            k = 1 if os.path.basename(word) == "yarn" and rest[:1] == ["npm"] else 0
+            while k < len(rest) and rest[k].startswith("-"):
+                k += 2 if rest[k] in _NPM_VALUE_FLAGS else 1
+            if k < len(rest) and rest[k] in _NPM_RELEASE_WORDS:
+                return True
+    return False
+
+
+def _npm_reaches_release(scripts: dict, name: str, depth: int = 0) -> bool:
+    """Whether `name`, its pre/post hooks or a script they call (followed up to three calls deep) releases.
+
+    A called name that is not declared, is not a plain word, or lies deeper than that counts as a release.
+    """
+    for key in (f"pre{name}", name, f"post{name}"):
+        if key not in scripts:
+            continue
+        body = scripts[key]
+        if (
+            not isinstance(body, str) or _NPM_RELEASE_BODY.search(body)
+            or _npm_manager_releases(body) or _NPM_UNFOLLOWED.search(body)
+        ):
+            return True
+        for run, verb, listed in _NPM_SCRIPT_CALL.findall(body):
+            if run:
+                called = [run]
+            elif verb:
+                called = ["test" if verb == "t" else verb]
+            else:
+                called = [word for word in listed.split() if not word.startswith("-")]
+            for item in called:
+                if not re.fullmatch(r"[\w.:-]+", item) or item not in scripts or depth >= _NPM_SCRIPT_DEPTH:
+                    return True
+                if _npm_reaches_release(scripts, item, depth + 1):
+                    return True
+    return False
+
+
+def _npm_declared_run(args: list[str], cwd: Path, root: Path) -> bool | None:
+    """True runs a declared project script, False parks one that releases, None leaves the call to the older rules.
+
+    The script's name must not read like a release step or a writer (`lint:fix`, `sync:lock`), and every
+    path-like word after `--` must land inside the project, as for `python <script>.py`.
+    """
+    if args[:1] == ["test"]:
+        script, extra = "test", args[1:]
+    elif args[:1] in (["run"], ["run-script"]) and len(args) > 1:
+        script, extra = args[1], args[2:]
+    else:
+        return None
+    scripts = _npm_scripts(cwd)
+    if scripts is None or script.startswith("-") or not _NPM_SCRIPT_NAME.fullmatch(script) or script not in scripts:
+        return None
+    # Checked before the name, so the older `npm test` and `npm run build` shapes park on such a body too.
+    if _npm_reaches_release(scripts, script):
+        return False
+    if _NPM_RELEASE_NAME.search(script) or _NPM_WRITING_SUFFIX.search(script):
+        return None
+    if extra and extra[0] != "--":
+        return None
+    return _python_words_local(extra[1:], cwd, root, test_ids=False)
 
 
 _GIT_BRANCH_LIST_FLAGS = frozenset(
@@ -807,6 +1049,9 @@ _GIT_REFUSED_FLAGS = ("-c", "-C", "--output", "--ext-diff", "--exec-path", "--gi
 # jq programs that read the process environment or name the files they read.
 _JQ_ENV = re.compile(r"\$ENV|\$__loc__|\b(?:env|input_filename|halt_error)\b")
 _FIND_ACTIONS = frozenset({"-exec", "-execdir", "-delete", "-ok", "-okdir", "-fprint", "-fprint0", "-fprintf", "-fls", "-files0-from"})
+# B-GUARD-FULL: find -newerXt timestamp validation.
+_NEWER_T_RE = re.compile(r"^-newer[aBcm]t$")
+_NEWER_DATE_RE = re.compile(r"^[\w :.+-]+$")
 # One sed command: an optional address or range, optionally negated, then p, d, q, Q, =, n, N
 # or an s command whose flags never include w (write) or e (execute).
 _SED_ADDRESS = r"(?:\d+|\$|/(?:[^/\\]|\\.)*/[IM]*)(?:,(?:\d+|\$|/(?:[^/\\]|\\.)*/[IM]*))?!?\s*"
@@ -1167,6 +1412,74 @@ def network_read_chain(command: str, cwd: Path, root: Path, read_roots: tuple[Pa
     return seen
 
 
+# B-GUARD-FULL: docker ps / docker images and ps listing allow helpers.
+_DOCKER_FILTER_RE = re.compile(r"^[\w.-]+=[\w.:/@-]*$")
+_DOCKER_LIST_BOOL = frozenset({"-a", "--all", "-q", "--quiet", "--no-trunc", "--digests"})
+_DOCKER_NUM_RE = re.compile(r"^\d+$")
+
+
+def _docker_list_allowed(args: list[str]) -> bool:
+    """docker ps / docker images with listing flags only, no operands."""
+    if not args or args[0] not in {"ps", "images"}:
+        return False
+    i = 1
+    while i < len(args):
+        w = args[i]
+        if w in _DOCKER_LIST_BOOL:
+            i += 1
+            continue
+        if w.startswith("--format="):
+            i += 1
+            continue
+        if w.startswith("--filter="):
+            if not _DOCKER_FILTER_RE.match(w.split("=", 1)[1]):
+                return False
+            i += 1
+            continue
+        if w == "--format":
+            if i + 1 >= len(args):
+                return False
+            i += 2
+            continue
+        if w in {"--filter", "-f"}:
+            if i + 1 >= len(args) or not _DOCKER_FILTER_RE.match(args[i + 1]):
+                return False
+            i += 2
+            continue
+        if w in {"--last", "-n"}:
+            if i + 1 >= len(args) or not _DOCKER_NUM_RE.match(args[i + 1]):
+                return False
+            i += 2
+            continue
+        return False
+    return True
+
+
+_PS_WORD_RE = re.compile(r"^(?:a?ux?|ax|-ax|-A|-a|-x)$")
+
+
+def _ps_allowed(args: list[str]) -> bool:
+    """ps with specific word forms, -p <pid,pid> or -o <field,field>."""
+    i = 0
+    while i < len(args):
+        w = args[i]
+        if _PS_WORD_RE.match(w):
+            i += 1
+            continue
+        if w == "-p":
+            if i + 1 < len(args) and re.fullmatch(r"\d+(?:,\d+)*", args[i + 1]):
+                i += 2
+                continue
+            return False
+        if w == "-o":
+            if i + 1 < len(args) and re.fullmatch(r"[a-z%]+(?:,[a-z%]+)*", args[i + 1]):
+                i += 2
+                continue
+            return False
+        return False
+    return True
+
+
 def reader_allowed(words: list[str]) -> bool:
     """A command that only reads: no flag in it can write a file or start a program."""
     if not words:
@@ -1176,8 +1489,14 @@ def reader_allowed(words: list[str]) -> bool:
         return False
     if verb == "node" and words[1:] in (["-v"], ["--version"]):
         return True
+    if verb in {"python", "python3"} and words[1:] in (["-V"], ["--version"]):
+        return True
     if verb == "hermes":
         return words[0] == "hermes" and words[1:] in _OWN_CALLS
+    if verb == "docker":
+        return _docker_list_allowed(words[1:])
+    if verb == "ps":
+        return _ps_allowed(words[1:])
     if verb == "git":
         if len(words) >= 2 and words[1] == "grep":
             return git_grep_allowed(words[2:])
@@ -1203,6 +1522,14 @@ def reader_allowed(words: list[str]) -> bool:
         return False
     if verb == "find" and any(w in _FIND_ACTIONS for w in words):
         return False
+    if verb == "find":
+        args = words[1:]
+        for i, w in enumerate(args):
+            if _NEWER_T_RE.match(w):
+                val = args[i + 1] if i + 1 < len(args) else ""
+                if not val or not _NEWER_DATE_RE.fullmatch(val):
+                    return False
+        return True
     if verb == "sed":
         return _sed_allowed(words)
     if verb in {"sort", "tree"} and any(w.startswith("-o") or "o" in _short_letters(w) for w in words[1:]):
@@ -1231,17 +1558,19 @@ def direct_allowed(
     charter: dict | None = None,
     read_roots: tuple[Path, ...] = (),
     owner: bool = True,
+    reads_only: bool = False,
 ) -> bool:
     """Reads and the repo's own checks that run at once.
 
     A folder a read moves to (`cd <dir> &&`, `git -C <dir>`) lies in the project or in
     ``read_roots`` (the charter repo and the folders granted to the run). GitHub reads run
-    only for the session that owns the run.
+    only for the session that owns the run. With ``reads_only`` (a wait loop's command) no
+    script, check or commit counts.
     """
     segments, problem = split_command(command)
     if problem or not segments:
         return False
-    if charter_commit_allowed(command, cwd, root, charter):
+    if not reads_only and charter_commit_allowed(command, cwd, root, charter):
         return True
     roots = (root, *read_roots)
     current = cwd
@@ -1275,8 +1604,10 @@ def direct_allowed(
             if not owner:
                 return False
             continue
-        if not (
-            reader_allowed(words) or runner_allowed(words, current, root)
+        if reader_allowed(words):
+            continue
+        if reads_only or not (
+            runner_allowed(words, current, root)
             or _own_goal_propose(words, current, root) or _own_plan_check(words, current, root)
         ):
             return False
@@ -1541,6 +1872,463 @@ def outward(command: str, root: Path) -> bool:
     return False
 
 
+# --- reading a line by meaning -------------------------------------------------------------------
+#
+# A line the checks above do not let run is read once more by what each command in it does. The line
+# is split into words the way the shell splits it, flat `for NAME in ...; do ...; done` loops are
+# unrolled and unquoted globs are expanded against the disk. Then every simple command is judged alone:
+# a command with no file effect (echo, date, ps, docker ps...) runs; a reader or project check runs when
+# `direct_allowed` lets that one command run; an output redirect onto a new file of the project, a new
+# branch (`git switch -c`) and `git mv` onto a new path run and are logged. Any form not read here
+# ($(...), backticks, ${...}, here-docs, subshells, `&`, `~`, a backslash, an unbound variable, if/while)
+# returns None and the earlier verdict stands.
+
+_MEANING_STOP = frozenset("\\`(){}~#^!")
+_MEANING_OPS = frozenset({"&&", "||", ";", "|", "\n"})
+_MEANING_COMPOUND = frozenset(
+    {"if", "then", "else", "elif", "fi", "while", "until", "case", "esac", "function", "select", "do", "done"}
+)
+_MEANING_FREE = frozenset({"echo", "printf", "true", "false", "pwd", "which", "basename", "dirname", "sleep", "whoami", "uname", "id", ":"})
+# `docker inspect` and `docker logs` can print a container's secrets, so they are not here.
+_DOCKER_READS = frozenset({"ps", "images", "version", "info", "stats"})
+# A delete, move, link or mode change whose files a loop or glob picked is never judged here.
+_MEANING_DESTRUCTIVE = frozenset({"rm", "rmdir", "unlink", "mv", "cp", "truncate", "shred", "dd", "chmod", "chown", "ln", "git", "touch", "mkdir"})
+_VAR = re.compile(r"\$([A-Za-z_][A-Za-z0-9_]*)")
+
+
+def _meaning_tokens(line: str) -> list[dict] | None:
+    """Words ({word, glob}), operators ({op}) and redirects ({redirect}); None on a form not read here."""
+    out: list[dict] = []
+    word: dict | None = None
+    quote = ""
+
+    def start() -> dict:
+        nonlocal word
+        if word is None:
+            word = {"text": "", "glob": "", "globbed": False}
+        return word
+
+    def push() -> None:
+        nonlocal word
+        if word is not None:
+            out.append({"word": word["text"], "glob": word["glob"] if word["globbed"] else None})
+        word = None
+
+    def variable(at: int) -> int:
+        match = _VAR.match(line, at)
+        if not match:
+            return -1
+        start()["text"] += f"\x00{match.group(1)}\x00"
+        word["glob"] += f"\x00{match.group(1)}\x00"
+        return match.end()
+
+    i = 0
+    while i < len(line):
+        ch, nxt = line[i], line[i + 1 : i + 2]
+        if quote == "'":
+            if ch == "'":
+                quote = ""
+            else:
+                word["text"] += ch
+                word["glob"] += glob.escape(ch)
+            i += 1
+            continue
+        if quote == '"':
+            if ch == '"':
+                quote = ""
+                i += 1
+            elif ch == "`" or ch == "\\" or (ch == "$" and nxt in {"(", "{"}):
+                return None
+            elif ch == "$":
+                i = variable(i)
+                if i < 0:
+                    return None
+            else:
+                word["text"] += ch
+                word["glob"] += glob.escape(ch)
+                i += 1
+            continue
+        if ch in " \t":
+            push()
+            i += 1
+            continue
+        if ch in "'\"":
+            start()
+            quote = ch
+            i += 1
+            continue
+        # zsh reads `=cmd` at a word's start as a program path; the rest are subshells, escapes and the like.
+        if ch in _MEANING_STOP or (ch == "=" and word is None):
+            return None
+        if ch == "$":
+            i = variable(i)
+            if i < 0:
+                return None
+            continue
+        pair = line[i : i + 2]
+        if pair in {"&&", "||"}:
+            push()
+            out.append({"op": pair})
+            i += 2
+            continue
+        if ch == "&":
+            return None
+        if ch in "|;\n":
+            push()
+            out.append({"op": ch})
+            i += 1
+            continue
+        if pair == "<<":
+            return None
+        if ch in "<>":
+            fd = ""
+            if word is not None and re.fullmatch(r"\d", word["text"]):
+                fd, word = word["text"], None
+            push()
+            op = ">>" if pair == ">>" else ch
+            i += len(op)
+            if line[i : i + 1] == "&":
+                dup = re.match(r"&(\d)", line[i:])
+                if not dup:
+                    return None
+                out.append({"redirect": f"{fd}{op}&{dup.group(1)}"})
+                i += len(dup.group(0))
+                continue
+            out.append({"redirect": f"{fd}{op}"})
+            continue
+        start()
+        word["text"] += ch
+        word["glob"] += ch
+        if ch in "*?[":
+            word["globbed"] = True
+        i += 1
+    if quote:
+        return None
+    push()
+    return out
+
+
+def _meaning_expand(token: dict, bound: dict | None, cwd: Path) -> list[str] | None:
+    """A word's values: loop variables put in, then an unquoted glob expanded; an unmatched glob is kept
+    as its literal word, marked with a leading \\x02."""
+    if "word" not in token:
+        return None
+    missing = False
+
+    def put(text: str, escape: bool) -> str:
+        def one(match: re.Match) -> str:
+            nonlocal missing
+            if not bound or match.group(1) not in bound:
+                missing = True
+                return ""
+            value = bound[match.group(1)]
+            return glob.escape(value) if escape else value
+
+        return re.sub(r"\x00(\w+)\x00", one, text)
+
+    text = put(token["word"], False)
+    if missing:
+        return None
+    if not token["glob"]:
+        return [text]
+    pattern = put(token["glob"], True)
+    base = str(cwd)
+    absolute = pattern.startswith("/")
+    try:
+        hits = sorted(glob.glob(pattern if absolute else os.path.join(glob.escape(base), pattern)))
+    except (OSError, ValueError, re.error):
+        return None
+    if not absolute:
+        hits = [hit[len(base) + 1 :] for hit in hits]
+    # A file named `-x` would reach the command as a flag.
+    if any(hit.startswith("-") for hit in hits):
+        return None
+    if hits:
+        return hits
+    return [text] if text.startswith("-") else [f"\x02{text}"]
+
+
+def _meaning_commands(tokens: list[dict], cwd: Path) -> list[dict] | None:
+    """Simple commands ({words, redirects, expanded, loop}) with flat `for` loops unrolled; None otherwise.
+
+    A flat wait loop `while|until <list>; do <list>; done` at the top level is read once and its commands
+    are marked `loop` (the caller lets them only read). Words are expanded from the folder the last plain
+    `cd <dir>` named, as the shell would.
+    """
+    out: list[dict] = []
+    pos = 0
+    looping = False
+
+    def op_at() -> str | None:
+        return tokens[pos].get("op") if pos < len(tokens) else None
+
+    def simple(bound: dict | None) -> dict | None:
+        nonlocal pos
+        words: list[str] = []
+        redirects: list[tuple[str, str | None]] = []
+        expanded = bound is not None
+        while pos < len(tokens) and op_at() is None:
+            token = tokens[pos]
+            if token.get("glob"):
+                expanded = True
+            if "redirect" in token:
+                if re.search(r"&\d$", token["redirect"]):
+                    redirects.append((token["redirect"], None))
+                    pos += 1
+                    continue
+                target = tokens[pos + 1] if pos + 1 < len(tokens) else {}
+                values = _meaning_expand(target, bound, cwd) if "word" in target else None
+                if not values or len(values) != 1:
+                    return None
+                redirects.append((token["redirect"], values[0]))
+                pos += 2
+                continue
+            values = _meaning_expand(token, bound, cwd)
+            if values is None:
+                return None
+            words.extend(values)
+            pos += 1
+        return {"words": words, "redirects": redirects, "expanded": expanded}
+
+    def body(bound: dict | None, until: str) -> bool:
+        nonlocal pos, cwd, looping
+        while pos < len(tokens):
+            while op_at() in _MEANING_OPS:
+                pos += 1
+            if pos >= len(tokens):
+                return True
+            head = tokens[pos].get("word")
+            if until and head == until:
+                return True
+            if head in {"while", "until"} and bound is None and not until and not looping:
+                looping, first = True, len(out)
+                pos += 1
+                for keyword in ("do", "done"):
+                    if not body(None, keyword) or pos >= len(tokens) or tokens[pos].get("word") != keyword:
+                        return False
+                    pos += 1
+                looping = False
+                for command in out[first:]:
+                    command["loop"] = True
+                continue
+            if head in _MEANING_COMPOUND:
+                return False
+            if head == "for":
+                if bound is not None or looping:
+                    return False
+                name = tokens[pos + 1].get("word", "") if pos + 1 < len(tokens) else ""
+                if not re.fullmatch(r"[A-Za-z_]\w*", name) or (tokens[pos + 2].get("word") if pos + 2 < len(tokens) else "") != "in":
+                    return False
+                pos += 3
+                items: list[str] = []
+                while pos < len(tokens) and op_at() is None:
+                    values = _meaning_expand(tokens[pos], None, cwd)
+                    if values is None:
+                        return False
+                    items.extend(values)
+                    pos += 1
+                while op_at() in _MEANING_OPS:
+                    pos += 1
+                if pos >= len(tokens) or tokens[pos].get("word") != "do":
+                    return False
+                pos += 1
+                start_at = pos
+                if not items:
+                    while pos < len(tokens) and tokens[pos].get("word") != "done":
+                        pos += 1
+                for item in items:
+                    pos = start_at
+                    if not body({name: item}, "done"):
+                        return False
+                if pos >= len(tokens) or tokens[pos].get("word") != "done":
+                    return False
+                pos += 1
+                continue
+            command = simple(bound)
+            if command is None:
+                return False
+            if command["words"]:
+                out.append(command)
+            elif command["redirects"]:
+                return False
+            if len(command["words"]) == 2 and command["words"][0] == "cd":
+                cwd = resolve_word(command["words"][1].lstrip("\x02"), cwd)
+        return not until
+
+    return out if body(None, "") else None
+
+
+def _fresh_local(target: Path, root: Path, write_protected: tuple[Path, ...]) -> bool:
+    """A path inside the project where nothing (not even a dangling link) sits yet, outside `.git`,
+    the run's own state, any `.hermes` folder and every protected path: deleting it undoes the step."""
+    if os.path.lexists(target) or hermes_asks_path(target) or _holds_state(target):
+        return False
+    if any(_inside(target, folder) or _inside(_real(target), _real(folder)) for folder in write_protected):
+        return False
+    return _local_path(target, root)
+
+
+def _caffeinate_bare(args: list[str]) -> bool:
+    """Only flags (`-d -i -m -s -u`, `-t <seconds>`, `-w <pid>`), no command to run."""
+    index = 0
+    while index < len(args):
+        item = args[index]
+        if item in {"-t", "-w"}:
+            if index + 1 >= len(args) or not args[index + 1].isdigit():
+                return False
+            index += 2
+        elif re.fullmatch(r"-[dimsu]+", item):
+            index += 1
+        else:
+            return False
+    return True
+
+
+def _meaning_step(words: list[str], cwd: Path, root: Path, write_protected: tuple[Path, ...]) -> str:
+    """`free`, `write` (a local step the run logs) or "" for a command the guard's own rules judge."""
+    verb, args = words[0], words[1:]
+    if verb in _MEANING_FREE or (verb == "hostname" and not args):
+        return "free"
+    # `pmset -g [what]` only prints power settings; `caffeinate` with options and no command only keeps the Mac awake.
+    if verb == "pmset":
+        return "free" if args[:1] == ["-g"] and all(not a.startswith("-") for a in args[1:]) and len(args) <= 2 else ""
+    if verb == "caffeinate":
+        return "free" if _caffeinate_bare(args) else ""
+    if verb == "date":
+        return "free" if all(a == "-u" or a.startswith("+") or re.fullmatch(r"-[uR]+", a) for a in args) else ""
+    if verb == "ps":
+        return "free" if _ps_allowed(args) else ""
+    if verb == "docker":
+        return "free" if args == ["system", "df"] or _docker_list_allowed(args) else ""
+    # `node --check <file>` (or `-c`) only parses the file; `refusal_for` above already judged the path it reads.
+    if verb in {"test", "["} or (verb == "node" and args[:1] in (["--check"], ["-c"]) and len(args) == 2):
+        return "free"
+    if verb == "git" and not _inside(_real(cwd), _real(root)):
+        return ""
+    if verb == "git" and len(args) == 3 and args[:2] in (["switch", "-c"], ["checkout", "-b"]) and not args[2].startswith("-"):
+        return "write"
+    if verb == "git" and args[:1] == ["mv"]:
+        # git refuses to overwrite without -f; the destination must also be new and inside the project.
+        paths = args[1:]
+        if len(paths) != 2 or any(p.startswith("-") for p in paths):
+            return ""
+        source, destination = (resolve_word(p, cwd) for p in paths)
+        if not os.path.lexists(source) or not _local_path(source, root) or _holds_state(source):
+            return ""
+        return "write" if _fresh_local(destination, root, write_protected) else ""
+    return ""
+
+
+def meaning_verdict(
+    command: str,
+    cwd: Path,
+    root: Path,
+    *,
+    extra_protected: tuple[Path, ...] = (),
+    write_protected: tuple[Path, ...] = (),
+    read_roots: tuple[Path, ...] = (),
+    owner: bool = True,
+) -> Verdict | None:
+    """``allow``, ``unasked`` (a local step that runs and is logged) or ``refused``; None keeps the earlier verdict."""
+    tokens = _meaning_tokens(command)
+    if not tokens:
+        return None
+    # A `cd` is followed only through `&&`: after `;` or `||` the next command also runs where the shell
+    # stood when the `cd` failed, and in a pipe it runs in a subshell. A `;` or newline before the first
+    # `cd` only ends an earlier command (`date -u; cd sub && ls`), so it is read.
+    first_cd = next((k for k, t in enumerate(tokens) if t.get("word") == "cd"), -1)
+    if first_cd >= 0 and any(
+        "op" in t and t["op"] != "&&" and (k > first_cd or t["op"] not in {";", "\n"}) for k, t in enumerate(tokens)
+    ):
+        return None
+    commands = _meaning_commands(tokens, cwd)
+    if not commands or len(commands) > 32:
+        return None
+    roots = (root, *read_roots)
+    wrote = False
+    for item in commands:
+        words, redirects, expanded, loop = item["words"], item["redirects"], item["expanded"], item.get("loop", False)
+        if words[0].startswith("\x02"):
+            return None
+        if words[0] == "cd":
+            if len(words) != 2 or redirects or re.match(r"[-+\x02]", words[1]) or _link_dotdot(words[1], cwd):
+                return None
+            target = resolve_word(words[1], cwd)
+            if not target.is_dir() or not _inside_any(target, roots):
+                return None
+            cwd = target
+            continue
+        if expanded and os.path.basename(words[0].lstrip("\x02")) in _MEANING_DESTRUCTIVE:
+            return None
+        plain = [w.lstrip("\x02") for w in words]
+        literal = shlex.join(plain)
+        refusal = (
+            refusal_for(literal, cwd, extra_protected=extra_protected)
+            or _settings_write_refusal(literal, cwd, write_protected)
+            or _hermes_asks_refusal(literal, cwd)
+        )
+        if refusal:
+            return Verdict("refused", refusal)
+        for op, target in redirects:
+            if target is None or target == "/dev/null":
+                continue
+            path = resolve_word(target.lstrip("\x02"), cwd)
+            if "<" in op:
+                reason = protected_reason(path, extra=extra_protected, reading=True)
+                if reason:
+                    return Verdict("refused", f"it touches {reason}")
+                continue
+            # Output goes only to a new file of the project; overwriting or appending is not undone by a delete.
+            # A wait loop may only read, so it writes no file at all.
+            if loop or not _fresh_local(path, root, write_protected):
+                return None
+            wrote = True
+        step = _meaning_step(plain, cwd, root, write_protected)
+        if step == "free":
+            continue
+        if step == "write":
+            if loop:
+                return None
+            wrote = True
+            continue
+        if direct_allowed(literal, cwd, root, read_roots=read_roots, owner=owner, reads_only=loop):
+            continue
+        # A glob that matched nothing names no file, so `ls src/*/` reads what `ls` reads without it.
+        kept = [w for w in words if not w.startswith("\x02")]
+        if len(kept) == len(words) or not kept or not direct_allowed(
+            shlex.join(kept), cwd, root, read_roots=read_roots, owner=owner, reads_only=loop
+        ):
+            return None
+    return Verdict("unasked" if wrote else "allow", "a local step onto a new path" if wrote else "", outward=False)
+
+
+def _fresh_b(command: str, cwd: Path, root: Path, write_protected: tuple[Path, ...]) -> bool:
+    """A [B] step made only of `cd`, `touch`, `mkdir`, `cp` and `mv` onto new paths inside the project.
+
+    `b_tier` already checked every path; `cp` and `mv` never overwrite there. Here `touch` and `mkdir` must also
+    name a path that does not exist yet, so deleting what the step made undoes it. `git add` is not one.
+    """
+    segments, problem = split_command(command)
+    if problem:
+        return False
+    current, wrote = cwd, False
+    for segment in segments:
+        words = words_of(segment.text) or []
+        if not words or words[0] not in B_VERBS:
+            return False
+        if words[0] == "cd":
+            if len(words) != 2 or words[1].startswith(("-", "+")):
+                return False
+            current = resolve_word(words[1], current)
+            continue
+        wrote = True
+        if words[0] in {"touch", "mkdir"}:
+            targets = [resolve_word(w, current) for w in words[1:] if w != "-p"]
+            if not all(_fresh_local(t, root, write_protected) for t in targets):
+                return False
+    return wrote
+
+
 def classify(
     command: str,
     cwd: Path,
@@ -1573,6 +2361,11 @@ def classify(
         read_roots = (*read_roots, Path(charter["repo"]))
     if direct_allowed(text, cwd, root, charter=charter, read_roots=read_roots, owner=owner):
         return Verdict("allow")
+    by_meaning = meaning_verdict(
+        text, cwd, root, extra_protected=extra_protected, write_protected=write_protected, read_roots=read_roots, owner=owner
+    )
+    if by_meaning is not None:
+        return by_meaning
     not_run = read_refusal(text, cwd, root, read_roots=read_roots, owner=owner)
     if not_run:
         return Verdict("refused", not_run)
@@ -1594,6 +2387,8 @@ def classify(
         if reason:
             return Verdict("held", reason, outward=outward(text, root))
     if b_tier(text, cwd, root):
+        if _fresh_b(text, cwd, root, write_protected):
+            return Verdict("unasked", "a local step onto a new path", outward=False)
         return Verdict("B", outward=False)
     return Verdict("X", outward=outward(text, root))
 

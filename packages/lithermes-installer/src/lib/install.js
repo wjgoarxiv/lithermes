@@ -202,6 +202,15 @@ function pluginDrift(hermesHome, manifest) {
   return drift.sort((left, right) => left.path.localeCompare(right.path));
 }
 
+function ownershipConflictMessage(dest, drift, guidance) {
+  const shown = drift.length ? drift : [{ path: ".", change: "added" }];
+  return [
+    `INSTALL_OWNERSHIP_CONFLICT: ${dest}; lithermes stopped and changed nothing, because files in this installed plugin folder were added or edited by hand:`,
+    `Existing LitHermes plugin at ${dest} is not manifest-owned: ${describeDrift(shown)}.`,
+    guidance,
+  ].join("\n");
+}
+
 function describeDrift(drift, limit = 5) {
   const shown = drift.slice(0, limit).map((entry) => `${entry.path} (${entry.change})`);
   if (drift.length > limit) shown.push(`${drift.length - limit} more`);
@@ -739,11 +748,10 @@ function installLitHermes(flags = {}) {
     const pristinePayload = destinationExists && installedMatchesManifest(hermesHome, existingManifest, caches);
     if (destinationExists && !pristinePayload && !flags.force && !(legacyMigration?.valid && legacyMigration.modified)) {
       const drift = pluginDrift(hermesHome, existingManifest);
-      throw new LitHermesError([
-        `Existing LitHermes plugin at ${dest} is not manifest-owned: ${drift.length ? describeDrift(drift) : "it holds files the installer did not write"}.`,
-        `Nothing was changed. To replace it anyway, run the same install with --force; it first keeps a copy of those files under ${replacedFilesRoot(hermesHome)}.`,
+      throw new LitHermesError(ownershipConflictMessage(dest, drift, [
+        `Nothing was changed. Keep those files elsewhere or remove them, then rerun; or run the same install with --force, which first keeps a copy of them under ${replacedFilesRoot(hermesHome)}.`,
         `Skills of your own belong in ${path.join(hermesHome, "skills")}, which upgrades leave alone.`,
-      ].join("\n"), 5);
+      ].join("\n")), 5);
     }
     if (destinationExists && existingManifest && !flags.force) validateLegacyVendorMigration(hermesHome, existingManifest);
     if (!pristinePayload && legacyMigration?.valid && legacyMigration.modified) {

@@ -2076,10 +2076,37 @@ def _veto(token: str, receipt: str) -> dict[str, Any]:
     }
 
 
-def _cancel_reply(result: dict[str, Any]) -> dict[str, Any]:
+def no_run_line(word: str) -> str:
+    """The one line an answer word gets when this session has no run at all: it started nothing."""
+    if word == "lit deny":
+        return "LitHermes: no run of this session is open, so `lit deny` cleared 0 parked steps."
+    if word == "lit clear":
+        # Bounded work has no `lit clear`; its parked steps, if any, are settled with `lit approve` or `lit deny`.
+        return "LitHermes: no start-work run of this session is open, so `lit clear` cleared 0 parked steps."
+    return f"LitHermes: no run of this session is open, so `{word}` ran nothing; no step is parked."
+
+
+def no_run_veto(session_id: Any, word: str) -> dict[str, Any]:
+    """Settle a whole-prompt answer word that has no run to answer: one line, no model turn, no route."""
+    result = _veto(word.removeprefix("lit "), no_run_line(word))
+    _PENDING_TOKEN_REPLY[str(session_id or "")] = str(result["message"])
+    return result
+
+
+def _cancel_reply(result: dict[str, Any], start_work: dict[str, Any] | None = None, looked_in: str = "") -> dict[str, Any]:
+    start_work = start_work or {}
+    closed = list(start_work.get("closed") or [])
+    closed.extend(f"LitHermes start-work: the run of `{plan}` is busy; send lit cancel again in a moment." for plan in start_work.get("busy") or [])
     if result["none"]:
+        if closed:
+            return _veto("cancel", "\n".join(closed))
+        if looked_in:
+            return _veto(
+                "cancel",
+                f"LitHermes: no run is open in this project (looked in {looked_in} and the folders above it), so nothing was closed.",
+            )
         return _veto("cancel", "LIT: nothing to cancel in this project.")
-    lines: list[str] = []
+    lines: list[str] = closed
     for item in result["cancelled"]:
         line = f"LIT: cancelled bounded work {item['work_id']} ({item['plan']})."
         if item["other_owner"]:
@@ -2135,7 +2162,7 @@ def _settle(token: str, workspace: Path | str | None, session_id: str, deadline:
     run_dir, refusal = _settlement_run(workspace, session_id)
     nothing = "LIT: nothing is parked in this session's bounded work."
     if run_dir is None:
-        return _veto(token, refusal or nothing)
+        return _veto(token, refusal or no_run_line(f"lit {token}"))
     try:
         with _locked(run_dir, _remaining(deadline)):
             state = _reconcile_locked(run_dir)
@@ -2229,12 +2256,14 @@ def prompt_token_result(
     session_id: str,
     turn_id: Any = None,
     workspace: Path | str | None = None,
+    start_work_cancel: Any = None,
 ) -> dict[str, Any]:
     """Handle a whole-prompt `lit cancel|approve|deny` inside the prompt hook.
 
     A veto-shaped result also leaves its receipt pending for transform_llm_output,
     so no LitHermes row is ever appended to it. A repeated call for the same turn
-    returns the first answer and changes nothing.
+    returns the first answer and changes nothing. ``start_work_cancel(workspace, session_id)``
+    closes the project's start-work runs first; its lines lead the one cancel receipt.
     """
     key = (session_id, str(turn_id)) if turn_id else None
     if key is not None and key in _TOKEN_RESULTS:
@@ -2243,7 +2272,9 @@ def prompt_token_result(
         deadline = time.monotonic() + PROMPT_TOKEN_DEADLINE_SECONDS
         try:
             if token == "cancel":
-                result = _cancel_reply(cancel_from_prompt(workspace, session_id, deadline=deadline))
+                closed = start_work_cancel(workspace, session_id) if start_work_cancel is not None else None
+                looked_in = str(Path(workspace).resolve()) if workspace is not None and start_work_cancel is not None else ""
+                result = _cancel_reply(cancel_from_prompt(workspace, session_id, deadline=deadline), closed, looked_in)
             else:
                 result = _settle(token, workspace, session_id, deadline)
         except Exception as exc:  # noqa: BLE001 - fail closed; never fall through to a route

@@ -161,11 +161,12 @@ def _home_sources():
     )
 
 
-def find_candidates(start_dir, project_root=None, plugin_root=None, budget=None):
+def find_candidates(start_dir, project_root=None, plugin_root=None, budget=None, lit_session=True):
     """Collect every rule-file candidate visible from `start_dir`.
 
     `start_dir` is the edited file's directory in the dynamic lane and the
-    workspace directory in the static lane.
+    workspace directory in the static lane. Without `lit_session` the lit-gated
+    bundled rules are left out.
     """
     budget = C.MAX_SCAN_FILES if budget is None else budget
     if project_root is None:
@@ -223,6 +224,8 @@ def find_candidates(start_dir, project_root=None, plugin_root=None, budget=None)
     bundled = bundled_root / C.BUNDLED_RULE_SUBDIR
     for found in _scan_directory(bundled, budget, bundled_root):
         if not _bundled_rule_applies(found.name):
+            continue
+        if not lit_session and found.name in C.LIT_GATED_BUNDLED_RULES:
             continue
         add(
             found, C.SOURCE_BUNDLED, C.GLOBAL_DISTANCE, True, False,

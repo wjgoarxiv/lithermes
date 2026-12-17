@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import tempfile
+import time as _time
 from json import JSONDecodeError
 from datetime import datetime, timezone
 from pathlib import Path
@@ -113,6 +114,104 @@ def list_sessions(workspace: Path) -> list[str]:
         return sorted(item.name for item in root.iterdir() if (item / "goals.json").is_file())
     except OSError:
         return []
+
+
+_SESSION_ARCHIVE_MAX_AGE_SECONDS = 7 * 86400
+
+
+_ARCHIVE_SCAN_CAP = 512
+
+
+def _newest_mtime(folder: Path) -> float | None:
+    """Newest mtime under `folder`, or None when the scan cap is exceeded.
+
+    Session start must never stall on one huge stale folder, so a folder with
+    more than the cap of entries reports None and the caller leaves it put.
+    """
+    newest = 0.0
+    try:
+        newest = folder.stat().st_mtime
+    except OSError:
+        return 0.0
+    seen = 0
+    for path in folder.rglob("*"):
+        seen += 1
+        if seen > _ARCHIVE_SCAN_CAP:
+            return None
+        try:
+            if path.is_file():
+                newest = max(newest, path.stat().st_mtime)
+        except OSError:
+            continue
+    return newest
+
+
+def archive_stale_sessions(
+    workspace: Path, current_session_id: Any = "", now: float | None = None
+) -> list[str]:
+    """Move session folders idle for 7 days to `litgoal/archive/sessions/`.
+
+    Nothing is deleted and the current session never moves. A folder whose
+    archive slot is already taken stays where it is, so an archive write can
+    never overwrite an earlier session's record.
+    """
+    root = Path(workspace) / ".hermes" / "lithermes" / LITGOAL_STATE_DIRNAME / _SESSION_SUBDIR
+    archive_root = root.parent / "archive" / _SESSION_SUBDIR
+    current = normalize_session_id(current_session_id)
+    moment = _time.time() if now is None else now
+    moved: list[str] = []
+    if (root.parent / "archive").is_symlink() or archive_root.is_symlink():
+        return moved
+    try:
+        folders = sorted(root.iterdir())
+    except OSError:
+        return moved
+    for folder in folders:
+        if folder.name == current or folder.is_symlink() or not folder.is_dir():
+            continue
+        newest = _newest_mtime(folder)
+        if newest is None or moment - newest < _SESSION_ARCHIVE_MAX_AGE_SECONDS:
+            continue
+        target = archive_root / folder.name
+        if target.exists() or target.is_symlink():
+            continue
+        try:
+            archive_root.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(folder), str(target))
+        except OSError:
+            continue
+        moved.append(folder.name)
+    return moved
+
+
+def ensure_state_ignore(workspace: Path) -> bool:
+    """Give the project state folder its own `*` .gitignore, once.
+
+    The user's own `.gitignore` and `.git/info/exclude` are never touched. An
+    existing file in the state folder stays as it is, and a symlinked level
+    stops the write entirely so nothing lands through a link.
+    """
+    root = Path(workspace)
+    levels = [root / ".hermes", root / ".hermes" / "lithermes"]
+    for level in levels:
+        if level.is_symlink():
+            return False
+        if level.exists() and not level.is_dir():
+            return False
+    try:
+        for level in levels:
+            level.mkdir(exist_ok=True)
+    except OSError:
+        return False
+    ignore = levels[-1] / ".gitignore"
+    if ignore.exists() or ignore.is_symlink():
+        return True
+    try:
+        with open(ignore, "x", encoding="utf-8") as handle:
+            handle.write("*\n")
+    except OSError:
+        return False
+    return True
 
 
 def goals_path(workspace: Path, session_id: Any = "") -> Path:
