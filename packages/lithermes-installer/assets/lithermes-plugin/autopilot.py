@@ -94,6 +94,26 @@ _ENVELOPE_RE = re.compile(r'^<lithermes-autopilot schema="1">([A-Za-z0-9_-]+)</l
 _CHARTER_RE = re.compile(r"^Run charter:\s*commit on\s+(\S+)\s+in\s+(.+?)\s*$")
 _GOAL_RE = re.compile(r"^goal:\s*native\s*$", re.IGNORECASE)
 _CHECK_RE = re.compile(r"^check:\s*(?:`([^`]+)`|(.+?))\s*$")
+# A body line under a row marks it when `BLOCKED:` / `IMPOSSIBLE:` starts the line (after an optional `- ` or `* `)
+# or follows a finished sentence ("Committed 4e2775b. BLOCKED: ..."). A mention in backticks, inside a sentence
+# ("write BLOCKED: ..."), after "e.g." and the like, or after a bare ")" is not a marker.
+_MARKER_START = re.compile(r"^[ \t]+(?:[-*][ \t]+)?(BLOCKED|IMPOSSIBLE):")
+_MARKER_AFTER_SENTENCE = re.compile(
+    r"^[ \t]+\S.*?(?<!\be\.g)(?<!\bi\.e)(?<!\betc)(?<!\bcf)(?<!\bvs)(?:[.;!?]|\.\))[ \t]+(BLOCKED|IMPOSSIBLE):"
+)
+_CODE_SPAN = re.compile(r"`[^`]*`")
+
+
+def _body_marker(raw: str) -> tuple[str, str] | None:
+    """("BLOCKED" or "IMPOSSIBLE", reason) for a body line that marks its row, else None."""
+    # Code spans are masked with the same length, so a match position still points into the raw line.
+    visible = _CODE_SPAN.sub(lambda found: "x" * len(found.group(0)), raw)
+    found = _MARKER_START.match(visible) or _MARKER_AFTER_SENTENCE.match(visible)
+    if not found:
+        return None
+    return found.group(1), raw[found.end() :].strip() or "no reason given"
+
+
 _WORD_APPROVE = re.compile(r"^lit[ \t]+(?:approve|승인)$", re.IGNORECASE)
 _WORD_APPROVE_X_LOOSE = re.compile(r"^lit\s+(?:approve|승인)\s+x$", re.IGNORECASE)
 _WORD_APPROVE_X_EXACT = frozenset({"lit approve x", "lit approve X", "lit 승인 x", "lit 승인 X"})
@@ -429,10 +449,11 @@ def parse_plan(text: str, worktree: Path) -> PlanInfo:
             info.rows.append(current)
             continue
         if current is not None and raw[:1] in {" ", "\t"}:
-            if stripped.startswith("BLOCKED:"):
-                current.blocked = stripped[len("BLOCKED:") :].strip() or "no reason given"
-            elif stripped.startswith("IMPOSSIBLE:"):
-                current.impossible = stripped[len("IMPOSSIBLE:") :].strip() or "no reason given"
+            marker = _body_marker(raw)
+            if marker and marker[0] == "BLOCKED":
+                current.blocked = marker[1]
+            elif marker:
+                current.impossible = marker[1]
         elif stripped:
             current = None
     return info

@@ -32,9 +32,15 @@ import json
 import os
 import re
 import shlex
+import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
+
+try:
+    from .child_env import scrubbed_env
+except ImportError:
+    from child_env import scrubbed_env  # type: ignore
 
 CASE_FOLD = sys.platform in {"darwin", "win32"}
 
@@ -1715,10 +1721,54 @@ def _chartered_repo(here: Path, charter: dict) -> Path | None:
     return repo if current_branch(repo) == charter["branch"] else None
 
 
+# `git add <folder>` on the charter branch stages the files git lists for that folder (tracked, and untracked but not
+# ignored); each is judged like a named file. `ls-files` runs no filter, hook or monitor a repo config could name, and
+# its pathspecs are read literally. A list git cannot give, or one past the cap, grants nothing.
+_MAX_FOLDER_ADD_FILES = 2000
+_STAGED_SECRET_NAMES = frozenset({".npmrc", ".netrc", ".pypirc", ".git-credentials", "credentials", ".credentials", ".credentials.json"})
+_STAGED_SECRET_FOLDERS = frozenset({".ssh", ".aws", ".gnupg", ".kube", ".docker"})
+
+
+def _plain_folder(path: Path) -> bool:
+    return path.is_dir() and not path.is_symlink()
+
+
+def _folder_add_files(here: Path, folders: list[str]) -> list[str] | None:
+    """Repo-relative names `git add` would stage from ``folders``, or None when git cannot say or they are too many."""
+    names: set[str] = set()
+    for extra in ([], ["-o", "--exclude-standard"]):
+        try:
+            listed = subprocess.run(
+                ["git", "--literal-pathspecs", "--no-optional-locks", "-c", "core.fsmonitor=false", "-C", str(here),
+                 "ls-files", "-z", "--full-name", *extra, "--", *folders],
+                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=5, check=False, env=scrubbed_env(),
+            )
+        except (OSError, subprocess.SubprocessError):
+            return None
+        if listed.returncode != 0 or len(listed.stdout) > 4 * 1024 * 1024:
+            return None
+        try:
+            names.update(name for name in listed.stdout.decode("utf-8").split("\0") if name)
+        except UnicodeDecodeError:
+            return None
+        if len(names) > _MAX_FOLDER_ADD_FILES:
+            return None
+    return sorted(names)
+
+
+def _staged_secret(repo: Path, name: str) -> bool:
+    parts = [_fold(part) for part in name.split("/")]
+    base = name.split("/")[-1].lower()
+    return (
+        base == ".env" or base.startswith(".env.") or base in _STAGED_SECRET_NAMES or base.endswith(".jks")
+        or any(part in _STAGED_SECRET_FOLDERS for part in parts[:-1]) or bool(protected_reason(repo / name))
+    )
+
+
 def charter_commit_verdict(
     command: str, cwd: Path, root: Path, charter: dict | None, *, message_dirs: tuple[Path, ...] = ()
 ) -> Verdict | None:
-    """The charter's answer for ``git add <named files>`` and ``git commit -m ...``; None when it grants nothing.
+    """The charter's answer for ``git add <named files or folders>`` and ``git commit -m ...``; None when it grants nothing.
 
     The steps may run in the repo's folder, after one leading ``cd <repo>``, or as
     ``git -C <repo> add|commit``, always on the charter branch. Pathspec magic (``:/``)
@@ -1759,7 +1809,18 @@ def charter_commit_verdict(
         if rest[0] == "add":
             if any(item.startswith(":") for item in rest[1:]):
                 return Verdict("refused", "it stages through a git pathspec (`:/`, `:(glob)` and the like), which reaches past the named files")
-            ok, _ = _b_segment(["git", *rest], here, repo)
+            items = rest[1:]
+            folders = [item for item in items if not item.startswith("-") and item not in {".", ".."} and _plain_folder(resolve_word(item, here))]
+            if folders:
+                if any(_link_dotdot(item, here) or not _local_path(resolve_word(item, here), repo) for item in folders):
+                    return None
+                named = _folder_add_files(here, folders)
+                if named is None:
+                    return None
+                if any(_staged_secret(repo, name) for name in named):
+                    return Verdict("refused", "it stages a folder that holds a secret or credential file")
+                items = [item for item in items if item not in folders] + [str(repo / name) for name in named]
+            ok, _ = _b_segment(["git", "add", *items], here, repo)
             if not ok:
                 return None
             staged = True

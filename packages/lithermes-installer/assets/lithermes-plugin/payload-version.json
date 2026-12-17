@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-12-17T13:27:00.818Z",
+  "syncedAt": "2026-12-17T23:29:19.198Z",
   "source": "bundled-payload",
-  "sourceHash": "9b872180e8760674ef88860dc6a03384bb524a08e75e96dd23cee06cd578fa7d",
+  "sourceHash": "a5ad714745bf6621e2f69e2ecc20e6d107e657bba3d9184a62996f763070c80a",
   "files": [
     {
       "path": "NOTICE.md",
@@ -33,11 +33,11 @@
     },
     {
       "path": "autopilot.py",
-      "sha256": "48d88acac1b8ed3eeb2bb5ce51c15862ed56e84401233dbd47be76a56463f399"
+      "sha256": "b75536ba5fbd35aa6f9abe5faed1c1ea4b4317128fe39efcb98266fe82004686"
     },
     {
       "path": "autopilot_shell.py",
-      "sha256": "9d751b340c453757a2cf71c894819878379ff89bd924dc714e23f338a3c669d2"
+      "sha256": "33b677949243c12b37055493e0d5a3a18be14e0f7d5091ec139151c269afa36c"
     },
     {
       "path": "bounded_work.py",
@@ -273,7 +273,7 @@
     },
     {
       "path": "plugin.yaml",
-      "sha256": "39f1fd79850d86465ca60b65d1b1777743887b4a7579e5b0658f785b0a690039"
+      "sha256": "bf3cd2ffcabd7faf538eda6dcf5d69005b593954393c74ca4dfadb5300f3391d"
     },
     {
       "path": "provider_metrics.py",
@@ -1777,7 +1777,7 @@
     },
     {
       "path": "zero_touch.py",
-      "sha256": "1eb07394f80c56a3b8043e9d3d9d5a7c7d357d958d174d0c41ceaf633bee42d8"
+      "sha256": "867278dc2d93c04ba5e8e1ab801f78c84e0204d7634809473636abfde04e7699"
     }
   ]
 }

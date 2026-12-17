@@ -17,12 +17,14 @@ runs, so a word inside a here-doc body or a quoted string is data unless somethi
 from __future__ import annotations
 
 import fnmatch
+import hashlib
 import json
 import os
 import re
 import shlex
 import stat
 import tempfile
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Mapping
@@ -1484,6 +1486,147 @@ def _written_in_run(path: Path, ctx: _Ctx) -> bool:
     return max(info.st_mtime, info.st_ctime) * 1000 >= ctx.start_ms
 
 
+# A fresh checkout (a worktree the run made, say) gives tracked files a new time. A file whose exact bytes git already
+# stored as an object before the run started is the project's own text, not a script this run wrote. The object store
+# is read directly and no git runs, so no config, filter, pathspec, index flag or committer date the run could shape
+# takes part. Only a loose object or pack index whose change time is older than the run counts (a process cannot set
+# a change time back on the project's own disk), it must lie on the project's disk (a volume the run mounted could
+# carry any time), and a loose object must inflate to bytes that hash to its own name. Any doubt counts as written.
+_GIT_POINTER_BYTES = 4096
+_MAX_LOOSE_OBJECT_BYTES = 8 * 1024 * 1024
+
+
+def _object_store(file: str) -> tuple[str, str] | None:
+    """(objects folder, "sha1" or "sha256") of the nearest repository above ``file``, or None."""
+    at = os.path.dirname(file)
+    while True:
+        dot_git = os.path.join(at, ".git")
+        try:
+            info = os.lstat(dot_git)
+        except OSError:
+            info = None
+        if info is not None:
+            git_dir = dot_git
+            try:
+                if stat.S_ISREG(info.st_mode) and info.st_size <= _GIT_POINTER_BYTES:
+                    with open(dot_git, encoding="utf-8") as handle:
+                        found = re.search(r"^gitdir:[ \t]*(.+?)[ \t]*$", handle.read(), re.MULTILINE)
+                    if not found:
+                        return None
+                    git_dir = os.path.normpath(os.path.join(at, found.group(1)))
+                elif not stat.S_ISDIR(info.st_mode):
+                    return None
+            except (OSError, UnicodeDecodeError):
+                return None
+            common = git_dir
+            try:
+                with open(os.path.join(git_dir, "commondir"), encoding="utf-8") as handle:
+                    common = os.path.normpath(os.path.join(git_dir, handle.read().strip()))
+            except (OSError, UnicodeDecodeError):
+                pass  # a main checkout has no commondir
+            fmt = "sha1"
+            try:
+                with open(os.path.join(common, "config"), encoding="utf-8", errors="replace") as handle:
+                    if re.search(r"^[ \t]*objectformat[ \t]*=[ \t]*sha256[ \t]*$", handle.read(), re.MULTILINE | re.IGNORECASE):
+                        fmt = "sha256"
+            except OSError:
+                pass
+            return os.path.join(common, "objects"), fmt
+        parent = os.path.dirname(at)
+        if parent == at:
+            return None
+        at = parent
+
+
+def _old_object_file(path: str, start_ms: float, device: int) -> bool:
+    try:
+        info = os.lstat(path)
+    except OSError:
+        return False
+    return stat.S_ISREG(info.st_mode) and info.st_dev == device and info.st_ctime * 1000 < start_ms
+
+
+def _loose_object_before(objects: str, fmt: str, oid: str, start_ms: float, device: int) -> bool:
+    path = os.path.join(objects, oid[:2], oid[2:])
+    if not _old_object_file(path, start_ms, device):
+        return False
+    try:
+        if os.lstat(path).st_size > _MAX_LOOSE_OBJECT_BYTES:
+            return False
+        with open(path, "rb") as handle:
+            packed = handle.read(_MAX_LOOSE_OBJECT_BYTES + 1)
+        inflater = zlib.decompressobj()
+        body = inflater.decompress(packed, _MAX_SCRIPT_BYTES + 64)
+        if inflater.unconsumed_tail:
+            return False
+        return hashlib.new(fmt, body).hexdigest() == oid
+    except (OSError, zlib.error, ValueError):
+        return False
+
+
+def _index_lists(path: str, want: bytes) -> bool:
+    """True when the version-2 pack index at ``path`` (magic, version, 256-entry fan-out, sorted names) names ``want``."""
+    try:
+        with open(path, "rb") as handle:
+            head = handle.read(8 + 1024)
+            if len(head) != 8 + 1024 or head[:4] != b"\xfftOc" or int.from_bytes(head[4:8], "big") != 2:
+                return False
+            fan = lambda i: int.from_bytes(head[8 + i * 4 : 12 + i * 4], "big")  # noqa: E731
+            low = fan(want[0] - 1) if want[0] else 0
+            high = fan(want[0])
+            while low < high:
+                middle = (low + high) // 2
+                handle.seek(len(head) + middle * len(want))
+                name = handle.read(len(want))
+                if len(name) != len(want):
+                    return False
+                if name == want:
+                    return True
+                if name < want:
+                    low = middle + 1
+                else:
+                    high = middle
+    except OSError:
+        return False
+    return False
+
+
+def _packed_before(objects: str, oid: str, start_ms: float, device: int) -> bool:
+    pack = os.path.join(objects, "pack")
+    try:
+        names = os.listdir(pack)
+    except OSError:
+        return False
+    want = bytes.fromhex(oid)
+    return any(
+        name.endswith(".idx") and _old_object_file(os.path.join(pack, name), start_ms, device) and _index_lists(os.path.join(pack, name), want)
+        for name in names
+    )
+
+
+def _stored_before_run(path: Path, ctx: _Ctx) -> bool:
+    """True when the file's exact bytes were a git object on the project's disk before the run started."""
+    if ctx.root is None or ctx.start_ms is None:
+        return False
+    try:
+        device = os.stat(ctx.root).st_dev
+        real = os.path.realpath(path)
+        if not stat.S_ISREG(os.stat(real).st_mode):
+            return False
+        with open(real, "rb") as handle:
+            data = handle.read(_MAX_SCRIPT_BYTES + 1)
+    except OSError:
+        return False
+    if len(data) > _MAX_SCRIPT_BYTES:
+        return False
+    store = _object_store(real)
+    if store is None:
+        return False
+    objects, fmt = store
+    oid = hashlib.new(fmt, b"blob %d\x00" % len(data) + data).hexdigest()
+    return _loose_object_before(objects, fmt, oid, ctx.start_ms, device) or _packed_before(objects, oid, ctx.start_ms, device)
+
+
 def _file_state(word: _Word, ctx: _Ctx) -> tuple[str, Any, Path | None]:
     """How a file operand reads: ("skip", None, path) when the run did not write it or it does not exist,
     ("text", text, path) when its text is known and the run wrote it, ("unresolved", None, path) otherwise."""
@@ -1508,6 +1651,8 @@ def _file_state(word: _Word, ctx: _Ctx) -> tuple[str, Any, Path | None]:
     if not regular:
         return "unresolved", None, path
     if not _written_in_run(path, ctx) and not _written_in_run(Path(os.path.realpath(path)), ctx):
+        return "skip", None, path
+    if _stored_before_run(path, ctx):
         return "skip", None, path
     if text is None:
         return "skip", None, path

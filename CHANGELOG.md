@@ -4,6 +4,12 @@ All notable changes to LitHermes are documented here. Older entries are kept as
 neutral summaries so release history remains useful without carrying retired
 identity or source-provenance tokens in tracked files.
 
+## [1.1.3] - 2026-12-18
+
+- **A worktree checked out during a run no longer blocks its own scripts.** start-work used to treat a tracked script as "written by this run" whenever its file time was newer than the run start, even when git already held exactly that text. A tracked script whose exact text git stored before the run is now left alone. An edited or untracked script still counts as written by the run.
+- **`git add <folder>` on the charter branch is checked file by file.** The folder is expanded to the files git would add. The add is refused when the folder holds a credential file (an env file, `.npmrc`, a key, a credentials file and the like) and otherwise each file goes through the same checks as a named file. `git add .` is unchanged.
+- **A `BLOCKED:` note after a finished sentence now marks the row.** A note under a plan row that follows a finished sentence, or starts after `- `, marks the row as blocked. The same goes for `IMPOSSIBLE:`. A marker inside a code span or in the middle of a sentence is still ignored.
+
 ## [1.1.2] - 2026-12-17
 
 - **Goal checks no longer see your provider keys.** The check command of a goal (its dry run when the goal is proposed, and its run once every plan row is ticked) used to start with the whole Hermes environment. It now gets the same short allowlist as every other process LitHermes starts: `PATH`, `HOME`, the user, shell, terminal and locale settings, the temp and XDG folders and the Hermes home, and nothing shaped like a key, token or password. A check that needs another variable should set it in its own script.

@@ -265,7 +265,9 @@ class InventoryGuardTests(unittest.TestCase):
         # each with the scrubbed environment. start_work_snapshot.py runs git against the private
         # snapshot store of a zero-touch start-work run, with the scrubbed environment and a timeout.
         # litgoal/cli.py starts `hermes -z "/goal ..."` only for `goal native-worker --execute`, with the scrubbed environment.
-        known = {"autopilot.py", "cli.py", "core_review.py", "deliverable_hedge_guard.py", "fingerprint.py", "start_work_snapshot.py"}
+        # autopilot_shell.py lists a folder's files for a chartered `git add <folder>` with `git ls-files` (no filter or
+        # hook runs), with the scrubbed environment and a timeout.
+        known = {"autopilot.py", "autopilot_shell.py", "cli.py", "core_review.py", "deliverable_hedge_guard.py", "fingerprint.py", "start_work_snapshot.py"}
         actual = {path.name for path in self._plugin_python_files() if _spawn_calls(path)}
         self.assertEqual(actual, known)
 
