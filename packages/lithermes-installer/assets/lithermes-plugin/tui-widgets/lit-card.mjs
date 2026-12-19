@@ -47,6 +47,8 @@ const SUN_INK = [["#7dcfff", "#c0eeff"], ["#7aa2f7", "#b4c8ff"], ["#bb9af7", "#f
 const SUN_DARK = "#1a1b26";
 const STARS = [[0, -30], [1, -24], [0, -18], [1, -13], [0, -9], [1, -5], [0, 22], [1, 25], [0, 29], [1, 32], [0, 35]];
 const STAGE_KEYS = ["plan", "runs", "review", "gate", "handoff"];
+// The plugin's own version as the record carries it: a number with dots, never `unknown` or `0`.
+const VERSION = /^\d+(?:\.\d+)+(?:[-+][0-9A-Za-z.-]+)?$/u;
 
 // --- text -------------------------------------------------------------------------------------
 
@@ -262,8 +264,10 @@ const plainRows = (model, { width, t, now }) => {
   };
   const state = model.wait || (model.done ? "DONE ✓" : model.working ? "WORK ●" : "YOUR TURN");
   const side = (cells) => [{ ch: "│" }, { ch: " " }, ...cells, { ch: " " }, { ch: "│" }];
+  const right = [{ text: state, bold: true }];
+  const left = (version) => [{ text: version ? `LIT v${version}` : "LIT", bold: true }, { text: " · goal", bold: true }];
   return [
-    frame(false, [{ text: "LIT", bold: true }, { text: " · goal", bold: true }], [{ text: state, bold: true }]),
+    frame(false, left(versionFor(model, left, right, width)), right),
     ...[map, line("goal  ", model.title), fit([{ text: proof }], inner), line("next  ", model.next)].map(side),
     frame(true, [{ text: model.gate ? "gate OPEN ✓" : "gate CLOSED", bold: true }], []),
   ].map(toSpans);
@@ -319,6 +323,10 @@ const stateOf = (model, now) => {
   if (model.passed === 0 && model.runs.length === 0) return ["READY ○", ACCENT];
   return ["YOUR TURN ◆", TONES.warn, ["#ff8f3c", "#ffd24a"]];
 };
+
+// The version shows on the top edge while the state word still fits beside it; the version is the first to go.
+const versionFor = (model, leftWith, right, width) => (
+  model.version && size(leftWith(model.version)) + size(right) + 10 <= width ? model.version : "");
 
 const stageMap = (model, width, caps) => {
   const draw = (stages, rail) => stages.flatMap((stage, i) => {
@@ -469,11 +477,13 @@ const richRows = (model, { width, t, now, caps, rows }) => {
     return size(next) + 8 <= width ? next : out;
   }, []);
   const side = (cells) => [{ ch: "│", fg: edge(0) }, { ch: " " }, ...cells, { ch: " " }, { ch: "│", fg: edge(width - 1) }];
+  const right = [words(state[0], state[1], true)];
+  const topLeft = (version) => [
+    ...pill(version ? `🔥 LIT v${version}` : "🔥 LIT", BRAND, caps, true), words(" · ", DIM), words(route, state[2] ? state[1] : ACCENT, true),
+    ...(model.restart ? [words("  ", DIM), words(model.restart, TONES.warn)] : []),
+  ];
   return [
-    frame(false, [
-      ...pill("🔥 LIT", BRAND, caps, true), words(" · ", DIM), words(route, state[2] ? state[1] : ACCENT, true),
-      ...(model.restart ? [words("  ", DIM), words(model.restart, TONES.warn)] : []),
-    ], [words(state[0], state[1], true)]),
+    frame(false, topLeft(versionFor(model, topLeft, right, width)), right),
     ...body.slice(0, -3).concat(scene).map(side),
     frame(true, foot, []),
   ].map(toSpans);
@@ -590,6 +600,7 @@ export const toModel = (record, now = Date.now(), isAlive = alive) => {
     turn: typeof record.turn === "string" && record.turn.startsWith("turn +") ? clip(record.turn, 40) : "",
     handoff: typeof record.handoff === "string" && record.handoff.startsWith("handoff") ? clip(record.handoff, 24) : "",
     handoffAt: Number.isInteger(record.handoff_at) && record.handoff_at >= 1 && record.handoff_at <= 99 ? record.handoff_at : null,
+    version: typeof record.version === "string" && record.version.length <= 40 && VERSION.test(record.version) ? record.version : "",
     restart: typeof record.restart === "string" && record.restart.startsWith("restart to ") ? clip(record.restart, 52) : "",
     wait: typeof record.wait === "string" ? clip(plainText(record.wait), 40) : "",
     waitAmber: record.wait_amber === true,

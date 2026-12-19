@@ -142,7 +142,8 @@ CLI/plugin name, not the npm package name.
     and `lit-init` inject the matching bundled `SKILL.md` body into
     the natural route, while `lit start work` remains a visible BLOCKED handoff to `/start-work`.
   `lit adhd recap [session]` (and the old `lit recap`, `recap`, `litrecap`, `리캡`) opens the
-  read-only recap view of lit-adhd from `skills/lit-adhd/references/recap.md`.
+  read-only recap view of lit-adhd from `skills/lit-adhd/references/recap.md`: the journey map the
+  collector draws with `--recap` (a session id or `--brief` keeps the digest views).
   Kanban routes are setup/proposal guidance for Hermes Kanban profile lanes.
   `lit team` does not claim a literal native team mode: this session leads, hands slices
   to `delegate_task` batches (herdr panes, git worktrees or Kanban when they fit),

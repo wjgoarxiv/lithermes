@@ -35,11 +35,12 @@ from pathlib import Path
 from typing import Any
 
 try:
-    from . import hud_card, lit_reentry, redaction, screen_facts
+    from . import hud_card, lit_mark, lit_reentry, redaction, screen_facts
     from .core_runtime import assert_within_isolation, get_hermes_home
     from .litgoal import gate_snapshot, runtime, store
 except ImportError:  # standalone import (tests load modules from the payload folder)
     import hud_card  # type: ignore
+    import lit_mark  # type: ignore
     import lit_reentry  # type: ignore
     import redaction  # type: ignore
     import screen_facts  # type: ignore
@@ -307,6 +308,7 @@ def _live(session_id: str, turn: dict[str, Any]) -> dict[str, Any]:
         "skills": turn["skills"],
         "lanes": turn["lanes"],
         "lane_count": turn.get("lane_count", 0) if turn["lanes"] else None,
+        "version": lit_mark.clean_version(_loaded_version()),
         **_screen(session_id, turn),
     }
     return {key: value for key, value in facts.items() if value not in (None, "", [])}

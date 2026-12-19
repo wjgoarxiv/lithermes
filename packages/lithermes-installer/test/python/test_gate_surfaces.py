@@ -135,7 +135,8 @@ class HudCard(unittest.TestCase):
         self.assertIn("\x1b[0m\x1b[1m\x1b[38;2;", head)
         self.assertIn(first_bg, head)
         self.assertIn(last_bg, head)
-        self.assertTrue(_ANSI.sub("", head).startswith(self.pkg.lit_mark.PILL_LABEL + " · litwork"))
+        # The pill carries the plugin's own version (flipped on purpose; it read exactly " 🔥 LIT " before).
+        self.assertTrue(_ANSI.sub("", head).startswith(f" 🔥 LIT v{self.pkg.core.plugin_version()}  · litwork"), _ANSI.sub("", head))
         # Every other depth and surface keeps the bar head it had before the badge.
         others = [
             self.card.render(_snapshot(), "litwork", "cli", {"LANG": "en_US.UTF-8"}),
@@ -153,16 +154,22 @@ class HudCard(unittest.TestCase):
 
     def test_brand_pill_letters_are_tone_on_tone_at_4_5_to_1(self):
         mark = self.pkg.lit_mark
-        cells = re.findall(r"\x1b\[38;2;(\d+);(\d+);(\d+)m\x1b\[48;2;(\d+);(\d+);(\d+)m(.)", mark.lit_pill("truecolor"))
-        self.assertEqual("".join(cell[6] for cell in cells), mark.PILL_LABEL)
-        letters = [cell for cell in cells if cell[6].strip() and cell[6] != "🔥"]
-        self.assertEqual([cell[6] for cell in letters], ["L", "I", "T"])
-        for *rgb, char in letters:
-            ink, bg = tuple(map(int, rgb[:3])), tuple(map(int, rgb[3:]))
-            self.assertGreaterEqual(mark.contrast(ink, bg), 4.5, char)
-            # Tone-on-tone: the ink is a deep shade of its cell's own hue, never the old flat dark ink.
-            self.assertNotEqual(ink, (11, 14, 20), char)
-            self.assertGreater(max(ink) - min(ink), 40, char)
+        version = self.pkg.core.plugin_version()
+        # Flipped on purpose: the pill is " 🔥 LIT " without a version and " 🔥 LIT v<version> " with one.
+        self.assertEqual(mark.pill_label(version), f" 🔥 LIT v{version} ")
+        for bad in ("unknown", "", "0", None, f"{version} extra"):
+            self.assertEqual(mark.pill_label(bad), mark.PILL_LABEL, bad)
+        for label in (mark.PILL_LABEL, mark.pill_label(version)):
+            cells = re.findall(r"\x1b\[38;2;(\d+);(\d+);(\d+)m\x1b\[48;2;(\d+);(\d+);(\d+)m(.)", mark.lit_pill("truecolor", label))
+            self.assertEqual("".join(cell[6] for cell in cells), label)
+            letters = [cell for cell in cells if cell[6].strip() and cell[6] != "🔥"]
+            self.assertEqual([cell[6] for cell in letters], [ch for ch in label if ch.strip() and ch != "🔥"])
+            for *rgb, char in letters:
+                ink, bg = tuple(map(int, rgb[:3])), tuple(map(int, rgb[3:]))
+                self.assertGreaterEqual(mark.contrast(ink, bg), 4.5, char)
+                # Tone-on-tone: the ink is a deep shade of its cell's own hue, never the old flat dark ink.
+                self.assertNotEqual(ink, (11, 14, 20), char)
+                self.assertGreater(max(ink) - min(ink), 40, char)
         for t in (0, 0.25, 0.5, 0.75, 1):
             for char in ("L", "."):
                 bg = mark.pill_stop(t)
@@ -171,9 +178,10 @@ class HudCard(unittest.TestCase):
         # The framed card's brand pill takes the same stops and the same ink rule; its other pills keep the new ink.
         frame = importlib.import_module(self.pkg.__name__ + ".hud_frame")
         for caps in (False, True):
-            for text, fg, bg, _ in (c for c in frame._pill("🔥 LIT", frame._BRAND, caps, tone=True) if c and c[2] and c[0].strip()):
-                if text != "🔥":
-                    self.assertGreaterEqual(mark.contrast(fg, bg), 4.5, text)
+            for label in ("🔥 LIT", f"🔥 LIT v{version}"):
+                for text, fg, bg, _ in (c for c in frame._pill(label, frame._BRAND, caps, tone=True) if c and c[2] and c[0].strip()):
+                    if text != "🔥":
+                        self.assertGreaterEqual(mark.contrast(fg, bg), 4.5, text)
         self.assertEqual(frame._INK, (22, 22, 30))
 
 

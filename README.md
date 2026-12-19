@@ -106,7 +106,7 @@ It suits people who already use Hermes on work that has to hold up: code that mu
 
 ## Install
 
-You need Hermes Agent, Node.js 18 or later, and write access to your Hermes home (normally `~/.hermes`). This page describes `@litfamily/lithermes@1.1.4`. Run this in any terminal:
+You need Hermes Agent, Node.js 18 or later, and write access to your Hermes home (normally `~/.hermes`). This page describes `@litfamily/lithermes@1.1.5`. Run this in any terminal:
 
 ```sh
 npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes --no-style
@@ -264,7 +264,7 @@ LitHermes installs 42 skills (32 core skills and the ten extension stubs), their
 | `ultra-brainstorm <ask>` | One question about how many idea children to launch, with the cost, then hundreds of cheap `delegate_task` children and a judged top list |
 | `lit team split the migration across workers` | This session leads: it hands out slices, watches them, merges, re-checks and reports once; members never commit |
 | `lit hijack https://example.com/post into my lit-humanizer skill` | A technique you read about, licence-checked, rebuilt in your skill and proven on the same prompt |
-| `lit adhd` | A read-only six-line card of recent sessions: the one thing to do now and what to type; `lit adhd recap` recaps one session |
+| `lit adhd` | A read-only six-line card of recent sessions: the one thing to do now and what to type; `lit adhd recap` draws the journey map of your plans, what runs and what waits on you |
 
 Every route also works through a Hermes gateway such as Telegram or Discord, so you can start a plan at your desk and check on it from a phone. A gateway loads a new or updated plugin only when it restarts, and `lithermes doctor` tells you when the running one is older than your last install.
 

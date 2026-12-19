@@ -11,10 +11,11 @@ const cli = path.join(packageRoot, "bin", "lithermes.js");
 const source = path.join(packageRoot, "assets", "lithermes-plugin", "tui-widgets", "lit-card.mjs");
 const load = () => import(pathToFileURL(source).href);
 const NOW = 1_900_000_000_000;
+const { version: VERSION } = require("../package.json");
 const STAGES = [["plan", "done"], ["runs", "done"], ["review", "active"], ["gate", "todo"], ["handoff", "todo"], ["resume", "todo"]];
 const record = (over = {}) => ({
   v: 1, pid: process.pid, at: NOW / 1000, since: NOW / 1000 - 17, working: true, title: "Fix the quarterly export so totals match",
-  status: "active", passed: 2, total: 3, gate: false, next: "C003 has no scenario evidence yet", stages: STAGES,
+  status: "active", passed: 2, total: 3, gate: false, next: "C003 has no scenario evidence yet", stages: STAGES, version: VERSION,
   runs: [["R004 ✓", "ok"], ["R006 ✗ exit 1", "bad"]], ...over,
 });
 const text = (row) => row.map((span) => span.text).join("");
@@ -162,7 +163,7 @@ test("one rule for round caps, the same in the widget and in Python", async (t) 
   assert.equal(asked, 0, "the folders are not read when the answer is known");
 });
 
-test("the brand pill runs the Tokyo Night stops with tone-on-tone letters at 4.5:1 or better, and no version", async () => {
+test("the brand pill runs the Tokyo Night stops with tone-on-tone letters at 4.5:1 or better; the top edge adds the version, the one-line badge does not", async () => {
   const card = await load();
   for (const caps of [false, true]) {
     const rows = card.cardRows(card.toModel(record(FULL), NOW), { width: 100, t: 2, now: NOW, caps });
@@ -174,7 +175,9 @@ test("the brand pill runs the Tokyo Night stops with tone-on-tone letters at 4.5
         assert.ok(card.contrast(fg, bg) >= 4.5, `${ch} ${fg} on ${bg}`);
         assert.notEqual(fg, "#16161e", "brand letters take their cell's hue, not the flat ink");
       }
-      assert.doesNotMatch(text(spans), /LIT v\d/u, "cards show no version");
+      // Flipped on purpose: the top edge reads `LIT v<version>`; the one-line form keeps the badge alone.
+      if (spans === compact) assert.doesNotMatch(text(spans), /LIT v\d/u, "the one-line badge shows no version");
+      else assert.match(text(spans), new RegExp(`LIT v${VERSION.replaceAll(".", "\\.")}`, "u"), "the top edge shows the version");
     }
     const pillBgs = rows[0].filter((span) => span.bg).map((span) => span.bg);
     assert.equal(pillBgs[0], "#7dcfff");
@@ -188,7 +191,7 @@ test("the card shows what the record holds and leaves out what it does not", asy
   const card = await load();
   const show = (over, t = 2) => joined(card.cardRows(card.toModel(record(over), NOW), { width: 100, t, now: NOW, caps: false }));
   const full = show(FULL);
-  for (const part of [/🔥 LIT {2}· lit-loop/, /● 1 lane 0:17/, /terminal · 0:04/, /┬ 3 lanes in parallel +2\/3 done/, /├─ ● review the rounding/,
+  for (const part of [new RegExp(`🔥 LIT v${VERSION.replaceAll(".", "\\.")} {2}· lit-loop`, "u"), /● 1 lane 0:17/, /terminal · 0:04/, /┬ 3 lanes in parallel +2\/3 done/, /├─ ● review the rounding/,
     /└─ ✓ run the CLI on sample.*done 0:31 · 1 call/, /├─ ✗ 한국어 보고서 문장 확인.*stopped 0:37/, /skills +lit-loop +debugging/, /ctx 31% +· gate CLOSED · ⎇ fix\/totals/]) assert.match(full, part);
   assert.match(full, /━━━━━━ running 0:40 · 6 calls/, "a lane without a known end is a line, not a gauge");
   const bare = show({});
@@ -273,7 +276,9 @@ test("the plain card says what the record says, as before", async () => {
   const card = await load();
   const show = (over) => joined(card.cardRows(card.toModel(record(over), NOW), { width: 100, t: null, now: NOW, rich: false }));
   assert.equal(show({}).split("\n")[3].trimEnd(), `│ ${"proof #####--- 2/3 criteria R004 ✓ R006 ✗ exit 1".padEnd(96)} │`);
-  assert.match(show({}), /LIT · goal ─+ WORK ● ─╮\n│ plan ✓ ━━ runs ✓ ━━ \[review\] ── gate · ── handoff ·/);
+  // Flipped on purpose: the plain top edge carries the version after LIT too (it read `LIT · goal` before).
+  assert.match(show({}), new RegExp(`LIT v${VERSION.replaceAll(".", "\\.")} · goal ─+ WORK ● ─╮\\n│ plan ✓ ━━ runs ✓ ━━ \\[review\\] ── gate · ── handoff ·`, "u"));
+  assert.match(show({ version: undefined }), /LIT · goal ─+ WORK ● ─╮/);
   assert.match(show({ working: false }), /YOUR TURN/);
   assert.match(show({ working: false, status: "complete", gate: true }), /DONE ✓[^]*gate OPEN ✓/);
   assert.match(show({ runs: [] }), /no signed runs yet/);
@@ -575,4 +580,46 @@ test("hud caps saves the choice, and card changes, installs and uninstalls keep 
   assert.match(run(home, "hud", "caps", "auto").stdout, /Round caps: auto/);
   assert.equal(saved().glyphs, undefined);
   assert.equal(run(home, "hud", "caps", "oval").status, 4);
+});
+
+test("the top edge names the plugin version after the LIT mark and drops it before the state word", async () => {
+  const card = await load();
+  const top = (over, width, extra = {}) => text(card.cardRows(card.toModel(record(over), NOW), { width, t: null, now: NOW, ...extra })[0]);
+  for (const caps of [false, true]) {
+    const edge = top({ ...FULL }, 100, { caps });
+    assert.match(edge, new RegExp(`🔥 LIT v${VERSION.replaceAll(".", "\\.")}[\\s\\ue0b4]*· lit-loop`, "u"), edge);
+  }
+  // Without a version in the record (an older plugin, or one that could not read its own) the edge is as before.
+  for (const version of [undefined, "", "0", "unknown", "latest", 7, null, `${VERSION} and more`, "9".repeat(41)]) {
+    const edge = top({ ...FULL, version }, 100);
+    assert.match(edge, /🔥 LIT[\s\ue0b4]*· lit-loop/u, String(version));
+    assert.doesNotMatch(edge, /unknown|LIT v/u, String(version));
+  }
+  // With the update chip beside it the room runs out first: the version goes before the state word does.
+  const crowded = { ...FULL, restart: "restart to 9.9.9", working: false };
+  const edgeAt = (width) => text(card.cardRows(card.toModel(record(crowded), NOW), { width, t: null, now: NOW })[0]);
+  const STATE_WORD = /[●○◆✓✗▲] ─╮$/u;
+  const seen = [];
+  for (let width = card.MIN_COLS; width <= card.MAX_WIDTH; width += 1) {
+    const edge = edgeAt(width);
+    assert.match(edge, /🔥 LIT/u, `${width}`);
+    seen.push(edge.includes(`v${VERSION}`));
+    if (seen.at(-1)) assert.match(edge, STATE_WORD, `the version never costs the state word at ${width}: ${edge}`);
+  }
+  assert.equal(seen[0], false, "the narrowest card has no version");
+  assert.equal(seen.at(-1), true, "the widest card has it");
+  assert.deepEqual(seen, [...seen].sort(), "once it fits it keeps fitting as the card widens");
+  assert.ok(Array.from({ length: card.MAX_WIDTH - card.MIN_COLS + 1 }, (_, i) => edgeAt(card.MIN_COLS + i)).some((edge) => STATE_WORD.test(edge) && !edge.includes(`v${VERSION}`)),
+    "there is a width with the state word and no version: the version leaves first");
+  // The plain (no colour) card says it too, on the same terms.
+  const plain = text(card.cardRows(card.toModel(record(FULL), NOW), { width: 100, t: null, now: NOW, rich: false })[0]);
+  assert.match(plain, new RegExp(`LIT v${VERSION.replaceAll(".", "\\.")} · goal`, "u"), plain);
+  for (let width = 30; width <= card.MAX_WIDTH; width += 1) {
+    const edge = text(card.cardRows(card.toModel(record(FULL), NOW), { width, t: null, now: NOW, rich: false })[0]);
+    assert.equal(card.textWidth(edge), width, edge);
+    if (edge.includes(`v${VERSION}`)) assert.match(edge, /[●○◆✓✗▲] ─╮$/u, `the plain version never costs the state word at ${width}: ${edge}`);
+  }
+  assert.doesNotMatch(text(card.cardRows(card.toModel(record(FULL), NOW), { width: 30, t: null, now: NOW, rich: false })[0]), /LIT v/u, "a very narrow plain edge drops it");
+  // The one-line form stays the badge alone: it has no room to spare.
+  assert.doesNotMatch(text(card.compactRow(card.toModel(record(FULL), NOW), { width: 100, now: NOW })), /v\d/u);
 });

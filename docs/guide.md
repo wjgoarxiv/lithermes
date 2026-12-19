@@ -118,8 +118,8 @@ flowchart LR
 | `/review-work` | Review a plan (before `start-work`) or completed work, picked from what exists or forced with `plan` or `work`, without implementing the review. |
 | `/start-work` | Execute an already-approved plan only. |
 | `/litgoal` | Set and keep the finish line: criteria, evidence, checkpoints, and blockers. `lit-loop` and `start-work` run toward it. |
-| `/lit-adhd` | A six-line card of where your recent sessions stand, with one thing to do and the exact text to type; `--detail` for the KPI board, `recap [session]` for a one-session recap. |
-| `/lit-recap` | Alias of `/lit-adhd recap`: the same Korean recap of work and evidence, with a one-line note that it moved. |
+| `/lit-adhd` | A six-line card of where your recent sessions stand, with one thing to do and the exact text to type; `--detail` for the KPI board, `recap` for the journey map of plans, running work and what waits on you (`recap <session>` recaps one session). |
+| `/lit-recap` | Alias of `/lit-adhd recap`: the same journey map, with a one-line note that it moved. |
 | `/lit-team` | Team mode led by this session: owned slices through `delegate_task`, watched, merged, re-verified, one report. Members never commit. |
 | `/ultra-brainstorm` | Ask once how many idea children to launch, show the cost, fan out through `delegate_task` and judge the result. |
 | `/lit-handoff` | Write a verified continuation packet. |

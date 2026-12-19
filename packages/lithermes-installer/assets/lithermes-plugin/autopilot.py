@@ -275,6 +275,10 @@ def _event(state: dict[str, Any], name: str, **fields: Any) -> None:
 # --- plan reading --------------------------------------------------------------------------------
 
 
+# A reply that must wait on the user starts with this word and stops (the continuation text says so).
+WAITING_REPLY = re.compile(r"\s*WAITING-ON-USER:")
+
+
 @dataclass
 class Row:
     index: int
@@ -1955,7 +1959,7 @@ def close_if_done(state: dict[str, Any]) -> str:
     return _complete(state, info, check)
 
 
-def decide(state: dict[str, Any]) -> Decision:
+def decide(state: dict[str, Any], reply: Any = None) -> Decision:
     """One decision for the current plan state: continue, wrap-up, done, impossible or silent."""
     info = _read_plan(state)
     key = plan_key(info, state)
@@ -2026,6 +2030,18 @@ def decide(state: dict[str, Any]) -> Decision:
             return Decision("silent")
         state["spoken"] = key
         return _wrap_up(state, info)
+    # A reply that starts with WAITING-ON-USER: while a row is BLOCKED or a step is parked is the answer the
+    # continuation asks for, so it is not asked again; rows nobody marked show up in the wrap-up (backlog 9.191).
+    if (
+        isinstance(reply, str)
+        and WAITING_REPLY.match(reply)
+        and (any(row.waiting for row in open_rows) or state.get("steps") or state.get("boundaries"))
+    ):
+        if state.get("spoken") == key or budget["inbox"]:
+            return Decision("silent")
+        state["spoken"] = key
+        budget["inbox"] = True
+        return _wrap_up(state, info, stuck=plain_open[0])
     return _budgeted(state, info, plain_open[0], "", key)
 
 
@@ -2046,7 +2062,7 @@ def _budgeted(state: dict[str, Any], info: PlanInfo, row: Row | None, reason: st
     return Decision("silent")
 
 
-def turn_end(session_id: Any) -> str | None:
+def turn_end(session_id: Any, reply: Any = None) -> str | None:
     """Turn-end observer: close a finished run or tell the user once what it waits on."""
     sid = str(session_id or "")
     run_dir = run_for_session(sid)
@@ -2059,7 +2075,7 @@ def turn_end(session_id: Any) -> str | None:
             state = load(run_dir)
             if state is None or state.get("status") != "active" or state.get("paused"):
                 return "\n\n".join(extra) or None
-            decision = decide(state)
+            decision = decide(state, reply)
             if decision.nudge:
                 state["pending_nudge"] = decision.nudge
             _save(run_dir, state)
@@ -2075,7 +2091,7 @@ def turn_end(session_id: Any) -> str | None:
     return "\n\n".join(parts) or None
 
 
-def verify_hold(session_id: Any) -> dict[str, str] | None:
+def verify_hold(session_id: Any, reply: Any = None) -> dict[str, str] | None:
     """The ``pre_verify`` answer: keep a turn that edited code going while the run has open rows.
 
     It spends the same per-state budget as the turn end (two blocks, then the list),
@@ -2091,7 +2107,7 @@ def verify_hold(session_id: Any) -> dict[str, str] | None:
             state = load(run_dir)
             if state is None or state.get("status") != "active" or state.get("paused"):
                 return None
-            decision = decide(state)
+            decision = decide(state, reply)
             _save(run_dir, state)
     except RunBusy:
         return None

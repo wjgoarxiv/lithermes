@@ -69,7 +69,7 @@
       "maxSkillBytes": 45000,
       "minFiles": 13,
       "maxFiles": 20,
-      "maxBytes": 224000
+      "maxBytes": 264000
     },
     "lit-brainstorm": {
       "minSkillBytes": 16600,
@@ -376,12 +376,12 @@
     },
     "lit-adhd": {
       "skillMd": {
-        "bytes": 33912,
-        "sha256": "d6b2733db531519494fa3b1b58466af5ae6fc33dccdef7a10df276fd5275ad30"
+        "bytes": 34730,
+        "sha256": "cf7de2b5439f15da13cde5be74972af383d2ee8c929e384799b8f151bf67e1fe"
       },
-      "files": 15,
-      "bytes": 176446,
-      "sha256": "4ba352ab782a8d14361f97eedd7bdf2dd8a315e9e874680629aa91c24721ee06"
+      "files": 18,
+      "bytes": 255161,
+      "sha256": "0e253d4b04fa34524dd0d8393615c165c25b386752b831929bd16ff153955446"
     },
     "lit-brainstorm": {
       "skillMd": {
@@ -893,6 +893,9 @@
     "assets/lithermes-plugin/skills/lit-adhd/scripts/lib/collect.mjs",
     "assets/lithermes-plugin/skills/lit-adhd/scripts/lib/gauge.mjs",
     "assets/lithermes-plugin/skills/lit-adhd/scripts/lib/hermes-sessions.mjs",
+    "assets/lithermes-plugin/skills/lit-adhd/scripts/lib/journey-render.mjs",
+    "assets/lithermes-plugin/skills/lit-adhd/scripts/lib/journey-words.mjs",
+    "assets/lithermes-plugin/skills/lit-adhd/scripts/lib/journey.mjs",
     "assets/lithermes-plugin/skills/lit-adhd/scripts/lib/next-step.mjs",
     "assets/lithermes-plugin/skills/lit-adhd/scripts/lib/plan-task-rows.mjs",
     "assets/lithermes-plugin/skills/lit-adhd/scripts/lib/redact.mjs",

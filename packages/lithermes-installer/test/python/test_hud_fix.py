@@ -15,6 +15,8 @@ except ImportError:
     from plugin_register_test_support import _load_plugin_package
 
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
+_VERSION_WORD = re.compile(r" v\d+(?:\.\d+)+")
+_PACKAGE_VERSION = json.loads((Path(__file__).resolve().parents[2] / "package.json").read_text(encoding="utf-8"))["version"]
 BASE = {"LANG": "en_US.UTF-8", "TERM": "xterm-256color"}
 TRUECOLOR = {**BASE, "COLORTERM": "truecolor", "LITHERMES_HUD_GLYPHS": "round"}
 INDEXED = {**BASE, "LITHERMES_HUD_GLYPHS": "round"}
@@ -140,3 +142,73 @@ class HudCardFix(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HeadPillVersion(unittest.TestCase):
+    """The head pill reads ` 🔥 LIT v<version> ` from the plugin's own version and drops the version first."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.pkg = _load_plugin_package()
+        cls.card = cls.pkg.hud_card
+        cls.sunset = cls.card.sunset
+
+    draw = HudCardFix.draw
+    width = HudCardFix.width
+
+    def test_the_plugin_version_is_the_package_version(self):
+        self.assertEqual(self.pkg.core.plugin_version(), _PACKAGE_VERSION)
+
+    def test_the_version_is_the_one_loaded_with_the_process_like_the_slash_card(self):
+        # An update that lands on disk mid-session must not change the pill: it stays on the loaded code's version.
+        with mock.patch.object(self.card.screen_facts, "read_version", return_value="9.9.9"):
+            self.assertEqual(self.card._plugin_version(), _PACKAGE_VERSION)
+        self.assertEqual(self.card._plugin_version(), self.pkg.tui_card._loaded_version())
+
+    def test_the_framed_card_names_the_version_on_its_top_edge(self):
+        for env in (TRUECOLOR, INDEXED, BASIC):
+            for columns in (120, 62):
+                top = _ANSI.sub("", self.draw(columns, env).splitlines()[0])
+                self.assertIn(f"🔥 LIT v{_PACKAGE_VERSION}", top, (columns, top))
+                self.assertIn(" · litwork", top)
+
+    def test_the_longest_route_keeps_the_version_and_the_state_word_at_the_narrowest_frame(self):
+        longest = "x" * 24
+        with mock.patch.object(self.sunset, "columns", return_value=62), mock.patch.object(self.card, "get_hermes_home", return_value=Path("/nonexistent")):
+            top = _ANSI.sub("", self.card.render(_snapshot(), longest, "cli", TRUECOLOR).splitlines()[0])
+        self.assertIn(f"v{_PACKAGE_VERSION}", top)
+        self.assertRegex(top, r"REVIEW ●|READY ○|GOAL ●")
+
+    def test_the_bar_head_shows_the_version_and_drops_it_before_it_would_clip(self):
+        wide = _ANSI.sub("", self.draw(0, TRUECOLOR).splitlines()[0])
+        self.assertTrue(wide.startswith(f" 🔥 LIT v{_PACKAGE_VERSION} "), wide)
+        full = self.width(wide)
+        edge = _ANSI.sub("", self.draw(full, TRUECOLOR).splitlines()[0])
+        self.assertIn(f"v{_PACKAGE_VERSION}", edge)
+        for columns in (full - 1, 40, 30):
+            head = _ANSI.sub("", self.draw(columns, TRUECOLOR).splitlines()[0])
+            self.assertIn("🔥 LIT", head, columns)
+            self.assertIsNone(_VERSION_WORD.search(head), (columns, head))
+        # Dropping the version is enough here: the head still ends whole, not in an ellipsis.
+        self.assertNotIn("…", _ANSI.sub("", self.draw(full - 1, TRUECOLOR).splitlines()[0]))
+
+    def test_the_first_run_head_names_the_version_too(self):
+        first = _ANSI.sub("", self.draw(0, TRUECOLOR, snapshot={}).splitlines()[0])
+        self.assertTrue(first.startswith(f" 🔥 LIT v{_PACKAGE_VERSION} "), first)
+
+    def test_an_unreadable_version_is_never_shown_as_unknown(self):
+        for bad in ("unknown", "", "0", "latest"):
+            with mock.patch.object(self.card, "_plugin_version", return_value=bad):
+                for columns in (0, 120):
+                    plain = _ANSI.sub("", self.draw(columns, TRUECOLOR))
+                    self.assertNotIn("unknown", plain, (bad, columns))
+                    self.assertIsNone(_VERSION_WORD.search(plain), (bad, columns))
+                    self.assertIn("🔥 LIT", plain)
+
+    def test_the_lean_tui_head_keeps_its_bytes_under_the_ink_fold(self):
+        for surface in ("tui", "local"):
+            head = _ANSI.sub("", self.draw(120, TRUECOLOR, surface=surface).splitlines()[0])
+            self.assertTrue(head.startswith("▌LIT · litwork"), head)
+            self.assertIsNone(_VERSION_WORD.search(head), head)
+        card = self.card.render(_snapshot(), "litwork", "tui", TRUECOLOR)
+        self.assertLessEqual(len(self.card.fit_tui(card, "x" * 600)), self.card.TUI_LIMIT)

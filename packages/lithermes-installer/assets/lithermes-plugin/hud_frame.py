@@ -175,7 +175,7 @@ def width_for(columns: int) -> int | None:
     return width if width >= MIN_WIDTH else None
 
 
-def render(snapshot: Mapping[str, Any] | None, label: str, *, width: int, caps: bool, runs: list, next_step: str, depth: str = "truecolor") -> list[str]:
+def render(snapshot: Mapping[str, Any] | None, label: str, *, width: int, caps: bool, runs: list, next_step: str, depth: str = "truecolor", version: str = "") -> list[str]:
     inner = width - 4
     at = inner - sunset.SUN_W - 2 if inner < 90 else round(inner * 0.66)
     reach = at - 3 if at >= 40 else inner
@@ -219,7 +219,8 @@ def render(snapshot: Mapping[str, Any] | None, label: str, *, width: int, caps: 
                 cells[start:start + len(spans) + 2] = gap + spans + gap
         return cells
 
-    top = _pill("🔥 LIT", _BRAND, caps, tone=True) + _words(" · ", _DIM) + _words(_clip(label, 24), _ACCENT, True)
+    named = lit_mark.clean_version(version)
+    top = _pill(f"🔥 LIT v{named}" if named else "🔥 LIT", _BRAND, caps, tone=True) + _words(" · ", _DIM) + _words(_clip(label, 24), _ACCENT, True)
     word = _words(state[0], _TONE[state[1]] if state[1] else _ACCENT, True)
     sides = [("│", edge(0), None, False), (" ", None, None, False)], [(" ", None, None, False), ("│", edge(width - 1), None, False)]
     return [_paint(row, depth) for row in (frame(False, top, word), *(sides[0] + row + sides[1] for row in grid), frame(True, foot, []))]

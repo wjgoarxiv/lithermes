@@ -725,16 +725,39 @@ _INDENTED_CODE_LINE_RE = re.compile(r"(?m)^(?: {4,}|\t).*$")
 _MODE_LEAD_RE = re.compile(r"^[\s:;,\-—–]+")
 
 
+# A line that reports a `lit` prompt instead of typing one is not a request (backlog 9.192: test results such as
+# `lit brainstorm names for a cafe -> [Image #7]` routed the whole message). Such a line starts with `lit` after a
+# quote mark, after a list marker, or carries a result arrow. The first line of the message is the user's own
+# request unless it is quoted; `lit` mid-sentence, or on a later plain line, still routes.
+_QUOTED_LIT_LINE = re.compile(r"^[ \t]*(?:>[ \t]*)+lit(?:work)?\b", re.IGNORECASE)
+_REPORTED_LIT_LINE = re.compile(
+    r"^[ \t]*(?:[-*+]|\d{1,3}[.)])[ \t]+lit(?:work)?\b|^[ \t]*lit(?:work)?[ \t].*?(?:->|→|=>|⇒)", re.IGNORECASE
+)
+_LINE_BREAK = re.compile(r"(\r\n|\n|\r)")
+
+
+def _without_reported_lit_lines(text: str, *, keep_offsets: bool) -> str:
+    """The text with each reported `lit` line blanked: to spaces when offsets must hold, else emptied."""
+    parts = _LINE_BREAK.split(text)
+    lines = parts[0::2]
+    first = next((index for index, line in enumerate(lines) if line.strip()), 0)
+    for index, line in enumerate(lines):
+        if _QUOTED_LIT_LINE.match(line) or (index > first and _REPORTED_LIT_LINE.match(line)):
+            lines[index] = " " * len(line) if keep_offsets else ""
+    parts[0::2] = lines
+    return "".join(parts)
+
+
 def strip_markdown_code(text: str, *, preserve_offsets: bool = False) -> str:
-    """Remove markdown code spans/fences before natural trigger parsing."""
+    """Remove markdown code spans/fences and reported `lit` lines before natural trigger parsing."""
     if preserve_offsets:
         masked = str(text or "")
         for pattern in (_FENCED_CODE_RE, _INDENTED_CODE_LINE_RE, _INLINE_CODE_RE):
             masked = pattern.sub(lambda match: re.sub(r"[^\n]", " ", match.group()), masked)
-        return masked
+        return _without_reported_lit_lines(masked, keep_offsets=True)
     without_fences = _FENCED_CODE_RE.sub("\n", str(text or ""))
     without_indented = _INDENTED_CODE_LINE_RE.sub("", without_fences)
-    return _INLINE_CODE_RE.sub(" ", without_indented)
+    return _without_reported_lit_lines(_INLINE_CODE_RE.sub(" ", without_indented), keep_offsets=False)
 
 
 _PLAN_REVIEW_LEAD = re.compile(

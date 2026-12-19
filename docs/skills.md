@@ -93,7 +93,7 @@ These are all the skills you can call in LitHermes, with the words that start ea
 <tr>
 <td></td>
 <td><code>lit-adhd</code><br /><sub><code>lit adhd</code> · <code>/lit-adhd</code></sub></td>
-<td>Where things stand across your recent sessions, as a six-line card: what changed since you last looked, the one thing to do and the exact text to type, why, what else waits, and how much of the record it read. Pushes and parked steps stay questions for you. <code>lit adhd 자세히</code> or <code>--detail</code> shows the full board, <code>lit adhd recap</code> recaps one session. Read-only.</td>
+<td>Where things stand across your recent sessions, as a six-line card: what changed since you last looked, the one thing to do and the exact text to type, why, what else waits, and how much of the record it read. Pushes and parked steps stay questions for you. <code>lit adhd 자세히</code> or <code>--detail</code> shows the full board, <code>lit adhd recap</code> draws the journey map (<code>recap &lt;session&gt;</code> recaps one session). Read-only.</td>
 </tr>
 <tr>
 <td><img src="./assets/skills/browser-drive.webp" width="240" alt="Drives a real page after verifying the browser driver. If there is none, it says so." /></td>
@@ -262,7 +262,7 @@ Every route above also works through a Hermes gateway such as Telegram or Discor
 | `/lit-docx <brief>` | Moved to `wjgoarxiv-skills`: says where the skill went and gives the line that installs it. |
 | `/lit-xlsx <brief>` | Moved to `wjgoarxiv-skills`: says where the skill went and gives the line that installs it. |
 | `/lit-hijack <brief>` | Port published know-how into your own skill, clean-room: capture, licence gate, spec, build, parity. |
-| `/lit-adhd [recap [session]] [--here] [--since 7d] [--max 12] [--detail] [--en]` | A six-line card of recent sessions with the one thing to do now; `--detail` shows the KPI board and the per-session brief; `recap` recaps one session (also `/lit-recap`). Read-only. |
+| `/lit-adhd [recap [session]] [--here] [--since 7d] [--max 12] [--detail] [--en]` | A six-line card of recent sessions with the one thing to do now; `--detail` shows the KPI board and the per-session brief; `recap` draws the journey map, `recap <session>` recaps one session (also `/lit-recap`). Read-only. |
 | `/lit-typographic-motion <brief>` | Moved to `wjgoarxiv-skills`: says where the skill went and gives the line that installs it. |
 
 On a Telegram gateway, use `/lit_loop` and `/lit_plan`. The [operating guide](./guide.md) has the full command examples and hook behavior. When the acknowledgement line shows after a command, the work has started. Check the result yourself, including any visual check, before you rely on it.

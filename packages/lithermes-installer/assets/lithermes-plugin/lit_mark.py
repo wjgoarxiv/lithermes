@@ -229,6 +229,21 @@ PILL_STOPS = ((0x7D, 0xCF, 0xFF), (0x7A, 0xA2, 0xF7), (0xBB, 0x9A, 0xF7), (0xF7,
 PILL_LABEL = " 🔥 LIT "
 
 
+_VERSION_NUMBER = re.compile(r"\d+(?:\.\d+)+(?:[-+][0-9A-Za-z.-]+)?")
+
+
+def clean_version(version) -> str:
+    """The version as a plugin manifest spells it, or "" for anything else (``unknown``, ``0``, a stray word)."""
+    text = version.strip() if isinstance(version, str) else ""
+    return text if len(text) <= 40 and _VERSION_NUMBER.fullmatch(text) else ""
+
+
+def pill_label(version=None) -> str:
+    """The pill's text: `` 🔥 LIT v<version> `` when the version reads as one, else the bare `` 🔥 LIT ``."""
+    clean = clean_version(version)
+    return f" 🔥 LIT v{clean} " if clean else PILL_LABEL
+
+
 def pill_stop(t: float) -> tuple[int, int, int]:
     """The pill's colour at ``t`` (0..1) along ``PILL_STOPS``."""
     at = max(0.0, min(1.0, t)) * (len(PILL_STOPS) - 1)

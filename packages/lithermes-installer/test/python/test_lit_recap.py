@@ -31,6 +31,8 @@ FULL_HEADERS = (
 )
 BRIEF_HEADER = "## ⚡ 요약"
 RECAP_MARKER = 'mode="lit-adhd" view="recap"'
+SESSION = "20261118_0900_ab12cd"
+COLLECTOR = os.path.join(_ASSET_DIR, "skills", "lit-adhd", "scripts", "adhd.mjs")
 ROUTE_CLOSE = "</lithermes-natural-route>"
 
 
@@ -141,8 +143,34 @@ class RecapRendering(unittest.TestCase):
             finally:
                 os.chdir(prev)
 
-    def test_default_korean_recap_contains_locked_headers(self):
+    def test_default_recap_is_the_journey_map_the_model_prints_exactly(self):
         msg = self._agent_message("")
+        self.assertIn(RECAP_MARKER, msg)
+        self.assertIn(f"node {COLLECTOR} --recap --lang ko --format md", msg)
+        self.assertIn("Print its output exactly", msg)
+        self.assertIn("BLOCKED: lit-adhd collector unavailable", msg)
+        self.assertIn("never invent progress", msg)
+        for header in FULL_HEADERS:
+            self.assertNotIn(header, _without_skill_body(msg))
+        english = self._agent_message("--en")
+        self.assertIn(f"node {COLLECTOR} --recap --lang en --format md", english)
+        self.assertNotIn("--lang ko", english)
+        # The brief and a session id keep the digest views.
+        self.assertIn(BRIEF_HEADER, self._agent_message("--brief"))
+        self.assertIn(FULL_HEADERS[0], self._agent_message(f"--session {SESSION}"))
+
+    def test_journey_route_reads_nothing_of_the_ledger(self):
+        pkg = _load_plugin_package()
+        runtime = importlib.import_module("lithermes_recap_pkg.litgoal.runtime")
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp).resolve()
+            runtime.create_goal(ws, "SECRET-LEDGER-OBJECTIVE", criteria=[{"scenario": "SECRET-LEDGER-SCENARIO"}])
+            msg = pkg.core.command_lit_recap(f"--worktree {ws}")["agent_message"]
+            self.assertNotIn("SECRET-LEDGER", msg)
+            self.assertIn(f"working directory {ws}", msg)
+
+    def test_default_korean_recap_contains_locked_headers(self):
+        msg = self._agent_message(f"--session {SESSION}")
         self.assertIn(RECAP_MARKER, msg)
         self.assertIn(RECAP_TITLE, msg)
         for header in FULL_HEADERS:
@@ -161,13 +189,13 @@ class RecapRendering(unittest.TestCase):
                     self.assertNotIn(header, recap_body)
 
     def test_english_option_switches_render_language(self):
-        for raw in ("--en", "--english"):
+        for raw in ("--brief --en", "--brief --english"):
             with self.subTest(raw=raw):
                 msg = self._agent_message(raw)
                 self.assertIn("Render the recap for the user in English.", msg)
                 self.assertIn("technical tokens", msg)
                 self.assertIn("verbatim", msg)
-        korean = self._agent_message("")
+        korean = self._agent_message("--brief")
         self.assertIn("technical tokens", korean)
         self.assertIn("verbatim", korean)
 
@@ -193,7 +221,7 @@ class RecapInjectionHardening(unittest.TestCase):
             runtime.create_goal(ws, self.ATTACK, criteria=[{"scenario": self.ATTACK}])
             goals_path = ws / ".hermes" / "lithermes" / "litgoal" / "goals.json"
             before = goals_path.read_bytes()
-            result = core.command_lit_recap(f"--worktree {ws}")
+            result = core.command_lit_recap(f"--worktree {ws} --session {SESSION}")
             msg = result["agent_message"]
             recap_body = _without_skill_body(msg)
 
@@ -246,7 +274,7 @@ class RecapSeededDigest(unittest.TestCase):
             runtime.add_review_blocker(ws, "리뷰어 승인 대기")
             core.write_run_state(ws, task="implement recap surface", command="lit")
 
-            msg = core.command_lit_recap(f"--worktree {ws}")["agent_message"]
+            msg = core.command_lit_recap(f"--worktree {ws} --session {SESSION}")["agent_message"]
 
             self.assertIn("ship lit-recap", msg)
             done = _section(msg, FULL_HEADERS[0], FULL_HEADERS[1])
@@ -307,8 +335,10 @@ class RecapRouting(unittest.TestCase):
         out, _ = self._hook("recap 짧게", "acc-brief")
         self.assertIn(BRIEF_HEADER, out["context"])
         out, _ = self._hook("lit recap --en", "acc-en")
-        self.assertIn("Render the recap for the user in English.", out["context"])
+        self.assertIn("--recap --lang en --format md", out["context"])
         out, _ = self._hook("리캡 영어", "acc-korean-en")
+        self.assertIn("--recap --lang en --format md", out["context"])
+        out, _ = self._hook("recap --brief --en", "acc-brief-en")
         self.assertIn("Render the recap for the user in English.", out["context"])
 
     def test_recap_rejects_embedded_and_prose_forms(self):

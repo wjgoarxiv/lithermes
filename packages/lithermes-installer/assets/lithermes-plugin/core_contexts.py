@@ -127,7 +127,7 @@ _SKILL_ROUTE_CONTRACTS = {
         "Brief task",
         "Mode Contract: read-only. Default: run node scripts/adhd.mjs --verdict --session <id> once from the installed skill root and show its six-line verdict card verbatim (what changed since the last look, one action, the exact input, why and the cost of not doing it, what waits next, coverage).",
         "Detail (자세히/detail/--detail): run node scripts/adhd.mjs --json --detail --session <id> instead and show board.text, then board.detailText. --here/--since/--max only when asked. Never count, draw, re-rank or add an action; Hermes has no typed go, so the card says when `go` applies.",
-        "Single-session recap is the recap view: lit adhd recap [session]. Execution stays with start-work.",
+        "The journey map is the recap view: lit adhd recap [session]. Execution stays with start-work.",
     ),
     "readme-studio": ("README target", *moved_skill_lines("readme-studio")),
     "visual-qa": ("Verification target", *moved_skill_lines("visual-qa")),

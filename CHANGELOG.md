@@ -4,6 +4,15 @@ All notable changes to LitHermes are documented here. Older entries are kept as
 neutral summaries so release history remains useful without carrying retired
 identity or source-provenance tokens in tracked files.
 
+## [1.1.5] - 2026-12-19
+
+- **`lit adhd recap` draws a journey map.** One screen answers "where have we got to". It shows the plans that finished, in date order, on one route that ends at the north star, with a `k/n` bar for each plan. Under the route sit what runs now, what waits on you (unpushed commits of the worktrees your HANDOFF names, parked steps, HANDOFF questions, cancelled runs), how far you are from the north star, and one next step in a heavy frame. Every number comes from a record: a plan's checked rows, the `HANDOFF.md` lane table, the north-star table of a plan. A bar with no measuring row stays unknown instead of being guessed. The map reads only and writes no file.
+- **Terminal, chat, ASCII.** `node scripts/adhd.mjs --recap` prints it at 100 columns and a vertical route below that, in the LIT colours on a terminal that allows them (truecolor, or 256 colours, and none with `NO_COLOR`). `--format md` prints markdown for a chat reply, `--glyphs ascii` or a non-UTF-8 locale prints ASCII of the same width, `--lang ko|en` picks the labels, and a plan's `Summary-ko:` line is its Korean name. A plan marked `Status: dropped` no longer counts as open work. `lit adhd recap` in chat runs the collector once and prints its output exactly; `--brief` and a session id keep the digest views.
+- **Wide emoji count as two columns.** The width counter now treats ⏳, ✅ and ⭐ as the two columns a terminal draws, so rows holding them no longer run one column past the frame.
+- **The version shows on the LIT card.** The head pill of the LIT card and the top edge of the TUI widget name the plugin version this process loaded (`🔥 LIT v1.1.5`), and the slash card uses the same loaded version. A missing or odd version falls back to the plain pill.
+- **Test results that quote `lit` no longer start a workflow.** A line that begins with `lit` after a quote mark or a list marker, or carries a result arrow, is a report of a prompt and not a request. The first line of your message still routes, and `lit` in the middle of a sentence still routes.
+- **A `WAITING-ON-USER` reply ends the continuation.** While a plan row is blocked or a step is parked, a reply that says `WAITING-ON-USER` now stops the automatic "keep going" instead of being nudged again.
+
 ## [1.1.4] - 2026-12-19
 
 - **Extensions install from one y/N answer.** When a task needs one of the ten extensions (documents, decks, figures, diagrams, motion, README studio, interface work), the agent now asks once and installs it when you say yes. At a terminal, `lithermes extensions install`, `update` and `remove` ask `Install now? [y/N]` instead of printing a dry run you have to repeat with `--yes`. At the end of an interactive `lithermes install`, the installer offers the extension pack once and remembers a No, so it does not ask again. The manual lines stay in the stubs as the fallback, and without a terminal every write verb is still a dry run unless `--yes` is given.

@@ -118,8 +118,8 @@ flowchart LR
 | `/review-work` | plan(`start-work` 전) 또는 완료 작업을 검토합니다. 있는 것을 보고 방식을 고르거나 `plan`·`work`로 직접 정하며, 검토 중 구현하지 않습니다. |
 | `/start-work` | 승인된 plan만 실행합니다. |
 | `/litgoal` | 결승선을 정하고 지킵니다. criteria, evidence, checkpoint, blocker를 관리하며 `lit-loop`와 `start-work`가 그 결승선을 향해 갑니다. |
-| `/lit-adhd` | 최근 세션이 어디까지 왔는지 여섯 줄 카드로 보여 주고, 할 일 하나와 그대로 칠 입력을 줍니다. `--detail`이면 KPI 보드, `recap [세션]`이면 세션 하나의 리캡입니다. |
-| `/lit-recap` | `/lit-adhd recap`의 별칭입니다. 같은 한국어 리캡을 보여 주고, 옮겨 왔다는 말을 한 줄 덧붙입니다. |
+| `/lit-adhd` | 최근 세션이 어디까지 왔는지 여섯 줄 카드로 보여 주고, 할 일 하나와 그대로 칠 입력을 줍니다. `--detail`이면 KPI 보드, `recap`이면 계획·실행·나를 기다리는 것을 그린 여정 지도(`recap <세션>`은 세션 하나의 리캡)입니다. |
+| `/lit-recap` | `/lit-adhd recap`의 별칭입니다. 같은 여정 지도를 보여 주고, 옮겨 왔다는 말을 한 줄 덧붙입니다. |
 | `/lit-team` | 이 세션이 이끄는 팀 모드: 맡은 조각을 `delegate_task`로 넘기고, 지켜보고, 합치고, 다시 확인해 한 번 보고합니다. 팀원은 커밋하지 않습니다. |
 | `/ultra-brainstorm` | 아이디어 자식을 몇 개 띄울지 한 번 묻고 비용을 보여 준 뒤, `delegate_task`로 펼쳐 결과를 판정합니다. |
 | `/lit-handoff` | live state를 확인한 continuation packet을 작성합니다. |

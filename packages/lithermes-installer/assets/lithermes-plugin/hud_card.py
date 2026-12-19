@@ -33,12 +33,13 @@ from pathlib import Path
 from typing import Any, Mapping
 
 try:
-    from . import hud_frame, lit_mark, round_caps, sunset
+    from . import hud_frame, lit_mark, round_caps, screen_facts, sunset
     from .core_runtime import get_hermes_home
 except ImportError:  # standalone import (tests load modules from the payload folder)
     import hud_frame  # type: ignore
     import lit_mark  # type: ignore
     import round_caps  # type: ignore
+    import screen_facts  # type: ignore
     from core_runtime import get_hermes_home  # type: ignore
     import sunset  # type: ignore
 
@@ -186,6 +187,18 @@ def _clamp(row: str, columns: int) -> str:
     return "".join(out)
 
 
+# The version this process loaded, read once at import like ``tui_card._LOADED_VERSION``, so an update that lands
+# mid-session never makes the slash card and the widget name different versions.
+_LOADED_VERSION = lit_mark.clean_version(
+    screen_facts.read_version(Path(__file__).resolve().parent / "plugin.yaml").strip("\"'")
+)
+
+
+def _plugin_version() -> str:
+    """The plugin version this process loaded, or "" when ``plugin.yaml`` did not read as one."""
+    return _LOADED_VERSION
+
+
 def render(snapshot: Mapping[str, Any] | None, route: str, surface: str, env: Mapping[str, str] | None = None) -> str:
     """The card as text for ``surface``; a missing or empty snapshot gives the first-run card."""
     mode = color_mode(surface, env)
@@ -199,7 +212,7 @@ def render(snapshot: Mapping[str, Any] | None, route: str, surface: str, env: Ma
     line_width = max(24, min(_LINE_WIDTH, columns - 2)) if columns else _LINE_WIDTH
     # The classic CLI draws the framed card on a truecolor or a 256-colour terminal (the same card, the nearest
     # 256-colour inks); lean (TUI) cards keep the bar rows, so their bytes under the Ink fold do not grow.
-    pill = None if lean else lit_mark.lit_pill(mode)
+    version = _plugin_version()
     depth, _ = card_depth(surface, env)
     if depth:
         values = os.environ if env is None else env
@@ -209,13 +222,25 @@ def render(snapshot: Mapping[str, Any] | None, route: str, surface: str, env: Ma
             return "\n".join(hud_frame.render(
                 snapshot, label, width=width, caps=round_caps.round_caps(values, round_caps.saved_choice(get_hermes_home())),
                 runs=run_marks((snapshot or {}).get("receipts") or [], gate.get("reasons") or []), next_step=next_step(snapshot or {}),
-                depth=depth,
+                depth=depth, version=version,
             ))
-    head = f"{pill or bar + paint('LIT', 'proof', bold=True)} {paint('· ' + label, 'text')}"
+
+    def head_for(shown: str) -> str:
+        pill = None if lean else lit_mark.lit_pill(mode, lit_mark.pill_label(shown))
+        return f"{pill or bar + paint('LIT', 'proof', bold=True)} {paint('· ' + label, 'text')}"
+
+    def head_over(tail: str) -> str:
+        # The version is the first thing to go: when the row would not fit, the badge alone stays.
+        head = head_for(version)
+        if columns and sunset.cells(_ANSI.sub("", f"{head} {tail}")) > columns:
+            return head_for("")
+        return head
+
     goal = (snapshot or {}).get("goal")
     if not goal:
+        tail = paint('── no goal yet', 'dim')
         rows = [
-            f"{head} {paint('── no goal yet', 'dim')}",
+            f"{head_over(tail)} {tail}",
             f"{bar} {paint('next', 'dim')}  the agent writes criteria before it works",
             f"{bar} {paint('gate', 'dim')}  \"done\" waits until each criterion has proof",
             f"{bar} {paint('see ', 'dim')}  /litgoal any time · Desktop: lit goal pane",
@@ -227,8 +252,9 @@ def render(snapshot: Mapping[str, Any] | None, route: str, surface: str, env: Ma
     state = paint("gate OPEN ✓", "ok", bold=True) if gate.get("open") else paint("gate CLOSED ⛔", "bad", bold=True)
     runs = [paint(*mark) for mark in run_marks(snapshot.get("receipts") or [], gate.get("reasons") or [])]
     proof = paint(f"{passed}/{len(criteria)} criteria", "proof" if criteria and passed == len(criteria) else "text")
+    tail = f"{paint('──', 'dim')} {state}"
     rows = [
-        f"{head} {paint('──', 'dim')} {state}",
+        f"{head_over(tail)} {tail}",
         f"{bar} {paint('goal', 'dim')}  {_clip(goal.get('title'), line_width - 8)}",
         f"{bar} {paint('proof', 'dim')} {proof}" + (f" · {' '.join(runs)}" if runs else " · no signed runs yet"),
         f"{bar} {paint('next', 'dim')}  {_clip(next_step(snapshot), line_width - 8)}",

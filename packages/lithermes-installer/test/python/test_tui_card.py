@@ -239,6 +239,16 @@ class LiveFacts(RecordsCase):
             self.card.tool_started("s-1", name)
         self.card.tool_started("unknown", "terminal")
 
+    def test_the_record_carries_the_loaded_plugin_version_for_the_top_edge(self):
+        self.goal()
+        self.card.turn_started(self.ws, "s-1", "tui")
+        self.assertEqual(self.record()["version"], self.pkg.core.plugin_version())
+        for bad in ("0", "unknown", ""):
+            self.card.forget("s-1")
+            with mock.patch.object(self.card, "_LOADED_VERSION", bad):
+                self.card.turn_started(self.ws, "s-1", "tui")
+                self.assertNotIn("version", self.record(), bad)
+
     def test_skills_are_the_ones_the_turn_loaded(self):
         self.goal()
         self.card.turn_started(self.ws, "s-1", "tui")
@@ -490,7 +500,7 @@ class FramedCard(unittest.TestCase):
 
     def test_the_card_says_what_the_snapshot_says(self):
         plain = _ANSI.sub("", self.render())
-        for part in ("🔥 LIT  · litwork ─", "─ RUNS ● ─╮", "PLAN ✓ ━━  RUNS  ── REVIEW ·", "proof 2/3", "next ▸ C002 evidence R007 is stale", "● Fix the quarterly export",
+        for part in (f"🔥 LIT v{self.pkg.core.plugin_version()}  · litwork ─", "─ RUNS ● ─╮", "PLAN ✓ ━━  RUNS  ── REVIEW ·", "proof 2/3", "next ▸ C002 evidence R007 is stale", "● Fix the quarterly export",
                      "runs R004 ✓ · R006 ✗ exit 1 · R007 ⚠ stale", "╰─ gate CLOSED ─"):
             self.assertIn(part, plain)
         self.assertRegex(plain, SUN)
@@ -520,7 +530,8 @@ class FramedCard(unittest.TestCase):
         self.assertEqual(len(narrow), len(bars.splitlines()), "the same rows, each cut to the terminal")
         for row, full in zip(narrow, bars.splitlines()):
             self.assertLessEqual(len(_ANSI.sub("", row)), 40)
-            self.assertTrue(_ANSI.sub("", full).startswith(_ANSI.sub("", row).rstrip("…")[:10]))
+            # Flipped on purpose: the head drops its version before it is cut, so the cut row follows the full row without it.
+            self.assertTrue(_ANSI.sub("", full).replace(f" v{self.pkg.core.plugin_version()}", "", 1).startswith(_ANSI.sub("", row).rstrip("…")[:10]))
         for name, value in (("COLORFGBG", "0;15"), ("HERMES_LIGHT", "1"), ("HERMES_TUI_THEME", "light"), ("HERMES_TUI_BACKGROUND", "#ffffff")):
             self.assertEqual(self.render(env={**self.SQUARE, name: value}), bars, name)
         self.assertNotEqual(self.render(env={**self.SQUARE, "COLORFGBG": "15;0"}), bars)

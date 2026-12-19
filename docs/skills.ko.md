@@ -93,7 +93,7 @@ LitHermes에서 부를 수 있는 모든 스킬과 그 스킬을 시작하는 �
 <tr>
 <td></td>
 <td><code>lit-adhd</code><br /><sub><code>lit adhd</code> · <code>/lit-adhd</code></sub></td>
-<td>최근 세션들이 어디까지 왔는지 여섯 줄 카드로 보여 줍니다. 지난번에 본 뒤 바뀐 것, 지금 할 일 하나와 그대로 칠 입력, 이유, 그다음 기다리는 것, 기록을 얼마나 읽었는지가 나옵니다. push나 보류된 단계는 늘 질문으로 남깁니다. <code>lit adhd 자세히</code>나 <code>--detail</code>이면 전체 보드를, <code>lit adhd recap</code>이면 세션 하나의 리캡을 보여 줍니다. 읽기 전용입니다.</td>
+<td>최근 세션들이 어디까지 왔는지 여섯 줄 카드로 보여 줍니다. 지난번에 본 뒤 바뀐 것, 지금 할 일 하나와 그대로 칠 입력, 이유, 그다음 기다리는 것, 기록을 얼마나 읽었는지가 나옵니다. push나 보류된 단계는 늘 질문으로 남깁니다. <code>lit adhd 자세히</code>나 <code>--detail</code>이면 전체 보드를, <code>lit adhd recap</code>이면 계획·실행·기다리는 것을 그린 여정 지도를(<code>recap &lt;세션&gt;</code>은 세션 하나의 리캡을) 보여 줍니다. 읽기 전용입니다.</td>
 </tr>
 <tr>
 <td><img src="./assets/skills/browser-drive.webp" width="240" alt="브라우저 드라이버를 먼저 확인한 뒤 실제 페이지를 조작합니다. 드라이버가 없으면 그렇다고 말합니다." /></td>
@@ -262,7 +262,7 @@ lit hijack https://example.com/post 내 lit-humanizer 스킬에
 | `/lit-docx <brief>` | `wjgoarxiv-skills`로 옮겨 갔습니다. 스킬이 간 곳과 설치하는 줄을 알려 줍니다. |
 | `/lit-xlsx <brief>` | `wjgoarxiv-skills`로 옮겨 갔습니다. 스킬이 간 곳과 설치하는 줄을 알려 줍니다. |
 | `/lit-hijack <brief>` | 공개 노하우를 클린룸으로 포팅합니다. 출처 기록·라이선스 게이트·명세·빌드·검증을 거칩니다. |
-| `/lit-adhd [recap [세션]] [--here] [--since 7d] [--max 12] [--detail] [--en]` | 최근 세션을 여섯 줄 카드로 보여 주고 지금 할 일 하나를 정합니다. `--detail`이면 KPI 보드와 세션별 브리핑을, `recap`이면 세션 하나의 리캡을 보여 줍니다(`/lit-recap`도 같음). 읽기 전용입니다. |
+| `/lit-adhd [recap [세션]] [--here] [--since 7d] [--max 12] [--detail] [--en]` | 최근 세션을 여섯 줄 카드로 보여 주고 지금 할 일 하나를 정합니다. `--detail`이면 KPI 보드와 세션별 브리핑을, `recap`이면 계획·실행·기다리는 것을 그린 여정 지도를, `recap <세션>`이면 세션 하나의 리캡을 보여 줍니다(`/lit-recap`도 같음). 읽기 전용입니다. |
 | `/lit-typographic-motion <brief>` | `wjgoarxiv-skills`로 옮겨 갔습니다. 스킬이 간 곳과 설치하는 줄을 알려 줍니다. |
 
 Telegram gateway에서는 `/lit_loop`와 `/lit_plan` 별칭을 씁니다. 전체 명령 예시와 훅 동작은 [운영 안내](./guide.ko.md)에 있습니다. 명령 뒤에 확인 줄이 뜨면 작업이 시작된 것입니다. 결과를 믿고 쓰기 전에는 화면 확인까지 포함해 직접 살펴보세요.

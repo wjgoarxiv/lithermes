@@ -1173,7 +1173,7 @@ def _pre_verify(**kwargs: Any) -> dict[str, str] | None:
     # The one keep-going Hermes offers: a turn that edited code goes on while its start-work run has open rows.
     try:
         if in_run:
-            return autopilot.verify_hold(sid)
+            return autopilot.verify_hold(sid, kwargs.get("final_response"))
     except Exception:  # noqa: BLE001 - the answer still goes out; the turn end shows what is open
         return None
     # Outside a run, the same hold names a planned skill that was neither loaded nor skipped, once.
@@ -1192,7 +1192,7 @@ def _pre_verify(**kwargs: Any) -> dict[str, str] | None:
 def _autopilot_turn_end(kwargs: dict[str, Any]) -> str | None:
     """The start-work run's completion line, wrap-up list or still-open note for this reply."""
     try:
-        return autopilot.turn_end(kwargs.get("session_id"))
+        return autopilot.turn_end(kwargs.get("session_id"), kwargs.get("response_text"))
     except Exception:  # noqa: BLE001 - a display row never costs the reply
         return None
 
