@@ -174,7 +174,7 @@ LitHermes에서 부를 수 있는 모든 스킬과 그 스킬을 시작하는 �
 
 ## 자주 쓰는 경로
 
-평소에 가장 많이 쓰는 경로입니다. 하나하나 한두 단어로 시작합니다. README는 이것을 표 하나로 줄였고, 여기에는 경로마다 자세한 설명을 담았습니다.
+평소에 가장 많이 쓰는 경로입니다. 하나하나 한두 단어로 시작합니다. [레퍼런스](./reference.ko.md#할-수-있는-일)는 이것을 표 하나로 줄였고, 여기에는 경로마다 자세한 설명을 담았습니다.
 
 ### 확인까지 끝나는 작업
 
@@ -231,7 +231,7 @@ lit hijack https://example.com/post 내 lit-humanizer 스킬에
 
 ### 어디까지 했더라?
 
-창을 여러 개 오간 하루 끝에 `lit adhd`(또는 `lit rewind`)를 입력하면, 이 저장소의 최근 Hermes 세션과 계획, 핸드오프, git 기록을 읽어 보드를 보여 줍니다. 🎯 지금 할 일과 그대로 입력할 말, 📊 끝남·진행 중·나를 기다림·남음 개수와 전체 진행 막대, 🏁 계획별 진행, ✅ 최근 끝낸 일, ⬜ 남은 일, 🔔 답을 기다리는 세션이나 커밋 안 된 변경, 일주일 넘게 멈춘 계획 같은 알림이 차례로 나옵니다. 아무것도 바꾸지 않습니다. 제안한 다음 단계가 마음에 들면 2시간 안에 `go`라고 답하세요. 다른 세션이 아직 일하고 있으면 먼저 기다리라고 알려 줍니다. 세션별 브리핑(README 결과물 그림)은 `lit adhd 자세히`라고 하면 보드 아래에 함께 나옵니다.
+창을 여러 개 오간 하루 끝에 `lit adhd`(또는 `lit rewind`)를 입력하면, 이 저장소의 최근 Hermes 세션과 계획, 핸드오프, git 기록을 읽어 여섯 줄로 답합니다. 지금 상황, 지금 할 일 하나와 그대로 입력할 말, 그 이유, 그 뒤에 기다리는 것입니다. 카드는 기본이 한국어이고 `--en`을 붙이면 영어로 나옵니다. `lit adhd recap`은 여정 지도를 그립니다. 날짜순으로 끝난 계획, 지금 돌아가는 것, 나를 기다리는 것, 북극성까지 남은 거리, 다음 한 걸음이 한 화면에 나옵니다. `lit adhd 자세히`는 보드를 엽니다. 🎯 지금 할 일과 그대로 입력할 말, 📊 끝남·진행 중·나를 기다림·남음 개수와 전체 진행 막대, 🏁 계획별 진행, ✅ 최근 끝낸 일, ⬜ 남은 일, 🔔 답을 기다리는 세션이나 커밋 안 된 변경, 일주일 넘게 멈춘 계획 같은 알림이 차례로 나옵니다. 셋 다 아무것도 바꾸지 않습니다. 제안한 다음 단계가 마음에 들면 2시간 안에 `go`라고 답하세요. 다른 세션이 아직 일하고 있으면 먼저 기다리라고 알려 줍니다. 보드 아래에는 세션별 브리핑이 함께 나옵니다. [카드, 보드, 지도 그림](./reference.ko.md#쉬었다-돌아오면).
 
 ### gateway로, 휴대폰에서
 
@@ -256,14 +256,14 @@ lit hijack https://example.com/post 내 lit-humanizer 스킬에
 | `/lit-loop` | 명시적 반복 작업을 시작하고 확인하고, 다시 잇거나 끝냅니다. |
 | `/litgoal` | 결승선을 정하고 지킵니다. 기준과 근거, 체크포인트와 막힌 지점을 추적합니다. |
 | `/lit-humanizer` | 의미를 지키며 한국어·영어 문장을 다듬습니다. 이전 별칭은 `/lit-korean`, `/text-naturalization`, `/text-neutralization`, `/korean-ai-slop-remover`입니다. |
-| `/lit-diagram-drawer <brief>` | `wjgoarxiv-skills`로 옮겨 갔습니다. 스킬이 간 곳과 설치하는 줄을 알려 줍니다. |
-| `/lit-schematic <brief>` | `wjgoarxiv-skills`로 옮겨 갔습니다. 스킬이 간 곳과 설치하는 줄을 알려 줍니다. |
-| `/lit-pptx <brief>` | `wjgoarxiv-skills`로 옮겨 갔습니다. 스킬이 간 곳과 설치하는 줄을 알려 줍니다. |
-| `/lit-docx <brief>` | `wjgoarxiv-skills`로 옮겨 갔습니다. 스킬이 간 곳과 설치하는 줄을 알려 줍니다. |
-| `/lit-xlsx <brief>` | `wjgoarxiv-skills`로 옮겨 갔습니다. 스킬이 간 곳과 설치하는 줄을 알려 줍니다. |
+| `/lit-diagram-drawer <brief>` | `wjgoarxiv-skills`의 LitFamily 확장입니다. 설치되어 있지 않으면 한 번 묻고, 예라고 하면 설치해 하던 일을 이어 갑니다. |
+| `/lit-schematic <brief>` | `wjgoarxiv-skills`의 LitFamily 확장입니다. 설치되어 있지 않으면 한 번 묻고, 예라고 하면 설치해 하던 일을 이어 갑니다. |
+| `/lit-pptx <brief>` | `wjgoarxiv-skills`의 LitFamily 확장입니다. 설치되어 있지 않으면 한 번 묻고, 예라고 하면 설치해 하던 일을 이어 갑니다. |
+| `/lit-docx <brief>` | `wjgoarxiv-skills`의 LitFamily 확장입니다. 설치되어 있지 않으면 한 번 묻고, 예라고 하면 설치해 하던 일을 이어 갑니다. |
+| `/lit-xlsx <brief>` | `wjgoarxiv-skills`의 LitFamily 확장입니다. 설치되어 있지 않으면 한 번 묻고, 예라고 하면 설치해 하던 일을 이어 갑니다. |
 | `/lit-hijack <brief>` | 공개 노하우를 클린룸으로 포팅합니다. 출처 기록·라이선스 게이트·명세·빌드·검증을 거칩니다. |
 | `/lit-adhd [recap [세션]] [--here] [--since 7d] [--max 12] [--detail] [--en]` | 최근 세션을 여섯 줄 카드로 보여 주고 지금 할 일 하나를 정합니다. `--detail`이면 KPI 보드와 세션별 브리핑을, `recap`이면 계획·실행·기다리는 것을 그린 여정 지도를, `recap <세션>`이면 세션 하나의 리캡을 보여 줍니다(`/lit-recap`도 같음). 읽기 전용입니다. |
-| `/lit-typographic-motion <brief>` | `wjgoarxiv-skills`로 옮겨 갔습니다. 스킬이 간 곳과 설치하는 줄을 알려 줍니다. |
+| `/lit-typographic-motion <brief>` | `wjgoarxiv-skills`의 LitFamily 확장입니다. 설치되어 있지 않으면 한 번 묻고, 예라고 하면 설치해 하던 일을 이어 갑니다. |
 
 Telegram gateway에서는 `/lit_loop`와 `/lit_plan` 별칭을 씁니다. 전체 명령 예시와 훅 동작은 [운영 안내](./guide.ko.md)에 있습니다. 명령 뒤에 확인 줄이 뜨면 작업이 시작된 것입니다. 결과를 믿고 쓰기 전에는 화면 확인까지 포함해 직접 살펴보세요.
 
@@ -286,6 +286,10 @@ Telegram gateway에서는 `/lit_loop`와 `/lit_plan` 별칭을 씁니다. 전체
 | `lit-typographic-motion` | `variants/lithermes/lit-typographic-motion` |
 | `readme-studio` | `variants/lithermes/readme-studio` |
 
+패키지 안에는 `litwork`, `lit-plan`부터 `review-work`, `lit-handoff`, `lit-humanizer`까지 코어 스킬 32개가 들어 있고, `lit`으로 여는 모든 경로가 이 스킬들 위에서 돕니다. 확장 열 개는 패키지에 같은 이름의 스텁만 남겼습니다. 아래 그림에는 이 두 부분과 선반의 패밀리, 그리고 `lithermes extensions install`이 확장 하나를 프로필에 들이는 네 단계(확인, 옮겨 두기, 복사, 영수증)가 함께 있습니다.
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/diagrams/core-extensions.ko.dark.png" /><img src="./assets/readme/diagrams/core-extensions.ko.light.png" width="960" alt="LitHermes 패키지에는 다섯 묶음(일 굴리기, 검토하기, 생각하고 조사하기, 이어 가기, 문장과 코드 도구)으로 나눈 코어 스킬 32개와 확장 스텁 10개가 들어 있다. 스텁은 wjgoarxiv-skills 선반의 variants/lithermes/&lt;id&gt;를 가리키고, 선반에는 decks, documents(lit-docx와 lit-xlsx), figures, design, video-covers 다섯 패밀리에 열 스킬이 있다. lithermes extensions install &lt;id&gt; --yes는 네 단계로 하나를 들인다. Hermes가 스킬을 읽는 폴더에 같은 이름의 스킬이 있는지 보고 겹치면 멈추고, 예전 skills/&lt;id&gt;를 extension-backups/로 통째로 옮기고, 비워진 자리에 Hermes판을 복사하고, 영수증 .litfamily-extension.json을 남긴다. 나머지 동사는 list, check, update, remove, prune-backups다." /></picture></p>
+
 그 스킬을 열던 경로는 모두 그대로 동작합니다. `lit-pptx`, `/lit-pptx`, 슬라이드를 말하는 맨 `lit` 요청은 모두 같은 이름의 짧은 스텁에 닿습니다. 진짜 스킬이 설치되어 있지 않으면 스텁이 예/아니오를 한 번 묻고, 분명한 예이면 설치한 뒤 하던 요청을 이어 가며, 아니오면 아무것도 만들지 않고 그 세션에서 다시 묻지 않습니다. 설치 줄은 손으로 하는 길로 아래에 남아 있습니다. 설치되어 있으면 `skill_view`로 불러 넘겨줍니다.
 
 설치 프로그램의 `lithermes extensions`가 이 일을 대신 맡습니다. 무언가를 쓰는 동사는 계획을 보여 주고, 터미널에서는 이어서 `Install now? [y/N]`(`Update now?`, `Remove now?`)으로 묻습니다. 터미널이 아니거나 CI이거나 `--dry-run`이면 계획만 보여 주고, `--yes`는 질문을 건너뜁니다. 쓰는 곳도 프로필의 `skills/<id>/`, 그 `extension-backups/`, 캐시 폴더(`$XDG_CACHE_HOME` 또는 `~/.cache`) 아래 `lithermes/extensions-src/`에 받아 두는 선반의 얕은 사본뿐입니다. 받아 둔 사본이 있으면 `--from <경로>`로 그것을 씁니다. git이 없거나 네트워크가 끊겨 있으면 아무것도 바꾸기 전에 멈추고 `--from`을 쓰라고 알려 줍니다.
@@ -303,17 +307,18 @@ npx --package @litfamily/lithermes@latest -- lithermes extensions install lit-pp
 | `remove <id>...` | 폴더를 백업으로 옮기고 아무것도 지우지 않습니다. 이 영수증이 없는 폴더는 경로를 알려 주며 거부합니다 |
 | `prune-backups [--older-than <일수>]` | 백업과 크기를 보여 주고, `--yes`가 있을 때만, 그것도 `extension-backups/` 안에서만 지웁니다 |
 
-`lithermes doctor`도 check 요약을 한 줄로 보여 주고, 업그레이드 뒤 설치 프로그램의 안내는 손볼 것이 있으면 check 줄을 덧붙입니다. 손으로 해도 단계는 같습니다. 설치 줄은 스킬 하나를 지금 쓰는 Hermes 프로필에 넣습니다(`HERMES_HOME`이 프로필을 고르고, 기본값은 `~/.hermes`입니다). `ID`를 정하고 bash나 zsh에 붙여 넣으세요. 먼저 Hermes가 읽을 다른 복사본을 읽기만 해서 보여 주고, 예전 `skills/<id>/`가 있으면 프로필의 `extension-backups/<날짜-시각>/`(Hermes가 스킬을 읽는 어느 폴더에도 속하지 않는 곳)로 통째로 옮긴 뒤, 비워진 자리에 복사하고 영수증 `.litfamily-extension.json`을 남깁니다.
+`lithermes doctor`도 check 요약을 한 줄로 보여 주고, 업그레이드 뒤 설치 프로그램의 안내는 손볼 것이 있으면 check 줄을 덧붙입니다. 이 안내는 설치나 업그레이드가 끝날 때 나오고, 그 뒤 첫 Hermes 응답 끝에 한 번 더 나옵니다. 예전 버전에서 올렸다면 옛 영상, 발표자료, Word 스킬이 남긴 도구 캐시(캐시 폴더 아래 `lithermes/motion/`, `lithermes/office/`)와 그 스킬이 아직 들어 있는 업데이트 백업도 알려 줍니다. 그 확장을 설치하지 않는다면 지워도 됩니다. 손으로 해도 단계는 같습니다. 설치 줄은 스킬 하나를 지금 쓰는 Hermes 프로필에 넣습니다(`HERMES_HOME`이 프로필을 고르고, 기본값은 `~/.hermes`입니다). `ID`를 정하고 bash나 zsh에 붙여 넣으세요. 먼저 Hermes가 읽을 다른 복사본을 읽기만 해서 보여 주고, 예전 `skills/<id>/`가 있으면 프로필의 `extension-backups/<날짜-시각>/`(Hermes가 스킬을 읽는 어느 폴더에도 속하지 않는 곳)로 통째로 옮긴 뒤, 비워진 자리에 복사하고 영수증 `.litfamily-extension.json`을 남깁니다.
 
 ```bash
-H="${HERMES_HOME:-$HOME/.hermes}"; ID=lit-pptx; SRC="<path to your wjgoarxiv-skills clone>/variants/lithermes/$ID"
+git clone https://github.com/wjgoarxiv/wjgoarxiv-skills.git
+H="${HERMES_HOME:-$HOME/.hermes}"; ID=lit-pptx; SRC="$PWD/wjgoarxiv-skills/variants/lithermes/$ID"
 [ -e "$H/skills/${ID:?}" ] && echo "taken: $H/skills/$ID" || echo "free: $H/skills/$ID"; grep -rlE --include=SKILL.md "^name: *[\"']?${ID}[\"']? *\$" "$H/skills" .hermes/skills .agents/skills 2>/dev/null; grep -A3 -E '^ *(external_dirs|create_dir):' "$H/config.yaml" 2>/dev/null
 if [ -e "$H/skills/${ID:?}" ]; then mkdir -p "$H/extension-backups" && B=$(mktemp -d "$H/extension-backups/$(date +%Y%m%d-%H%M%S)-XXXX") && mv "$H/skills/$ID" "$B/" && echo "moved aside: $B/$ID"; fi
 if [ -e "$H/skills/${ID:?}" ]; then echo "stopped: $H/skills/$ID is still there"; else mkdir -p "$H/skills" && cp -R "$SRC" "$H/skills/$ID" && echo "copied: $H/skills/$ID"; fi
 printf '{"id":"%s","source":"%s","variant":"lithermes","installed_at":"%s"}\n' "${ID:?}" "$(printf %s "$SRC" | sed 's/[\\"]/\\&/g')" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$H/skills/$ID/.litfamily-extension.json"
 ```
 
-복사한 뒤에는 Hermes 세션을 새로 시작하세요. 업데이트는 같은 줄을 다시 붙여 넣으면 되고, 복사본을 빼려면 지우지 말고 같은 방식으로 백업에 옮기세요.
+복사한 뒤에는 Hermes 세션을 새로 시작하세요. 업데이트는 사본을 pull한 뒤 마지막 다섯 줄을 다시 붙여 넣으면 되고, 복사본을 빼려면 지우지 말고 같은 방식으로 백업에 옮기세요.
 
 ```bash
 [ -e "$H/skills/${ID:?}" ] && mkdir -p "$H/extension-backups" && B=$(mktemp -d "$H/extension-backups/$(date +%Y%m%d-%H%M%S)-XXXX") && mv "$H/skills/$ID" "$B/" && echo "moved aside: $B/$ID"

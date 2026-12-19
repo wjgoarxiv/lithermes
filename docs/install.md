@@ -14,11 +14,18 @@ npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes --no-
 
 This one line fetches the installer, puts the plugin into your Hermes home and changes your Hermes configuration so the plugin loads. It is written to run without stopping for approval, which is why `--yes` appears twice: the first lets npx run the package, and the second approves the configuration changes. With `--yes` nothing is asked, so the skin and the reply style you use now stay; `--hud <accent>` and `--style ID` set them, and `--no-style` says the same out loud for an older release that still asked. The skin files, Ignition among them, are installed either way. The bell Hermes can ring when a turn finishes stays off unless you add `--bell` or answer yes when an interactive install asks; a `display.bell_on_complete` value you already set is kept, and `--no-bell` skips the question. Nothing connects to Telegram during installation.
 
+| Part | What the installer does |
+| --- | --- |
+| Plugin | Copies the Python plugin into your Hermes home and switches it on in `config.yaml`, after saving a backup of that file |
+| Model routes | On a fresh home, writes one route for planning and review and one for helpers; a model you already chose is kept |
+| Skins | Adds the Ignition skin and twelve more LIT skins |
+| `--yes`, `--no-style` | Run it without stopping to ask, and keep the reply wording as it is |
+
 Add `--round` for round ends on pills and gauges. If no icon font is on this machine, it adds one file, `SymbolsNerdFontMono-Regular.ttf` (Nerd Fonts 3.5.1, its licence beside it), to `~/Library/Fonts` on macOS or `${XDG_DATA_HOME:-~/.local/share}/fonts` on Linux, and never replaces a file that is there. Windows gets no font, because Windows Terminal and VS Code draw the ends themselves. `--glyphs auto|round|square` saves how the ends are drawn. The last line of every install and every `doctor` run, `ROUND_ENDS:`, says how it stands: `shown`, `ready`, `check` (look at the pill and decide) or `square` with the reason and one fix. An installed icon font still needs a terminal that uses it: set the terminal's own font to a full Nerd Font, or add the symbols font as its fallback font (iTerm2's Non-ASCII Font, VS Code's `fontFamily`, kitty's `symbol_map`). Terminal.app has no fallback setting, so it needs a full Nerd Font as its font. `LITHERMES_HUD_GLYPHS` (`auto`, `round`, `nerd`, `square` or `basic`) decides for one shell and comes before the saved choice.
 
-To choose the models, the skin and the reply style yourself, leave out the `--yes` and `--no-style` after `install`. In a terminal the questions then come one card at a time, `Enter` takes the marked default, and nothing is written before you confirm the model route.
+To choose the models, the skin and the reply style yourself, leave out the `--yes` and `--no-style` after `install`. In a terminal the questions then come one card at a time, `Enter` takes the marked default, and nothing is written before you confirm the model route. They ask for the agent provider, the lead model, the helper provider, the helper model, your go-ahead for that route, the HUD skin, the reply style, the finish bell and the permission mode. The last one offers the LitFamily extension pack; a no is remembered, and `--yes` or `--offline` never offers it.
 
-Maybe you want to try LitHermes before it touches your everyday setup. Point `HERMES_HOME` at a new, empty directory before you install, and start Hermes with that same value; your usual home and settings stay as they are. The installer can also make compatibility edits to the Hermes installation it finds. If that installation lives outside your trial profile and you want it left alone too, add `--no-patch-installed-hermes`.
+Maybe you want to try LitHermes before it touches your everyday setup. Point `HERMES_HOME` at a new, empty directory before you install, and start Hermes with that same value; your usual home and settings stay as they are. Model routes may then show as unavailable, and `lithermes doctor --offline` is the check that tells you the plugin is in place. The installer can also make compatibility edits to the Hermes installation it finds. If that installation lives outside your trial profile and you want it left alone too, add `--no-patch-installed-hermes`.
 
 <details>
 <summary>Installing from a reviewed .tgz instead</summary>
@@ -94,7 +101,7 @@ LitHermes updates itself, and it does so carefully. Here is what actually happen
 
 It looks for a newer version in two situations: when you run `lithermes install`, `check` or `doctor` in a terminal, and when you send the first message of an interactive Hermes CLI session. It asks the npm registry for the latest stable release and waits up to 3 seconds. If that release is newer than yours, LitHermes installs it right then, and your command (or your first reply) waits until it finishes. Inside Hermes that wait is capped at 90 seconds.
 
-You can also ask for it yourself. `lithermes update` asks npm now and installs the newest version with your saved choices; with `--dry-run` it only prints what it would do. `lithermes run -- <args>` starts `hermes` with your arguments.
+You can also ask for it yourself. `lithermes update` asks npm now and installs the newest version with your saved choices; with `--dry-run` it only prints what it would do, and `--yes` is there for scripts and does the same update. At a terminal, an update can offer the extension pack once at the end. A no is remembered. With `--yes` it asks nothing and leaves the pack out. `lithermes run -- <args>` starts `hermes` with your arguments.
 
 The install is built so that it can be undone:
 
@@ -144,6 +151,10 @@ An install or update can also stop with `INSTALL_OWNERSHIP_CONFLICT: <path>; lit
 A global `npm install -g @litfamily/lithermes` only downloads the package. Its postinstall prints the install line and writes nothing, but current npm hides that output, so run the install line yourself afterwards. `lithermes path` prints the installed plugin folder and says so when nothing is installed.
 
 An import error in the Hermes log means the plugin failed to load. Resist installing pip packages on a guess; keep the message and check the [operating guide](./guide.md).
+
+## One install route
+
+There is one install route: the installer. Hermes 0.23 can also add a plugin from a Git URL with `hermes plugins install`, but that copies only the plugin folder, without the HUD, model route, auto-update and Hermes patches the installer sets up, so LitHermes does not ship that way. Pick one route and keep it: if the plugin folder were ever copied by hand as well as installed, both copies would load and the hooks would run twice. `lithermes doctor` names the route and this warning on every run.
 
 ## Limits worth knowing
 

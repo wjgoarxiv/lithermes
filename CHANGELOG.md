@@ -4,6 +4,12 @@ All notable changes to LitHermes are documented here. Older entries are kept as
 neutral summaries so release history remains useful without carrying retired
 identity or source-provenance tokens in tracked files.
 
+## [1.1.6] - 2026-12-19
+
+- **`lit adhd recap` leaves finished work behind.** A closed plan no longer sets the north star, and a finished goal no longer counts as an open roadmap row. The "Running now" box names the helper agents that the next step waits for. The Korean next step for a plan that has not started now reads naturally, and the footer lists the terminal multiplexer as unread only when you run inside it.
+- **`lithermes update --yes`.** The flag is accepted for scripts: the update asks nothing and leaves the extension pack out.
+- **A shorter README.** The first page keeps the install, the first request, the real screens and the extensions. Everything else moved to the new [reference](./docs/reference.md) and to the docs pages that already covered it. The goal card, install, doctor and update-notice pictures are redrawn from 1.1.5, and the pages now say that Hermes asks once and installs a missing extension itself.
+
 ## [1.1.5] - 2026-12-19
 
 - **`lit adhd recap` draws a journey map.** One screen answers "where have we got to". It shows the plans that finished, in date order, on one route that ends at the north star, with a `k/n` bar for each plan. Under the route sit what runs now, what waits on you (unpushed commits of the worktrees your HANDOFF names, parked steps, HANDOFF questions, cancelled runs), how far you are from the north star, and one next step in a heavy frame. Every number comes from a record: a plan's checked rows, the `HANDOFF.md` lane table, the north-star table of a plan. A bar with no measuring row stays unknown instead of being guessed. The map reads only and writes no file.

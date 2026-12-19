@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-12-19T06:56:41.171Z",
+  "syncedAt": "2026-12-19T13:45:59.019Z",
   "source": "bundled-payload",
-  "sourceHash": "a68f192c8d767a32d9f44865ab88df79cb9472a1ce91d276fb45c5bd5570d857",
+  "sourceHash": "0eb2af80f1ec71185be2b6937ad2952f06bdd7a9f9976c6fa4a1e6c5c2e0bad6",
   "files": [
     {
       "path": "NOTICE.md",
@@ -273,7 +273,7 @@
     },
     {
       "path": "plugin.yaml",
-      "sha256": "0926fa2d0c4a451d687103a5dac51278a1ea9cb21f812489213740771db117f6"
+      "sha256": "636081010e791f9332bfe34137c97f52c2b3b1b288dc1c2aad3bf1c2095176b5"
     },
     {
       "path": "provider_metrics.py",
@@ -769,7 +769,7 @@
     },
     {
       "path": "skills/lit-adhd/references/recap.md",
-      "sha256": "a97981c061c58edc117de9c7228d13fc78cae85e566ce761458a8a2510709514"
+      "sha256": "5a5bd115f165befcb426ae74e4dbcc7c44a75ee8af6f570681bb9e5f6fbac5a3"
     },
     {
       "path": "skills/lit-adhd/references/status-taxonomy.md",
@@ -785,7 +785,7 @@
     },
     {
       "path": "skills/lit-adhd/scripts/lib/collect.mjs",
-      "sha256": "ee092e5eb2c7d787351d3cce7e82718db02a9a79354465b15afb57c60d7581e8"
+      "sha256": "4a599e53d761e5629531a46761869e5b4ae4de88cd111c3ba358b07c9eadcf6d"
     },
     {
       "path": "skills/lit-adhd/scripts/lib/gauge.mjs",
@@ -801,11 +801,11 @@
     },
     {
       "path": "skills/lit-adhd/scripts/lib/journey-words.mjs",
-      "sha256": "33a71f27251cb2c083930034896109ee084191f1dc47325fee665809ea5e6136"
+      "sha256": "d9ca6e8d13cc5cb45993542f264498f54d57ef85ec880a486b568ff7c3a5cf90"
     },
     {
       "path": "skills/lit-adhd/scripts/lib/journey.mjs",
-      "sha256": "415be49e6ae6d818ef4380d51e4e500963543398b5a6246ed02d0ffdb5c79c42"
+      "sha256": "837768618aa71677bd656a22d3cba6b848f01b2694d5fc725a18daefc7a6bb90"
     },
     {
       "path": "skills/lit-adhd/scripts/lib/next-step.mjs",

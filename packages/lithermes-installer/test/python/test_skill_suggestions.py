@@ -267,7 +267,7 @@ class OrganicEnrollment(unittest.TestCase):
         skill = (PLUGIN / "skills" / "start-work" / "SKILL.md").read_text(encoding="utf-8")
         for phrase in ("`lit approve x`", "`lit skip-row", "IMPOSSIBLE:", "WAITING-ON-USER:", "BLOCKED: Hermes has no turn-end hook"):
             self.assertIn(phrase, skill)
-        for doc in (REPO / "docs" / "guide.md", REPO / "docs" / "guide.ko.md", REPO / "README.md", REPO / "README_Ko-KR.md"):
+        for doc in (REPO / "docs" / "guide.md", REPO / "docs" / "guide.ko.md", REPO / "docs" / "reference.md", REPO / "docs" / "reference.ko.md"):
             text = doc.read_text(encoding="utf-8")
             self.assertIn("lit approve x", text, doc.name)
             self.assertIn("BLOCKED", text, doc.name)

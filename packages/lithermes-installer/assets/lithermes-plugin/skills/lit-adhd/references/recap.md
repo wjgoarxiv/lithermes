@@ -32,10 +32,10 @@ Do not redraw it, reorder it, summarize it, re-count it or add a line to it. Fiv
 order:
 
 1. the header with the one-line summary, and ① the route `✓━●┄○┄★` with the dated plan list and its `k/n` bars;
-2. ② what runs now;
+2. ② what runs now: this session, other active sessions and the herdr agents at work here (those ⑤ waits for), runs and lanes;
 3. ③ what waits on the user: unpushed commits of the worktrees HANDOFF names, parked steps, HANDOFF
    asks and cancelled runs. Pushes and releases are the user's to run; the map only lists them;
-4. ④ the distance to the north star: bars with a pass and roadmap rows, counted only from recorded facts;
+4. ④ the distance to the north star: bars with a pass and roadmap rows, counted only from recorded facts; a dropped or superseded plan supplies no star and a complete litgoal adds no roadmap row;
 5. ⑤ one next step, and what to type. Nothing in the map runs on its own.
 
 The footer names what the collector could not read. Plans marked `Status: dropped` are not open

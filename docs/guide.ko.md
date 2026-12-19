@@ -123,7 +123,7 @@ flowchart LR
 | `/lit-team` | 이 세션이 이끄는 팀 모드: 맡은 조각을 `delegate_task`로 넘기고, 지켜보고, 합치고, 다시 확인해 한 번 보고합니다. 팀원은 커밋하지 않습니다. |
 | `/ultra-brainstorm` | 아이디어 자식을 몇 개 띄울지 한 번 묻고 비용을 보여 준 뒤, `delegate_task`로 펼쳐 결과를 판정합니다. |
 | `/lit-handoff` | live state를 확인한 continuation packet을 작성합니다. |
-| `/lit-scientific-visualization` | `wjgoarxiv-skills`로 옮겨 갔습니다. 스킬이 간 곳과 복사 줄을 알려 줍니다. |
+| `/lit-scientific-visualization` | `wjgoarxiv-skills`의 LitFamily 확장입니다. 설치되어 있지 않으면 한 번 묻고, 예라고 하면 설치합니다. |
 | `/lit-humanizer` | 의미를 지키며 한국어·영어 문장을 다듬습니다. 이전 별칭: `/lit-korean`, `/text-naturalization`, `/text-neutralization`, `/korean-ai-slop-remover`. |
 | `/lit_loop`, `/lit_plan` | Telegram dispatch용 gateway alias입니다. |
 | `/autoconference` | 예산형 리서치 컨퍼런스: 병렬 리서처, 상호 리뷰, 합성. |
@@ -193,7 +193,7 @@ Natural routing은 standalone lit 또는 litwork, 그리고 정확한 `lit`, `li
 
 설정은 명령 하나로 다룹니다. `hermes lithermes config`(설치기에서는 `lithermes config`)는 키마다 지금 값과 고를 수 있는 값을 보여 주고 아무것도 쓰지 않습니다. `config <키> <값>`은 하나를 바꾸고 `KEY: 값`을 출력합니다. 키나 값이 틀리면 64로 끝나고 아무것도 쓰지 않습니다. 키는 `autonomy`(`zero-touch` 또는 `ask`: 계획 실행이 아무것도 묻지 않을지, 위험한 단계를 보류할지), `receiptGate`, `verifyNudge`, `mark`(on, meta, off: 확장 엔진이 만드는 파일에 붙는 표시), `look`(TUI 카드: on, still, off), `glyphs`, `notice`(멈춘 단계마다 메시지 하나), `autoHandoff`(off 또는 퍼센트), `club`, `agentFile`(이미 있는 프로필 `SOUL.md` 안의 LitHermes 블록이며, LitHermes는 이 파일을 새로 만들지 않습니다), `autoUpdate`, `permissionMode`(safe, balanced, yolo. Hermes는 실행할 때마다 모드를 받으므로 LitHermes는 저장만 하고 `hermes --yolo` 같은 플래그를 알려 줍니다), `bell`(설치기가 `display.bell_on_complete`를 추가), `attribution`(host-no)입니다. 두 명령은 같은 파일을 읽고 쓰며, 직접 정한 값은 제거한 뒤에도 남습니다. 설치는 `--permission-mode`나 `--yolo`로 고르거나 설치 질문에 답했을 때만 권한 모드를 기록합니다. 다른 명령도 있습니다. `hermes lithermes prune`(또는 프롬프트 전체가 `lit prune`)은 Hermes가 세션마다 읽는 글(AGENTS.md, .cursorrules, SOUL.md, 메모리 파일)을 토큰 추정치와 함께 보여 주고, 테스트나 린트가 더 잘 지킬 줄을 짚으며, 파일은 하나도 바꾸지 않습니다. `sessions`는 최근 7일 동안 이 프로젝트의 세션을 보여 줍니다. `start-work-next`는 가장 최근의 열린 계획을 이어 가는 줄을 출력합니다. `agent-file project`(lit-init도 실행)는 프로젝트 AGENTS.md에 표시된 블록을 씁니다. `workflow-check`는 Hermes에 네이티브 `/goal`, `delegate_task`, `pre_verify` 훅이 있는지 알려 줍니다. `workflow-stage <family> <stage>`는 워크플로 지도 줄을 옮깁니다. `public-read <url>`(그리고 `lithermes_public_read` 도구)은 쿠키 없이 공개 페이지를 읽고, 로그인 벽, 챌린지, 없는 페이지, 속도 제한에서는 멈춥니다. `invite @id`(또는 프롬프트 전체가 `lit invite @id`)는 누가 초대했는지를 이 컴퓨터에만 기록합니다. 설치기의 `lithermes update`는 지금 npm을 확인하고 저장된 선택 그대로 최신 버전을 설치하며, `lithermes extensions prune-versions`는 Hermes가 확장마다 설치본을 하나만 둔다고 알려 주고 `prune-backups`를 가리킵니다. `hermes lithermes evidence`(또는 `/lit-evidence`)는 기준과 근거, 레인, 게이트 세 칸을 읽기만 하고 상태는 바꾸지 않습니다.
 
-`lit` 요청이 여러 스킬에 맞으면(예: 발표자료와 흐름도), 맞는 스킬이 모두 작업 순서대로 스킬 계획에 들어갑니다. 발표자료나 그림 같은 결과물 경로는 `litwork`를 바탕으로 두고 그 위에 붙으며, `litwork`를 밀어내지 않습니다. `lit plan`, `lit review`, start-work 같은 작업 흐름 경로는 자기 경로가 이끕니다. 함께 붙는 스킬이 여덟 개를 넘거나 계획 블록이 3000바이트를 넘을 때만 잘라 내고, 빠진 스킬마다 이름과 이유를 적습니다. `lit-schematic`과 `lit-diagram-drawer`가 둘 다 맞으면 `lit-schematic`이 남습니다. 옮겨 간 스킬은 이 프로필에 설치돼 있을 때만 들어가고, 아니면 계획 끝에 설치하는 줄 하나가 붙습니다. 턴이 끝나기 전에 계획에 든 스킬은 저마다 `skill_view`로 불러오거나, 답 안에 `SKIP <skill>: <reason>` 줄로 이름을 적어야 합니다. 핵심 단계(core)가 있는 스킬은 다음에 나오는 `Skills:` 줄이 같은 일을 합니다. 코드를 고친 턴은 빠진 이름을 들어 한 번 붙잡고, 다른 턴은 다음 프롬프트에 그 이름을 적은 줄 하나를 붙입니다. 이 확인은 계획마다 한 번만 돌고, 질문으로 끝나는 답은 통과합니다. 마이그레이션, 아키텍처, 보안처럼 위험한 설계 요청에는 `lit-crucible`이 함께 붙고, 검토처럼 읽기만 하는 길에는 쓰는 스킬이 붙지 않습니다. 스킬을 직접 고르려면 `lit` 뒤에 적습니다: `lit +viz +review build the results page`.
+`lit` 요청이 여러 스킬에 맞으면(예: 발표자료와 흐름도), 맞는 스킬이 모두 작업 순서대로 스킬 계획에 들어갑니다. 발표자료나 그림 같은 결과물 경로는 `litwork`를 바탕으로 두고 그 위에 붙으며, `litwork`를 밀어내지 않습니다. `lit plan`, `lit review`, start-work 같은 작업 흐름 경로는 자기 경로가 이끕니다. 함께 붙는 스킬이 여덟 개를 넘거나 계획 블록이 3000바이트를 넘을 때만 잘라 내고, 빠진 스킬마다 이름과 이유를 적습니다. `lit-schematic`과 `lit-diagram-drawer`가 둘 다 맞으면 `lit-schematic`이 남습니다. 옮겨 간 스킬은 이 프로필에 설치돼 있을 때만 들어가고, 아니면 계획 끝에 빠진 스킬 이름을 적은 한 줄이 붙고 Hermes가 모두 묶어 한 번만 묻습니다. 턴이 끝나기 전에 계획에 든 스킬은 저마다 `skill_view`로 불러오거나, 답 안에 `SKIP <skill>: <reason>` 줄로 이름을 적어야 합니다. 핵심 단계(core)가 있는 스킬은 다음에 나오는 `Skills:` 줄이 같은 일을 합니다. 코드를 고친 턴은 빠진 이름을 들어 한 번 붙잡고, 다른 턴은 다음 프롬프트에 그 이름을 적은 줄 하나를 붙입니다. 이 확인은 계획마다 한 번만 돌고, 질문으로 끝나는 답은 통과합니다. 마이그레이션, 아키텍처, 보안처럼 위험한 설계 요청에는 `lit-crucible`이 함께 붙고, 검토처럼 읽기만 하는 길에는 쓰는 스킬이 붙지 않습니다. 스킬을 직접 고르려면 `lit` 뒤에 적습니다: `lit +viz +review build the results page`.
 
 스킬 일곱 개는 가장 중요한 단계만 추린 핵심 단계(core)를 싣고 있습니다. `debugging`, `refactor`, `review-work`, `litresearch`, `structural-search`, `lit-humanizer`, `lit-crucible`입니다. 계획 블록이 각 core를 그대로 담으므로(하나에 900바이트 안팎, 전부 합쳐 2,400바이트까지) 모델은 `skill_view`를 부르지 않고도 단계를 압니다. 첫 파일 변경 전에 모델은 `Skills: debugging use | refactor skip: <이유>`처럼 계획에 든 스킬마다 항목 하나씩 적은 줄을 쓰고, 마지막 답에서 그 줄을 다시 보여 줍니다. LitHermes가 읽는 것은 그 답뿐이기 때문입니다. `use`는 core를 따른다는 뜻이고 core가 있는 스킬의 턴 끝 확인을 끝냅니다. `skip`에는 이유가 필요합니다. 이 방식은 평범한 `lit` 작업(리드가 `litwork`)에 그런 보조 스킬이 붙을 때 적용됩니다. `review-work`는 끝에 하는 단계이므로 core는 함께 가지만 그 줄이 `review-work`를 요구하지는 않습니다. 다른 스킬은 모두 `skill_view`로 불러옵니다. `lit` 뒤에 스킬을 직접 적으면 계획은 적은 그대로 정해집니다.
 
@@ -293,7 +293,7 @@ Hermes가 못 하는 일은 흉내 내지 않고 그대로 적습니다.
 
 ### `lit` 없이 받는 스킬 제안
 
-`lit` 없는 평범한 요청이 LitHermes 스킬과 분명히 맞으면, 모델에게 그 스킬과 "none"을 적은 짧은 메모가 갑니다. 고르는 것은 모델이고, 저절로 불러오는 것은 없습니다. 지금 들어간 규칙은 데이터 플롯(`lit-scientific-visualization`)과 다이어그램(`lit-diagram-drawer`) 두 가지입니다. brainstorm과 deep-interview는 이렇게 권하지 않으며, 직접 시작합니다. LitFamily 확장인 스킬은 이 프로필에 설치되어 있을 때만 권합니다. `lit` 없이 한 요청은 스킬을 청하지 않은 것이므로, 설치하지 않은 확장은 권하지도 나열하지도 않고, 스텁은 `lit`이나 그 슬래시 명령을 입력한 뒤에만 설치 줄을 알려 줍니다. `lit`이나 슬래시 명령이 들어간 프롬프트에는 제안이 붙지 않습니다. 메모가 나갈 때마다 Hermes 홈의 `lithermes/events.jsonl`에 `skill_suggestion_offered` 한 줄(세션 id와 스킬 이름, 프롬프트는 제외)이 추가됩니다. LitHermes 스킬 목록을 보여 주는 호스트(Hermes 0.21 이상)에서는 다른 프롬프트에 아무것도 더하지 않고, 오래된 호스트에서는 불러올 수 있는 스킬을 나열한 한 줄이 붙습니다. `lit` 없이는 LitHermes의 다른 어떤 것도 시작되지 않습니다. 작업 흐름도, 스킬 단계도, helper도 없습니다.
+`lit` 없는 평범한 요청이 LitHermes 스킬과 분명히 맞으면, 모델에게 그 스킬과 "none"을 적은 짧은 메모가 갑니다. 고르는 것은 모델이고, 저절로 불러오는 것은 없습니다. 지금 들어간 규칙은 데이터 플롯(`lit-scientific-visualization`)과 다이어그램(`lit-diagram-drawer`) 두 가지입니다. brainstorm과 deep-interview는 이렇게 권하지 않으며, 직접 시작합니다. LitFamily 확장인 스킬은 이 프로필에 설치되어 있을 때만 권합니다. `lit` 없이 한 요청은 스킬을 청하지 않은 것이므로, 설치하지 않은 확장은 권하지도 나열하지도 않고, 스텁은 `lit`이나 그 슬래시 명령을 입력한 뒤에만 설치할지 묻습니다. `lit`이나 슬래시 명령이 들어간 프롬프트에는 제안이 붙지 않습니다. 메모가 나갈 때마다 Hermes 홈의 `lithermes/events.jsonl`에 `skill_suggestion_offered` 한 줄(세션 id와 스킬 이름, 프롬프트는 제외)이 추가됩니다. LitHermes 스킬 목록을 보여 주는 호스트(Hermes 0.21 이상)에서는 다른 프롬프트에 아무것도 더하지 않고, 오래된 호스트에서는 불러올 수 있는 스킬을 나열한 한 줄이 붙습니다. `lit` 없이는 LitHermes의 다른 어떤 것도 시작되지 않습니다. 작업 흐름도, 스킬 단계도, helper도 없습니다.
 
 ## 모델 라우팅
 
@@ -571,7 +571,7 @@ MIT
 
 `frontend-ui-ux`, `visual-qa`, `readme-studio`, `lit-pptx`, `lit-docx`, `lit-xlsx`, `lit-diagram-drawer`, `lit-schematic`,
 `lit-scientific-visualization`, `lit-typographic-motion`은 `wjgoarxiv-skills` 저장소로 옮겨 갔습니다. 여기에는 같은
-이름의 스텁이 남아 있어 모든 명령과 자연어 경로가 그대로 응답합니다. 스텁은 스킬이 옮겨 간 폴더와
-`${HERMES_HOME:-$HOME/.hermes}/skills/`로 복사하는 줄을 알려 주고, 복사본이 생기면 `skill_view`로 진짜 스킬을
-불러옵니다. 폴더 목록은 [스킬과 명령](./skills.ko.md#wjgoarxiv-skills로-옮겨-간-스킬)에 있습니다. litwork가 웹 화면을
+이름의 스텁이 남아 있어 모든 명령과 자연어 경로가 그대로 응답합니다. 설치되어 있지 않으면 스텁이 한 번 묻고,
+분명히 예라고 하면 `${HERMES_HOME:-$HOME/.hermes}/skills/`에 설치한 뒤 하던 요청을 이어 갑니다. 복사본이 있으면 `skill_view`로
+진짜 스킬을 불러옵니다. 폴더 목록은 [스킬과 명령](./skills.ko.md#wjgoarxiv-skills로-옮겨-간-스킬)에 있습니다. litwork가 웹 화면을
 고친 뒤 돌리는 화면 측정 도구는 LitHermes에 남아 있습니다.

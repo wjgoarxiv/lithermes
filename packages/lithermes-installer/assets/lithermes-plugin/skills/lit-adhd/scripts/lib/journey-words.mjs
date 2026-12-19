@@ -83,7 +83,7 @@ export const WORDS = {
     kinds: {
       'approve-boundary': ({ title }) => `세션이 끝난 ${title} 실행: /lit-loop resume으로 넘기거나 lit cancel`,
       'continue-work': ({ title }) => `${title} 계속 실행`,
-      'start-plan': ({ title }) => `${title}을 start-work로 시작`,
+      'start-plan': ({ title }) => `start-work로 "${title}" 시작`,
     },
     unread: (list) => `못 읽음: ${list}`,
     allRead: '모든 기록 읽음',

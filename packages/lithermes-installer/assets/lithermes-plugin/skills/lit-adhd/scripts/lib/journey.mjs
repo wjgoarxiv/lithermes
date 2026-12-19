@@ -235,9 +235,15 @@ export const buildJourney = (data, { folder = 'unknown', now = Date.parse(data.g
   // What runs now.
   const self = (data.sessions ?? []).find((session) => session.self) ?? null;
   const frame = (data.workflows ?? []).filter((item) => item.self).at(-1) ?? null;
+  // The herdr agents the wait step counts (data.lanes.agents holds exactly those panes), once each.
+  const counted_ = new Set(data.lanes?.agents ?? []);
+  const agents = (data.herdr?.agents ?? []).filter((agent, at, all) => counted_.has(agent.pane) && all.findIndex((other) => other.pane === agent.pane) === at);
   const running = {
     self: self ? { title: flat(self.title ?? 'unknown'), skill: frame?.skill ?? null, stage: frame && frame.stage !== 'unknown' ? frame.stage : null } : null,
-    sessions: (data.sessions ?? []).filter((session) => !session.self && session.status === 'active').slice(0, 3).map((session) => flat(session.title ?? 'unknown')),
+    sessions: [
+      ...(data.sessions ?? []).filter((session) => !session.self && session.status === 'active').map((session) => flat(session.title ?? 'unknown')),
+      ...agents.map((agent) => flat([agent.agent, agent.title].filter(Boolean).join(' · '))),
+    ].slice(0, 3),
     runs: running_.map(({ plan, title, summaryKo, done, total }) => ({ plan, title, summaryKo, done, total })),
     lanes: lanes.length ? { total: lanes.length, reports, unknown: lanes.filter((lane) => lane.report === null).length, names: lanes.map((lane) => lane.work || lane.id) } : null,
     cancelled: restartable,
@@ -304,6 +310,6 @@ export const buildJourney = (data, { folder = 'unknown', now = Date.parse(data.g
       .map((plan) => ({ name: stemOf(plan.plan).replace(/^\d{4}-\d{2}-\d{2}-/u, ''), ...counted(plan.progress), days: Math.floor((now - plan.changedMs) / DAY_MS) })),
     next: step,
     dropped: (data.droppedPlans ?? []).map((plan) => ({ plan: plan.plan, title: titleOf(plan), status: plan.dropped })),
-    unread: Object.entries(data.sources ?? {}).filter(([, status]) => status !== 'ok').map(([name]) => name),
+    unread: Object.entries(data.sources ?? {}).filter(([name, status]) => status !== 'ok' && !(name === 'herdr' && !data.herdr?.enabled)).map(([name]) => name),
   };
 };

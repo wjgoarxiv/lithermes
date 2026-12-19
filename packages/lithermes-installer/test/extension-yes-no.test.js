@@ -29,7 +29,7 @@ function box(t, ids = EXTENSION_IDS) {
 
 // Runs main() with a fake terminal. `answer` is typed after the prompt appears; null types nothing, so a run that
 // asks anyway would hang and the test would time out. Returns what was printed and whether a prompt was written.
-async function drive(argv, { answer = null, interactive = true, env = {} } = {}) {
+async function drive(argv, { answer = null, interactive = true, env = {}, runtime = {} } = {}) {
   const stdin = new PassThrough();
   const stdout = new PassThrough();
   let shown = "";
@@ -45,7 +45,7 @@ async function drive(argv, { answer = null, interactive = true, env = {} } = {})
   process.exitCode = undefined;
   let error = null;
   try {
-    await main(argv, { isInteractive: interactive, env, streams: { stdin, stdout } });
+    await main(argv, { isInteractive: interactive, env, streams: { stdin, stdout }, ...runtime });
   } catch (caught) {
     error = caught;
   }
@@ -228,6 +228,20 @@ test("C: one y/N at the end of install; a y installs the pack with no second com
   assert.equal(run.result, "installed");
   for (const id of EXTENSION_IDS) assert.ok(fs.existsSync(path.join(skill(b, id), RECEIPT)), id);
   assert.equal(fs.existsSync(declinedFile(b)), false);
+});
+
+test("C: `update --yes` never waits for the pack question; a plain update at a terminal asks it", async (t) => {
+  for (const latest of ["999.0.0", "0.0.1"]) {
+    const b = box(t);
+    const runtime = { fetchLatestVersion: async () => latest, spawnSync: () => ({ status: 0 }) };
+    const update = (...extra) => drive(["update", "--hermes-home", b.home, ...extra], { answer: "n", runtime });
+    const yes = await update("--yes");
+    assert.doesNotMatch(yes.text, /\[y\/N\]/, `${latest}: ${yes.text}`);
+    assert.equal(fs.existsSync(declinedFile(b)), false, "an unasked question is not a no");
+  }
+  const b = box(t);
+  const asked = await drive(["update", "--hermes-home", b.home], { answer: "n", runtime: { fetchLatestVersion: async () => "999.0.0", spawnSync: () => ({ status: 0 }) } });
+  assert.match(asked.text, /\[y\/N\]/);
 });
 
 test("C: a no or Enter installs nothing, leaves one line on how to add it later, and is remembered", async (t) => {

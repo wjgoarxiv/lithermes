@@ -73,7 +73,7 @@ const COMMAND_SPECS = {
   update: {
     usage: "update",
     positionals: [0, 0],
-    flags: { "dry-run": "", "no-auto-update": "", ...HOME, "hermes-repo": "PATH" },
+    flags: { yes: "", "dry-run": "", "no-auto-update": "", ...HOME, "hermes-repo": "PATH" },
     note: "(checks npm now; installs the newest version with your saved choices)",
   },
   uninstall: {
@@ -734,7 +734,7 @@ async function runUpdate(flags, runtime = {}) {
   ];
   if (compareStableSemver(latest, running) <= 0) {
     console.log(`LitHermes ${running} is the newest on npm (${latest}); ${flags["dry-run"] ? "an update would reinstall it with your saved choices" : "reinstalling it with your saved choices"}.`);
-    if (!flags["dry-run"]) await main(["install", ...passed], { ...runtime, offerExtensions: true });
+    if (!flags["dry-run"]) await main(["install", ...passed], { ...runtime, offerExtensions: !flags.yes });
     return;
   }
   const npx = process.platform === "win32" ? "npx.cmd" : "npx";
@@ -744,16 +744,17 @@ async function runUpdate(flags, runtime = {}) {
     return;
   }
   console.log(`LitHermes ${latest} is on npm (this is ${running}); installing it with your saved choices.`);
-  // The newer copy installs with --yes, which is not consent to the pack; this process asks once it is done.
+  // The newer copy installs with --yes, which is not consent to the pack; this process asks once it is done,
+  // unless its own --yes says nobody is there to answer. Then the newer copy prints its one line instead.
   const result = (runtime.spawnSync || spawnSync)(npx, argv, {
-    stdio: "inherit", shell: process.platform === "win32", env: { ...(runtime.env || process.env), LITHERMES_EXTENSION_OFFER: "parent" },
+    stdio: "inherit", shell: process.platform === "win32", env: { ...(runtime.env || process.env), ...(flags.yes ? {} : { LITHERMES_EXTENSION_OFFER: "parent" }) },
   });
   if (!result || result.status !== 0) {
     console.error(`LitHermes update: installing ${latest} failed; run \`lithermes doctor --offline\` to see the copy in place.`);
     process.exitCode = 1;
     return;
   }
-  await maybeOfferExtensions(flags, runtime, { prompt: true });
+  await maybeOfferExtensions(flags, runtime, { prompt: !flags.yes });
 }
 
 async function main(argv, runtime = {}) {

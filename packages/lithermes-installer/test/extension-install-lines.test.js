@@ -84,7 +84,7 @@ test("every surface that tells the user to run the extension verbs uses one comm
   }
 });
 
-test("the READMEs, the skills pages and the installer notice carry the same lines and no merging copy", () => {
+test("the skills pages carry the same lines, the READMEs link them, and nothing carries the merging copy", () => {
   assert.deepEqual(INSTALL_LINES, [
     "git clone https://github.com/wjgoarxiv/wjgoarxiv-skills.git",
     extensionSetupLine("lit-pptx", "$PWD/wjgoarxiv-skills/variants/lithermes/$ID"),
@@ -94,7 +94,8 @@ test("the READMEs, the skills pages and the installer notice carry the same line
     "packages/lithermes-installer/README_Ko-KR.md", "docs/skills.md", "docs/skills.ko.md"]) {
     const text = fs.readFileSync(path.join(repo, file), "utf8");
     assert.doesNotMatch(text, MERGING, `${file} drops the merging copy line`);
-    for (const line of EXTENSION_STEP_LINES) assert.ok(text.includes(line), `${file}: ${line}`);
+    if (file.startsWith("docs/")) for (const line of EXTENSION_STEP_LINES) assert.ok(text.includes(line), `${file}: ${line}`);
+    else assert.ok(text.includes(file.includes("Ko-KR") ? "docs/skills.ko.md#wjgoarxiv-skills로-옮겨-간-스킬)" : "docs/skills.md#moved-to-wjgoarxiv-skills)"), `${file} links the manual lines`);
   }
   const notice = fs.readFileSync(path.join(pkg, "assets", "lithermes-plugin", "install_notices.py"), "utf8");
   assert.doesNotMatch(notice, MERGING);

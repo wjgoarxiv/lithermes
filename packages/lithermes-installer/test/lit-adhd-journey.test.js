@@ -386,4 +386,69 @@ describe("lit adhd recap: the journey map", () => {
     assert.match(journeyLib.renderJourney(data.journey, { lang: "ko", width: 100 }), /그만둔 계획 1개: Zeta gold mode/u);
     assert.equal(data.stalePlans.some((item) => item.plan === "plans/2026-12-11-zeta.md"), false);
   });
+  it("a closed plan supplies no north star, whether it is the newest or the one HANDOFF points at", () => {
+    const ws = workspace();
+    const file = path.join(ws.repo, "plans", "2026-12-14-north.md");
+    const text = fs.readFileSync(file, "utf8");
+    fs.writeFileSync(file, text.replace("# North work\n", "# North work\n\nStatus: superseded by plans/other.md\n"));
+    fs.utimesSync(file, at(ws.now - 4 * DAY), at(ws.now - 4 * DAY));
+    assert.equal(collect(ws).journey.northStar, null);
+    const handoff = path.join(ws.repo, "HANDOFF.md");
+    fs.appendFileSync(handoff, "\nnorth-star: plans/2026-12-14-north.md\n");
+    const data = collect(ws);
+    assert.equal(data.journey.northStar, null);
+    assert.match(journeyLib.renderJourney(data.journey, { lang: "ko", width: 100 }), /북극성 기록 없음/u);
+  });
+
+  it("a finished litgoal is not an open roadmap row; an open one still is", () => {
+    const ws = workspace();
+    const before = collect(ws).journey.roadmap;
+    const goal = (status) => writeJson(path.join(ws.repo, ".hermes", "lithermes", "litgoal", "goals.json"), { goals: [{ status, objective: "Old goal", criteria: [{ id: "c1", description: "Evidence", status: "pending" }] }] });
+    goal("complete");
+    assert.deepEqual(collect(ws).journey.roadmap, before);
+    goal("active");
+    assert.deepEqual(collect(ws).journey.roadmap, { done: before.done, total: before.total + 1 });
+  });
+
+  it("② names every herdr agent that ⑤ waits for, and never this pane or an idle one", () => {
+    const ws = workspace();
+    const agent = (pane_id, name, agent_status, title) => ({ pane_id, agent: name, agent_status, cwd: ws.repo, terminal_title_stripped: title });
+    const agents = [agent("w1:p1", "hermes", "working", "me"), agent("w1:p2", "muse", "working", "fix the port"), agent("w1:p3", "sidekick", "idle", "resting")];
+    const exec = (file, args, options) => {
+      if (file === "herdr") return JSON.stringify({ result: { agents } });
+      return ws.exec(file, args, options);
+    };
+    const data = collect(ws, { env: { ...ws.env, HERDR_ENV: "1", HERDR_PANE_ID: "w1:p1" }, exec });
+    assert.equal(data.lanes.count, 1);
+    assert.deepEqual(data.journey.running.sessions, ["muse · fix the port"]);
+    for (const text of [journeyLib.renderJourney(data.journey, { lang: "ko", width: 100 }), journeyLib.renderJourney(data.journey, { lang: "ko", width: 60 }), journeyLib.renderJourneyMarkdown(data.journey, { lang: "ko" })]) {
+      assert.match(text, /다른 세션\**: muse · fix the port/u);
+      assert.doesNotMatch(text, /resting/u);
+    }
+  });
+  it("the Korean start-plan step names the plan without a particle, so a vowel ending reads right", () => {
+    const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "lh-journey-one-")));
+    cleanups.push(home);
+    const now = Date.now();
+    const file = path.join(home, "plans", "2026-12-18-prep.md");
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, plan("준비", ["- [x] 1. One", "- [ ] 2. Two"]));
+    fs.utimesSync(file, at(now - HOUR), at(now - HOUR));
+    const data = collectAdhd({ cwd: home, env: { HOME: home }, now, exec: () => { throw new Error("none"); }, record: false });
+    for (const text of [journeyLib.renderJourney(data.journey, { lang: "ko", width: 100 }), journeyLib.renderJourneyMarkdown(data.journey, { lang: "ko" })]) {
+      assert.match(text, /start-work로 "준비" 시작/u);
+      assert.doesNotMatch(text, /준비을/u);
+    }
+  });
+
+  it("herdr is listed as unread only when HERDR_ENV=1 and herdr fails", () => {
+    const ws = workspace();
+    const ko = (data) => journeyLib.renderJourney(data.journey, { lang: "ko", width: 100 });
+    const off = collect(ws);
+    assert.equal(off.journey.unread.includes("herdr"), false);
+    const failing = (file, args, options) => (file === "herdr" ? (() => { throw new Error("herdr timed out"); })() : ws.exec(file, args, options));
+    const on = collect(ws, { env: { ...ws.env, HERDR_ENV: "1" }, exec: failing });
+    assert.equal(on.journey.unread.includes("herdr"), true);
+    assert.match(ko(on), /못 읽음: .*herdr/u);
+  });
 });

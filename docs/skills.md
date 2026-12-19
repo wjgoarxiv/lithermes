@@ -174,7 +174,7 @@ These are all the skills you can call in LitHermes, with the words that start ea
 
 ## Everyday routes
 
-The routes you will use most days, each started with a word or two. The README sums them up in one table; this section gives each its full story.
+The routes you will use most days, each started with a word or two. The [reference](./reference.md#what-you-get) sums them up in one table; this section gives each its full story.
 
 ### A task that ends checked
 
@@ -231,7 +231,7 @@ lit hijack https://example.com/post into my lit-humanizer skill
 
 ### Where was I?
 
-After a day of several windows, `lit adhd` (or `lit rewind`) reads the recent Hermes sessions of this repository with their plans, handoffs and git history, and gives you a board: 🎯 the one thing to do now with the exact text to type, 📊 done / in progress / waiting on you / left counts with an overall bar, 🏁 each plan's progress, ✅ what finished lately, ⬜ what is still to do, and 🔔 reminders such as a session waiting on your answer, uncommitted changes, or a plan nobody touched for a week. It changes nothing. If its next step is what you want, answer `go` within two hours; while other sessions are still at work, it tells you to wait for them. Add `detail` (`lit adhd detail`) for the per-session brief pictured in the README showcase, under the board.
+After a day of several windows, `lit adhd` (or `lit rewind`) reads the recent Hermes sessions of this repository with their plans, handoffs and git history, and answers in six lines: what is going on, the one thing to do now with the exact text to type, why, and what waits behind it. The card is in Korean by default; `--en` gives English. `lit adhd recap` draws the journey map instead: the plans you finished by date, what runs, what waits on you, how far the north star is and one next step. `lit adhd detail` opens a board: 🎯 the one thing to do now with the exact text to type, 📊 done / in progress / waiting on you / left counts with an overall bar, 🏁 each plan's progress, ✅ what finished lately, ⬜ what is still to do, and 🔔 reminders such as a session waiting on your answer, uncommitted changes, or a plan nobody touched for a week. None of them changes anything. If the next step is what you want, answer `go` within two hours; while other sessions are still at work, it tells you to wait for them. The board ends with a per-session brief. [Pictures of the card, the board and the map](./reference.md#come-back-after-a-break).
 
 ### From a phone, through a gateway
 
@@ -256,14 +256,14 @@ Every route above also works through a Hermes gateway such as Telegram or Discor
 | `/lit-loop` | Start, inspect, resume or close an explicit loop. |
 | `/litgoal` | Set and keep the finish line: criteria, evidence, checkpoints and blockers. |
 | `/lit-humanizer` | Revise Korean and English prose while preserving meaning. Legacy aliases include `/lit-korean`, `/text-naturalization`, `/text-neutralization` and `/korean-ai-slop-remover`. |
-| `/lit-diagram-drawer <brief>` | Moved to `wjgoarxiv-skills`: says where the skill went and gives the line that installs it. |
-| `/lit-schematic <brief>` | Moved to `wjgoarxiv-skills`: says where the skill went and gives the line that installs it. |
-| `/lit-pptx <brief>` | Moved to `wjgoarxiv-skills`: says where the skill went and gives the line that installs it. |
-| `/lit-docx <brief>` | Moved to `wjgoarxiv-skills`: says where the skill went and gives the line that installs it. |
-| `/lit-xlsx <brief>` | Moved to `wjgoarxiv-skills`: says where the skill went and gives the line that installs it. |
+| `/lit-diagram-drawer <brief>` | A LitFamily extension on `wjgoarxiv-skills`: when it is missing, Hermes asks one y/N, installs it on a yes and carries on. |
+| `/lit-schematic <brief>` | A LitFamily extension on `wjgoarxiv-skills`: when it is missing, Hermes asks one y/N, installs it on a yes and carries on. |
+| `/lit-pptx <brief>` | A LitFamily extension on `wjgoarxiv-skills`: when it is missing, Hermes asks one y/N, installs it on a yes and carries on. |
+| `/lit-docx <brief>` | A LitFamily extension on `wjgoarxiv-skills`: when it is missing, Hermes asks one y/N, installs it on a yes and carries on. |
+| `/lit-xlsx <brief>` | A LitFamily extension on `wjgoarxiv-skills`: when it is missing, Hermes asks one y/N, installs it on a yes and carries on. |
 | `/lit-hijack <brief>` | Port published know-how into your own skill, clean-room: capture, licence gate, spec, build, parity. |
 | `/lit-adhd [recap [session]] [--here] [--since 7d] [--max 12] [--detail] [--en]` | A six-line card of recent sessions with the one thing to do now; `--detail` shows the KPI board and the per-session brief; `recap` draws the journey map, `recap <session>` recaps one session (also `/lit-recap`). Read-only. |
-| `/lit-typographic-motion <brief>` | Moved to `wjgoarxiv-skills`: says where the skill went and gives the line that installs it. |
+| `/lit-typographic-motion <brief>` | A LitFamily extension on `wjgoarxiv-skills`: when it is missing, Hermes asks one y/N, installs it on a yes and carries on. |
 
 On a Telegram gateway, use `/lit_loop` and `/lit_plan`. The [operating guide](./guide.md) has the full command examples and hook behavior. When the acknowledgement line shows after a command, the work has started. Check the result yourself, including any visual check, before you rely on it.
 
@@ -286,6 +286,10 @@ Drawings, plots, decks, documents, spreadsheets, interface design and review, fi
 | `lit-typographic-motion` | `variants/lithermes/lit-typographic-motion` |
 | `readme-studio` | `variants/lithermes/readme-studio` |
 
+Inside the package are 32 core skills, from `litwork` and `lit-plan` to `review-work`, `lit-handoff` and `lit-humanizer`, and every `lit` route runs on them; each of the ten extensions left only a stub with its name. The picture shows both parts, the families on the shelf, and the four steps `lithermes extensions install` takes to bring one extension into your profile: check, move aside, copy, receipt.
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/diagrams/core-extensions.en.dark.png" /><img src="./assets/readme/diagrams/core-extensions.en.light.png" width="960" alt="The LitHermes package holds 32 core skills in five groups (run the work, check it, think and research, carry it on, prose and code tools) and ten extension stubs. The stubs point to variants/lithermes/&lt;id&gt; on the wjgoarxiv-skills shelf, where the ten skills sit in five families: decks, documents (lit-docx and lit-xlsx), figures, design and video-covers. lithermes extensions install &lt;id&gt; --yes brings one in with four steps: check for a same-name skill in the folders Hermes reads (and stop if one competes), move an old skills/&lt;id&gt; whole into extension-backups/, copy the Hermes edition into the empty folder, write the receipt .litfamily-extension.json. The other verbs are list, check, update, remove and prune-backups." /></picture></p>
+
 Every route that opened one of them still works. `lit-pptx`, `/lit-pptx` and a bare `lit` with slide wording all reach a short stub of the same name. When the real skill is not installed, the stub asks one y/N question, installs it on an explicit yes and carries on with your request, and on a no builds nothing and does not ask again in that session; the install lines stay below as the manual route. When it is installed, the stub loads it with `skill_view` and hands over.
 
 The installer manages them for you with `lithermes extensions`. A verb that writes shows its plan, and at a terminal then asks `Install now? [y/N]` (`Update now?`, `Remove now?`); with no terminal, in CI or with `--dry-run` it only prints the plan, and `--yes` skips the question, and it writes nowhere else than the profile's `skills/<id>/`, its `extension-backups/` and its own shallow clone of the shelf in `lithermes/extensions-src/` of your cache folder (`$XDG_CACHE_HOME` or `~/.cache`). `--from <path>` uses a clone you already have. When git is missing or the network is down, it stops before it changes anything and says to use `--from`.
@@ -303,17 +307,18 @@ npx --package @litfamily/lithermes@latest -- lithermes extensions install lit-pp
 | `remove <id>...` | Moves the folder into the backups and deletes nothing; a folder without this receipt is refused with its path |
 | `prune-backups [--older-than <days>]` | Lists the backups with their sizes and deletes them only with `--yes`, only inside `extension-backups/` |
 
-`lithermes doctor` prints the check's one-line summary, and after an upgrade the installer's note adds the check line when it finds something. The same steps work by hand. The install lines put one skill into the active Hermes profile (`HERMES_HOME` picks the profile; the default is `~/.hermes`). Set `ID`, then paste them in bash or zsh: a read-only check for other copies Hermes would load, a move of any old `skills/<id>/` whole into `extension-backups/<date-time>/` of the profile (outside every folder Hermes reads skills from), a copy into the emptied folder and a receipt, `.litfamily-extension.json`:
+`lithermes doctor` prints the check's one-line summary, and after an upgrade the installer's note adds the check line when it finds something. The installer prints that note after an install or an upgrade, and the first Hermes reply after it shows it once more. Coming from an older release, the note also names the tool caches the old film, deck and Word skills left behind (`lithermes/motion/` and `lithermes/office/` in your cache folder) and the update backups that still hold those skills; delete them if you do not install those extensions. The same steps work by hand. The install lines put one skill into the active Hermes profile (`HERMES_HOME` picks the profile; the default is `~/.hermes`). Set `ID`, then paste them in bash or zsh: a read-only check for other copies Hermes would load, a move of any old `skills/<id>/` whole into `extension-backups/<date-time>/` of the profile (outside every folder Hermes reads skills from), a copy into the emptied folder and a receipt, `.litfamily-extension.json`:
 
 ```bash
-H="${HERMES_HOME:-$HOME/.hermes}"; ID=lit-pptx; SRC="<path to your wjgoarxiv-skills clone>/variants/lithermes/$ID"
+git clone https://github.com/wjgoarxiv/wjgoarxiv-skills.git
+H="${HERMES_HOME:-$HOME/.hermes}"; ID=lit-pptx; SRC="$PWD/wjgoarxiv-skills/variants/lithermes/$ID"
 [ -e "$H/skills/${ID:?}" ] && echo "taken: $H/skills/$ID" || echo "free: $H/skills/$ID"; grep -rlE --include=SKILL.md "^name: *[\"']?${ID}[\"']? *\$" "$H/skills" .hermes/skills .agents/skills 2>/dev/null; grep -A3 -E '^ *(external_dirs|create_dir):' "$H/config.yaml" 2>/dev/null
 if [ -e "$H/skills/${ID:?}" ]; then mkdir -p "$H/extension-backups" && B=$(mktemp -d "$H/extension-backups/$(date +%Y%m%d-%H%M%S)-XXXX") && mv "$H/skills/$ID" "$B/" && echo "moved aside: $B/$ID"; fi
 if [ -e "$H/skills/${ID:?}" ]; then echo "stopped: $H/skills/$ID is still there"; else mkdir -p "$H/skills" && cp -R "$SRC" "$H/skills/$ID" && echo "copied: $H/skills/$ID"; fi
 printf '{"id":"%s","source":"%s","variant":"lithermes","installed_at":"%s"}\n' "${ID:?}" "$(printf %s "$SRC" | sed 's/[\\"]/\\&/g')" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$H/skills/$ID/.litfamily-extension.json"
 ```
 
-Start a new Hermes session after copying. To update, paste the same lines again; to remove a copy, move it into the backups the same way, with no delete:
+Start a new Hermes session after copying. To update, pull the clone and paste the last five lines again; to remove a copy, move it into the backups the same way, with no delete:
 
 ```bash
 [ -e "$H/skills/${ID:?}" ] && mkdir -p "$H/extension-backups" && B=$(mktemp -d "$H/extension-backups/$(date +%Y%m%d-%H%M%S)-XXXX") && mv "$H/skills/$ID" "$B/" && echo "moved aside: $B/$ID"

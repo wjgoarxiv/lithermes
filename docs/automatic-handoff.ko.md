@@ -10,7 +10,11 @@
 /lit-handoff auto on 60
 ```
 
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/handoff/auto-handoff-switch-dark.webp" /><img src="./assets/handoff/auto-handoff-switch-light.webp" width="960" alt="demo — hermes라는 제목의 터미널 카드. &quot;/lit-handoff auto on 60&quot;에 &quot;Automatic handoff is ON at 60%. Once a model call passes 60% of the context window, your next message carries a request to write a handoff, and you then run /compact. It starts with your next message.&quot; 그리고 &quot;Hermes' own compaction point is about 64% of the window, above yours.&quot;라고 답합니다. &quot;/lit-handoff auto status&quot;를 입력하면 &quot;Automatic handoff: ON at 60% (percent from your saved setting)&quot;, &quot;Last reading in this session: 41% (164,000 of 400,000 tokens)&quot; 그리고 &quot;Hermes' own compaction point is about 64% of the window, above yours.&quot;가 나옵니다. 마지막으로 &quot;/lit-handoff auto off&quot;에는 &quot;Automatic handoff is off. Your last percent, 60%, is remembered for the next time you turn it on.&quot;라고 답합니다." /></picture></p>
+
 이후 모델 호출 한 번이 컨텍스트 창의 60%를 넘게 쓰면, 다음 메시지에 lit-handoff 절차로 핸드오프를 쓰라는 짧은 요청이 붙습니다. 모델은 파일을 저장하고 한 줄로 알려 줍니다. `Handoff saved. Run /compact now.` (Hermes 0.17에서는 명령이 `/compress`입니다.) 압축한 뒤 첫 메시지에는 그 핸드오프의 요약이 붙어서, 작업이 멈춘 곳에서 이어집니다.
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/handoff/auto-handoff-turn-dark.webp" /><img src="./assets/handoff/auto-handoff-turn-light.webp" width="960" alt="Hermes 세션이 열린 터미널. 직전 모델 호출이 창의 61%를 써서 정해 둔 60%를 넘긴 상태입니다. &quot;add the CSV export to the reports page&quot;라는 메시지에 &quot;Handoff saved. Run /compact now.&quot;라는 답이 오고 작업이 이어집니다. 사용자가 &quot;/compact&quot;를 입력하고, 압축 뒤 다음 메시지 &quot;carry on with the CSV export&quot;와 함께 핸드오프가 다시 들어옵니다." /></picture></p>
 
 Hermes에서 플러그인이 할 수 있는 일은 지켜보고 요청하는 것까지이고, 압축은 사용자나 Hermes만 시작할 수 있습니다. 네 단계와 각 단계를 맡는 쪽은 다음과 같습니다.
 
@@ -37,7 +41,9 @@ Hermes에서 플러그인이 할 수 있는 일은 지켜보고 요청하는 것
 
 퍼센트는 Hermes가 스스로 압축하는 시점보다 낮게 고르세요. 최신 Hermes에서는 기본값이 창의 절반쯤이고, 512K 토큰보다 작은 창에서는 75%로 올라가며, Hermes 설정에 상한이 있으면 고정 토큰 수로 내려갑니다. 고른 퍼센트가 그 시점과 같거나 높으면 Hermes가 먼저 압축해서 핸드오프가 쓰이지 않습니다. `hermes lithermes doctor`와 `/lit-handoff auto status`가 둘을 비교해서 경고합니다.
 
-요청은 퍼센트를 넘을 때마다 한 번만 나가고, 도구를 실행하는 중이나 도우미 에이전트에게는 가지 않습니다. LitHermes가 저장하는 것은 스위치와 마지막 퍼센트뿐이며, Hermes 홈의 `lithermes` 폴더에 들어갑니다. 핸드오프 자체는 프로젝트의 평소 `HANDOFF.md`(또는 `.handoff/HANDOFF.md`)입니다.
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/handoff/auto-handoff-shell-dark.webp" /><img src="./assets/handoff/auto-handoff-shell-light.webp" width="960" alt="demo — zsh라는 제목의 터미널 카드. &quot;export LITHERMES_AUTO_HANDOFF=1 LITHERMES_AUTO_HANDOFF_PERCENT=60&quot; 다음에 &quot;hermes lithermes status | grep 'Automatic handoff'&quot;는 &quot;Automatic handoff: on at 60%&quot;를, &quot;hermes lithermes doctor | grep 'Automatic handoff'&quot;는 &quot;[OK] Automatic handoff: on at 60% (Hermes compacts at about 64% of the window)&quot;를 출력합니다." /></picture></p>
+
+요청은 퍼센트를 넘을 때마다 한 번만 나가고, 도구를 실행하는 중이나 도우미 에이전트에게는 가지 않습니다. LitHermes가 저장하는 것은 스위치와 마지막 퍼센트뿐이며, `~/.hermes/lithermes/auto-handoff.json`에 들어가 어느 프로젝트에서든 같은 설정을 씁니다. 핸드오프 자체는 프로젝트의 평소 `HANDOFF.md`(또는 `.handoff/HANDOFF.md`)입니다.
 
 ## 압축 전에 조용히 남기는 저장
 

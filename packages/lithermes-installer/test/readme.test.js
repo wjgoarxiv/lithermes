@@ -18,13 +18,13 @@ const localPublishCommand = "npm publish --access public";
 function assertCoverImage(text, label, repository) {
   const staticSrc = repository
     ? "./docs/assets/cover.webp"
-    : "https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.5/readme-assets/cover.webp";
+    : "https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.6/readme-assets/cover.webp";
   const reducedMotionSrc = repository
     ? "./docs/assets/cover-motion-still.webp"
-    : "https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.5/readme-assets/cover-motion-still.webp";
+    : "https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.6/readme-assets/cover-motion-still.webp";
   const motionSrc = repository
     ? "./docs/assets/cover-motion.webp"
-    : "https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.5/readme-assets/cover-motion.webp";
+    : "https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.6/readme-assets/cover-motion.webp";
   assert.ok(
     text.includes('<picture><source media="(prefers-reduced-motion: reduce)" srcset="' + reducedMotionSrc + '" /><img src="' + motionSrc + '" width="100%"'),
     label + " must use the animated cover and its reduced-motion still",
@@ -72,19 +72,19 @@ test("the motion cover and its still are pinned, and the retired robot and Ignit
   }
 });
 
-test("the showcase pictures are shown by the landing READMEs, stay small and stay off the package", () => {
+test("the showcase pictures are shown by the landing READMEs or the reference pages, stay small and stay off the package", () => {
   const dir = path.join(repoRoot, "docs", "assets", "showcase");
   const files = fs.readdirSync(dir).sort();
   const shown = new Set();
-  for (const name of ["README.md", "README_Ko-KR.md"]) {
+  for (const name of ["README.md", "README_Ko-KR.md", "docs/reference.md", "docs/reference.ko.md"]) {
     const text = fs.readFileSync(path.join(repoRoot, name), "utf8");
-    for (const match of text.matchAll(/<img src="\.\/docs\/assets\/showcase\/([^"]+)" width="\d+" alt="([^"]*)"/g)) {
+    for (const match of text.matchAll(/<img src="\.\/(?:docs\/)?assets\/showcase\/([^"]+)" width="\d+" alt="([^"]*)"/g)) {
       assert.ok(files.includes(match[1]), `${name} shows a missing showcase picture ${match[1]}`);
       assert.ok(match[2].length >= 20, `${name}: ${match[1]} needs alt text that says what it shows`);
       shown.add(match[1]);
     }
   }
-  assert.deepEqual([...shown].sort(), files, "every showcase picture must be shown by a landing README, and none may sit unused");
+  assert.deepEqual([...shown].sort(), files, "every showcase picture must be shown by a landing README or a reference page, and none may sit unused");
   for (const name of files) {
     const bytes = fs.readFileSync(path.join(dir, name));
     assert.match(name, /^[a-z0-9-]+\.webp$/, `${name} must be a kebab-case WebP`);
@@ -122,13 +122,13 @@ test("bilingual entry pages open with one cover, and the tour page keeps the can
       assert.doesNotMatch(text, /ascii-readme\.svg|lithermes-wordmark\.svg|lithermes-clay-icon\.png/, file + " must not stack logo images under the cover");
       const coverSrc = directory === repoRoot
         ? "./docs/assets/cover-motion.webp"
-        : "https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.5/readme-assets/cover-motion.webp";
+        : "https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.6/readme-assets/cover-motion.webp";
       assert.ok(text.includes('src="' + coverSrc + '"'), file + " must resolve artwork from its own surface");
       assertCoverImage(text, file, directory === repoRoot);
       if (directory === repoRoot) {
         assert.doesNotMatch(text, /cdn\.jsdelivr/, "GitHub landing keeps repository-relative artwork");
       } else {
-        assert.match(text, /cdn\.jsdelivr\.net\/npm\/@litfamily\/lithermes@1\.1\.5\/readme-assets\//, "package landing must load artwork from the published tarball");
+        assert.match(text, /cdn\.jsdelivr\.net\/npm\/@litfamily\/lithermes@1\.1\.6\/readme-assets\//, "package landing must load artwork from the published tarball");
         assert.doesNotMatch(text, /raw\.githubusercontent/, "package landing must not depend on GitHub raw URLs");
       }
       assert.match(text, /```text\nlit [^\n]+\n```/, `${file} must show first bare lit use`);
@@ -180,8 +180,8 @@ test("the collapsible banner guard rejects lost copyability, changed rows and an
 });
 
 const GITHUB_SECTIONS = {
-  en: ["What you can make", "Why LitHermes", "Install", "Extensions", "Quick start", "The workflow map", "Automatic handoff", "What you get", "How it works", "Requirements, updates and removal", "Learn more", "LitFamily"],
-  ko: ["만들 수 있는 것", "왜 LitHermes인가요", "설치", "확장", "빠른 시작", "워크플로 지도", "자동 핸드오프", "할 수 있는 일", "작동 방식", "요구 사항, 업데이트, 삭제", "더 알아보기", "LitFamily"],
+  en: ["Install", "Quick start", "What you can type", "What you see", "Let it run while you are away", "Extensions", "Check, update, remove", "Learn more", "LitFamily"],
+  ko: ["설치", "빠른 시작", "입력할 수 있는 말", "화면으로 보기", "자리를 비운 사이에 돌리기", "확장", "점검, 업데이트, 삭제", "더 알아보기", "LitFamily"],
 };
 const NPM_SECTIONS = {
   en: ["Install", "Your first task", "What you get", "Extensions", "Check, update, remove", "Install route and app surfaces", "Learn more"],
@@ -189,8 +189,8 @@ const NPM_SECTIONS = {
 };
 // Material that left the landing pages, by language: each page must exist and be linked from its README.
 const DOCS_PAGES = {
-  en: ["install.md", "tour.md", "skills.md", "automatic-handoff.md"],
-  ko: ["install.ko.md", "tour.ko.md", "skills.ko.md", "automatic-handoff.ko.md"],
+  en: ["install.md", "tour.md", "skills.md", "automatic-handoff.md", "reference.md", "how-it-works.md"],
+  ko: ["install.ko.md", "tour.ko.md", "skills.ko.md", "automatic-handoff.ko.md", "reference.ko.md", "how-it-works.ko.md"],
 };
 
 test("the landing READMEs link every docs page that holds their moved material, and keep the demo slot", () => {
@@ -207,10 +207,8 @@ test("the landing READMEs link every docs page that holds their moved material, 
     assert.ok(demo[0].includes(`<img src="./docs/assets/${film}"`), `${name} demo slot shows the session film ${film}`);
     assert.ok(text.indexOf("<!-- demo-gif -->") < text.indexOf("\n## "), `${name} demo slot belongs above the first section`);
     const lines = text.split("\n").length;
-    // 300 until the showcase grew from one picture to four picture tables (2026-11-30).
-    // 336 since the auto-invoke release: the short "Skills and helpers" paragraph (maintainer-approved, +6).
-    // 372 since the words about the no-question run: the no-question run, its restore point and switch, the skills and helpers section and the commands table.
-    assert.ok(lines <= 372, `${name} stays a short landing page (${lines} lines)`);
+    // 200 since the short README (2026-12-19): the full text lives in docs/reference.md and the other docs pages.
+    assert.ok(lines <= 200, `${name} stays a short landing page (${lines} lines)`);
   }
 });
 
@@ -247,7 +245,7 @@ test("GitHub and npm READMEs keep their own bilingual skeletons", () => {
   }
 });
 
-test("every README presents the nine file-making skills as LitFamily extensions with the Hermes copy lines", () => {
+test("every README presents the ten file-making skills as LitFamily extensions and links the Hermes copy lines", () => {
   const copy = [
     "git clone https://github.com/wjgoarxiv/wjgoarxiv-skills.git",
     ...require("../src/lib/sessionNotices").INSTALL_LINES.slice(1),
@@ -257,6 +255,18 @@ test("every README presents the nine file-making skills as LitFamily extensions 
     en: ["## Extensions", "LitHermes's core is complete and works on its own", "LitFamily extensions, kept on the extension shelf", "alongside LitHermes to get the full LitFamily experience"],
     ko: ["## 확장", "LitHermes의 코어는 그 자체로 완성되어 있고", "LitFamily 확장이 되어 확장 선반", "LitHermes 옆에 설치하면 LitFamily를 온전히 쓸 수 있습니다"],
   };
+  // The READMEs say Hermes installs an extension after one yes; the copy lines stay on the skills page they link.
+  const manual = {
+    en: ["docs/skills.md", "### Moved to wjgoarxiv-skills\n", "docs/skills.md#moved-to-wjgoarxiv-skills"],
+    ko: ["docs/skills.ko.md", "### wjgoarxiv-skills로 옮겨 간 스킬\n", "docs/skills.ko.md#wjgoarxiv-skills로-옮겨-간-스킬"],
+  };
+  for (const [page, heading] of Object.values(manual)) {
+    const text = fs.readFileSync(path.join(repoRoot, page), "utf8");
+    const start = text.indexOf(heading);
+    assert.ok(start > 0, `${page} keeps its extensions section`);
+    const section = text.slice(start, text.indexOf("\n### ", start + 1));
+    for (const phrase of copy) assert.ok(section.includes(phrase), `${page}: ${phrase}`);
+  }
   for (const [file, lang] of [
     [path.join(repoRoot, "README.md"), "en"], [path.join(packageRoot, "README.md"), "en"],
     [path.join(repoRoot, "README_Ko-KR.md"), "ko"], [path.join(packageRoot, "README_Ko-KR.md"), "ko"],
@@ -264,7 +274,7 @@ test("every README presents the nine file-making skills as LitFamily extensions 
     const text = fs.readFileSync(file, "utf8");
     const start = text.indexOf(lang === "en" ? "\n## Extensions\n" : "\n## 확장\n");
     const section = text.slice(start, text.indexOf("\n## ", start + 1));
-    for (const phrase of [...framing[lang], ...copy]) assert.ok(section.includes(phrase), `${file} Extensions: ${phrase}`);
+    for (const phrase of [...framing[lang], `${manual[lang][2]})`]) assert.ok(section.includes(phrase), `${file} Extensions: ${phrase}`);
     assert.doesNotMatch(text, /Moved to `wjgoarxiv-skills`|`wjgoarxiv-skills`로 옮겨 감/, `${file} calls them extensions`);
   }
 });
@@ -488,9 +498,9 @@ function localPublishPolicyErrors(text) {
     for (const [pattern, message] of [
       [/nonzero/i, "nonzero-result handling"],
       [/never blind-retry/i, "no blind retry rule"],
-      [/npm view @litfamily\/lithermes@1\.1\.5 version/, "exact-version registry query"],
+      [/npm view @litfamily\/lithermes@1\.1\.6 version/, "exact-version registry query"],
       [/published artifact/i, "published-artifact inspection"],
-      [/npm pack @litfamily\/lithermes@1\.1\.5/, "published-artifact download"],
+      [/npm pack @litfamily\/lithermes@1\.1\.6/, "published-artifact download"],
     ]) {
       if (!pattern.test(followUp)) errors.push(`missing nearby ${message}`);
     }
@@ -568,7 +578,7 @@ test("root README files present polished GitHub landing pages", () => {
     for (const required of [
       "https://github.com/wjgoarxiv/lithermes",
       "https://www.npmjs.com/package/@litfamily/lithermes",
-      "@litfamily/lithermes@1.1.5",
+      "@litfamily/lithermes@1.1.6",
       "Hermes Goal Tools",
       "PREPARING INSTALL",
       "INSTALL RECEIPT",
@@ -623,7 +633,7 @@ test("English and Korean root/package docs explain the bounded Node update notic
 test("package metadata points at the renamed GitHub repository", () => {
   const pkg = require(path.join(packageRoot, "package.json"));
   assert.equal(pkg.name, "@litfamily/lithermes");
-   assert.equal(pkg.version, "1.1.5");
+   assert.equal(pkg.version, "1.1.6");
   assert.equal(pkg.bin.lithermes, "bin/lithermes.js");
   assert.equal(pkg.repository.type, "git");
   assert.equal(pkg.repository.url, "git+https://github.com/wjgoarxiv/lithermes.git");
@@ -682,8 +692,8 @@ guard protects this path, but its inspected preflight archive is not byte-identi
 \`\`\`sh
 npm publish --access public
 \`\`\`
-After any nonzero result, npm view @litfamily\/lithermes@1.1.5 version and never blind-retry. After success,
-download the published artifact with npm pack @litfamily\/lithermes@1.1.5 and inspect it.
+After any nonzero result, npm view @litfamily\/lithermes@1.1.6 version and never blind-retry. After success,
+download the published artifact with npm pack @litfamily\/lithermes@1.1.6 and inspect it.
 `;
   assert.deepEqual(localPublishPolicyErrors(sanctioned), [], "a fully sanctioned HUMAN-ONLY block must pass");
 });
@@ -775,7 +785,7 @@ test("README files document Korean prose cleanup command boundaries", () => {
   for (const [file, text] of docs) {
     const language = file.includes("Ko-KR") ? "ko" : "en";
     for (const required of [
-      "@litfamily/lithermes@1.1.5",
+      "@litfamily/lithermes@1.1.6",
       "lit-humanizer",
       "/lit-humanizer",
       "/lit-korean",
@@ -1013,7 +1023,7 @@ test("every README page explains the automatic handoff honestly: off by default,
   }
 });
 
-test("automatic handoff pictures ship on the GitHub READMEs only, in both themes, with alt text taken from what the plugin prints", () => {
+test("automatic handoff pictures ship on the GitHub handoff pages only, in both themes, with alt text taken from what the plugin prints", () => {
   const dir = path.join(repoRoot, "docs", "assets", "handoff");
   const stems = ["auto-handoff-switch", "auto-handoff-turn", "auto-handoff-shell"];
   const expected = stems.flatMap((stem) => [`${stem}-dark.webp`, `${stem}-light.webp`]).sort();
@@ -1035,9 +1045,9 @@ test("automatic handoff pictures ship on the GitHub READMEs only, in both themes
     ["Automatic handoff: on at", "[OK] Automatic handoff: on at 60% (Hermes compacts at about 64% of the window)"],
   ];
   for (const [printed] of quoted) assert.ok(source.includes(printed), `auto_handoff.py no longer prints: ${printed}`);
-  for (const name of ["README.md", "README_Ko-KR.md"]) {
-    const text = fs.readFileSync(path.join(repoRoot, name), "utf8");
-    const pictures = [...text.matchAll(/<picture><source media="\(prefers-color-scheme: dark\)" srcset="\.\/docs\/assets\/handoff\/([a-z-]+)-dark\.webp" \/><img src="\.\/docs\/assets\/handoff\/([a-z-]+)-light\.webp" width="960" alt="([^"]+)" \/><\/picture>/g)];
+  for (const name of ["automatic-handoff.md", "automatic-handoff.ko.md"]) {
+    const text = fs.readFileSync(path.join(repoRoot, "docs", name), "utf8");
+    const pictures = [...text.matchAll(/<picture><source media="\(prefers-color-scheme: dark\)" srcset="\.\/assets\/handoff\/([a-z-]+)-dark\.webp" \/><img src="\.\/assets\/handoff\/([a-z-]+)-light\.webp" width="960" alt="([^"]+)" \/><\/picture>/g)];
     assert.deepEqual(pictures.map((match) => match[1]), stems, `${name} must show the three pictures in order`);
     for (const [, dark, light] of pictures) assert.equal(dark, light, `${name}: dark and light must be the same picture`);
     const alts = pictures.map((match) => match[3].replace(/&quot;/g, '"')).join("\n");
@@ -1159,10 +1169,10 @@ test("terminal screens ship on the GitHub pages only, in both themes, with capti
       assert.equal(dark, light, `${name}: dark and light must be the same picture`);
       assert.ok(alt.length > 150, `${name}: ${dark} alt text must state the exact text shown`);
     }
-    const { version } = require("../package.json");
+    const version = "1.1.5"; // the release these pictures were captured from
     assert.ok(pictures[0][3].includes(`Installed LitHermes ${version}`), `${name}: the install alt must quote the first line`);
     assert.ok(pictures[3][3].includes("🔥 LIT IGNITED · litwork 🔥"), `${name}: the acknowledgement alt must quote the line`);
-    assert.ok(pictures[4][3].includes(`LitHermes update available: ${version} → 1.1.6`), `${name}: the notice alt must quote the notice`);
+    assert.match(pictures[4][3], /LitHermes update available: 1\.1\.5 → \d+\.\d+\.\d+/u, `${name}: the notice alt must quote the notice`);
     const captions = [...section.matchAll(/^\*([^*\n]+)\*$/gm)].map((match) => match[1]);
     assert.equal(captions.length, 5, `${name} needs one caption per picture`);
     for (const caption of captions) assert.match(caption, labels[lang], `${name}: caption must label the picture honestly`);

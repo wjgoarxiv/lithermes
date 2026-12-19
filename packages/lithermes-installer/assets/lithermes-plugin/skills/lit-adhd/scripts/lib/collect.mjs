@@ -467,6 +467,7 @@ const herdrOf = (env, exec, redact, roots) => {
       return {
         agent: clipToWidth(redact(String(agent.agent ?? 'unknown')), 40),
         status,
+        title: agent.terminal_title_stripped ? clipToWidth(redact(String(agent.terminal_title_stripped).split('\n')[0]), 60) : null,
         pane: clipToWidth(redact(pane), 40),
         lane: ['working', 'blocked'].includes(status) && Boolean(here) && !(env.HERDR_PANE_ID && pane === env.HERDR_PANE_ID),
         sessionId: session,
@@ -601,12 +602,12 @@ export const collectAdhd = ({
     .sort((a, b) => Number(b.local) - Number(a.local) || (b.changedMs ?? 0) - (a.changedMs ?? 0));
   const shownPlans = orderedPlans.slice(0, PLAN_LIMIT);
   const localGoals = (litgoal ?? []).filter((goal) => goal.local);
-  const roadmapItems = [...orderedPlans.filter((plan) => plan.local).map((plan) => plan.progress), ...localGoals.map((goal) => goal.progress)];
+  const roadmapItems = [...orderedPlans.filter((plan) => plan.local).map((plan) => plan.progress), ...localGoals.filter((goal) => goal.status !== 'complete').map((goal) => goal.progress)];
   // The north star: the plan a HANDOFF `north-star:` line names, else the newest plan with a
-  // north-star section. Only this folder's plans count.
+  // north-star section. Only this folder's plans count, and a dropped or superseded one sets no star.
   const handoffText = readSmallFile(join(start, 'HANDOFF.md'), budget);
   const handoffJourney = handoffText === null ? null : parseHandoffJourney(handoffText);
-  const starPlans = (plans ?? []).filter((plan) => plan.local && plan.northStar);
+  const starPlans = (plans ?? []).filter((plan) => plan.local && !plan.dropped && plan.northStar);
   const pointed = handoffJourney?.northStarPointer ? starPlans.find((plan) => plan.plan === handoffJourney.northStarPointer) : null;
   const starPlan = pointed ?? [...starPlans].sort((a, b) => (b.changedMs ?? 0) - (a.changedMs ?? 0))[0] ?? null;
   const northStar = starPlan ? { plan: starPlan.plan, title: starPlan.title, ...starPlan.northStar } : null;
@@ -662,7 +663,7 @@ export const collectAdhd = ({
     startWork: startWork ?? [],
     handoffs,
     commits: (commits ?? []).slice(0, 20).map(({ atMs: _atMs, ...commit }) => commit),
-    herdr: { status: herdr.status, agents: herdr.agents.map(({ sessionId: _sessionId, ...agent }) => agent) },
+    herdr: { status: herdr.status, enabled: env.HERDR_ENV === '1', agents: herdr.agents.map(({ sessionId: _sessionId, ...agent }) => agent) },
     lanes,
   };
   const next = chooseNextStep(data, sessionId);

@@ -266,6 +266,20 @@ test("C13: update installs the newer registry version through npx, and --dry-run
   assert.ok(calls[0].includes("install") && calls[0].includes("--yes") && calls[0].includes(box.hermesHome));
 });
 
+test("update accepts --yes: it runs the same install as without it, and with --dry-run runs nothing", async () => {
+  const box = sandbox();
+  const calls = [];
+  const spawn = (command, args) => { calls.push([command, ...args]); return { status: 0 }; };
+  const dry = await inProcess(["update", "--yes", "--dry-run", "--hermes-home", box.hermesHome], { fetchLatestVersion: async () => "999.0.0", spawnSync: spawn });
+  assert.equal(dry.code, undefined, dry.stderr);
+  assert.match(dry.stdout, /999\.0\.0/);
+  assert.equal(calls.length, 0);
+  const real = await inProcess(["update", "--yes", "--hermes-home", box.hermesHome], { fetchLatestVersion: async () => "999.0.0", spawnSync: spawn });
+  assert.equal(real.code, undefined, real.stderr);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].slice(1, 4), ["--yes", "--package", "@litfamily/lithermes@999.0.0"]);
+});
+
 test("C13: the saved autoUpdate off stops the automatic update", () => {
   const { shouldRunAutomaticUpdate } = require("../src/lib/updateNotifier");
   const box = sandbox();
