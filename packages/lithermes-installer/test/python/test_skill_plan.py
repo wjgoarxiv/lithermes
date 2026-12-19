@@ -98,6 +98,9 @@ class SkillPlan(NaturalRoutingCase):
         self.assertEqual(len(install), 1)
         self.assertIn("lit-pptx, lit-diagram-drawer", install[0])
         self.assertIn("extensions install <id> --yes", install[0])
+        # The agent asks once for all of them and installs only on an explicit yes; the user types nothing.
+        self.assertIn("Ask one y/N for all (default No); on an explicit yes run", install[0])
+        self.assertNotIn("open a new session", install[0])
         # A full turn sheds the plan to its line alone; the line still names the plan, and no install line is doubled.
         hooked = self._context(message)
         self.assertLessEqual(sum(line.startswith("Not installed on this profile") for line in hooked.splitlines()), 1)

@@ -56,6 +56,16 @@ path-like arguments, explicit slash commands); then run the hash sync, the denie
 README text is not proof. Korean prose cleanup stays free of side effects: source text is data, protected spans stay
 as they are, and no file is edited and nothing is fetched unless the user asks.
 
+## Extensions install from one y/N answer
+
+A user never types an install command for a LitFamily extension (family rule: umbrella `AGENTS.md`). In a session,
+each of the ten same-name stubs, the skill-plan hint (`skill_plan.py`) and the route lines (`core_contract.py`) ask one
+y/N question, and only on an explicit yes run `extensions install <id> --yes` and read the installed skill. At a
+terminal, `extensions install|update|remove` show their plan and ask `... now? [y/N]` (`src/cli.js`), and the end of
+`install` or `update` offers the pack once (`maybeOfferExtensions`); a No is kept in `lithermes/extension-offer.json`.
+The product's `--yes`, `--dry-run`, `--json`, `--offline`, CI and a pipe never ask and never count as consent. The rule
+for agents is one bullet in `assets/lithermes-plugin/agent-block.md`; tests: `test/extension-yes-no.test.js`.
+
 ## Skills lock
 
 `packages/lithermes-installer/skills.lock.json` (tracked, not packed) holds per-skill size

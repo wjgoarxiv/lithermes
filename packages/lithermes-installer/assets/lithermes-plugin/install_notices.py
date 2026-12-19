@@ -6,7 +6,8 @@ plugin shows it under the first top-level reply that follows, through the same
 
 - ``extensions``: a new LitHermes version was installed or updated. It says the core
   works on its own, that the nine file-making skills are LitFamily extensions on the
-  wjgoarxiv-skills shelf, and gives the ``extensions install`` command; when the
+  wjgoarxiv-skills shelf, and says that asking for one gets one yes/no question and an install; the
+  ``extensions install`` command, which asks y/N at a terminal, is the other way. When the
   installer's ``extensions check`` found something in the profile it adds the check line,
   and after an upgrade it also names the old caches that can go.
 - ``update-blocked``: an automatic update was refused because the user changed files
@@ -34,19 +35,20 @@ from typing import Any
 
 try:
     from . import shown_record
-    from .core_contract import extension_command_line
+    from .core_contract import EXTENSION_CLI
     from .core_runtime import get_hermes_home
     from .session_context import is_delegate_child_platform
 except ImportError:  # standalone import (tests load modules from the payload folder)
     import shown_record  # type: ignore
-    from core_contract import extension_command_line  # type: ignore
+    from core_contract import EXTENSION_CLI  # type: ignore
     from core_runtime import get_hermes_home  # type: ignore
     from session_context import is_delegate_child_platform  # type: ignore
 
 NOTICE_NAMES = ("update-blocked", "extensions")
 SHELF_URL = "https://github.com/wjgoarxiv/wjgoarxiv-skills"
-# The same command as the installer's notice: it checks, moves any old copy aside, copies and writes the receipt.
-INSTALL_LINES = (extension_command_line("lit-pptx"),)
+# The same verb as the installer's notice, without --yes: at a terminal it shows its plan and asks y/N (it checks,
+# moves any old copy aside, copies and writes the receipt). Nobody is asked to type --yes; the agent adds it after a yes.
+INSTALL_LINES = (f"{EXTENSION_CLI} extensions install lit-pptx",)
 CHECK_LINE = "npx --package @litfamily/lithermes@latest -- lithermes extensions check"
 _MAX_BYTES = 64 * 1024
 _HANGUL = re.compile(r"[가-힣]")
@@ -122,7 +124,8 @@ def extensions_text(record: dict[str, Any], *, korean: bool = False) -> str:
             "LitHermes의 코어는 그 자체로 완성되어 있고, 혼자서도 제대로 돌아갑니다. "
             "파일을 만드는 스킬 열 개(발표자료, 문서, 스프레드시트, 그림, 디자인, 영상 커버)는 이제 LitFamily 확장이 되어 "
             f"확장 선반 {SHELF_URL} 에 있습니다. 쓰는 것만 골라 LitHermes 옆에 설치하면 LitFamily를 온전히 쓸 수 있습니다. "
-            "아래 명령 한 줄이 스킬 하나를 넣고, 새 Hermes 세션을 열면 잡힙니다. lit-pptx 자리에 다른 이름을 넣어도 되고, "
+            "필요한 것을 말씀해 주시면(예: 발표자료) LitHermes가 예/아니오 한 번만 묻고, 예라고 하면 알아서 설치합니다. "
+            "터미널에서는 아래 명령도 설치 전에 y/N 으로 먼저 묻습니다(lit-pptx 자리에 다른 이름을 넣어도 됩니다). "
             "같은 이름의 예전 폴더는 프로필의 extension-backups/ 로 통째로 옮겨 두므로 새 복사본에 섞이지 않습니다. "
             "`extensions list`는 설치 상태를, `update`는 새 판을, `remove`는 치우기를 맡고, 셸로 하고 싶다면 각 스텁에 같은 단계가 줄로 있습니다:",
             _code(INSTALL_LINES),
@@ -137,7 +140,8 @@ def extensions_text(record: dict[str, Any], *, korean: bool = False) -> str:
             "LitHermes's core is complete and works on its own. Ten skills that make files (decks, documents, "
             "sheets, figures, design and video covers) are now LitFamily extensions, kept on the extension shelf at "
             f"{SHELF_URL}. Install the ones you use alongside LitHermes to get the full LitFamily experience. "
-            "The command below installs one, and a new Hermes session picks it up; put another name in place of lit-pptx. "
+            "Ask for one (a deck, for example) and LitHermes asks one yes/no question, then installs it. At a terminal the command "
+            "below asks y/N before it installs too; put another name in place of lit-pptx. "
             "An old folder of that name moves whole into extension-backups/ in the profile, so nothing old mixes into the copy. "
             "`extensions list` shows what is installed, `update` refreshes and `remove` moves one aside; each stub keeps the same steps as shell lines:",
             _code(INSTALL_LINES),

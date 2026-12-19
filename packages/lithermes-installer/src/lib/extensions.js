@@ -15,7 +15,7 @@ const { parseDocument } = require("yaml");
 const { readConfig, readExternalSkillDirsConfig } = require("./config");
 const { writeFileAtomic } = require("./files");
 const { describeSpawnFailure, spawnTool } = require("./hostExec");
-const { LitHermesError, ensureHermesHome, expandHome } = require("./hermesDiscovery");
+const { LitHermesError, assertStateParent, ensureHermesHome, expandHome } = require("./hermesDiscovery");
 const { EXTENSION_CLI, EXTENSION_IDS, SHELF_URL, leftoverPaths } = require("./sessionNotices");
 
 // The same families as core_contract.MOVED_SKILL_FAMILIES (a test keeps them in step).
@@ -617,8 +617,11 @@ function placeExtension(ctx, id, sourceDir, commit) {
   }
 }
 
-function dryRunHead(verb, flags) {
-  return flags.yes && !flags["dry-run"] ? null : `lithermes extensions ${verb}: dry run, nothing changes. Add --yes to do it.`;
+// At a terminal the plan is followed by a y/N question (cli.js), so it is a plan, not a dry run.
+function dryRunHead(verb, flags, runtime = {}) {
+  if (flags.yes && !flags["dry-run"]) return null;
+  if (runtime.asking && !flags["dry-run"]) return `lithermes extensions ${verb}: the plan, nothing has changed yet.`;
+  return `lithermes extensions ${verb}: dry run, nothing changes. Add --yes to do it.`;
 }
 
 function installOrUpdate(verb, flags, positionals, runtime) {
@@ -628,7 +631,7 @@ function installOrUpdate(verb, flags, positionals, runtime) {
   if (verb === "install" && !ids.length) throw fail("lithermes extensions install: name one or more extensions, --family <name> or --all.", 2);
   const records = new Map((verb === "update" && !ids.length ? EXTENSION_IDS : ids).map((id) => [id, inspectExtension(id, ctx.home, ctx.roots)]));
   if (verb === "update" && !ids.length) ids = [...records.values()].filter((record) => record.state === "installed").map((record) => record.id);
-  const lines = [dryRunHead(verb, flags)].filter(Boolean);
+  const lines = [dryRunHead(verb, flags, runtime)].filter(Boolean);
   const refused = [];
   const work = [];
   for (const id of ids) {
@@ -663,7 +666,7 @@ function installOrUpdate(verb, flags, positionals, runtime) {
   if (verb === "update" && !write && source.kind === "cache") {
     if (source.pending) {
       lines.push(`no cached copy yet; --yes fetches it first and compares ${work.map((record) => record.id).join(", ")} after the fetch.`);
-      return { ok: true, message: lines.join("\n") };
+      return { ok: true, message: lines.join("\n"), changes: work.length };
     }
     lines.push("compared with the cached copy; --yes fetches first, so the result may differ.");
   }
@@ -707,7 +710,7 @@ function installOrUpdate(verb, flags, positionals, runtime) {
     lines.push(`${record.id}: ${verb === "update" ? "updated" : "copied"}: ${placed.dest} (receipt ${RECEIPT})`);
   }
   if (write && plans.length) lines.push("Start a new Hermes session (or restart the gateway) to load the change.");
-  return { ok: skipped === 0, message: lines.join("\n") };
+  return { ok: skipped === 0, message: lines.join("\n"), changes: write ? 0 : plans.length };
 }
 
 function removeExtensions(flags, positionals, runtime) {
@@ -715,7 +718,7 @@ function removeExtensions(flags, positionals, runtime) {
   const write = Boolean(flags.yes && !flags["dry-run"]);
   const ids = resolveIds(flags, positionals, "remove");
   if (!ids.length) throw fail("lithermes extensions remove: name one or more extensions.", 2);
-  const lines = [dryRunHead("remove", flags)].filter(Boolean);
+  const lines = [dryRunHead("remove", flags, runtime)].filter(Boolean);
   const records = ids.map((id) => inspectExtension(id, ctx.home, ctx.roots));
   const refused = records.filter((record) => record.state !== "installed" && record.state !== "absent");
   if (refused.length) {
@@ -738,7 +741,7 @@ function removeExtensions(flags, positionals, runtime) {
     moved += 1;
   }
   if (moved) lines.push("Start a new Hermes session (or restart the gateway) to drop it from the skill list.");
-  return { ok: true, message: lines.join("\n") };
+  return { ok: true, message: lines.join("\n"), changes: write ? 0 : records.filter((record) => record.state === "installed").length };
 }
 
 function pruneBackups(flags, runtime) {
@@ -791,6 +794,49 @@ function pruneVersions(flags, runtime) {
   };
 }
 
+// The end-of-install offer (cli.js maybeOfferExtensions): the extensions a y/N may install, and the ones left alone.
+// An id is offered only when nothing of that name is anywhere Hermes reads, so the offer never moves or hides a
+// skill of the user's; each one left out is named with the reason.
+function offerCandidates(flags = {}, runtime = {}) {
+  const ctx = context(flags, runtime);
+  const ids = [];
+  const skipped = [];
+  for (const id of EXTENSION_IDS) {
+    const record = inspectExtension(id, ctx.home, ctx.roots);
+    if (record.state === "installed") continue;
+    const reasons = record.state === "absent" ? blockers(record, {}) : [`${record.dest} is not an extension install (${record.state})`];
+    if (reasons.length) skipped.push({ id, reason: reasons[0] });
+    else ids.push(id);
+  }
+  return { home: ctx.home, ids, skipped };
+}
+
+// A no to the offer is remembered in the product's own state folder, so the next install or update does not ask.
+function offerFile(home) {
+  return path.join(home, "lithermes", "extension-offer.json");
+}
+
+function offerDeclined(home) {
+  try {
+    const stat = lstat(offerFile(home));
+    if (!stat || !stat.isFile()) return false;
+    return JSON.parse(fs.readFileSync(offerFile(home), "utf8")).declined === true;
+  } catch {
+    return false;
+  }
+}
+
+function declineOffer(home) {
+  try {
+    assertStateParent(home);
+    fs.mkdirSync(path.dirname(offerFile(home)), { recursive: true });
+    writeFileAtomic(offerFile(home), `${JSON.stringify({ schemaVersion: 1, declined: true, at: new Date().toISOString() }, null, 2)}\n`, "utf8");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function validateVerbFlags(verb, flags) {
   const allowed = new Set([...VERB_FLAGS[verb], "hermes-home"]);
   const extra = Object.keys(flags).filter((key) => !allowed.has(key));
@@ -825,9 +871,12 @@ module.exports = {
   VERB_FLAGS,
   cacheDir,
   checkExtensions,
+  declineOffer,
   extensionsSummary,
   hashTree,
   inspectExtension,
+  offerCandidates,
+  offerDeclined,
   readReceipt,
   runExtensions,
   skillRoots,

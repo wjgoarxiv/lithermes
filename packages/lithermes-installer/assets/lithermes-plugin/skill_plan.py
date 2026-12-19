@@ -341,14 +341,17 @@ def plan_line(plan: SkillPlan, *, marks: bool = True) -> str:
 
 
 def install_line(plan: SkillPlan, *, short: bool = False) -> str:
-    """One line naming every missing extension once, with the command pattern that installs each."""
+    """One line naming every missing extension once, and the one y/N question that installs them."""
     missing = [entry.id for entry in plan.entries if entry.moved and not entry.installed]
     if not missing:
         return ""
     if short:
-        return f"Not installed on this profile: {', '.join(missing)} (`extensions install <id> --yes`)."
+        return f"Not installed: {', '.join(missing)}. Ask one y/N (default No); on yes run `extensions install <id> --yes`."
     command = extension_command_line(missing[0]).replace(missing[0], "<id>")
-    return f"Not installed on this profile: {', '.join(missing)}. Install one with `{command}`, then open a new session."
+    return (
+        f"Not installed on this profile: {', '.join(missing)}. Ask one y/N for all (default No); on an explicit yes run `{command}`, then read "
+        "its skills/<id>/SKILL.md; on no, ask no more this session."
+    )
 
 
 def plan_ids(plan: SkillPlan | None) -> list[str]:
@@ -438,7 +441,7 @@ def _render(plan: SkillPlan, compact: int) -> str:
         lines.append(
             "Say the final plan right after the probe line in the same `Skill plan:` form. Never load all up front: "
             'skill_view("lithermes:<id>"), or skill_view("<id>") for an extension. '
-            "A skill not installed is not loaded: give its install line once and go on without it."
+            "A skill not installed is not loaded unless the user says yes to the install question below."
         )
     missing = install_line(plan, short=short)
     if missing:

@@ -286,9 +286,9 @@ Drawings, plots, decks, documents, spreadsheets, interface design and review, fi
 | `lit-typographic-motion` | `variants/lithermes/lit-typographic-motion` |
 | `readme-studio` | `variants/lithermes/readme-studio` |
 
-Every route that opened one of them still works. `lit-pptx`, `/lit-pptx` and a bare `lit` with slide wording all reach a short stub of the same name. When the real skill is not installed, the stub tells you which folder it moved to and gives you the install lines, and builds nothing. When it is installed, the stub loads it with `skill_view` and hands over.
+Every route that opened one of them still works. `lit-pptx`, `/lit-pptx` and a bare `lit` with slide wording all reach a short stub of the same name. When the real skill is not installed, the stub asks one y/N question, installs it on an explicit yes and carries on with your request, and on a no builds nothing and does not ask again in that session; the install lines stay below as the manual route. When it is installed, the stub loads it with `skill_view` and hands over.
 
-The installer manages them for you with `lithermes extensions`. A verb that writes only prints its plan until you add `--yes`, and it writes nowhere else than the profile's `skills/<id>/`, its `extension-backups/` and its own shallow clone of the shelf in `lithermes/extensions-src/` of your cache folder (`$XDG_CACHE_HOME` or `~/.cache`). `--from <path>` uses a clone you already have. When git is missing or the network is down, it stops before it changes anything and says to use `--from`.
+The installer manages them for you with `lithermes extensions`. A verb that writes shows its plan, and at a terminal then asks `Install now? [y/N]` (`Update now?`, `Remove now?`); with no terminal, in CI or with `--dry-run` it only prints the plan, and `--yes` skips the question, and it writes nowhere else than the profile's `skills/<id>/`, its `extension-backups/` and its own shallow clone of the shelf in `lithermes/extensions-src/` of your cache folder (`$XDG_CACHE_HOME` or `~/.cache`). `--from <path>` uses a clone you already have. When git is missing or the network is down, it stops before it changes anything and says to use `--from`.
 
 ```sh
 npx --package @litfamily/lithermes@latest -- lithermes extensions install lit-pptx --yes

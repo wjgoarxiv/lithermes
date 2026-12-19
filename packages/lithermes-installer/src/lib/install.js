@@ -932,6 +932,8 @@ function installLitHermes(flags = {}) {
     return {
       message: lines.join("\n"),
       notice: installedVersion !== packageVersion ? extensionsNoticeLines({ upgradedFrom, leftovers, needsAction }).join("\n") : null,
+      // cli.js rebuilds the notice from these without the extensions line when it asks the pack question itself.
+      noticeParts: installedVersion !== packageVersion ? { upgradedFrom, leftovers, needsAction } : null,
     };
   }, state);
   } catch (error) {

@@ -39,6 +39,8 @@ const INSTALL_LINES = [
 // shell lines above as the manual route. The plugin's notice holds the same line (install_notices.py).
 const EXTENSION_CLI = "npx --package @litfamily/lithermes@latest -- lithermes";
 const EXTENSION_COMMAND_LINE = `${EXTENSION_CLI} extensions install lit-pptx --yes`;
+// What a person is shown: the same verb without --yes, which asks y/N at a terminal. The agent runs the --yes line.
+const EXTENSION_ASK_LINE = `${EXTENSION_CLI} extensions install lit-pptx`;
 
 // Notices wait here for the plugin to show them once, at the end of the first reply
 // after they were written (install_notices.py). The plugin renames a notice to
@@ -100,23 +102,17 @@ function leftoverPaths(hermesHome, env = process.env) {
   return [...new Set(found)].filter((candidate) => fs.lstatSync(candidate, { throwIfNoEntry: false })?.isDirectory());
 }
 
-// What install and update print once, after the receipt. Plain text, no colour, and
-// never part of a --json run. `needsAction` is what `extensions check` found in this profile.
-function extensionsNoticeLines({ upgradedFrom = null, leftovers = [], needsAction = 0 } = {}) {
-  const lines = [
-    "",
-    "LitFamily extensions",
-    "  LitHermes's core is complete and works on its own. Ten skills that make files (decks, documents,",
-    "  sheets, figures, design and video covers) are now LitFamily extensions, kept on the extension shelf at",
-    `  ${SHELF_URL}. Install the ones you use alongside LitHermes to get`,
-    "  the full LitFamily experience. This line installs one (an old folder of that name moves into",
-    "  extension-backups/ first), then a new Hermes session picks it up:",
-    `    ${EXTENSION_COMMAND_LINE}`,
-    `  IDs: ${EXTENSION_IDS.slice(0, 5).join(", ")},`,
-    `  ${EXTENSION_IDS.slice(5, -1).join(", ")} or ${EXTENSION_IDS[EXTENSION_IDS.length - 1]}; --family or --all take several.`,
-    "  `extensions list` shows what is installed, `update` refreshes, `remove` moves one aside. Each stub keeps",
-    "  the same steps as shell lines.",
-  ];
+// What install and update print once, after the receipt. Plain text, no colour, and never part of a --json run.
+// `needsAction` is what `extensions check` found in this profile. The extensions get one line, and no command that
+// installs without asking: the install verb asks y/N at a terminal, and Hermes asks in a session. `hint: false`
+// leaves that line out where the installer asks the question itself (cli.js maybeOfferExtensions).
+function extensionsNoticeLines({ upgradedFrom = null, leftovers = [], needsAction = 0, hint = true } = {}) {
+  const lines = [""];
+  if (hint) {
+    lines.push(
+      `  LitFamily extensions (optional, not installed): ${EXTENSION_IDS.length} skills that make files (decks, documents, sheets, figures, design, video covers) from ${SHELF_URL}. Ask Hermes for one, or run \`${EXTENSION_ASK_LINE}\` at a terminal; either asks y/N before it installs.`,
+    );
+  }
   if (needsAction > 0) {
     lines.push(`  This profile has ${needsAction === 1 ? "one thing" : `${needsAction} things`} to look at (a second copy or a folder without a receipt): ${EXTENSION_CLI} extensions check`);
   }
@@ -126,10 +122,11 @@ function extensionsNoticeLines({ upgradedFrom = null, leftovers = [], needsActio
       ...leftovers.map((leftover) => `    ${leftover}`),
     );
   }
-  return lines;
+  return lines.length > 1 ? lines : [];
 }
 
 module.exports = {
+  EXTENSION_ASK_LINE,
   EXTENSION_CLI,
   EXTENSION_COMMAND_LINE,
   EXTENSION_IDS,

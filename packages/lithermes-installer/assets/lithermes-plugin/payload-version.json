@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-12-17T23:29:19.198Z",
+  "syncedAt": "2026-12-19T05:24:12.954Z",
   "source": "bundled-payload",
-  "sourceHash": "a5ad714745bf6621e2f69e2ecc20e6d107e657bba3d9184a62996f763070c80a",
+  "sourceHash": "b89992ac544da9e86f3f642328bc2eaf0e7da819962473921968ab9928607043",
   "files": [
     {
       "path": "NOTICE.md",
@@ -21,7 +21,7 @@
     },
     {
       "path": "agent-block.md",
-      "sha256": "93dae88073a4f94f65b6eb97fc29005a52c9fa49237ddd32399cbf063fdc8cf2"
+      "sha256": "be8b7c6629b9fabecbc6423e9eae99c00e5b65bd655a7a368cd709833be7fa21"
     },
     {
       "path": "agent_block.py",
@@ -65,7 +65,7 @@
     },
     {
       "path": "core_contract.py",
-      "sha256": "a6407747768797f839a066ebcdab08738a26c8b3d0b241293d9b29f3feca8718"
+      "sha256": "c6bb9cb0c05adf66af893068acfbac9dd7b806fa9ed0bbafebb3becade4af75f"
     },
     {
       "path": "core_plans.py",
@@ -169,7 +169,7 @@
     },
     {
       "path": "install_notices.py",
-      "sha256": "2a2b9a96c4f7eb4291289684c012fe0ff70c1f89942cc97d0d6d0aa4b6eefe8a"
+      "sha256": "82003b6691f878f4c2bc66627e072dd9d329a168bd726849e83a8ee01912a764"
     },
     {
       "path": "invite.py",
@@ -273,7 +273,7 @@
     },
     {
       "path": "plugin.yaml",
-      "sha256": "bf3cd2ffcabd7faf538eda6dcf5d69005b593954393c74ca4dfadb5300f3391d"
+      "sha256": "e3fcd9b3d7ce22e3dbfea1ec4df88f7a91d3e7c8dcf7325550b5d9109fc229d0"
     },
     {
       "path": "provider_metrics.py",
@@ -389,7 +389,7 @@
     },
     {
       "path": "skill_plan.py",
-      "sha256": "ff5e9fab0f5d185972c34ea9e16ad8521775e50d12707c9940177f75862b8ff8"
+      "sha256": "271177b3ef383d1b1dd00853bcaa488abbb679f1d8d7cb598ef039256de00d17"
     },
     {
       "path": "skills/autoconference/LICENSE",
@@ -729,7 +729,7 @@
     },
     {
       "path": "skills/frontend-ui-ux/SKILL.md",
-      "sha256": "d2f09288463221c9d64cd7a136dca4abdd085e0b8a5522bedc290d8f154c3e61"
+      "sha256": "03d45fdc8386e73227222a7ba8f0ade9bd15bce237fec568edca81e88d9d110b"
     },
     {
       "path": "skills/frontend-ui-ux/references/craft-floor.md",
@@ -1145,11 +1145,11 @@
     },
     {
       "path": "skills/lit-diagram-drawer/SKILL.md",
-      "sha256": "6f00fdccb89f3d6006fc4112e6a24c29fdd250b310feb8f5a1ffcdbc571b43f1"
+      "sha256": "7b26877362adb953d50d616183e599fe58afe3eab24fa6cef282b9e27be31ecc"
     },
     {
       "path": "skills/lit-docx/SKILL.md",
-      "sha256": "107041d338d0d854fce034425f266372c4c4c3fa0a423c6eaea0027624715c6e"
+      "sha256": "98bbf3366dbb65dfec2753f5494a1f39e339a75db589c78c8d507e9a87e6b3f1"
     },
     {
       "path": "skills/lit-handoff/ORIGIN.json",
@@ -1461,15 +1461,15 @@
     },
     {
       "path": "skills/lit-pptx/SKILL.md",
-      "sha256": "4c7025be7abbbda15594480bf5c996c2ac5dd818fa1a54e8a06d8eaf79cb041d"
+      "sha256": "73743969781a88ce258f76da6240ef48d954cb3ce1658cd1beebd6165d2cb449"
     },
     {
       "path": "skills/lit-schematic/SKILL.md",
-      "sha256": "9a8c18adce96f68854667091cbfbe40e799be102c3a2e32d32e24578a9ce70dd"
+      "sha256": "ec54a961dc657cd8aa48d3e8c740154b5f7ed2069839998fc5f74c97ca91b017"
     },
     {
       "path": "skills/lit-scientific-visualization/SKILL.md",
-      "sha256": "da6575187dc824d46adfc77aecf0e43cea2fb2909fdce1c78dcdab624e5166cd"
+      "sha256": "03638d3031302918f1bbfea293e05e100c48a40e237bad7746b34db7e7e55939"
     },
     {
       "path": "skills/lit-team/SKILL.md",
@@ -1481,11 +1481,11 @@
     },
     {
       "path": "skills/lit-typographic-motion/SKILL.md",
-      "sha256": "52911ce14cb5dc34bdc78eea4aa456025f6313ed45b73f199cea2945a23a88c9"
+      "sha256": "85b703a2362d1dd5641a3a311211081f298220d5b4b8d495777bb18a92fe8aa4"
     },
     {
       "path": "skills/lit-xlsx/SKILL.md",
-      "sha256": "ff519ae160cf65128900e23dcc45d12b0b22c5b6f46ff31c7aab536c683a8fef"
+      "sha256": "f553382195dbb097c1b2c03ce635f7996411b00805b5c4232277cc54bf446bc5"
     },
     {
       "path": "skills/litgoal/.gitkeep",
@@ -1613,7 +1613,7 @@
     },
     {
       "path": "skills/readme-studio/SKILL.md",
-      "sha256": "fc698fac12258227edc28a8a6bb0f5a3415b48700a7e1b1e7a02a0eb14a3fbd7"
+      "sha256": "e70911c6d6ce24213556f283c6946a29d3513281a11530b30aaf4662506f78b7"
     },
     {
       "path": "skills/refactor/SKILL.md",
@@ -1657,7 +1657,7 @@
     },
     {
       "path": "skills/visual-qa/SKILL.md",
-      "sha256": "2cd4411dee0a54a942b5569c1c06fe196054cb4f792d4dd866f463c007f35111"
+      "sha256": "3a040d9f33f50bd8f9f1b3a129873abe48e022e619c30aad608b1e2fd99604f3"
     },
     {
       "path": "skills/wikify/LICENSE",

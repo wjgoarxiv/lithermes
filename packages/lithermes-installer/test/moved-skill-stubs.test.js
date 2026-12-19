@@ -72,6 +72,21 @@ test("every stub and every moved notice calls the skill a LitFamily extension", 
   assert.match(plugin("diagnostics.py"), /LitFamily extensions answer through same-name stubs/);
 });
 
+test("every stub asks one y/N and installs only on an explicit yes, then carries on from the installed skill", () => {
+  for (const id of Object.keys(MOVED)) {
+    const text = stub(id);
+    assert.ok(text.includes(`Install the LitFamily extension ${id} from the wjgoarxiv-skills shelf into this profile's skills/? [y/N]`), `${id} asks the question`);
+    for (const part of ["`clarify` tool", "default No", "ask once for all of them", "Only on an explicit yes", `extensions install ${id} --yes`,
+      `read \`skills/${id}/SKILL.md\``, "a new Hermes session is needed", "do not ask again this session", "never say it was installed", "ask before any `--allow-shadow`",
+      "never delete or move a skill of the user's", "never `--allow-shadow` or a move of the user's own skill unasked"]) {
+      assert.ok(text.includes(part), `${id} says: ${part}`);
+    }
+    assert.doesNotMatch(text, /Never run the install lines yourself|The user runs it/, `${id} no longer hands the command to the user`);
+    assert.ok(text.includes("git clone https://github.com/wjgoarxiv/wjgoarxiv-skills.git"), `${id} keeps the manual lines as a fallback`);
+    assert.ok(Buffer.byteLength(text) <= 9000, `${id} stays a stub (${Buffer.byteLength(text)} B)`);
+  }
+});
+
 test("no moved body ships: the pack holds the stubs, the kept probe and nothing else of the five families", () => {
   const { pack } = readLock();
   for (const [id] of Object.entries(MOVED)) {

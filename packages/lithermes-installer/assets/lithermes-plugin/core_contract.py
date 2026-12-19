@@ -81,8 +81,9 @@ def extension_install_lines(name: str, source: str | None = None) -> tuple[str, 
 
 
 # The installer does the same steps in code (its `extensions install <id> --yes` verb, src/lib/extensions.js):
-# check, move an old copy aside, copy, receipt. Routes and the in-session notice give this line; the stubs
-# keep the five shell lines above as the manual route.
+# check, move an old copy aside, copy, receipt. The agent runs this line itself after the user's explicit yes (the
+# routes and stubs say so); a person at a terminal runs the verb without --yes and is asked y/N. The stubs keep the
+# five shell lines above as the manual route.
 EXTENSION_CLI = "npx --package @litfamily/lithermes@latest -- lithermes"
 
 
@@ -105,10 +106,11 @@ def moved_skill_lines(name: str) -> tuple[str, ...]:
         f"Mode Contract: {name} is a LitFamily extension, kept at {where}/ in the wjgoarxiv-skills repository; "
         "this route loads its same-name stub.",
         f'If {name} (no lithermes: prefix) is in <available_skills>, load skill_view("{name}") and follow it. '
-        "Otherwise build nothing: say it is a LitFamily extension and give the user, in one code block and unchanged, the "
-        "command below; the user runs it in a terminal, then opens a new session. It moves an old "
-        f"skills/{name}/ aside into extension-backups/ before copying, so never shorten it to a bare cp -R. A user who "
-        f'wants shell lines instead gets the five under "Install for Hermes" in skill_view("lithermes:{name}"). The command is:',
+        "Otherwise build nothing: ask the user one yes/no question in their language (default No) to install it from the "
+        "shelf. Only on an explicit yes, run the command below, read "
+        f"skills/{name}/SKILL.md and carry on; on no, install nothing and do not ask again this session. It moves an old "
+        f"skills/{name}/ into extension-backups/, never deletes it. "
+        f'Manual lines: "Install for Hermes" in skill_view("lithermes:{name}"). The command is:',
         extension_command_line(name),
     )
 

@@ -35,14 +35,11 @@ function ageInstall(hermesHome, from = "1.0.39") {
 }
 
 const NOTICE_LINES = [
-  "LitFamily extensions",
-  "LitHermes's core is complete and works on its own.",
-  "are now LitFamily extensions, kept on the extension shelf at",
-  "https://github.com/wjgoarxiv/wjgoarxiv-skills",
-  "full LitFamily experience",
-  `    ${require("../src/lib/sessionNotices").EXTENSION_COMMAND_LINE}`,
-  "extension-backups/",
-  "`extensions list` shows what is installed, `update` refreshes, `remove` moves one aside.",
+  "LitFamily extensions (optional, not installed):",
+  "skills that make files (decks, documents, sheets, figures, design, video covers) from https://github.com/wjgoarxiv/wjgoarxiv-skills",
+  "Ask Hermes for one, or run",
+  `\`${require("../src/lib/sessionNotices").EXTENSION_ASK_LINE}\``,
+  "either asks y/N before it installs",
 ];
 
 test("a fresh install prints the LitFamily extensions notice and leaves it for the first session", () => {
@@ -50,13 +47,10 @@ test("a fresh install prints the LitFamily extensions notice and leaves it for t
   const result = install(h);
   assert.equal(result.status, 0, result.stderr);
   for (const line of NOTICE_LINES) assert.ok(result.stdout.includes(line), `missing: ${line}\n${result.stdout}`);
-  for (const id of ["lit-pptx", "lit-docx", "lit-xlsx", "lit-diagram-drawer", "lit-schematic", "lit-scientific-visualization",
-    "frontend-ui-ux", "visual-qa", "lit-typographic-motion", "readme-studio"]) {
-    assert.ok(result.stdout.includes(id), id);
-  }
+  assert.doesNotMatch(result.stdout, /extensions install lit-pptx --yes/, "no command that installs without asking is printed");
   const block = result.stdout.slice(result.stdout.indexOf("LitFamily extensions")).trimEnd().split("\n");
   assert.doesNotMatch(result.stdout, /things? to look at/, "a fresh profile has nothing for extensions check");
-  assert.ok(block.length <= 14, `the notice stays short (${block.length} lines)`);
+  assert.ok(block.length <= 3, `the notice stays one line (${block.length} lines)`);
   assert.doesNotMatch(result.stdout, /\x1b\[/, "no colour under NO_COLOR");
   assert.doesNotMatch(result.stdout, /old version left these behind/, "a fresh install has nothing left behind");
   const pending = JSON.parse(fs.readFileSync(path.join(h, "lithermes", "notices", "extensions.json"), "utf8"));

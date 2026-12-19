@@ -106,7 +106,7 @@ LitHermes는 세션마다 따라갈 순서를 주고 그 기록을 남기며, �
 
 ## 설치
 
-Hermes Agent와 Node.js 18 이상, 그리고 Hermes 홈(기본 `~/.hermes`)에 쓸 권한이 필요합니다. 이 문서는 `@litfamily/lithermes@1.1.3` 기준입니다. 아무 터미널에서나 실행하세요.
+Hermes Agent와 Node.js 18 이상, 그리고 Hermes 홈(기본 `~/.hermes`)에 쓸 권한이 필요합니다. 이 문서는 `@litfamily/lithermes@1.1.4` 기준입니다. 아무 터미널에서나 실행하세요.
 
 ```sh
 npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes --no-style
@@ -145,7 +145,7 @@ LitHermes의 코어는 그 자체로 완성되어 있고, 혼자서도 제대로
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/diagrams/core-extensions.ko.dark.png" /><img src="./docs/assets/readme/diagrams/core-extensions.ko.light.png" width="960" alt="LitHermes 패키지에는 다섯 묶음(일 굴리기, 검토하기, 생각하고 조사하기, 이어 가기, 문장과 코드 도구)으로 나눈 코어 스킬 32개와 확장 스텁 10개가 들어 있다. 스텁은 wjgoarxiv-skills 선반의 variants/lithermes/&lt;id&gt;를 가리키고, 선반에는 decks, documents(lit-docx와 lit-xlsx), figures, design, video-covers 다섯 패밀리에 열 스킬이 있다. lithermes extensions install &lt;id&gt; --yes는 네 단계로 하나를 들인다. Hermes가 스킬을 읽는 폴더에 같은 이름의 스킬이 있는지 보고 겹치면 멈추고, 예전 skills/&lt;id&gt;를 extension-backups/로 통째로 옮기고, 비워진 자리에 Hermes판을 복사하고, 영수증 .litfamily-extension.json을 남긴다. 나머지 동사는 list, check, update, remove, prune-backups다." /></picture></p>
 
-**명령으로 설치하기.** 확장마다 Hermes판이 있고, `variants/lithermes/` 아래 폴더 하나가 스킬 하나입니다. 아래 한 줄로 프로필에 들이고 새 Hermes 세션을 열면 잡힙니다. `--yes`가 없으면 계획만 보여 줍니다.
+**명령으로 설치하기.** 확장마다 Hermes판이 있고, `variants/lithermes/` 아래 폴더 하나가 스킬 하나입니다. 아래 한 줄로 프로필에 들이고 새 Hermes 세션을 열면 잡힙니다. 터미널에서는 계획을 보여 준 뒤 `Install now? [y/N]`으로 한 번 묻고, Hermes도 발표자료 같은 것을 부탁하면 똑같이 한 번만 묻습니다. `--yes`는 스크립트에서 이 질문을 건너뜁니다.
 
 ```sh
 npx --package @litfamily/lithermes@latest -- lithermes extensions install lit-pptx --yes

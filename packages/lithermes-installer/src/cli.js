@@ -22,8 +22,8 @@ const {
   setOutputStyleConfig,
   writeConfig,
 } = require("./lib/config");
-const { extensionsNoticeLines, leftoverPaths } = require("./lib/sessionNotices");
-const { VERBS, extensionsSummary, runExtensions } = require("./lib/extensions");
+const { EXTENSION_ASK_LINE, EXTENSION_IDS, SHELF_URL, extensionsNoticeLines, leftoverPaths, removeNotice } = require("./lib/sessionNotices");
+const { VERBS, declineOffer, extensionsSummary, offerCandidates, offerDeclined, runExtensions } = require("./lib/extensions");
 const { writeProjectAgentFile } = require("./lib/agentFile");
 const {
   PERMISSION_HINTS, PERMISSION_MODES, current: currentSetting, permissionLine, resolveInstallPermissionMode, runConfig, writeProductConfig,
@@ -448,6 +448,85 @@ async function maybePickHudAccent(flags, runtime = {}, { promptForAccent = false
   if (entry) report("HUD accent", applyHud(entry.accent, flags));
 }
 
+// One yes/no at a terminal. Only a y or yes is a yes: Enter, anything else and the end of input are a no.
+function askYesNo(question, input, output) {
+  return new Promise((resolve) => {
+    const rl = readline.createInterface({ input, output, terminal: false });
+    rl.on("close", () => resolve(false));
+    rl.question(question, (answer) => {
+      resolve(/^\s*y(es)?\s*$/i.test(answer));
+      rl.close();
+    });
+  });
+}
+
+function terminalOf(runtime = {}) {
+  const env = runtime.env || process.env;
+  const streams = runtime.streams || { stdin: process.stdin, stdout: process.stdout };
+  const input = streams.stdin || process.stdin;
+  const output = streams.stdout || process.stdout;
+  const interactive = (runtime.isInteractive ?? Boolean(input.isTTY && output.isTTY)) && !("CI" in env);
+  return { env, input, output, interactive };
+}
+
+// C: the pack the end-of-install question would install, or null when none is asked (the answer was not
+// invited, the run is not a person at a terminal, a no was remembered, or nothing is left to install). The
+// product's own --yes never reaches here as consent: `prompt` is true only where the install asked its other questions.
+function extensionOfferPlan(flags, runtime = {}, prompt = false) {
+  if (!prompt || flags["dry-run"] || flags.json || flags.offline) return null;
+  const { env, interactive } = terminalOf(runtime);
+  if (!interactive) return null;
+  const home = resolveHome(flags);
+  if (offerDeclined(home)) return null;
+  // A profile folder that is not there yet (the first install) holds no extension, and the install is about to make it.
+  if (!fs.existsSync(home)) return { home, ids: [...EXTENSION_IDS], skipped: [] };
+  try {
+    const plan = offerCandidates({ "hermes-home": home }, { env });
+    return plan.ids.length ? plan : null;
+  } catch {
+    return null;
+  }
+}
+
+// One y/N for the skill pack. Yes installs it; No or Enter installs nothing, says how to add it later and is
+// remembered so the next install or update does not ask. A failed install shows the real error, is never reported
+// installed and is not remembered as a no. Returns "installed", "declined", "failed" or null (not asked).
+async function maybeOfferExtensions(flags, runtime = {}, { prompt = false, cards = null, report = logLine } = {}) {
+  const plan = extensionOfferPlan(flags, runtime, prompt);
+  if (!plan) return null;
+  const { env, input, output } = terminalOf(runtime);
+  const count = plan.ids.length;
+  const question = `LitFamily extensions (optional): install ${count} ${count === 1 ? "skill that makes" : "skills that make"} files (decks, documents, sheets, figures, design, video covers) from ${SHELF_URL} into ${path.join(plan.home, "skills")}? Nothing of yours is moved or deleted.`;
+  const left = plan.skipped.length ? `Left alone, a skill of that name is already there: ${plan.skipped.map(({ id }) => id).join(", ")}.` : "";
+  let wanted;
+  if (cards) {
+    wanted = await cards.confirm({ title: "LitFamily extensions", note: [left, question].filter(Boolean).join(" ") });
+  } else {
+    if (left) console.log(left);
+    wanted = await askYesNo(`${question} [y/N] `, input, output);
+  }
+  if (!wanted) {
+    declineOffer(plan.home);
+    report("LitFamily extensions", `Not installed. Add them later: ask Hermes for a deck, or run \`${EXTENSION_ASK_LINE}\` (it asks first).`);
+    return "declined";
+  }
+  const say = cards ? (text) => report("LitFamily extensions", text) : (text) => console.error(text);
+  try {
+    const installFlags = { "hermes-home": plan.home, yes: true, ...(typeof flags.from === "string" ? { from: flags.from } : {}) };
+    const result = runExtensions("install", plan.ids, installFlags, { env });
+    if (!result.ok) {
+      say(`LitFamily extensions: not installed.\n${result.message}`);
+      return "failed";
+    }
+    removeNotice(plan.home, "extensions");
+    report("LitFamily extensions", result.message);
+    return "installed";
+  } catch (error) {
+    say(`LitFamily extensions: not installed. ${error instanceof Error ? error.message : String(error)}\nTry again later with \`${EXTENSION_ASK_LINE}\`, or follow the manual lines in the lit-pptx skill.`);
+    return "failed";
+  }
+}
+
 // Hermes rings the terminal bell (plus a desktop notice) at the end of a turn
 // when display.bell_on_complete is true; its default is off. The installer sets
 // it only on --bell or a "y" to the interactive question, never changes a value
@@ -581,6 +660,7 @@ async function installCards(flags, runtime = {}) {
     !named("style") && !flags["no-style"],
     !flags.bell && !flags["no-bell"] && readBellOnCompleteConfig(readConfig(resolveHome(flags))) === null,
     !named("permission-mode") && !flags.yolo,
+    Boolean(extensionOfferPlan(flags, runtime, true)),
   ];
   // Round or square is the TUI card's own answer, so every surface agrees; asked once for the run.
   const { hasRoundCaps, isRich } = await import(pathToFileURL(widgetSource).href);
@@ -612,9 +692,12 @@ async function installWithCards(flags, runtime, cards) {
   steps.finish();
   const answers = [];
   let ends = null;
+  // The extensions line gives way to the question itself when the pack is offered below.
+  const offering = Boolean(extensionOfferPlan(flags, runtime, true));
+  const notice = result.noticeParts ? extensionsNoticeLines({ ...result.noticeParts, hint: !offering }).join("\n") : result.notice;
   const close = () => {
     cards.summary(receiptSections(result.message, answers, ends));
-    if (result.notice) cards.notice(result.notice);
+    if (notice) cards.notice(notice);
   };
   cards.onStop(close);
   const report = (label, text) => answers.push({ label, text });
@@ -624,6 +707,7 @@ async function installWithCards(flags, runtime, cards) {
     await maybePickOutputStyle(flags, { prompt: true, cards, report });
     await maybeOfferBell(flags, runtime, { prompt: true, cards, report });
     await maybePickPermissionMode(flags, runtime, { prompt: true, cards, report });
+    await maybeOfferExtensions(flags, runtime, { prompt: true, cards, report });
   } finally {
     close();
   }
@@ -650,7 +734,7 @@ async function runUpdate(flags, runtime = {}) {
   ];
   if (compareStableSemver(latest, running) <= 0) {
     console.log(`LitHermes ${running} is the newest on npm (${latest}); ${flags["dry-run"] ? "an update would reinstall it with your saved choices" : "reinstalling it with your saved choices"}.`);
-    if (!flags["dry-run"]) await main(["install", ...passed], runtime);
+    if (!flags["dry-run"]) await main(["install", ...passed], { ...runtime, offerExtensions: true });
     return;
   }
   const npx = process.platform === "win32" ? "npx.cmd" : "npx";
@@ -660,11 +744,16 @@ async function runUpdate(flags, runtime = {}) {
     return;
   }
   console.log(`LitHermes ${latest} is on npm (this is ${running}); installing it with your saved choices.`);
-  const result = (runtime.spawnSync || spawnSync)(npx, argv, { stdio: "inherit", shell: process.platform === "win32" });
+  // The newer copy installs with --yes, which is not consent to the pack; this process asks once it is done.
+  const result = (runtime.spawnSync || spawnSync)(npx, argv, {
+    stdio: "inherit", shell: process.platform === "win32", env: { ...(runtime.env || process.env), LITHERMES_EXTENSION_OFFER: "parent" },
+  });
   if (!result || result.status !== 0) {
     console.error(`LitHermes update: installing ${latest} failed; run \`lithermes doctor --offline\` to see the copy in place.`);
     process.exitCode = 1;
+    return;
   }
+  await maybeOfferExtensions(flags, runtime, { prompt: true });
 }
 
 async function main(argv, runtime = {}) {
@@ -746,9 +835,27 @@ async function main(argv, runtime = {}) {
     return;
   }
   if (command === "extensions") {
-    const result = runExtensions(positionals[1], positionals.slice(2), flags, runtime);
+    const verb = positionals[1];
+    const ids = positionals.slice(2);
+    // B: at a terminal, install, update and remove show their plan and then ask; --yes, --dry-run, CI and a pipe never wait.
+    const asking = ["install", "update", "remove"].includes(verb) && !flags.yes && !flags["dry-run"] && !flags.json && terminalOf(runtime).interactive;
+    const result = runExtensions(verb, ids, flags, asking ? { ...runtime, asking: true } : runtime);
     console.log(result.message);
-    if (!result.ok) process.exitCode = 1;
+    if (!result.ok) {
+      process.exitCode = 1;
+      return;
+    }
+    if (asking && result.changes > 0) {
+      const { input, output } = terminalOf(runtime);
+      const word = { install: "Install", update: "Update", remove: "Remove" }[verb];
+      if (await askYesNo(`${word} now? [y/N] `, input, output)) {
+        const done = runExtensions(verb, ids, { ...flags, yes: true }, runtime);
+        console.log(done.message);
+        if (!done.ok) process.exitCode = 1;
+      } else {
+        console.log("Nothing was changed.");
+      }
+    }
     return;
   }
   if (command === "config") {
@@ -808,6 +915,7 @@ async function main(argv, runtime = {}) {
       scheduleUpdateSafely(command, flags, runtime);
       return;
     }
+    const offerPrompt = prompted === "chosen" || runtime.offerExtensions === true;
     const spinner = shouldUseSpinner({ flags }) ? createSpinner({
       target: resolveHome(flags),
       version: require(path.join(__dirname, "..", "package.json")).version,
@@ -820,7 +928,9 @@ async function main(argv, runtime = {}) {
       });
       if (spinner) spinner.succeed("Installing LitHermes complete");
       console.log(spinner ? renderInstallReceipt(result.message) : result.message);
-      if (result.notice && !flags.json) console.log(result.notice);
+      const byParent = (runtime.env || process.env).LITHERMES_EXTENSION_OFFER === "parent";
+      const notice = result.noticeParts ? extensionsNoticeLines({ ...result.noticeParts, hint: !(offerPrompt && extensionOfferPlan(flags, runtime, true)) && !byParent }).join("\n") : "";
+      if (notice && !flags.json) console.log(notice);
     } catch (error) {
       if (spinner) spinner.fail(error instanceof Error ? error.message : "Unexpected install error.");
       throw error;
@@ -829,6 +939,7 @@ async function main(argv, runtime = {}) {
     await maybePickOutputStyle(flags, { prompt: prompted === "chosen" });
     await maybeOfferBell(flags, runtime, { prompt: prompted === "chosen" });
     await maybePickPermissionMode(flags, runtime, { prompt: prompted === "chosen" });
+    await maybeOfferExtensions(flags, runtime, { prompt: offerPrompt });
     const ends = await settleRoundEnds(flags, runtime);
     if (ends) console.log(ends);
     scheduleUpdateSafely(command, flags, runtime);
@@ -888,4 +999,4 @@ async function main(argv, runtime = {}) {
   console.log(helpText());
 }
 
-module.exports = { COMMAND_SPECS, STYLE_MENU, helpText, main, maybeOfferBell, parseArgs, validateArgs };
+module.exports = { COMMAND_SPECS, STYLE_MENU, helpText, main, maybeOfferBell, maybeOfferExtensions, parseArgs, validateArgs };

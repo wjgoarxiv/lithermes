@@ -1,13 +1,13 @@
-<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.3/readme-assets/cover-motion-still.webp" /><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.3/readme-assets/cover-motion.webp" width="100%" alt="LitFamily motion cover: a terminal in a sunset look. LitHermes's round-cornered goal card frames the screen with its stage map, proof gauge, goal, runs and gate, a pixel LITFAMILY wordmark and a striped half-sunk sun fill the middle, the row of seven product names lights LITHERMES, and a Hermes prompt types a request at the bottom." /></picture></p>
+<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.4/readme-assets/cover-motion-still.webp" /><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.4/readme-assets/cover-motion.webp" width="100%" alt="LitFamily motion cover: a terminal in a sunset look. LitHermes's round-cornered goal card frames the screen with its stage map, proof gauge, goal, runs and gate, a pixel LITFAMILY wordmark and a striped half-sunk sun fill the middle, the row of seven product names lights LITHERMES, and a Hermes prompt types a request at the bottom." /></picture></p>
 
 <p align="center">
-<a href="#install"><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.3/readme-assets/badge-version.svg" alt="1.1.3" /></a>
-<a href="https://github.com/wjgoarxiv/lithermes/blob/main/LICENSE"><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.3/readme-assets/badge-license.svg" alt="MIT license" /></a>
+<a href="#install"><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.4/readme-assets/badge-version.svg" alt="1.1.4" /></a>
+<a href="https://github.com/wjgoarxiv/lithermes/blob/main/LICENSE"><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.4/readme-assets/badge-license.svg" alt="MIT license" /></a>
 </p>
 
 <p align="center">
-<a href="https://github.com/wjgoarxiv/lithermes/blob/main/docs/guide.md"><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.3/readme-assets/lucide-book-open.svg" width="16" alt="" /> Guide</a> &nbsp;
-<a href="https://github.com/wjgoarxiv/lithermes/blob/main/LICENSE"><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.3/readme-assets/lucide-shield-check.svg" width="16" alt="" /> MIT</a>
+<a href="https://github.com/wjgoarxiv/lithermes/blob/main/docs/guide.md"><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.4/readme-assets/lucide-book-open.svg" width="16" alt="" /> Guide</a> &nbsp;
+<a href="https://github.com/wjgoarxiv/lithermes/blob/main/LICENSE"><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.4/readme-assets/lucide-shield-check.svg" width="16" alt="" /> MIT</a>
 </p>
 
 # LitHermes
@@ -18,7 +18,7 @@ LitHermes is an add-on for [Hermes Agent](https://github.com/NousResearch/hermes
 
 You ask Hermes for a feature. It writes the code and says it is finished, and a day later you find the tests never ran. You open a new session and explain the whole project again. With LitHermes you add `lit` to the same request. Hermes first writes down what "finished" means for this task, adds a test that fails, makes it pass, and ends by telling you what it checked and what it could not. When the session closes, it leaves a handoff note, and the next session in that project reads it and carries on.
 
-**[README and docs on GitHub](https://github.com/wjgoarxiv/lithermes#readme)** · [한국어](https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.3/README_Ko-KR.md)
+**[README and docs on GitHub](https://github.com/wjgoarxiv/lithermes#readme)** · [한국어](https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.4/README_Ko-KR.md)
 
 ## Install
 
@@ -96,7 +96,7 @@ LitHermes's core is complete and works on its own. Ten skills that make files (d
 npx --package @litfamily/lithermes@latest -- lithermes extensions install lit-pptx --yes
 ```
 
-It fetches a shallow copy of the shelf into its own cache folder (or uses your clone with `--from <path>`), stops and names the path when another skill of that name sits where Hermes reads skills, moves an old folder of that name whole into `extension-backups/` of the profile, so nothing old mixes into the copy, and writes a receipt beside it. Without `--yes` it only prints that plan. `extensions list`, `check`, `update`, `remove` and `prune-backups` do the rest. By hand, set `ID` and paste these lines in bash or zsh:
+It fetches a shallow copy of the shelf into its own cache folder (or uses your clone with `--from <path>`), stops and names the path when another skill of that name sits where Hermes reads skills, moves an old folder of that name whole into `extension-backups/` of the profile, so nothing old mixes into the copy, and writes a receipt beside it. At a terminal it shows that plan and asks `Install now? [y/N]`; without a terminal, or with `--dry-run`, it only prints it, and `--yes` skips the question. Hermes asks the same single y/N when you ask for a deck, and the end of an interactive install offers the whole pack once (a no is remembered). `extensions list`, `check`, `update`, `remove` and `prune-backups` do the rest. By hand, set `ID` and paste these lines in bash or zsh:
 
 ```sh
 git clone https://github.com/wjgoarxiv/wjgoarxiv-skills.git

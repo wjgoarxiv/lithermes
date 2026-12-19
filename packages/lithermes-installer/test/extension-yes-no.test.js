@@ -1,0 +1,384 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { PassThrough } = require("node:stream");
+const { spawnSync } = require("node:child_process");
+const { test } = require("node:test");
+const { main, maybeOfferExtensions } = require("../src/cli");
+const { RECEIPT } = require("../src/lib/extensions");
+const { EXTENSION_IDS } = require("../src/lib/sessionNotices");
+
+// Extensions install from one y/N answer: `extensions install|update|remove` ask at a terminal, and the end of a
+// product install offers the pack once. Everything runs in a throwaway Hermes home with a stand-in shelf clone.
+const bin = path.join(__dirname, "..", "bin", "lithermes.js");
+
+function box(t, ids = EXTENSION_IDS) {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "lithermes-yesno-")));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const home = path.join(root, "hermes");
+  const clone = path.join(root, "clone");
+  fs.mkdirSync(home, { recursive: true });
+  for (const id of ids) {
+    const dir = path.join(clone, "variants", "lithermes", id);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "SKILL.md"), `---\nname: ${id}\ndescription: ${id} v1\n---\nbody\n`);
+  }
+  return { root, home, clone };
+}
+
+// Runs main() with a fake terminal. `answer` is typed after the prompt appears; null types nothing, so a run that
+// asks anyway would hang and the test would time out. Returns what was printed and whether a prompt was written.
+async function drive(argv, { answer = null, interactive = true, env = {} } = {}) {
+  const stdin = new PassThrough();
+  const stdout = new PassThrough();
+  let shown = "";
+  stdout.on("data", (chunk) => {
+    shown += chunk;
+    if (answer !== null && /\[y\/N\] $/.test(shown)) stdin.write(`${answer}\n`);
+  });
+  const logs = [];
+  const originals = [console.log, console.error];
+  console.log = (message = "") => logs.push(String(message));
+  console.error = (message = "") => logs.push(String(message));
+  const priorExit = process.exitCode;
+  process.exitCode = undefined;
+  let error = null;
+  try {
+    await main(argv, { isInteractive: interactive, env, streams: { stdin, stdout } });
+  } catch (caught) {
+    error = caught;
+  }
+  const exitCode = process.exitCode ?? 0;
+  process.exitCode = priorExit;
+  [console.log, console.error] = originals;
+  return { shown, text: `${logs.join("\n")}\n${shown}`, exitCode, error, asked: /\[y\/N\] $/.test(shown) };
+}
+
+const skill = (b, id) => path.join(b.home, "skills", id);
+const ext = (b, verb, ...rest) => ["extensions", verb, ...rest, "--hermes-home", b.home];
+
+test("B: install at a terminal shows the plan, asks Install now? [y/N], and a y runs it with no second command", async (t) => {
+  const b = box(t);
+  const run = await drive(ext(b, "install", "lit-pptx", "--from", b.clone), { answer: "y" });
+  assert.equal(run.error, null);
+  assert.ok(run.asked, run.text);
+  assert.ok(run.text.includes("Install now? [y/N] "), run.text);
+  assert.ok(run.text.includes(`lit-pptx: would copy ${path.join(b.clone, "variants", "lithermes", "lit-pptx")}`), "the plan comes before the question");
+  assert.ok(!/dry run, nothing changes/.test(run.text), "the plan is not called a dry run when it is about to ask");
+  assert.ok(fs.existsSync(path.join(skill(b, "lit-pptx"), RECEIPT)), "installed with a receipt");
+  assert.ok(run.text.includes(`lit-pptx: copied: ${skill(b, "lit-pptx")}`), run.text);
+  assert.equal(run.exitCode, 0);
+});
+
+test("B: a no, Enter or an unclear answer installs nothing and says so", async (t) => {
+  for (const answer of ["n", "", "maybe", "nope"]) {
+    const b = box(t);
+    const run = await drive(ext(b, "install", "lit-pptx", "--from", b.clone), { answer });
+    assert.ok(run.asked, `${JSON.stringify(answer)} was asked`);
+    assert.ok(run.text.includes("Nothing was changed."), run.text);
+    assert.equal(fs.existsSync(skill(b, "lit-pptx")), false, `answer ${JSON.stringify(answer)} installs nothing`);
+    assert.equal(run.exitCode, 0);
+  }
+});
+
+test("B: --yes, --dry-run, CI and a non-terminal never wait for input", async (t) => {
+  const b = box(t);
+  const yes = await drive(ext(b, "install", "lit-pptx", "--from", b.clone, "--yes"));
+  assert.equal(yes.asked, false);
+  assert.ok(fs.existsSync(path.join(skill(b, "lit-pptx"), RECEIPT)));
+
+  const dry = await drive(ext(b, "install", "lit-docx", "--from", b.clone, "--dry-run"));
+  assert.equal(dry.asked, false);
+  assert.match(dry.text, /dry run, nothing changes\. Add --yes to do it\./);
+  assert.equal(fs.existsSync(skill(b, "lit-docx")), false);
+
+  const ci = await drive(ext(b, "install", "lit-docx", "--from", b.clone), { env: { CI: "true" } });
+  assert.equal(ci.asked, false);
+  assert.match(ci.text, /dry run, nothing changes\. Add --yes to do it\./);
+
+  const pipe = await drive(ext(b, "install", "lit-docx", "--from", b.clone), { interactive: false });
+  assert.equal(pipe.asked, false);
+  assert.match(pipe.text, /dry run, nothing changes\. Add --yes to do it\./);
+  assert.equal(fs.existsSync(skill(b, "lit-docx")), false);
+});
+
+test("B: a real piped run (no terminal) prints the plan and exits at once, and --json never waits", (t) => {
+  const b = box(t);
+  const env = { PATH: process.env.PATH, HOME: b.root, NO_COLOR: "1", LITHERMES_NO_UPDATE_CHECK: "1", LITHERMES_NO_AUTO_UPDATE: "1" };
+  const piped = spawnSync(process.execPath, [bin, ...ext(b, "install", "lit-pptx", "--from", b.clone)], { encoding: "utf8", env, input: "y\n", timeout: 20000 });
+  assert.equal(piped.status, 0, piped.stderr);
+  assert.match(piped.stdout, /dry run, nothing changes\. Add --yes to do it\./);
+  assert.doesNotMatch(piped.stdout, /\[y\/N\]/);
+  assert.equal(fs.existsSync(skill(b, "lit-pptx")), false, "a y on a pipe is not an answer");
+  const json = spawnSync(process.execPath, [bin, ...ext(b, "install", "lit-pptx", "--from", b.clone, "--json")], { encoding: "utf8", env, input: "y\n", timeout: 20000 });
+  assert.notEqual(json.status, 0);
+  assert.doesNotMatch(json.stdout + json.stderr, /\[y\/N\]/);
+  const list = spawnSync(process.execPath, [bin, ...ext(b, "list", "--json")], { encoding: "utf8", env, input: "y\n", timeout: 20000 });
+  assert.equal(list.status, 0, list.stderr);
+  assert.doesNotMatch(list.stdout, /\[y\/N\]/);
+});
+
+test("B: update asks Update now? and remove asks Remove now?, each with the same y/N rules", async (t) => {
+  const b = box(t);
+  await drive(ext(b, "install", "lit-pptx", "--from", b.clone, "--yes"));
+  fs.writeFileSync(path.join(b.clone, "variants", "lithermes", "lit-pptx", "SKILL.md"), "---\nname: lit-pptx\ndescription: lit-pptx v2\n---\nbody v2\n");
+  const no = await drive(ext(b, "update", "lit-pptx", "--from", b.clone), { answer: "n" });
+  assert.ok(no.text.includes("Update now? [y/N] "), no.text);
+  assert.match(fs.readFileSync(path.join(skill(b, "lit-pptx"), "SKILL.md"), "utf8"), /v1/);
+  const yes = await drive(ext(b, "update", "lit-pptx", "--from", b.clone), { answer: "y" });
+  assert.equal(yes.exitCode, 0, yes.text);
+  assert.match(fs.readFileSync(path.join(skill(b, "lit-pptx"), "SKILL.md"), "utf8"), /v2/);
+
+  const keep = await drive(ext(b, "remove", "lit-pptx"), { answer: "" });
+  assert.ok(keep.text.includes("Remove now? [y/N] "), keep.text);
+  assert.ok(fs.existsSync(skill(b, "lit-pptx")));
+  const gone = await drive(ext(b, "remove", "lit-pptx"), { answer: "yes" });
+  assert.equal(fs.existsSync(skill(b, "lit-pptx")), false);
+  assert.ok(gone.text.includes("moved aside"), gone.text);
+  assert.ok(fs.readdirSync(path.join(b.home, "extension-backups")).length >= 1, "remove keeps the folder, nothing is deleted");
+});
+
+test("B: nothing to do means no question (a current extension, an unknown id)", async (t) => {
+  const b = box(t);
+  await drive(ext(b, "install", "lit-pptx", "--from", b.clone, "--yes"));
+  const current = await drive(ext(b, "update", "lit-pptx", "--from", b.clone));
+  assert.equal(current.asked, false, current.text);
+  assert.match(current.text, /lit-pptx: current/);
+  const absent = await drive(ext(b, "remove", "lit-docx"));
+  assert.equal(absent.asked, false);
+  assert.match(absent.text, /lit-docx: not installed/);
+});
+
+test("B: a failed install shows the real error, writes nothing and is never reported installed", async (t) => {
+  // The plan itself fails when the source holds no such extension: no question is asked.
+  const missing = box(t, ["lit-docx"]);
+  const early = await drive(ext(missing, "install", "lit-pptx", "--from", missing.clone), { answer: "y" });
+  assert.equal(early.asked, false);
+  assert.match(early.error.message, /lit-pptx\b.*missing or holds no SKILL\.md/);
+  assert.equal(fs.existsSync(skill(missing, "lit-pptx")), false);
+
+  // A failure after the yes (here: no git to fetch the shelf) keeps its real message and installs nothing.
+  const b = box(t);
+  const run = await drive(ext(b, "install", "lit-pptx"), { answer: "y", env: { PATH: "", XDG_CACHE_HOME: path.join(b.root, "cache") } });
+  assert.ok(run.asked, run.text);
+  assert.ok(run.error, "the real error reaches the caller");
+  assert.match(run.error.message, /could not fetch the extension shelf \(git is not installed or not on PATH\)\. Nothing was installed\./);
+  assert.doesNotMatch(run.text, /copied:/);
+  assert.equal(fs.existsSync(skill(b, "lit-pptx")), false);
+  assert.deepEqual(fs.readdirSync(path.join(b.root, "cache", "lithermes")), [], "no half-made clone is left");
+});
+
+test("B: a same-name skill of the user's stops the plan before any question and is never touched", async (t) => {
+  const b = box(t);
+  const own = path.join(b.home, "skills", "lit-pptx");
+  fs.mkdirSync(own, { recursive: true });
+  fs.writeFileSync(path.join(own, "SKILL.md"), "---\nname: lit-pptx\n---\nmine\n");
+  const run = await drive(ext(b, "install", "lit-pptx", "--from", b.clone), { answer: "y" });
+  assert.ok(run.asked, "an old folder of that name moves aside, so the plan says so and asks");
+  assert.ok(run.text.includes("moves aside") || run.text.includes("move "), run.text);
+  assert.ok(run.text.includes("extension-backups"), run.text);
+  const [backup] = fs.readdirSync(path.join(b.home, "extension-backups"));
+  assert.equal(fs.readFileSync(path.join(b.home, "extension-backups", backup, "lit-pptx", "SKILL.md"), "utf8"), "---\nname: lit-pptx\n---\nmine\n", "the user's copy survives intact");
+  const declined = box(t);
+  const kept = path.join(declined.home, "skills", "lit-pptx");
+  fs.mkdirSync(kept, { recursive: true });
+  fs.writeFileSync(path.join(kept, "SKILL.md"), "mine\n");
+  await drive(ext(declined, "install", "lit-pptx", "--from", declined.clone), { answer: "n" });
+  assert.equal(fs.readFileSync(path.join(kept, "SKILL.md"), "utf8"), "mine\n");
+  assert.equal(fs.existsSync(path.join(declined.home, "extension-backups", "lit-pptx")), false);
+});
+
+// ---- C: the offer at the end of a product install or update ----
+
+async function offer(b, answer, { prompt = true, interactive = true, env = {}, flags = {} } = {}) {
+  const stdin = new PassThrough();
+  const stdout = new PassThrough();
+  let shown = "";
+  stdout.on("data", (chunk) => {
+    shown += chunk;
+    if (answer !== null && /\[y\/N\] $/.test(shown)) stdin.write(`${answer}\n`);
+  });
+  const logs = [];
+  const originals = [console.log, console.error];
+  console.log = (message = "") => logs.push(String(message));
+  console.error = (message = "") => logs.push(String(message));
+  let result;
+  try {
+    result = await maybeOfferExtensions(
+      { "hermes-home": b.home, from: b.clone, ...flags },
+      { isInteractive: interactive, env, streams: { stdin, stdout } },
+      { prompt },
+    );
+  } finally {
+    [console.log, console.error] = originals;
+  }
+  return { result, shown, logs: logs.join("\n"), asked: /\[y\/N\] $/.test(shown) };
+}
+
+const declinedFile = (b) => path.join(b.home, "lithermes", "extension-offer.json");
+
+test("C: one y/N at the end of install; a y installs the pack with no second command", async (t) => {
+  const b = box(t);
+  const run = await offer(b, "y");
+  assert.ok(run.asked, run.shown);
+  assert.match(run.shown, /LitFamily extensions \(optional\): install 10 skills that make files/);
+  assert.ok(run.shown.includes("https://github.com/wjgoarxiv/wjgoarxiv-skills"), "says where it comes from");
+  assert.ok(run.shown.includes(path.join(b.home, "skills")), "says where it goes");
+  assert.equal(run.result, "installed");
+  for (const id of EXTENSION_IDS) assert.ok(fs.existsSync(path.join(skill(b, id), RECEIPT)), id);
+  assert.equal(fs.existsSync(declinedFile(b)), false);
+});
+
+test("C: a no or Enter installs nothing, leaves one line on how to add it later, and is remembered", async (t) => {
+  for (const answer of ["n", "", "later"]) {
+    const b = box(t);
+    const run = await offer(b, answer);
+    assert.equal(run.result, "declined");
+    assert.equal(fs.existsSync(skill(b, "lit-pptx")), false);
+    assert.match(run.logs, /extensions install lit-pptx/, "one line on how to add it later");
+    assert.doesNotMatch(run.logs, /--yes/, "that line is not the typed-in install command");
+    assert.equal(JSON.parse(fs.readFileSync(declinedFile(b), "utf8")).declined, true);
+    const again = await offer(b, null);
+    assert.equal(again.asked, false, "the next update does not ask");
+    assert.equal(again.result, null);
+  }
+});
+
+test("C: the product's own --yes, --dry-run, --json, --offline, CI and a non-terminal are never consent and never wait", async (t) => {
+  const b = box(t);
+  for (const [name, options] of [
+    ["prompt off (install --yes)", { prompt: false }],
+    ["non-terminal", { interactive: false }],
+    ["CI", { env: { CI: "1" } }],
+    ["--dry-run", { flags: { "dry-run": true } }],
+    ["--json", { flags: { json: true } }],
+    ["--offline", { flags: { offline: true } }],
+  ]) {
+    const run = await offer(b, null, options);
+    assert.equal(run.asked, false, name);
+    assert.equal(run.result, null, name);
+  }
+  assert.equal(fs.existsSync(skill(b, "lit-pptx")), false);
+  assert.equal(fs.existsSync(declinedFile(b)), false, "nothing was refused, so nothing is remembered");
+});
+
+test("C: a failed pack install shows the real error, is not reported installed and is not remembered as a no", async (t) => {
+  const b = box(t, ["lit-docx"]);
+  const run = await offer(b, "y");
+  assert.equal(run.result, "failed");
+  assert.match(run.logs, /missing or holds no SKILL\.md/);
+  assert.doesNotMatch(run.logs, /copied:/);
+  assert.equal(fs.existsSync(declinedFile(b)), false);
+  assert.equal(fs.existsSync(skill(b, "lit-pptx")), false);
+});
+
+test("C: a skill of the user's with a pack name is left alone, left out of the question and named", async (t) => {
+  const b = box(t);
+  const own = path.join(b.home, "skills", "lit-docx");
+  fs.mkdirSync(own, { recursive: true });
+  fs.writeFileSync(path.join(own, "SKILL.md"), "---\nname: lit-docx\n---\nmine\n");
+  const run = await offer(b, "y");
+  assert.match(run.shown, /install 9 skills that make files/);
+  assert.match(run.logs + run.shown, /lit-docx/);
+  assert.equal(fs.readFileSync(path.join(own, "SKILL.md"), "utf8"), "---\nname: lit-docx\n---\nmine\n");
+  assert.equal(fs.existsSync(path.join(b.home, "extension-backups", "lit-docx")), false);
+  assert.ok(fs.existsSync(path.join(skill(b, "lit-pptx"), RECEIPT)));
+});
+
+test("C: with everything installed there is nothing to offer", async (t) => {
+  const b = box(t);
+  await offer(b, "y");
+  const run = await offer(b, null);
+  assert.equal(run.asked, false);
+  assert.equal(run.result, null);
+});
+
+test("C: the one-line notice replaces the command list when no question follows, and no --yes line is shown", (t) => {
+  const b = box(t);
+  const env = { PATH: process.env.PATH, HOME: b.root, NO_COLOR: "1", LITHERMES_NO_UPDATE_CHECK: "1", LITHERMES_NO_AUTO_UPDATE: "1" };
+  const run = spawnSync(process.execPath, [bin, "install", "--yes", "--offline", "--no-style", "--no-hud", "--no-auto-update", "--hermes-home", b.home], { encoding: "utf8", env, timeout: 60000 });
+  assert.equal(run.status, 0, run.stderr);
+  const block = run.stdout.split("\n").filter((line) => /LitFamily extensions/.test(line));
+  assert.equal(block.length, 1, run.stdout);
+  assert.ok(/extensions install lit-pptx/.test(block[0]) && !/--yes/.test(block[0]), block[0]);
+  assert.doesNotMatch(run.stdout, /extensions install lit-pptx --yes/);
+  for (const id of EXTENSION_IDS) assert.equal(fs.existsSync(skill(b, id)), false, `${id} was not installed by --yes`);
+  assert.equal(fs.existsSync(declinedFile(b)), false);
+});
+
+// ---- C on the real installer, on a pseudo-terminal (the cards path), with the shelf pre-cloned into the cache ----
+
+const python = process.platform !== "win32" && spawnSync("python3", ["-c", "import pty"]).status === 0;
+const ENTER = "\r";
+const TRUECOLOR = { TERM: "xterm-256color", COLORTERM: "truecolor", LANG: "en_US.UTF-8" };
+const strip = (text) => text.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "");
+
+function hostBox(t) {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "lithermes-yesno-pty-")));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const write = (file, text, mode) => {
+    fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    fs.writeFileSync(path.join(root, file), text, { mode });
+  };
+  write("bin/hermes", "#!/bin/sh\necho 'Hermes Agent v0.19.0'\n", 0o700);
+  const stem = ["co", "dex"].join("");
+  write("repo/tools/delegate_tool.py", [
+    "def _get_max_concurrent_children():", '    val = cfg.get("max_concurrent_children")', "    return max(1, int(val))",
+    'configured_model = str(cfg.get("model") or "").strip() or None',
+    'delegation_effort = str(delegation_cfg.get("reasoning_effort") or "").strip()', "effective_model = model or parent_agent.model",
+  ].join("\n"));
+  write("repo/hermes_cli/runtime_provider.py", `if provider == "openai-${stem}":\n    api_mode = "${stem}_responses"\n`);
+  // The shelf as the installer's own cached clone, so the pack installs with no network.
+  const cache = path.join(root, "home", ".cache", "lithermes", "extensions-src");
+  fs.mkdirSync(path.join(cache, ".git"), { recursive: true });
+  for (const id of EXTENSION_IDS) {
+    write(path.join("home", ".cache", "lithermes", "extensions-src", "variants", "lithermes", id, "SKILL.md"), `---\nname: ${id}\ndescription: ${id}\n---\nbody\n`);
+  }
+  return root;
+}
+
+function onPty(root, steps) {
+  const home = path.join(root, "home");
+  const result = spawnSync("python3", [path.join(__dirname, "fixtures", "installer-pty.py"), process.execPath, bin, "install",
+    "--no-auto-update", "--hermes-home", path.join(home, ".hermes"), "--hermes-repo", path.join(root, "repo")], {
+    input: JSON.stringify({ rows: 40, cols: 100, steps }),
+    encoding: "utf8",
+    env: {
+      PATH: `${path.join(root, "bin")}${path.delimiter}${path.dirname(process.execPath)}${path.delimiter}/usr/bin${path.delimiter}/bin`,
+      HOME: home, XDG_CACHE_HOME: path.join(home, ".cache"), NO_UPDATE_NOTIFIER: "1", LITHERMES_NO_UPDATE_CHECK: "1", ...TRUECOLOR,
+    },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const run = JSON.parse(result.stdout);
+  return { ...run, text: strip(run.output) };
+}
+
+const enterThrough = (total) => [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [`LIT ${n}/${total}`, ENTER]);
+const skillsOf = (root) => path.join(root, "home", ".hermes", "skills");
+const offerOf = (root) => path.join(root, "home", ".hermes", "lithermes", "extension-offer.json");
+
+test("C on the real installer: a tenth card asks the pack, and one y installs it with no second command", { skip: !python && "needs python3 pty" }, (t) => {
+  const root = hostBox(t);
+  const run = onPty(root, [...enterThrough(10), ["LIT 10/10", "y"]]);
+  assert.equal(run.status, 0, run.text.slice(-2000));
+  assert.match(run.text, /LitFamily extensions \[y\/N\]/);
+  assert.match(run.text, /install 10 skills that make files/);
+  for (const id of EXTENSION_IDS) assert.ok(fs.existsSync(path.join(skillsOf(root), id, RECEIPT)), id);
+  assert.equal(fs.existsSync(offerOf(root)), false);
+  assert.doesNotMatch(run.text, /extensions install lit-pptx --yes/);
+});
+
+test("C on the real installer: Enter installs nothing, the no is remembered, and the next install asks nine questions", { skip: !python && "needs python3 pty" }, (t) => {
+  const root = hostBox(t);
+  const first = onPty(root, [...enterThrough(10), ["LIT 10/10", ENTER]]);
+  assert.equal(first.status, 0, first.text.slice(-2000));
+  assert.equal(fs.existsSync(skillsOf(root)), false, "nothing installed");
+  assert.equal(JSON.parse(fs.readFileSync(offerOf(root), "utf8")).declined, true);
+  const flat = first.text.replace(/[│\s]+/g, " ");
+  assert.match(flat, /Add them later: ask Hermes for a deck, or run `[^`]*extensions install lit-pptx`/);
+  const second = onPty(root, enterThrough(9));
+  assert.equal(second.status, 0, second.text.slice(-2000));
+  assert.doesNotMatch(second.text, /LitFamily extensions \[y\/N\]/);
+  assert.equal(fs.existsSync(skillsOf(root)), false);
+});

@@ -48,10 +48,12 @@ class InstallNotices(NaturalRoutingCase):
             "LitHermes's core is complete and works on its own.",
             "are now LitFamily extensions, kept on the extension shelf at https://github.com/wjgoarxiv/wjgoarxiv-skills",
             "full LitFamily experience",
-            self._contract().extension_command_line("lit-pptx"),
+            "Ask for one (a deck, for example) and LitHermes asks one yes/no question, then installs it.",
+            "extensions install lit-pptx\n",
             "`extensions list` shows what is installed",
         ):
             self.assertIn(part, first)
+        self.assertNotIn("--yes", first, "no command that installs without asking is shown to the user")
         self.assertNotIn("extensions check", first, "nothing to look at in a fresh profile")
         self.assertNotIn('"${HERMES_HOME:-$HOME/.hermes}/skills/"', first, "no line merges into an old copy")
         self.assertNotIn("left these behind", first, "a fresh install has nothing to clean up")
@@ -73,7 +75,9 @@ class InstallNotices(NaturalRoutingCase):
         self.assertIn("LitHermes의 코어는 그 자체로 완성되어 있고", shown)
         self.assertIn("LitFamily를 온전히 쓸 수 있습니다", shown)
         self.assertIn("이 확장을 설치하지 않는다면 지워도 됩니다", shown)
-        self.assertIn("lithermes extensions install lit-pptx --yes", shown)
+        self.assertIn("예/아니오 한 번만 묻고", shown)
+        self.assertIn("lithermes extensions install lit-pptx\n", shown)
+        self.assertNotIn("--yes", shown)
         self.assertIn("extension-backups", shown)
 
     def test_a_profile_that_needs_a_hand_gets_the_check_line(self):

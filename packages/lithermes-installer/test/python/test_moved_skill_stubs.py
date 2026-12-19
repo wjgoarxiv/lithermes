@@ -73,7 +73,12 @@ class MovedSkillStubs(NaturalRoutingCase):
     def _assert_stub_context(self, name: str, context: str) -> None:
         self.assertIn(f"variants/lithermes/{name}", context)
         self.assertIn(self._contract().extension_command_line(name), context)
-        self.assertIn(f'the five under "Install for Hermes" in skill_view("lithermes:{name}")', context)
+        self.assertIn(f'Manual lines: "Install for Hermes" in skill_view("lithermes:{name}")', context)
+        # One y/N question, then the agent runs the command itself; nothing is handed to the user to type.
+        self.assertIn("ask the user one yes/no question in their language (default No)", context)
+        self.assertIn("Only on an explicit yes, run the command below, read", context)
+        self.assertIn("do not ask again this session", context)
+        self.assertNotIn("the user runs it in a terminal", context)
         self.assertNotIn(MERGING_COPY, context)
         self.assertNotIn(f"plugins/{MOVED[name]}/", context)
         for stale in STALE_BODY_LINES:

@@ -30,8 +30,7 @@ routes_kept: "/lit-scientific-visualization <request>; exact `lit-scientific-vis
 {"schema_version":"lithermes_llm_contract/v1","skill_id":"lit-scientific-visualization","stub":true,"moved_to":"wjgoarxiv-skills/variants/lithermes/lit-scientific-visualization"}
 ```
 
-Every LitHermes route that used to open the full skill still lands here: /lit-scientific-visualization <request>; exact `lit-scientific-visualization` or `lit scientific visualization`. Quoted, fenced and
-mid-sentence mentions stay inert, as before.
+Every LitHermes route listed in `routes_kept` still lands here. Quoted, fenced and mid-sentence mentions stay inert, as before.
 
 ## #contract.inputs
 
@@ -45,28 +44,26 @@ mid-sentence mentions stay inert, as before.
 | Mode | Trigger | Contract |
 | --- | --- | --- |
 | installed | `lit-scientific-visualization` (no prefix) is in `<available_skills>` | Load `skill_view("lit-scientific-visualization")` and follow it for the whole request |
-| not installed | it is not listed | Tell the user it is a LitFamily extension and give the install command; build nothing |
+| not installed | it is not listed | Ask one y/N question; on a clear yes install it and use it, otherwise build nothing |
 
 ## #contract.procedure
 
 1. Look at `<available_skills>`. If `lit-scientific-visualization` is listed there without the `lithermes:` prefix, the user has
    installed the moved copy: call `skill_view("lit-scientific-visualization")` now and follow it. That copy is the
    Hermes edition, so its commands and tool names apply as written.
-2. If it is not listed, answer in the user's language with three things and stop:
-   - one sentence on what lit-scientific-visualization makes;
-   - that it is a LitFamily extension, kept in `variants/lithermes/lit-scientific-visualization` of `wjgoarxiv-skills`, which LitHermes's core works without;
-   - the install command below in one code block (the shell lines after it when the user asks for them), and that a new Hermes session (or a restart) picks it up, after which
-     the user asks again.
+2. If it is not listed, say in the user's language what lit-scientific-visualization makes (one sentence), then ask one question with your `clarify` tool, default No: "Install the LitFamily extension lit-scientific-visualization from the wjgoarxiv-skills shelf into this profile's skills/? [y/N]". If the request needs several missing extensions, ask once for all of them.
+3. Only on an explicit yes, run the command below with your terminal tool (add `--hermes-home <profile folder>` unless HERMES_HOME is set). Then read `skills/lit-scientific-visualization/SKILL.md` of the profile (default `~/.hermes`) with your file tool and carry on with the original request from it; if that is not possible, say in one line that a new Hermes session is needed.
+4. On no or an unclear answer, install nothing, build nothing, and do not ask again this session. If the command fails, show its real error and the lines under "Install for Hermes"; never say it was installed. If it stops because another skill named lit-scientific-visualization exists, say so and ask before any `--allow-shadow`; never delete or move a skill of the user's.
 
 ## Install for Hermes
 
-One command does it. It runs the steps of the lines further down in code and writes only to the profile's `skills/lit-scientific-visualization/`, its `extension-backups/` and a cached clone of the shelf:
+One command does it, after the user's yes. In a terminal it shows its plan and asks `Install now? [y/N]`; `--yes` skips that question. It runs the steps of the lines further down in code and writes only to the profile's `skills/lit-scientific-visualization/`, its `extension-backups/` and a cached clone of the shelf:
 
 ```sh
 npx --package @litfamily/lithermes@latest -- lithermes extensions install lit-scientific-visualization --yes
 ```
 
-Without `--yes` it only prints its plan. It stops and names the path when another skill called lit-scientific-visualization sits where Hermes reads skills (`--allow-shadow` goes ahead when that copy is outside `skills/`), and `--from <clone>` uses a clone you have. `update lit-scientific-visualization --yes` refreshes it, `remove lit-scientific-visualization --yes` moves it into the backups, and `check` names second copies and folders without a receipt.
+Without a terminal or with `--dry-run` it only prints its plan. It stops and names the path when another skill called lit-scientific-visualization sits where Hermes reads skills (`--allow-shadow` goes ahead when that copy is outside `skills/`), and `--from <clone>` uses a clone you have. `update lit-scientific-visualization --yes` refreshes it, `remove lit-scientific-visualization --yes` moves it into the backups, and `check` names second copies and folders without a receipt.
 
 By hand: one skill, copied into the active profile (`HERMES_HOME` selects a profile; the default is `~/.hermes`). A user without a clone gets one first with `git clone https://github.com/wjgoarxiv/wjgoarxiv-skills.git`. Paste these lines in bash or zsh, in order: name the skill, check, move any old copy aside, copy, write the receipt.
 
@@ -78,19 +75,19 @@ if [ -e "$H/skills/${ID:?}" ]; then echo "stopped: $H/skills/$ID is still there"
 printf '{"id":"%s","source":"%s","variant":"lithermes","installed_at":"%s"}\n' "${ID:?}" "$(printf %s "$SRC" | sed 's/[\\"]/\\&/g')" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$H/skills/$ID/.litfamily-extension.json"
 ```
 
-The check line only reads. It says whether `skills/lit-scientific-visualization/` is taken, lists every `SKILL.md` named lit-scientific-visualization under the profile's `skills/` and the current project's `.hermes/skills` and `.agents/skills` (paste from the project's top folder), and shows any `external_dirs` or `create_dir` setting. A second, different copy elsewhere under `skills/` ties with the new one and Hermes then loads neither, so move it out too; a copy in a trusted project wins inside that project; a copy in `external_dirs` loses to the profile copy. The move-aside line acts only when the folder exists and moves it whole into `extension-backups/<date-time>/` of the profile, outside every folder Hermes reads skills from, so your own files stay there and are never loaded. The copy then lands in an empty `skills/lit-scientific-visualization/`, and the last line writes `.litfamily-extension.json` (id, source, variant, install time) inside it; Hermes does not list that file as a skill or a skill file.
+The check line only reads: it shows whether `skills/lit-scientific-visualization/` is taken, every `SKILL.md` named lit-scientific-visualization under the profile's `skills/`, the project's `.hermes/skills` and `.agents/skills` (paste from the project's top folder), and any `external_dirs` or `create_dir`. A second copy under `skills/` ties with the new one and Hermes loads neither, so move it out; a copy in a trusted project wins there. The move-aside line moves an existing `skills/lit-scientific-visualization/` whole into `extension-backups/<date-time>/`, outside every folder Hermes reads, so your files are kept and never loaded. The last line writes `.litfamily-extension.json` (id, source, variant, install time) into the new copy.
 
-To update, pull the clone and paste the same lines again: the current copy moves aside and the receipt is rewritten. To remove it, paste the first line, then this one; it moves the folder into the backups and deletes nothing:
+To update, pull the clone and paste the same lines again. To remove, paste the first line, then this one (it moves the folder into the backups and deletes nothing):
 
 ```bash
 [ -e "$H/skills/${ID:?}" ] && mkdir -p "$H/extension-backups" && B=$(mktemp -d "$H/extension-backups/$(date +%Y%m%d-%H%M%S)-XXXX") && mv "$H/skills/$ID" "$B/" && echo "moved aside: $B/$ID"
 ```
 
-The copy lands in `skills/lit-scientific-visualization/` of the profile, beside LitHermes rather than inside it. The LitHermes installer replaces only its own plugin folder on an upgrade and removes only the files it recorded on uninstall, so the copy and its receipt survive both, and `lithermes doctor` lists it as a moved skill copy, not a shadow. This stub stays as `lithermes:lit-scientific-visualization` and keeps the `/lit-scientific-visualization` command, which Hermes runs before the copy's own and which hands over to the copy.
+The copy lands in `skills/lit-scientific-visualization/` of the profile, beside LitHermes. The installer replaces only its own plugin folder on an upgrade and removes only files it recorded on uninstall, so the copy and its receipt survive both; `lithermes doctor` lists it as a moved skill copy, not a shadow. This stub stays as `lithermes:lit-scientific-visualization` and keeps the `/lit-scientific-visualization` command, which Hermes runs before the copy's own and which hands over to the copy.
 
 ## #contract.outputs
 
-Installed: the moved skill's own outputs. Not installed: one short reply with the install command and no file.
+Installed: the moved skill's own outputs. Not installed: the one question, then no file after a no.
 
 ## #contract.output_channels
 
@@ -101,12 +98,11 @@ limitations_channel: reply
 
 ## #contract.evidence
 
-`test/moved-skill-stubs.test.js` and `test/python/test_moved_skill_stubs.py` check this stub, its install line and
-that every route and command still reaches it without the old body's instructions.
+`test/moved-skill-stubs.test.js` and `test/python/test_moved_skill_stubs.py` check this stub and its routes.
 
 ## #contract.hard_stops
 
-- Never run the install lines yourself: it changes the user's Hermes profile. The user runs it.
+- Install only after an explicit yes in this conversation (default No); never `--allow-shadow` or a move of the user's own skill unasked.
 - Never produce the deliverable from memory, from another skill or with a tool this stub does not ship.
 
 ## #contract.anti_patterns

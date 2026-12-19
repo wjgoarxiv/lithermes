@@ -1,13 +1,13 @@
-<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.3/readme-assets/cover-motion-still.webp" /><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.3/readme-assets/cover-motion.webp" width="100%" alt="LitFamily 모션 커버: 노을빛 터미널 화면입니다. LitHermes의 모서리가 둥근 목표 카드가 단계 지도, 증명 게이지, 목표, 실행 기록, 게이트와 함께 화면을 두르고, 가운데는 픽셀 글자 LITFAMILY와 줄무늬 해가 채우며, 일곱 제품 이름 줄에서 LITHERMES가 켜지고, 아래에서는 Hermes 프롬프트에 요청이 입력됩니다." /></picture></p>
+<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.4/readme-assets/cover-motion-still.webp" /><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.4/readme-assets/cover-motion.webp" width="100%" alt="LitFamily 모션 커버: 노을빛 터미널 화면입니다. LitHermes의 모서리가 둥근 목표 카드가 단계 지도, 증명 게이지, 목표, 실행 기록, 게이트와 함께 화면을 두르고, 가운데는 픽셀 글자 LITFAMILY와 줄무늬 해가 채우며, 일곱 제품 이름 줄에서 LITHERMES가 켜지고, 아래에서는 Hermes 프롬프트에 요청이 입력됩니다." /></picture></p>
 
 <p align="center">
-<a href="#설치"><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.3/readme-assets/badge-version.svg" alt="1.1.3" /></a>
-<a href="https://github.com/wjgoarxiv/lithermes/blob/main/LICENSE"><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.3/readme-assets/badge-license.svg" alt="MIT license" /></a>
+<a href="#설치"><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.4/readme-assets/badge-version.svg" alt="1.1.4" /></a>
+<a href="https://github.com/wjgoarxiv/lithermes/blob/main/LICENSE"><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.4/readme-assets/badge-license.svg" alt="MIT license" /></a>
 </p>
 
 <p align="center">
-<a href="https://github.com/wjgoarxiv/lithermes/blob/main/docs/guide.ko.md"><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.3/readme-assets/lucide-book-open.svg" width="16" alt="" /> 안내</a> &nbsp;
-<a href="https://github.com/wjgoarxiv/lithermes/blob/main/LICENSE"><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.3/readme-assets/lucide-shield-check.svg" width="16" alt="" /> MIT</a>
+<a href="https://github.com/wjgoarxiv/lithermes/blob/main/docs/guide.ko.md"><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.4/readme-assets/lucide-book-open.svg" width="16" alt="" /> 안내</a> &nbsp;
+<a href="https://github.com/wjgoarxiv/lithermes/blob/main/LICENSE"><img src="https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.4/readme-assets/lucide-shield-check.svg" width="16" alt="" /> MIT</a>
 </p>
 
 # LitHermes
@@ -18,7 +18,7 @@ LitHermes는 [Hermes Agent](https://github.com/NousResearch/hermes-agent)에 붙
 
 Hermes에게 기능 하나를 맡기면 코드를 쓰고 끝났다고 말합니다. 그런데 다음 날 보면 테스트는 한 번도 돌지 않았고, 새 세션을 열면 프로젝트 설명을 처음부터 다시 해야 합니다. LitHermes가 있으면 같은 요청에 `lit`만 붙이면 됩니다. Hermes는 이 작업에서 "끝났다"가 무슨 뜻인지부터 적고, 실패하는 테스트를 추가해 통과시킨 다음, 무엇을 확인했고 무엇은 확인하지 못했는지 알려 줍니다. 세션이 닫힐 때는 핸드오프 메모를 남기고, 같은 프로젝트의 다음 세션이 그 메모를 읽고 이어서 일합니다.
 
-**[GitHub의 README와 문서](https://github.com/wjgoarxiv/lithermes/blob/main/README_Ko-KR.md)** · [English](https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.3/README.md)
+**[GitHub의 README와 문서](https://github.com/wjgoarxiv/lithermes/blob/main/README_Ko-KR.md)** · [English](https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.4/README.md)
 
 ## 설치
 
@@ -96,7 +96,7 @@ LitHermes의 코어는 그 자체로 완성되어 있고, 혼자서도 제대로
 npx --package @litfamily/lithermes@latest -- lithermes extensions install lit-pptx --yes
 ```
 
-이 명령은 선반의 얕은 사본을 자기 캐시 폴더에 받아 두고(받아 둔 사본이 있으면 `--from <경로>`), Hermes가 스킬을 읽는 곳에 같은 이름의 다른 스킬이 있으면 멈추고 그 경로를 알려 주며, 같은 이름의 예전 폴더를 프로필의 `extension-backups/`로 통째로 옮긴 뒤 복사하고 영수증을 남깁니다. `--yes`가 없으면 계획만 보여 줍니다. 나머지는 `extensions list`, `check`, `update`, `remove`, `prune-backups`가 맡습니다. 손으로 하려면 `ID`를 정하고 아래 줄을 bash나 zsh에 붙여 넣으세요. 그러면 같은 이름의 예전 폴더는 프로필의 `extension-backups/`로 통째로 옮겨 가서 새 복사본에 섞이지 않고, 복사본 옆에 영수증이 남습니다.
+이 명령은 선반의 얕은 사본을 자기 캐시 폴더에 받아 두고(받아 둔 사본이 있으면 `--from <경로>`), Hermes가 스킬을 읽는 곳에 같은 이름의 다른 스킬이 있으면 멈추고 그 경로를 알려 주며, 같은 이름의 예전 폴더를 프로필의 `extension-backups/`로 통째로 옮긴 뒤 복사하고 영수증을 남깁니다. 터미널에서는 계획을 보여 준 뒤 `Install now? [y/N]`으로 묻고, 터미널이 아니거나 `--dry-run`이면 계획만 보여 주며, `--yes`는 질문을 건너뜁니다. Hermes도 발표자료 같은 것을 부탁하면 똑같이 한 번만 묻고, 터미널 설치 끝에서는 묶음 전체를 한 번 권합니다(아니오는 기억합니다). 나머지는 `extensions list`, `check`, `update`, `remove`, `prune-backups`가 맡습니다. 손으로 하려면 `ID`를 정하고 아래 줄을 bash나 zsh에 붙여 넣으세요. 그러면 같은 이름의 예전 폴더는 프로필의 `extension-backups/`로 통째로 옮겨 가서 새 복사본에 섞이지 않고, 복사본 옆에 영수증이 남습니다.
 
 ```sh
 git clone https://github.com/wjgoarxiv/wjgoarxiv-skills.git

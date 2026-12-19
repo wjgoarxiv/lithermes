@@ -4,6 +4,10 @@ All notable changes to LitHermes are documented here. Older entries are kept as
 neutral summaries so release history remains useful without carrying retired
 identity or source-provenance tokens in tracked files.
 
+## [1.1.4] - 2026-12-19
+
+- **Extensions install from one y/N answer.** When a task needs one of the ten extensions (documents, decks, figures, diagrams, motion, README studio, interface work), the agent now asks once and installs it when you say yes. At a terminal, `lithermes extensions install`, `update` and `remove` ask `Install now? [y/N]` instead of printing a dry run you have to repeat with `--yes`. At the end of an interactive `lithermes install`, the installer offers the extension pack once and remembers a No, so it does not ask again. The manual lines stay in the stubs as the fallback, and without a terminal every write verb is still a dry run unless `--yes` is given.
+
 ## [1.1.3] - 2026-12-18
 
 - **A worktree checked out during a run no longer blocks its own scripts.** start-work used to treat a tracked script as "written by this run" whenever its file time was newer than the run start, even when git already held exactly that text. A tracked script whose exact text git stored before the run is now left alone. An edited or untracked script still counts as written by the run.
