@@ -262,6 +262,10 @@ confirmation. After 2 consecutive identical failures on the same gate, stop
 retrying that row: write what was tried under it as `BLOCKED: <reason>` (or
 `IMPOSSIBLE: <reason>`, see §4a) and move to the next open row.
 
+The mid-run check (load `skill_view("lithermes:lit-crucible")`) answers continue, fix or stop from a fresh
+read-only helper. Use it right before a step that is hard to undo, and when a fact the plan relied on proves wrong.
+The autopilot offers it once per row, with the second nudge for a row that did not move.
+
 ---
 
 ## §4a — Autopilot on Hermes (parking, one list, self-closing)
@@ -589,4 +593,4 @@ no new useful facts, stop exploring and act.
   RED and GREEN of the same criterion.
 - Plan files are read-only except for flipping `[ ]` → `[x]` and adding an
   indented `BLOCKED: <reason>` or `IMPOSSIBLE: <reason>` line under a row. Do not
-  add, remove, or reorder tasks.
+  add, remove, or reorder tasks. A mid-run check's `FIX` may replace the plan lines it names (never the goal, scope, grants or `## Done when`, which ask first).

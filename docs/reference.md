@@ -51,7 +51,7 @@ fix the date parsing bug in src/dates.py lit
 | --- | --- | --- |
 | 1. Explore | `lit brainstorm <question>` | Many options, then a short list with trade-offs |
 | 2. Clarify | `/deep-interview <idea>` | Hermes asks questions until the goal is clear enough to build |
-| 3. Plan | `lit-crucible <approach>` or `lit plan <task>`, then `/review-plan <plan file>` | Crucible attacks the approach first and hands what survives to a plan; `lit plan` writes the plan file and changes no code; `/review-plan` checks it before you build |
+| 3. Plan | `lit-crucible <approach>` or `lit plan <task>`, then `/review-plan <plan file>` | Crucible attacks the approach first and hands what survives to a plan; `lit crucible` on a saved plan says how it would probably fail, or answers continue, fix or stop for a run under way; `lit plan` writes the plan file and changes no code; `/review-plan` checks it before you build |
 | 4. Build | `/start-work <plan file>` or `/lit-loop <task>` | Hermes does the work, with tests and checks along the way |
 | 5. Review | `/review-work` | Five reviewers read the change separately and lead with what they found |
 | 6. Hand off | `/lit-handoff` | The result and the next step go into `HANDOFF.md` in the project |

@@ -439,12 +439,12 @@
     },
     "lit-crucible": {
       "skillMd": {
-        "bytes": 8998,
-        "sha256": "88e0a9cfdcabda21a13c7d4dd68c6795ebda27812b3ae91e793f397229440452"
+        "bytes": 9975,
+        "sha256": "3707d7d0683a299cd3b88471d85501e92c0f03bb847945e0475a1d1762def3f0"
       },
-      "files": 1,
-      "bytes": 8998,
-      "sha256": "01c5addf4583395aca3f4fa0340bedf812a59400cd01237cf60713906c9f4399"
+      "files": 2,
+      "bytes": 15701,
+      "sha256": "027347fb19df1523c7c1856700e36652eba46db7f7041ea0aa77ccb7eb64b57d"
     },
     "lit-diagram-drawer": {
       "skillMd": {
@@ -502,12 +502,12 @@
     },
     "lit-plan": {
       "skillMd": {
-        "bytes": 35002,
-        "sha256": "c2bd2958d1a4ab44995cd8ea94b768958bd101ad3310dc4db57b9ea32ce812fd"
+        "bytes": 35259,
+        "sha256": "678f30452398ef9f319554d10bcf33a99e34e12b0c7430c7f2319ced80f2ee22"
       },
       "files": 1,
-      "bytes": 35002,
-      "sha256": "e4ebe167d2501e523a74ec859470a3cafd12382d1b070b8c1af3aeb2ce4fa9f8"
+      "bytes": 35259,
+      "sha256": "0b1cd1b47772b8477758e4222a294d72c4d4b9534296aa1bb0977b11d0c80fdd"
     },
     "lit-pptx": {
       "skillMd": {
@@ -646,12 +646,12 @@
     },
     "start-work": {
       "skillMd": {
-        "bytes": 36044,
-        "sha256": "eb44ce6a23075001e376b4862c38cdfeaa8ad8156d2066b6968838b3f88d0e8d"
+        "bytes": 36485,
+        "sha256": "61bcbe77f45a57c8dc83f3e32d76a5d29d3681c8be35715bd7be0870791a2b3c"
       },
       "files": 1,
-      "bytes": 36044,
-      "sha256": "39acf81bf94d9936faa52e5db371cc92a04cffd3881ab940fb32f60f325049b7"
+      "bytes": 36485,
+      "sha256": "f3cbf7d2f4eb58e5b313e49df4b4c606436ea709b4f0a029fd19fd00ce8f6810"
     },
     "structural-search": {
       "skillMd": {
@@ -719,6 +719,7 @@
     "assets/lithermes-plugin/core_runs.py",
     "assets/lithermes-plugin/core_runtime.py",
     "assets/lithermes-plugin/core_workflow_commands.py",
+    "assets/lithermes-plugin/crucible_mode.py",
     "assets/lithermes-plugin/dashboard/manifest.json",
     "assets/lithermes-plugin/dashboard/plugin_api.py",
     "assets/lithermes-plugin/deliverable_hedge_guard.py",
@@ -983,6 +984,7 @@
     "assets/lithermes-plugin/skills/lit-comprehend/references/micro-worlds.md",
     "assets/lithermes-plugin/skills/lit-comprehend/scripts/verify-explainer.py",
     "assets/lithermes-plugin/skills/lit-crucible/SKILL.md",
+    "assets/lithermes-plugin/skills/lit-crucible/references/premortem.md",
     "assets/lithermes-plugin/skills/lit-diagram-drawer/SKILL.md",
     "assets/lithermes-plugin/skills/lit-docx/SKILL.md",
     "assets/lithermes-plugin/skills/lit-handoff/ORIGIN.json",

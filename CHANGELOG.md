@@ -4,6 +4,12 @@ All notable changes to LitHermes are documented here. Older entries are kept as
 neutral summaries so release history remains useful without carrying retired
 identity or source-provenance tokens in tracked files.
 
+## [1.1.9] - 2026-12-20
+
+- `lit crucible` works on a plan you already have. Before the start it is a premortem: the likely causes of failure, each tied to a plan row, where the run would wait for you, and the signs that mean stop. While work is under way it answers `CONTINUE`, `FIX` or `STOP`, judged by a fresh read-only `delegate_task` child. With no plan it makes the planning packet as before, and with several open plans it asks which one (`lit crucible plans/<name>.md` names it). Neither check is a lit-plan turn, so no plan file is asked for and a running start-work stays bound.
+- The start-work autopilot offers that check once per row, with the second nudge for a row that did not move. `lit-plan` mentions it under a long plan, or one that pushes, publishes, migrates or deletes.
+- The install dial now recommends 40% for the automatic handoff, down from 80%, when Hermes' own compaction point is unknown or high. A lower point still lowers it, a saved percent still wins, and the feature stays off until you choose.
+
 ## [1.1.8] - 2026-12-20
 
 - **Only a bare count launches an ultra-brainstorm.** The launch reply must be one number, alone or with the option's own label words (`100`, `40 agents`, `300명 (Recommended)`). A reply that opens with a refusal stops the run even when it names a number (`No, not 100 agents`), and a number inside a sentence (`100 is too many`) asks again.

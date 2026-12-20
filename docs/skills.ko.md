@@ -67,8 +67,8 @@ LitHermes에서 부를 수 있는 모든 스킬과 그 스킬을 시작하는 �
 </tr>
 <tr>
 <td><img src="./assets/skills/lit-crucible.webp" width="240" alt="계획 전에 요구사항을 반박해 봅니다. 반박을 견딘 위험만 계획으로 넘어갑니다." /></td>
-<td><code>lit-crucible</code><br /><sub><code>lit-crucible &lt;brief&gt;</code></sub></td>
-<td>계획 전에 요구사항을 반박해 봅니다. 반박을 견딘 위험만 계획으로 넘어갑니다.</td>
+<td><code>lit-crucible</code><br /><sub><code>lit-crucible &lt;brief&gt;</code> · <code>lit crucible</code></sub></td>
+<td>계획 전에 요구사항을 반박해 봅니다. 반박을 견딘 위험만 계획으로 넘어갑니다. 저장된 계획에는 실패할 만한 이유를, 진행 중인 작업에는 계속·고침·멈춤 중 하나를 답합니다.</td>
 </tr>
 <tr>
 <td><img src="./assets/skills/lit-init.webp" width="240" alt="저장소를 훑어 루트 AGENTS.md와, 필요한 폴더에만 짧은 안내서를 만듭니다." /></td>

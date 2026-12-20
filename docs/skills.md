@@ -67,8 +67,8 @@ These are all the skills you can call in LitHermes, with the words that start ea
 </tr>
 <tr>
 <td><img src="./assets/skills/lit-crucible.webp" width="240" alt="Pressure-tests a brief before planning. Only the risks that survive critique reach the plan." /></td>
-<td><code>lit-crucible</code><br /><sub><code>lit-crucible &lt;brief&gt;</code></sub></td>
-<td>Pressure-tests a brief before planning. Only the risks that survive critique reach the plan.</td>
+<td><code>lit-crucible</code><br /><sub><code>lit-crucible &lt;brief&gt;</code> · <code>lit crucible</code></sub></td>
+<td>Pressure-tests a brief before planning. Only the risks that survive critique reach the plan. On a saved plan it says how the plan would probably fail; on a run under way it answers continue, fix or stop.</td>
 </tr>
 <tr>
 <td><img src="./assets/skills/lit-init.webp" width="240" alt="Maps a repository into a root AGENTS.md and short guides for the folders that need one." /></td>

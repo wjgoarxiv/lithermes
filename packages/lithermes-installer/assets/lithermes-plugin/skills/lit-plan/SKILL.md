@@ -594,6 +594,10 @@ No goal set: <reason>.
 Show the output as it is and do not argue with the reason. There is no goal to take here, so
 `yes goal` is no answer to this question.
 
+When the plan has eight or more rows, or a push, publish, migration or delete row, add one more optional
+line under the question: `lit crucible plans/<slug>.md` says how this plan would probably fail. It changes
+nothing, and the question above stays open.
+
 Under the question the command also prints an answer guide, so a first-time user can see what to
 type and what each answer does: a blockquote headed `▶ Answer:`, the goal as `/goal <condition>`, a
 table with one row per answer (`yes`, `yes goal`, `edit`, `no` for the question that offers a goal;

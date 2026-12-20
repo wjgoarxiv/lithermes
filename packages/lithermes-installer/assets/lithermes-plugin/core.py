@@ -105,6 +105,11 @@ except (ImportError, ModuleNotFoundError):
     import lit_reentry as _lit_reentry
 
 try:
+    from . import crucible_mode as _crucible_mode
+except (ImportError, ModuleNotFoundError):
+    import crucible_mode as _crucible_mode
+
+try:
     from . import quality_gates as _quality_gates
 except (ImportError, ModuleNotFoundError):
     import quality_gates as _quality_gates
@@ -2224,6 +2229,17 @@ def _route_pre_llm_call(**kwargs: Any) -> dict[str, str] | None:
             _PENDING_BLOCK[session_id] = route.block_message
             _evict_pending_browser_state()
         return with_reader_contract(build_natural_mode_context(route, session_id=session_id), compact=True)
+
+    if route.mode == "lit-crucible" and workspace is not None:
+        judged = _crucible_mode.judge(route.objective, workspace, session_id, user_message)
+        if judged["mode"] != "packet":
+            # A premortem or a mid-run check judges a plan or run that exists. It is no lit-plan turn and no new
+            # activation: nothing is remembered or pushed, so the running frame stays on top and a repeat names
+            # the plan again. An older lit-plan template gate is paused, so its Stop hold and notice stay quiet here
+            # and in the plain answers that follow (a plan name, "apply"); the next `lit` prompt that judges nothing lifts it.
+            _lit_reentry.pause_fill(session_id)
+            return with_reader_contract(build_crucible_judging_context(route, judged), compact=True)
+    _lit_reentry.resume_fill(session_id)
 
     active = discipline(route.mode) if session_id else ""
     compacted = _rules.compaction_stamp(kwargs.get("conversation_history"))

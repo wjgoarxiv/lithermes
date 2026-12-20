@@ -163,6 +163,8 @@ _LIT_SKILL_SUFFIXES = (
     ("wikify", "wikify"),
     ("lit-comprehend", "lit-comprehend"),
     ("comprehend", "lit-comprehend"),
+    # `lit crucible` on a plan that exists is a premortem or a mid-run check; with no plan it is the packet.
+    ("crucible", "lit-crucible"),
     # Open-ask words. Safe HERE: the user already typed `lit`. They are not bare
     # routes, because "idea" and "brainstorming" open ordinary sentences.
     ("ultra-brainstorm", "ultra-brainstorm"),
@@ -1105,6 +1107,9 @@ def detect_lit_mode(message: str) -> NaturalLitRoute | None:
             ("goal", "litgoal"),
             *(item for item in _LIT_SKILL_SUFFIXES if item[0] != "design"),
         ):
+            # `crucible.test.ts` and `crucible/` are a file and a folder, not the route.
+            if word == "crucible" and re.match(r"\s*crucible(?:\.\w|[/\\])", after, re.IGNORECASE):
+                continue
             matcher = _after_semantic_family_word if mode in _SEMANTIC_FAMILY_MODES else _after_mode_word
             rest = matcher(after, word)
             if rest is not None:

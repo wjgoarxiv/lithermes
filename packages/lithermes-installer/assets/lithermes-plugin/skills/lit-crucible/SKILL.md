@@ -23,6 +23,21 @@ cross-cutting risk, unclear acceptance criteria, irreversible operations, or
 multiple plausible designs that need adversarial pressure before a `/lit-plan`
 artifact is finalized.
 
+## Pick the mode first
+
+The route may name the mode on a `Crucible mode:` line; that line wins. Without one, pick from what exists and
+name the mode on the first line of the reply.
+
+| What exists | Mode | What to follow |
+| --- | --- | --- |
+| Nothing to judge, or the prompt carries a brief of its own | Pre-planning packet | Everything below |
+| A plan with no ticked row | Plan premortem: why it would probably fail, where the run would wait, when to stop | `references/premortem.md` |
+| A run under way, or a plan with ticked rows | Mid-run check: `CONTINUE`, `FIX` or `STOP`, judged by a fresh read-only helper | `references/premortem.md` |
+
+A plan path in the prompt wins over everything else. With several open plans and no path, ask which one and stop.
+In the last two modes read `references/premortem.md` from this skill first: the contract, the workflow and the
+verdicts below belong to the packet and do not apply.
+
 ## Contract
 
 - Planning only. Do not implement, edit production files, run `/start-work`, or
@@ -53,8 +68,8 @@ Use Lit Crucible when any of these are true:
 - The first reasonable design has credible alternatives and needs a structured
   challenge before `/lit-plan` writes the durable plan.
 
-Do not use Lit Crucible for trivial one-file edits, already-approved implementation
-plans, pure execution, or post-implementation review. Use `/start-work` only
+Do not use Lit Crucible's packet for trivial one-file edits, already-approved implementation
+plans (to judge one, see the mode table above), pure execution, or post-implementation review. Use `/start-work` only
 after `/lit-plan` is approved.
 
 ## Workflow

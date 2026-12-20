@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-12-20T01:48:10.113Z",
+  "syncedAt": "2026-12-20T09:29:47.018Z",
   "source": "bundled-payload",
-  "sourceHash": "7a7ada157106275611a1a941e0c375a78633c7b2412e8d1e414a1835cc2a88ea",
+  "sourceHash": "de66e6ca409e706411d4d8230df958ae103a84972e9578ffd3d3c63dba9f7c6d",
   "files": [
     {
       "path": "NOTICE.md",
@@ -33,7 +33,7 @@
     },
     {
       "path": "autopilot.py",
-      "sha256": "62575b101b7c3241ad6c888bdbae1c07c64674a1c5136876a910fd1e12edba01"
+      "sha256": "f41c85caebccac76e82678e231266badf69d531ebc49d6c2874e35dceb9b129e"
     },
     {
       "path": "autopilot_shell.py",
@@ -53,7 +53,7 @@
     },
     {
       "path": "core.py",
-      "sha256": "deb9c29ede838a9bdf006d9d7eba7487fa8e8c6bf0659814c82a24ec6bb8538c"
+      "sha256": "9ec3503fe12c353094e7496b6065f5fbd4780eaf833d0caeb805b1203e9a3984"
     },
     {
       "path": "core_commands.py",
@@ -61,7 +61,7 @@
     },
     {
       "path": "core_contexts.py",
-      "sha256": "3e1b6f61b9bb40ca9926cba958574d12ca7974630701f1116ba4642469a620c5"
+      "sha256": "97e6934d3e3478cc8611ca5c0348676c3cdc75a4e986927c7c4c1f192b7911c2"
     },
     {
       "path": "core_contract.py",
@@ -89,7 +89,7 @@
     },
     {
       "path": "core_routing.py",
-      "sha256": "42759fdf571d9933900d2e9b04b083261836bdfc48009afe7711def469ccd25d"
+      "sha256": "66eec475a5717de54e74086dbf4e0d9895f425ec41b72c3372c101751f0f14fa"
     },
     {
       "path": "core_runs.py",
@@ -102,6 +102,10 @@
     {
       "path": "core_workflow_commands.py",
       "sha256": "d72c979f25689ffa8bbc26c3aa46b1225cd22ffb23e811ee3f848b1130f26ba3"
+    },
+    {
+      "path": "crucible_mode.py",
+      "sha256": "1d12552a98ab19467a0536aba2402c0d76e0b3179ebc36e1adf9593636a222ba"
     },
     {
       "path": "dashboard/manifest.json",
@@ -193,7 +197,7 @@
     },
     {
       "path": "lit_reentry.py",
-      "sha256": "c0ea5967e811ed1cbd32fcf4cf0af79e13a56c8e682f00a1f6f4c67c5d7d9605"
+      "sha256": "cb6dafd35fa50abf33d1270afbbebe6911dd05350147e58d99ab829b6bd7b5c3"
     },
     {
       "path": "litgoal/__init__.py",
@@ -273,7 +277,7 @@
     },
     {
       "path": "plugin.yaml",
-      "sha256": "9d380139e420766540e8ef07e731f1a0138bb822dff31cd32b00983a2804b8f5"
+      "sha256": "38e64d9538efd0cc602bd6692a2ed2b57d7397626b6b536f32147d265a3a0b1d"
     },
     {
       "path": "provider_metrics.py",
@@ -1153,7 +1157,11 @@
     },
     {
       "path": "skills/lit-crucible/SKILL.md",
-      "sha256": "88e0a9cfdcabda21a13c7d4dd68c6795ebda27812b3ae91e793f397229440452"
+      "sha256": "3707d7d0683a299cd3b88471d85501e92c0f03bb847945e0475a1d1762def3f0"
+    },
+    {
+      "path": "skills/lit-crucible/references/premortem.md",
+      "sha256": "ac026edb6f4c61311e63fb4a00976078e602454dec75aac66aa4d92c55ba3366"
     },
     {
       "path": "skills/lit-diagram-drawer/SKILL.md",
@@ -1469,7 +1477,7 @@
     },
     {
       "path": "skills/lit-plan/SKILL.md",
-      "sha256": "c2bd2958d1a4ab44995cd8ea94b768958bd101ad3310dc4db57b9ea32ce812fd"
+      "sha256": "678f30452398ef9f319554d10bcf33a99e34e12b0c7430c7f2319ced80f2ee22"
     },
     {
       "path": "skills/lit-pptx/SKILL.md",
@@ -1641,7 +1649,7 @@
     },
     {
       "path": "skills/start-work/SKILL.md",
-      "sha256": "eb44ce6a23075001e376b4862c38cdfeaa8ad8156d2066b6968838b3f88d0e8d"
+      "sha256": "61bcbe77f45a57c8dc83f3e32d76a5d29d3681c8be35715bd7be0870791a2b3c"
     },
     {
       "path": "skills/structural-search/SKILL.md",

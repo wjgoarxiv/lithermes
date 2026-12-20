@@ -7,7 +7,7 @@ const { PassThrough } = require("node:stream");
 const { spawnSync } = require("node:child_process");
 const { test } = require("node:test");
 const { cells, createCards } = require("../src/lib/cards");
-const { COMMAND_SPECS, helpText, main } = require("../src/cli");
+const { COMMAND_SPECS, handoffFacts, helpText, main } = require("../src/cli");
 const { QUESTIONS, agentGuide } = require("../src/lib/agentGuide");
 const { current, hostCompactionPercent, parseAutoHandoff, runConfig, setAutoHandoff } = require("../src/lib/settings");
 
@@ -438,6 +438,25 @@ test("the plain question takes a number, off or Enter, and anything else changes
     if (expected === null) assert.equal(fs.existsSync(box.file), false, JSON.stringify(typed));
     else assert.equal(saved(box).percent, expected);
   }
+});
+
+test("the recommended start is 40 when Hermes' own point is unknown or high, and a lower point keeps winning", (t) => {
+  for (const [config, expected] of [
+    ["compression:\n  enabled: false\n", "40 is a good start."],
+    ["compression:\n  threshold: 0.95\n", "40 is a good start."],
+    ["compression:\n  threshold: 0.3\n", "20 is a good start."],
+    ["", "40 is a good start."],
+  ]) {
+    const box = profile(t);
+    fs.mkdirSync(box.home, { recursive: true });
+    if (config) fs.writeFileSync(path.join(box.home, "config.yaml"), config);
+    assert.equal(handoffFacts(box.home, {}).first, expected, JSON.stringify(config));
+    assert.equal(handoffFacts(box.home, {}).start, null, "an untouched dial starts at off");
+  }
+  const box = profile(t);
+  setAutoHandoff(box.home, 70);
+  assert.equal(handoffFacts(box.home, {}).start, 70, "a saved percent keeps winning");
+  assert.equal(handoffFacts(box.home, {}).first, "", "no recommendation over a saved percent");
 });
 
 test("the real installer shows the dial last, drives it with keys, folds it and writes the pick", { skip: !python && "needs python3 pty" }, (t) => {

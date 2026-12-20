@@ -81,6 +81,7 @@ def forget(session_id: object) -> None:
     _FILL_HELD.pop(str(session_id or ""), None)
     _FILL_NOTICE.pop(str(session_id or ""), None)
     _FILL_HOLDS.pop(str(session_id or ""), None)
+    _FILL_PAUSED.discard(str(session_id or ""))
 
 
 def remember(
@@ -124,6 +125,19 @@ def active_discipline(session_id: object) -> str:
 _FILL_ARMED: dict[str, str] = {}
 _FILL_HELD: dict[str, str] = {}
 _FILL_NOTICE: dict[str, str] = {}
+# Sessions whose current prompt only judges a plan or a run (lit-crucible's premortem and mid-run check): an older lit-plan
+# template gate neither holds this turn nor speaks in it. It stays armed and is lifted at the next `lit` prompt that judges nothing.
+_FILL_PAUSED: set[str] = set()
+
+
+def pause_fill(session_id: object) -> None:
+    key = str(session_id or "")
+    if key:
+        _FILL_PAUSED.add(key)
+
+
+def resume_fill(session_id: object) -> None:
+    _FILL_PAUSED.discard(str(session_id or ""))
 
 
 def _unfilled_plan(session_id: object) -> str:
@@ -164,7 +178,7 @@ def fill_hold(session_id: object, reply: object = "") -> dict[str, str] | None:
     at most twice per session, and never when the turn ends on an interview question."""
     plan = _unfilled_plan(session_id)
     key = str(session_id or "")
-    if not plan or _FILL_ARMED.get(key) != plan or _FILL_HELD.get(key) == plan or asks_interview(reply):
+    if key in _FILL_PAUSED or not plan or _FILL_ARMED.get(key) != plan or _FILL_HELD.get(key) == plan or asks_interview(reply):
         return None
     if _FILL_HOLDS.get(key, 0) >= MAX_FILL_HOLDS:
         return None
@@ -178,6 +192,8 @@ def note_unfilled_plan(session_id: object, reply: object = "") -> None:
     carries one line naming it, once. A turn that ended on an interview question keeps the plan armed for the
     turn that answers it; otherwise the turn is spent, so later turns are never checked."""
     key = str(session_id or "")
+    if key in _FILL_PAUSED:
+        return
     plan = _unfilled_plan(session_id)
     if plan and _FILL_ARMED.get(key) == plan and asks_interview(reply):
         _FILL_HELD.pop(key, None)
@@ -188,6 +204,8 @@ def note_unfilled_plan(session_id: object, reply: object = "") -> None:
 
 
 def take_fill_notice(session_id: object) -> str:
+    if str(session_id or "") in _FILL_PAUSED:
+        return ""
     return _FILL_NOTICE.pop(str(session_id or ""), "")
 
 

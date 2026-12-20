@@ -586,8 +586,8 @@ function handoffFacts(home, env) {
   const now = currentSetting(home, "autoHandoff", env);
   const start = now === "off" ? null : Number(now);
   const host = hostCompactionPercent(home);
-  // A percent that leaves Hermes room to act first: ten points under its own compaction, and 80 at most.
-  const suggested = host === null ? 80 : Math.min(80, Math.floor((host - 10) / 5) * 5);
+  // A percent that leaves Hermes room to act first: ten points under its own compaction, and 40 at most.
+  const suggested = host === null ? 40 : Math.min(40, Math.floor((host - 10) / 5) * 5);
   const pinned = String(env[HANDOFF_ENV] || "").trim() ? ` ${HANDOFF_ENV} is set here and wins over this answer.` : "";
   return {
     start,
@@ -1085,4 +1085,4 @@ async function main(argv, runtime = {}) {
   console.log(helpText());
 }
 
-module.exports = { COMMAND_SPECS, STYLE_MENU, helpText, main, maybeOfferBell, maybeOfferExtensions, parseArgs, validateArgs };
+module.exports = { COMMAND_SPECS, STYLE_MENU, handoffFacts, helpText, main, maybeOfferBell, maybeOfferExtensions, parseArgs, validateArgs };

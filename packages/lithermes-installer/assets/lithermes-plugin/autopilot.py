@@ -1875,7 +1875,7 @@ def _held_classes(held: list[dict[str, Any]]) -> str:
     return "; ".join(f"{reason} x{count}" if count > 1 else reason for reason, count in counts.items())
 
 
-def _continuation(state: dict[str, Any], row: Row | None, unchanged: bool) -> str:
+def _continuation(state: dict[str, Any], row: Row | None, unchanged: bool, offer: bool = False) -> str:
     target = f"row {row.label}: {row.title}" if row else "the next open row"
     return "\n".join(
         [
@@ -1888,6 +1888,14 @@ def _continuation(state: dict[str, Any], row: Row | None, unchanged: bool) -> st
             "When a user answer can unblock a row, add an indented `BLOCKED: <reason>` line under it; when no "
             "answer can, add `IMPOSSIBLE: <reason>`; then move on instead of ending the turn to ask.",
             "A reply that must wait on the user starts with `WAITING-ON-USER:` and stops.",
+            *(
+                [
+                    "This is the last nudge for this row: if it keeps failing, load skill_view(\"lithermes:lit-crucible\") "
+                    "for a mid-run check, continue, fix or stop, before another try."
+                ]
+                if offer
+                else []
+            ),
             "</lithermes-start-work-autopilot>",
         ]
     )
@@ -2051,7 +2059,14 @@ def _budgeted(state: dict[str, Any], info: PlanInfo, row: Row | None, reason: st
     state["last_key"] = key
     if budget["blocks"] < limit:
         budget["blocks"] += 1
-        nudge = _continuation(state, row, unchanged)
+        # The second nudge for an unchanged open row is the last one the budget allows: offer the mid-run check
+        # there, once per row.
+        offered = state.get("crucible_offered")
+        offered = list(offered) if isinstance(offered, list) else ([offered] if offered else [])
+        offer = bool(unchanged and row is not None and not reason and row.label not in offered)
+        if offer:
+            state["crucible_offered"] = [*offered, row.label]
+        nudge = _continuation(state, row, unchanged, offer)
         if reason:
             nudge = nudge.replace("</lithermes-start-work-autopilot>", reason + "\n</lithermes-start-work-autopilot>")
         line = f"LitHermes start-work: {reason} Reply with any message and the run carries on." if reason else _still_open_line(row)
