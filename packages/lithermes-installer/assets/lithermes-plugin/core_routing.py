@@ -5,11 +5,11 @@ from dataclasses import dataclass
 
 try:
     from .core_contract import KOREAN_PROSE_NATURAL_PHRASES, UI_SURFACE_NOUNS
-    from .core_runtime import _clamp_task
+    from .core_runtime import LEAD_WORD_END, WORD_END, _clamp_task
     from .suggestions import RULES as _SUGGESTION_RULES, fired as _rule_fired
 except (ImportError, ModuleNotFoundError):
     from core_contract import KOREAN_PROSE_NATURAL_PHRASES, UI_SURFACE_NOUNS
-    from core_runtime import _clamp_task
+    from core_runtime import LEAD_WORD_END, WORD_END, _clamp_task
     from suggestions import RULES as _SUGGESTION_RULES, fired as _rule_fired
 
 # Fire on a standalone `lit`/`litwork` token delimited by whitespace, string
@@ -17,8 +17,8 @@ except (ImportError, ModuleNotFoundError):
 # NOT as a hyphen/underscore compound ("lit-review", "lit_loop"), and NOT when
 # the token is path/slash-command embedded (`/lit`, `/tmp/lit.sock`). Path-like
 # slash tokens elsewhere in the prompt do not suppress a valid standalone token.
-LIT_PATTERN = re.compile(r"(?<![\w/-])(?:litwork|lit)(?![\w/-])", re.IGNORECASE)
-DIRECT_LIT_PATTERN = re.compile(r"^\s*(?:lit|litwork)(?![\w-])\s+(?P<task>.+?)\s*$", re.IGNORECASE | re.DOTALL)
+LIT_PATTERN = re.compile(rf"(?<![\w/-])(?:litwork|lit){WORD_END}", re.IGNORECASE)
+DIRECT_LIT_PATTERN = re.compile(rf"^\s*(?:lit|litwork){LEAD_WORD_END}\s+(?P<task>.+?)\s*$", re.IGNORECASE | re.DOTALL)
 # The product named in prose is not the activation word (backlog 9.174): a quoted "lit" ('"lit" vs. vanilla') or
 # `lit` used as a modifier of the Korean word after it ("lit 바른게 좋네", "lit 켠게 더 빠르네").
 _PRODUCT_MENTION = re.compile(
@@ -75,7 +75,7 @@ def skill_rename_note(old: str) -> str:
 
 def _renamed_skill_route(text: str, visible: str, source: str, offset: int = 0) -> NaturalLitRoute | None:
     for word, name in _RENAMED_ROUTE_WORDS.items():
-        match = re.match(rf"^\s*{re.escape(word)}(?![\w-])(?P<rest>.*)$", text, re.IGNORECASE | re.DOTALL)
+        match = re.match(rf"^\s*{re.escape(word)}{LEAD_WORD_END}(?P<rest>.*)$", text, re.IGNORECASE | re.DOTALL)
         if match is not None:
             rest = match.group("rest").strip()
             if name == "lit-humanizer":
@@ -763,13 +763,13 @@ def strip_markdown_code(text: str, *, preserve_offsets: bool = False) -> str:
 
 
 _PLAN_REVIEW_LEAD = re.compile(
-    r"^\s*(?:plan[ \t]+review|review-plan)(?![\w-])(?P<rest>.*)$|^\s*계획서?[을를]?[ \t]*리뷰\S*(?P<ko>.*)$",
+    rf"^\s*(?:plan[ \t]+review|review-plan){LEAD_WORD_END}(?P<rest>.*)$|^\s*계획서?[을를]?[ \t]*리뷰\S*(?P<ko>.*)$",
     re.IGNORECASE | re.DOTALL,
 )
 
 
 def _after_mode_word(text: str, word: str) -> str | None:
-    m = re.match(rf"^\s*{re.escape(word)}(?![\w-])(?P<rest>.*)$", text, re.IGNORECASE | re.DOTALL)
+    m = re.match(rf"^\s*{re.escape(word)}{LEAD_WORD_END}(?P<rest>.*)$", text, re.IGNORECASE | re.DOTALL)
     if not m:
         return None
     return m.group("rest").strip()
@@ -789,7 +789,7 @@ def _after_semantic_family_word(text: str, word: str) -> str | None:
 
 
 def _after_start_work(text: str) -> str | None:
-    m = re.match(r"^\s*start\s+work(?![\w-])(?P<rest>.*)$", text, re.IGNORECASE | re.DOTALL)
+    m = re.match(rf"^\s*start\s+work{LEAD_WORD_END}(?P<rest>.*)$", text, re.IGNORECASE | re.DOTALL)
     if not m:
         return None
     return m.group("rest").strip()

@@ -210,8 +210,9 @@ objective done. Without a test command, once a failing check proves the objectiv
 step), run `hermes lithermes goal propose --loop --check "<check>" <objective>` from the workspace
 and end your reply with what it prints: the question line, then an answer guide (a `▶ Answer:`
 blockquote with a `yes` / `no` table and `Type the word alone.`). Write the guide's prose in the
-user's language; the question line and the words `yes` and `no` stay exact. A check that already
-passes, cannot run or is not an allowlisted test command prints `No goal set: <reason>.` and records nothing, so go on without a
+user's language; the question line and the words `yes` and `no` stay exact. The command runs nothing from
+the project: run your own RED check as ordinary work first, and when the work is already finished ask no goal question.
+A check that is not an allowlisted test command prints `No goal set: <reason>.` and records nothing, so go on without a
 goal. Only a check the project already has counts: never write a file or a check to set a goal, and a read-only request gets none. Only the user's exact `yes` in the session that was asked accepts: the hook records the intent
 and starts no start-work run, and Hermes' `/goal` stays the user's, so acceptance comes back as
 `/goal <cond>` and `/goal gate add <check>` to paste. `no`, `edit` and any other reply drop the

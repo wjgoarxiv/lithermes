@@ -173,6 +173,23 @@ class Records(RecordsCase):
         self.card.observe("s-1")
         self.assertEqual(self.record()["title"], "second", "a new goal in that turn brings the card back")
 
+    def test_a_finished_goal_card_keeps_no_stage_count_of_the_run_that_ended(self):
+        """9.207-9.209: the reply row says done, so the card must not still show `lit-loop 2/3` as its stage."""
+        self.goal()
+        stage = self.card._sibling("workflow_map").stage_path(self.ws, "s-1")
+        stage.parent.mkdir(parents=True, exist_ok=True)
+        stage.write_text(json.dumps({"family": "lit-loop", "stage": "work", "n": 2, "total": 3}), encoding="utf-8")
+        self.card.turn_started(self.ws, "s-1", "tui")
+        self.assertEqual(self.record()["spinner"], "lit-loop 2/3", "a running goal shows its recorded stage")
+        self.finish()
+        self.card.observe("s-1")
+        self.card.turn_ended("s-1")
+        done = self.record()
+        self.assertEqual((done["status"], done["working"]), ("complete", False))
+        self.assertNotIn("spinner", done)
+        row = self.card._sibling("workflow_map").workflow_row("lit-loop", self.ws, "s-1")
+        self.assertIn("done ✓", row)
+
     def test_a_status_written_from_outside_is_not_done(self):
         self.goal()
         self.finish(sealed=False)
@@ -417,6 +434,19 @@ class LiveFacts(RecordsCase):
             ledger.assert_called_once()
         record = self.record()
         self.assertEqual((record["context"], record["lanes"][0]["state"]), (50.0, "ok"))
+
+    def test_one_file_edit_counts_as_one_tool_call_of_a_child(self):
+        """9.209: the pre and post hooks of one edit are one call, not two."""
+        self.goal()
+        self.card.turn_started(self.ws, "s-1", "tui")
+        self.pkg._subagent_start(parent_session_id="s-1", child_session_id="c-1", child_goal="edit one file")
+        args = {"path": str(self.ws / "a.txt"), "content": "x\n"}
+        (self.ws / "a.txt").write_text("x\n", encoding="utf-8")
+        with mock.patch.object(self.pkg, "_session_workspace", lambda kw: self.ws):
+            self.pkg._pre_tool_call(session_id="c-1", tool_name="write_file", args=args)
+            self.pkg._post_tool_call(session_id="c-1", tool_name="write_file", args=args, result='{"ok": true}', status="ok")
+        self.card.lane_stopped("c-1", "completed")
+        self.assertEqual(self.record()["lanes"][0]["calls"], 1)
 
     def test_a_refused_call_is_not_shown_as_running(self):
         self.goal()

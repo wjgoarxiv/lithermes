@@ -7,10 +7,10 @@ from pathlib import Path
 
 try:
     from .core_plans import unchecked_items
-    from .core_runtime import _clamp_task, lithermes_dir, plan_dir
+    from .core_runtime import WORD_END, _clamp_task, lithermes_dir, plan_dir
 except (ImportError, ModuleNotFoundError):
     from core_plans import unchecked_items
-    from core_runtime import _clamp_task, lithermes_dir, plan_dir
+    from core_runtime import WORD_END, _clamp_task, lithermes_dir, plan_dir
 
 # ---------------------------------------------------------------------------
 # `lit adhd recap` — read-only recap of durable LitHermes state (it was the
@@ -38,8 +38,11 @@ RECAP_HEADERS_EN = (
 RECAP_BRIEF_HEADER_KO = "## ⚡ 요약"
 RECAP_BRIEF_HEADER_EN = "## ⚡ Summary"
 RECAP_BRIEF_WORDS = frozenset({"짧게"})
-RECAP_ENGLISH_WORDS = frozenset({"english", "영어"})
-_RECAP_OPTION_TOKENS = frozenset({"--brief", "--en", "--english"}) | RECAP_BRIEF_WORDS | RECAP_ENGLISH_WORDS
+RECAP_ENGLISH_WORDS = frozenset({"en", "english", "영어", "영어로"})
+RECAP_KOREAN_WORDS = frozenset({"ko", "korean", "한국어", "한국어로"})
+_RECAP_OPTION_TOKENS = (
+    frozenset({"--brief", "--en", "--english", "--ko", "--korean"}) | RECAP_BRIEF_WORDS | RECAP_ENGLISH_WORDS | RECAP_KOREAN_WORDS
+)
 _RECAP_UNSAFE_VALUE_CHARS = frozenset("\"'\\")
 _RECAP_MAX_ITEMS = 8
 _RECAP_MAX_LEDGER_LINES = 200
@@ -48,11 +51,11 @@ _RECAP_MAX_LEDGER_LINES = 200
 # old lit-recap words (`recap`/`litrecap`/`lit-recap`/`리캡`, optionally after a bare `lit`), which
 # open the same view with a one-line moved note.
 _ADHD_RECAP_LEAD_RE = re.compile(
-    r"^\s*(?:lit\s+(?:lit-adhd|lit-rewind|adhd|rewind)|lit-adhd|lit-rewind)\s+(?:recap|리캡)(?![\w/-])(?P<rest>.*)$",
+    rf"^\s*(?:lit\s+(?:lit-adhd|lit-rewind|adhd|rewind)|lit-adhd|lit-rewind)\s+(?:recap|리캡){WORD_END}(?P<rest>.*)$",
     re.IGNORECASE | re.DOTALL,
 )
 _LIT_RECAP_LEAD_RE = re.compile(
-    r"^\s*(?:lit\s+)?(?:lit-recap|litrecap|recap|리캡)(?![\w/-])(?P<rest>.*)$",
+    rf"^\s*(?:lit\s+)?(?:lit-recap|litrecap|recap|리캡){WORD_END}(?P<rest>.*)$",
     re.IGNORECASE | re.DOTALL,
 )
 # A session id the recap view may be asked about: no option word, at least one digit.

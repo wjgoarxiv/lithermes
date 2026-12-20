@@ -1,6 +1,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
+const { compareStableSemver } = require("./updateNotifier");
 
 const PACKAGE_NAME = "@litfamily/lithermes";
 const LATEST_INSTALL = `npx --yes --package ${PACKAGE_NAME}@latest -- lithermes install`;
@@ -119,11 +120,14 @@ function autoUpdateDoctorLines(hermesHome, options = {}) {
   } else {
     lines.push("update: only the first message of a classic hermes CLI session, or lithermes install/check/doctor in a terminal, installs updates; the TUI and gateways never do");
   }
+  // A failed try at a version the install already reached or passed is history, never advice.
+  const stale = (version) => compareStableSemver(version, installed) !== null && compareStableSemver(version, installed) <= 0;
   const attempt = readRecord(path.join(state, "auto-update-attempt.json"));
-  const rolledBack = receiptLines(receipt, installed);
+  const rolledBack = receiptLines(receipt && !stale(receipt.targetVersion) ? receipt : null, installed);
   // A rolled-back transaction also makes the bridge exit non-zero; the receipt already names that cause.
   const sameFailure = rolledBack.length && attempt?.reason === "automatic-install-failed" && attempt.latestVersion === receipt.targetVersion;
-  lines.push(...rolledBack, ...(sameFailure ? [] : attemptLines(attempt)));
+  const failedAttempt = attempt?.status === "failed" || attempt?.reason === "backoff-after-failure";
+  lines.push(...rolledBack, ...(sameFailure || (failedAttempt && stale(attempt.latestVersion)) ? [] : attemptLines(attempt)));
   return lines;
 }
 

@@ -583,12 +583,12 @@
     },
     "litwork": {
       "skillMd": {
-        "bytes": 19256,
-        "sha256": "de2cb9f7682cf041d9967d97c323739453a9b885e54ab10f42bb36ba03a86335"
+        "bytes": 19376,
+        "sha256": "951a07042ce589a05a23039a36cf4c9fca7c5055fa491063e2fb56a9ec9483c5"
       },
       "files": 1,
-      "bytes": 19256,
-      "sha256": "d439e77f1227bee3cd7c6ef33625931a9950b74e6c3475d0d0664cbb137bbe67"
+      "bytes": 19376,
+      "sha256": "c1f01564a4675a3c3cfe5b6a23d40287a1fb90b0b6579a455f3d74b7b09d4765"
     },
     "lsp": {
       "skillMd": {

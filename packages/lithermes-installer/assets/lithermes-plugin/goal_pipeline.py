@@ -291,24 +291,6 @@ def detect_check(workspace: Path) -> str | None:
     return None
 
 
-def falsify_loop(workspace: Path, check: str, *, timeout: int = FALSIFY_TIMEOUT_SECONDS, run=subprocess.run) -> dict[str, Any]:
-    """A lit-loop has no unticked rows to keep its goal false, so its check must fail right now."""
-    try:
-        result = run(
-            shlex.split(check), cwd=str(workspace), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL, timeout=timeout, check=False, shell=False, env=scrubbed_env(),
-        )
-    except subprocess.TimeoutExpired:
-        return {"ok": False, "reason": f"`{check}` did not finish within {timeout} s"}
-    except (OSError, ValueError):
-        return {"ok": False, "reason": f"`{check}` cannot run here"}
-    if result.returncode == 127:
-        return {"ok": False, "reason": f"`{check}` cannot run here"}
-    if result.returncode == 0:
-        return {"ok": False, "reason": f"`{check}` already passes, so the goal would be met at once; write the failing test first"}
-    return {"ok": True, "exit": result.returncode}
-
-
 def _write_json(path: Path, data: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     staging = path.with_name(f"{path.name}.{os.getpid()}.tmp")
@@ -358,15 +340,15 @@ def propose(workspace: Path, plan_arg: str, *, now: float | None = None) -> dict
 
 
 def propose_loop(
-    workspace: Path, check: str, objective: str, *, session_id: str = "", now: float | None = None,
-    timeout: int = FALSIFY_TIMEOUT_SECONDS, run=subprocess.run, falsify_now: bool = True, shown: bool = True,
+    workspace: Path, check: str, objective: str, *, session_id: str = "", now: float | None = None, shown: bool = True,
 ) -> dict[str, Any]:
-    """The lit-loop question once its check exists; records it, or records nothing and says why.
+    """The lit-loop question once its check exists; records it, or records nothing and says why. Runs nothing.
 
-    `falsify_now=False` skips the dry run: the prompt hook cannot wait on a test run, and the
-    objective clause keeps such a goal false until the work is done. A hook-asked question carries
-    its session at once, and `shown=False` until the row is drawn under the reply (`mark_shown`): no `yes`
-    answers it before that. One asked through the CLI is bound when its turn ends, like a plan's.
+    Like the plan form, no command of the project runs before the user's yes: the objective clause keeps
+    the goal false until the work is done, and the model runs its own RED check as ordinary work. A hook-asked
+    question carries its session at once, and `shown=False` until the row is drawn under the reply
+    (`mark_shown`): no `yes` answers it before that. One asked through the CLI is bound when its turn ends,
+    like a plan's.
     """
     workspace = Path(workspace).resolve()
     goal = loop_objective(objective)
@@ -379,10 +361,6 @@ def propose_loop(
     lint = lint_condition(built["condition"], command)
     if not lint["ok"]:
         return {"line": STATUS["skipped"].format(reason="; ".join(lint["reasons"]))}
-    if falsify_now:
-        dry = falsify_loop(workspace, command, timeout=timeout, run=run)
-        if not dry["ok"]:
-            return {"line": STATUS["skipped"].format(reason=dry["reason"])}
     consent = {
         "version": 2, "kind": "loop", "condition": built["condition"], "check": command, "id": built["id"],
         "plan": None, "objective": goal, "askedAt": time.time() if now is None else now,
@@ -419,7 +397,7 @@ def offer_loop(workspace: Path, session_id: str, objective: str, *, now: float |
     check = detect_check(workspace)
     if not check:
         return None
-    offer = propose_loop(workspace, check, objective, session_id=session_id, now=now, falsify_now=False, shown=False)
+    offer = propose_loop(workspace, check, objective, session_id=session_id, now=now, shown=False)
     return offer if offer.get("consent") else None
 
 

@@ -232,7 +232,8 @@ def _screen(session_id: str, turn: dict[str, Any]) -> dict[str, Any]:
     toast = (_FACTS.get(session_id) or {}).get("toast")
     if toast:
         bits["toast"] = toast
-    spinner = stored.get("spinner") or _spinner(session_id, turn)
+    # A finished goal rests as done: the stage count of the run that ended would still read as running.
+    spinner = None if (turn.get("base") or {}).get("status") == "complete" else stored.get("spinner") or _spinner(session_id, turn)
     if spinner:
         bits["spinner"] = spinner
     try:

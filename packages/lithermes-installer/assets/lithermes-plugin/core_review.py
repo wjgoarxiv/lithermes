@@ -13,7 +13,7 @@ try:
     )
     from .child_env import scrubbed_env
     from .core_reader_args import parse_reader_facing_command_args
-    from .core_runtime import parse_args, plan_dir, record_delegate_batch_intent, workspace_from_option
+    from .core_runtime import LEAD_WORD_END, parse_args, plan_dir, record_delegate_batch_intent, workspace_from_option
     from .core_plans import plan_orchestration_issues
 except (ImportError, ModuleNotFoundError):
     from core_contract import (
@@ -24,7 +24,7 @@ except (ImportError, ModuleNotFoundError):
     )
     from child_env import scrubbed_env
     from core_reader_args import parse_reader_facing_command_args
-    from core_runtime import parse_args, plan_dir, record_delegate_batch_intent, workspace_from_option
+    from core_runtime import LEAD_WORD_END, parse_args, plan_dir, record_delegate_batch_intent, workspace_from_option
     from core_plans import plan_orchestration_issues
 
 def _run_git(workspace: Path, args: list[str]) -> str:
@@ -117,7 +117,7 @@ PLAN_REVIEW_LANES = [
 ]
 
 # `lit review plan ...` / `/review-work plan ...` force plan review; `work` forces work review.
-_FORCED_MODE = re.compile(r"^\s*(?P<mode>plan|work)(?![\w-])\s*(?P<rest>.*)$", re.IGNORECASE | re.DOTALL)
+_FORCED_MODE = re.compile(rf"^\s*(?P<mode>plan|work){LEAD_WORD_END}\s*(?P<rest>.*)$", re.IGNORECASE | re.DOTALL)
 AUTO_PICK_RULE = (
     "Review mode: auto-pick — work review when a named PR or diff, changed files outside plans/, or ticked plan rows "
     "exist; plan review when a plan has no ticked rows and nothing else changed; ask the user when neither exists. "

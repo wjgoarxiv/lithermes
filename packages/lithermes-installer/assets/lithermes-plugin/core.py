@@ -2002,7 +2002,7 @@ def _escape_goal_line(line: str) -> str:
 # Short on purpose: the litwork route already fills 3952 of the host's 4096 bytes on a first turn.
 _LOOP_GOAL_SHOWN = "Goal: LitHermes shows the user a goal question below your reply; do not ask it."
 _LOOP_GOAL_FALLBACK = (
-    'Goal if existing test is RED: `hermes lithermes goal propose --loop --check "<cmd>" <objective>`; '
+    'Goal if your RED check fails: `hermes lithermes goal propose --loop --check "<cmd>" <objective>`; '
     "end with its line."
 )
 

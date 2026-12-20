@@ -36,10 +36,6 @@ PLAN = """# Plan
 OBJECTIVE = "fix the login redirect"
 
 
-def _dry(*args, **kwargs):
-    return {"ok": True, "exit": 1}
-
-
 def _rows(guide: str) -> list[str]:
     return re.findall(r"^> \| \*\*`(\w+(?: \w+)?)`\*\* \|", guide, re.MULTILINE)
 
@@ -101,7 +97,7 @@ class AnswerGuideSurfaces(unittest.TestCase):
         from litgoal import cli
 
         out = io.StringIO()
-        with patch.object(gp, "falsify_loop", _dry), contextlib.redirect_stdout(out):
+        with contextlib.redirect_stdout(out):
             self.assertEqual(cli.main(["--workspace", str(self.ws), "propose", "plans/p.md"]), 0)
         line, guide = out.getvalue().rstrip("\n").split("\n\n", 1)
         self.assertTrue(line.startswith("Approve plan and start work? (yes / yes goal / edit / no)\nGoal: /goal "), line)
@@ -112,7 +108,7 @@ class AnswerGuideSurfaces(unittest.TestCase):
 
         (self.ws / "package.json").write_text(json.dumps({"scripts": {"test": "node --test"}}), encoding="utf-8")
         out = io.StringIO()
-        with patch.object(gp, "falsify_loop", _dry), contextlib.redirect_stdout(out):
+        with contextlib.redirect_stdout(out):
             cli.main(["--workspace", str(self.ws), "propose", "--loop", "--check", "npm test", *OBJECTIVE.split()])
         line, guide = out.getvalue().rstrip("\n").split("\n\n", 1)
         self.assertTrue(line.startswith("Set goal for this lit-loop: /goal "), line)

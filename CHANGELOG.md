@@ -4,6 +4,15 @@ All notable changes to LitHermes are documented here. Older entries are kept as
 neutral summaries so release history remains useful without carrying retired
 identity or source-provenance tokens in tracked files.
 
+## [1.1.10] - 2026-12-20
+
+- A route word counts only as a word of its own. `lit review.md is wrong`, `lit plan/x.md` or `review-work.md` no longer pick review or plan, and `lit continue <path>` keeps the path as its argument. `recap-oc2` and `lit.md` pick no route either. A slash token such as `lit review/tidy this` keeps its route, and Korean text or more dots after a full stop (`lit review.고쳐줘`, `lit... fix this`) never join the word to a name.
+- `lit adhd recap en`, `ko`, `english`, `korean`, `영어로`, `한국어로` (and `--ko`) pick the recap language instead of being read as a session id. A real session id still opens that session, alone or together with a language.
+- A start-work run whose plan is fully ticked, left open when the host was killed, now gives way to the next plan: it is recorded as finished and the new run says so, and that its `Done when` check was not run at that moment. A run with an open row, a parked step, a helper at work or a failed or timed-out check stays live, and a plan that cannot be read never blocks a new start.
+- `hermes lithermes goal propose --loop --check "<cmd>"` runs nothing from your project before your `yes`, like the plan form, and its question no longer says the check was run. The model runs its own failing check as ordinary work, and asks no goal question when the work is already finished.
+- The TUI card of a finished goal no longer keeps the stage count of the run that ended, so the card and the reply row both read done.
+- `lithermes doctor` no longer advises installing a version that is not newer than the installed one.
+
 ## [1.1.9] - 2026-12-20
 
 - `lit crucible` works on a plan you already have. Before the start it is a premortem: the likely causes of failure, each tied to a plan row, where the run would wait for you, and the signs that mean stop. While work is under way it answers `CONTINUE`, `FIX` or `STOP`, judged by a fresh read-only `delegate_task` child. With no plan it makes the planning packet as before, and with several open plans it asks which one (`lit crucible plans/<name>.md` names it). Neither check is a lit-plan turn, so no plan file is asked for and a running start-work stays bound.

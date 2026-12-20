@@ -190,7 +190,9 @@ def _recap_render_options(args: CommandArgs) -> tuple[str, bool]:
         or bool(args.options.get("english"))
         or bool(words & RECAP_ENGLISH_WORDS)
     )
-    return ("en" if english else "ko", brief)
+    korean = bool(args.options.get("ko")) or bool(args.options.get("korean")) or bool(words & RECAP_KOREAN_WORDS)
+    # A recap asked for in both languages stays Korean, the default; a language word never reads as a session id.
+    return ("en" if english and not korean else "ko", brief)
 
 
 def command_lit_recap(raw_args: str, *, moved: bool = False) -> dict[str, str]:

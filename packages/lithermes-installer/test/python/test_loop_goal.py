@@ -19,7 +19,6 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
 from unittest.mock import patch
 
 try:
@@ -30,16 +29,6 @@ except ImportError:
 import goal_pipeline as gp  # noqa: E402
 
 OBJECTIVE = "fix the login redirect"
-
-
-def _ran(code: int):
-    calls = []
-
-    def run(argv, **kwargs):
-        calls.append((argv, kwargs))
-        return SimpleNamespace(returncode=code)
-
-    return run, calls
 
 
 def _project(root: Path, *, test: bool = True) -> Path:
@@ -77,7 +66,7 @@ class LoopGoalPipeline(unittest.TestCase):
         self.assertEqual(gp.loop_objective("loop"), "")
 
     def test_the_question_is_asked_once_with_the_exact_line_and_recorded_outside_the_project(self):
-        out = gp.propose_loop(self.ws, "npm test", OBJECTIVE, session_id="s1", now=100.0, falsify_now=False)
+        out = gp.propose_loop(self.ws, "npm test", OBJECTIVE, session_id="s1", now=100.0)
         condition = gp.compile_loop_condition(OBJECTIVE, "npm test")["condition"]
         self.assertEqual(out["line"], f"Set goal for this lit-loop: /goal {condition}? (yes / no)")
         consent = out["consent"]
@@ -87,26 +76,35 @@ class LoopGoalPipeline(unittest.TestCase):
         self.assertTrue((gp.goal_dir(self.ws) / "consent.json").is_file())
         self.assertEqual([p for p in self.ws.rglob("*.json") if p.name != "package.json"], [])
 
-    def test_a_check_that_passes_cannot_run_or_is_not_allowlisted_asks_nothing(self):
-        for label, check, objective, code, reason in (
-            ("green", "npm test", "add a flag", 0, r"already passes"),
-            ("missing", "npm test", "add a flag", 127, r"cannot run here"),
-            ("push", "git push", "ship it", 1, r"push, publish or release|not an allowlisted test command"),
-            ("foreign", "curl https://example.com", "ship it", 1, r"not an allowlisted test command .*npm test.*go on without a goal\)"),
-            ("empty", "npm test", "   ", 1, r"name what the loop should finish"),
+    def test_a_check_that_is_not_allowlisted_or_names_no_objective_asks_nothing(self):
+        for label, check, objective, reason in (
+            ("push", "git push", "ship it", r"push, publish or release|not an allowlisted test command"),
+            ("foreign", "curl https://example.com", "ship it", r"not an allowlisted test command .*npm test.*go on without a goal\)"),
+            ("empty", "npm test", "   ", r"name what the loop should finish"),
         ):
-            run, _ = _ran(code)
-            out = gp.propose_loop(self.ws, check, objective, run=run)
+            out = gp.propose_loop(self.ws, check, objective)
             self.assertRegex(out["line"], rf"^No goal set: .*(?:{reason})", label)
             self.assertNotIn("consent", out, label)
             self.assertFalse((gp.goal_dir(self.ws) / "consent.json").exists(), label)
 
-    def test_the_dry_run_is_allowlisted_shell_free_and_closes_stdin(self):
-        run, calls = _ran(1)
-        gp.propose_loop(self.ws, "npm test", OBJECTIVE, run=run)
-        self.assertEqual(calls[0][0], ["npm", "test"])
-        self.assertIs(calls[0][1]["shell"], False)
-        self.assertEqual(calls[0][1]["stdin"], subprocess.DEVNULL)
+    def test_the_question_runs_nothing_from_the_project_before_the_yes(self):
+        """9.214: the loop form no longer runs its check to prove it fails; the model's own RED check is ordinary work."""
+        from litgoal import cli
+
+        (self.ws / "package.json").write_text(
+            json.dumps({"scripts": {"test": "node -e \"require('fs').writeFileSync('ran.txt','x')\""}}), encoding="utf-8"
+        )
+        boom = AssertionError("the question must not start a process")
+        with patch.object(subprocess, "run", side_effect=boom), patch.object(subprocess, "Popen", side_effect=boom):
+            direct = gp.propose_loop(self.ws, "npm test", OBJECTIVE)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(cli.main(["--workspace", str(self.ws), "propose", "--loop", "--check", "npm test", *OBJECTIVE.split()]), 0)
+        self.assertFalse((self.ws / "ran.txt").exists())
+        for text in (direct["line"], out.getvalue()):
+            self.assertRegex(text, r"^Set goal for this lit-loop: /goal ")
+            self.assertNotRegex(text, r"(?i)already passes|did not finish|cannot run here|failed|failing")
+        self.assertFalse(hasattr(gp, "falsify_loop"), "the dry-run helper is gone")
 
     def test_detect_check_reads_the_project_test_command(self):
         for files, expected in (
@@ -170,7 +168,7 @@ class LoopGoalPipeline(unittest.TestCase):
         self.assertIsNone(gp.offer_loop(self.ws, "s1", OBJECTIVE, now=later))
 
     def _ask(self, session="s1", now=100.0):
-        return gp.propose_loop(self.ws, "npm test", OBJECTIVE, session_id=session, now=now, falsify_now=False)["consent"]
+        return gp.propose_loop(self.ws, "npm test", OBJECTIVE, session_id=session, now=now)["consent"]
 
     def test_only_the_exact_yes_from_the_asking_session_records_the_intent_and_starts_nothing(self):
         consent = self._ask()
@@ -226,8 +224,7 @@ class LoopGoalPipeline(unittest.TestCase):
             path.unlink(missing_ok=True)
 
     def test_a_cli_asked_question_is_bound_at_turn_end_and_the_turn_end_check_ignores_a_loop(self):
-        run, _ = _ran(1)
-        out = gp.propose_loop(self.ws, "npm test", OBJECTIVE, now=10.0, run=run)
+        out = gp.propose_loop(self.ws, "npm test", OBJECTIVE, now=10.0)
         self.assertNotIn("session", out["consent"])
         self.assertTrue(gp.bind_consent(self.ws, "s1", since=10.0))
         self.assertTrue(gp.answer_consent(self.ws, "yes", session_id="s1", now=11.0)["line"].startswith("Goal accepted for this lit-loop"))
@@ -238,23 +235,15 @@ class LoopGoalPipeline(unittest.TestCase):
     def test_the_cli_takes_loop_check_and_the_rest_as_the_objective(self):
         from litgoal import cli
 
-        seen = []
-
-        def failing(workspace, check, **kwargs):
-            seen.append((Path(workspace), check))
-            return {"ok": True, "exit": 1}
-
         out = io.StringIO()
-        with patch.object(gp, "falsify_loop", failing), contextlib.redirect_stdout(out):
+        with contextlib.redirect_stdout(out):
             code = cli.main(["--workspace", str(self.ws), "propose", "--loop", "--check", "npm test", "fix", "the", "redirect"])
         self.assertEqual(code, 0)
         self.assertRegex(out.getvalue(), r"^Set goal for this lit-loop: /goal `npm test` exits 0 and this is done: fix the redirect \[lit:[0-9a-f]{8}\]\? \(yes / no\)\n\n> \*\*▶ Answer: ")
-        self.assertEqual(seen, [(self.ws.resolve(), "npm test")])
         refused = io.StringIO()
-        passing = lambda workspace, check, **kwargs: {"ok": False, "reason": f"`{check}` already passes, so the goal would be met at once; write the failing test first"}  # noqa: E731
-        with patch.object(gp, "falsify_loop", passing), contextlib.redirect_stdout(refused):
-            cli.main(["--workspace", str(self.ws), "propose", "--loop", "--check", "npm test", "add", "a", "flag"])
-        self.assertRegex(refused.getvalue(), r"^No goal set: `npm test` already passes")
+        with contextlib.redirect_stdout(refused):
+            cli.main(["--workspace", str(self.ws), "propose", "--loop", "--check", "curl https://example.com", "add", "a", "flag"])
+        self.assertRegex(refused.getvalue(), r"^No goal set: `curl https://example.com` is not an allowlisted test command")
 
 
 class LoopGoalHook(NaturalRoutingCase):
@@ -401,7 +390,7 @@ class LoopGoalHook(NaturalRoutingCase):
         os.chdir(bare)
         context = self._turn("lit fix the login redirect", "fb")
         self.assertIn('hermes lithermes goal propose --loop --check "<cmd>" <objective>', context)
-        self.assertIn("Goal if existing test is RED:", context)
+        self.assertIn("Goal if your RED check fails:", context)
         self.assertNotIn("shows the user a goal question", context)
         self.assertFalse((gp.goal_dir(bare) / "consent.json").exists(), "no test command, no question")
         self.assertNotIn("Set goal for this lit-loop", self._reply("fb"))

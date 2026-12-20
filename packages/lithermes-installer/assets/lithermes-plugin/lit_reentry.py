@@ -23,13 +23,13 @@ try:
     from . import lit_mark
     from . import shown_record
     from .core_plans import plan_placeholder_issues, unchecked_items
-    from .core_runtime import lithermes_dir
+    from .core_runtime import LEAD_WORD_END, lithermes_dir
 except (ImportError, ModuleNotFoundError):
     import handoff_card
     import lit_mark
     import shown_record
     from core_plans import plan_placeholder_issues, unchecked_items
-    from core_runtime import lithermes_dir
+    from core_runtime import LEAD_WORD_END, lithermes_dir
 
 MAX_TRACKED_SESSIONS = 64
 RESUME_ENV = "LITHERMES_GOAL_RESUME"
@@ -42,8 +42,8 @@ CONTINUABLE = frozenset({
     "litwork", "lit-plan", "review-work", "litgoal", "lit-crucible", "lit-init", "litresearch", "lit-brainstorm",
     "ultra-brainstorm",
 })
-RESTART_WORD = re.compile(r"^(?:new|restart)(?![\w-])\s*(?P<rest>.*)$", re.IGNORECASE | re.DOTALL)
-RESUME_WORD = re.compile(r"^(?:continue|resume)(?![\w-])", re.IGNORECASE)
+RESTART_WORD = re.compile(rf"^(?:new|restart){LEAD_WORD_END}\s*(?P<rest>.*)$", re.IGNORECASE | re.DOTALL)
+RESUME_WORD = re.compile(rf"^(?:continue|resume){LEAD_WORD_END}", re.IGNORECASE)
 IDLE_NOTE = (
     "No task text came with `lit` and no run, plan or goal is active: before acting, ask the user "
     "one short question about what to start. Nothing has been started."

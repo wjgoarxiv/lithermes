@@ -19,6 +19,17 @@ except (ImportError, ModuleNotFoundError):
     from workspace import resolve as resolve_workspace
 
 MAX_TASK_LEN = 4000
+# What may not follow a route word for it to count as a word of its own: a word, path or hyphen character,
+# a backslash, a dot that goes on into more name (`review.md`: an ASCII letter, digit, `_` or `-` after the dot),
+# a `://`, or a slash that leads into a path (`review/notes`). Sentence punctuation (`plan.`, `plan...`, `review:`)
+# and Korean text after a full stop (`review.고쳐줘`) still end the word.
+_NAME_CHAR = r"[A-Za-z0-9_-]"
+WORD_END = rf"(?![\w\\-]|\.{_NAME_CHAR}|://|/)"
+# The token right after `lit` (or at the start of the prompt) is more lenient about the slash: when it has no
+# extension, no empty part and no backslash, the route of its first word stands (`review/tidy this`, `plan/design this`).
+_SLASH_PART = rf"(?:[^\s/\\.]|\.(?!{_NAME_CHAR}))+"
+_SLASH_TAIL = rf"{_SLASH_PART}(?:/{_SLASH_PART})*(?=\s|$)"
+LEAD_WORD_END = rf"(?![\w\\-]|\.{_NAME_CHAR}|://|/(?!{_SLASH_TAIL}))"
 _SLUG_PATTERN = re.compile(r"[^a-z0-9]+")
 
 try:

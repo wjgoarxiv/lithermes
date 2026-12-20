@@ -17,7 +17,7 @@ try:
     from .core_reader_args import parse_reader_facing_command_args
     from .core_routing import bind_goal_marker
     from .core_runs import build_dispatch_result, write_run_state
-    from .core_runtime import slugify, _clamp_task, parse_args, workspace_from_option
+    from .core_runtime import WORD_END, slugify, _clamp_task, parse_args, workspace_from_option
 except (ImportError, ModuleNotFoundError):
     import park_ping  # type: ignore
     from bounded_work import command_lifecycle
@@ -31,7 +31,7 @@ except (ImportError, ModuleNotFoundError):
     from core_reader_args import parse_reader_facing_command_args
     from core_routing import bind_goal_marker
     from core_runs import build_dispatch_result, write_run_state
-    from core_runtime import slugify, _clamp_task, parse_args, workspace_from_option
+    from core_runtime import WORD_END, slugify, _clamp_task, parse_args, workspace_from_option
 
 def _join_positional(positional: Iterable[str]) -> str:
     return " ".join(part for part in positional if part).strip()
@@ -469,7 +469,7 @@ def command_lit_adhd(raw_args: str, route: str = "/lit-adhd") -> dict[str, str]:
     """Build the Hermes command payload for the verdict card (the board on `--detail`, the recap view on `recap`)."""
     reader_args = parse_reader_facing_command_args(raw_args)
     options = reader_args.command_args.strip()
-    recap = re.match(r"^(?:recap|리캡)(?![\w/-])\s*(?P<rest>.*)$", options, re.IGNORECASE | re.DOTALL)
+    recap = re.match(rf"^(?:recap|리캡){WORD_END}\s*(?P<rest>.*)$", options, re.IGNORECASE | re.DOTALL)
     if recap is not None:
         try:
             from .core_recap_command import _recap_options, command_lit_recap

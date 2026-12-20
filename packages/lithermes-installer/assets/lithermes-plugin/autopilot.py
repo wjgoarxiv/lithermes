@@ -53,7 +53,7 @@ try:
     from . import zero_touch as zt
     from .child_env import scrubbed_env
     from .core_plans import FINAL_VERIFIER_ROW, IMPLEMENTATION_ROW, PLAN_CHECK_HELPER_LINE, SCOPE_ROOT_LINE, _outside_fence_lines
-    from .core_runtime import get_hermes_home, record_event, utc_now
+    from .core_runtime import get_hermes_home, lithermes_dir, record_event, utc_now
     from .redaction import redact_command
     from .workspace import is_hermes_home
 except (ImportError, ModuleNotFoundError):
@@ -64,7 +64,7 @@ except (ImportError, ModuleNotFoundError):
     import zero_touch as zt
     from child_env import scrubbed_env
     from core_plans import FINAL_VERIFIER_ROW, IMPLEMENTATION_ROW, PLAN_CHECK_HELPER_LINE, SCOPE_ROOT_LINE, _outside_fence_lines
-    from core_runtime import get_hermes_home, record_event, utc_now
+    from core_runtime import get_hermes_home, lithermes_dir, record_event, utc_now
     from redaction import redact_command
     from workspace import is_hermes_home
 
@@ -504,6 +504,64 @@ def _choose_autonomy(state: dict[str, Any], root: Path, run_dir: Path) -> None:
         )
 
 
+def _index_drop_run(run_dir: Path) -> None:
+    """Forget every session the index binds to this run; a session bound to another run keeps its entry."""
+    try:
+        path = session_index_path()
+        if not path.exists():
+            return
+        with _flocked(path.with_name(path.name + ".lock")):
+            sessions = _index_read()
+            kept = {sid: recorded for sid, recorded in sessions.items() if recorded != str(run_dir)}
+            if kept != sessions:
+                _index_write(kept)
+    except (IndexUnreadable, OSError):
+        pass
+
+
+def finish_left_open(workspace: Path, *, keep: Path | None = None) -> list[str]:
+    """Record as finished the runs of this project whose plan is fully ticked but that never closed.
+
+    A host killed right after the last row was ticked leaves such a run active, and it would limit the next plan.
+    A run with any open row, a parked step, an unanswered boundary, a helper at work or a failed or timed-out
+    `Done when` check on record is still live and is not touched, and so is a run whose plan cannot be read.
+    Returns the plan names.
+    """
+    folder = lithermes_dir(workspace) / "runs"
+    try:
+        candidates = sorted(path for path in folder.iterdir() if state_file(path).is_file())
+    except OSError:
+        return []
+    finished: list[str] = []
+    for run_dir in candidates:
+        if keep is not None and run_dir == keep:
+            continue
+        try:
+            with _locked(run_dir, HOOK_LOCK_WAIT_SECONDS):
+                state = load(run_dir)
+                if state is None or state.get("status") != "active" or state.get("steps") or state.get("boundaries"):
+                    continue
+                if _helpers_at_work(state):
+                    continue
+                if str(((state.get("check_cache") or {}).get("result") or {}).get("status")) in {"fail", "timeout"}:
+                    continue
+                info = _read_plan(state)
+                if not info.rows or any(not row.ticked for row in info.rows):
+                    continue
+                owner = str(state.get("session_id") or "")
+                state["status"] = "completed"
+                _event(state, "completed", by="next-plan")
+                _save(run_dir, state)
+            if owner and _SESSIONS.get(owner) == run_dir:
+                _SESSIONS.pop(owner, None)
+            _ACTIVE.pop(str(run_dir), None)
+            _index_drop_run(run_dir)
+            finished.append(_plan_name(state))
+        except (RunBusy, OSError, ValueError):
+            continue
+    return finished
+
+
 def arm(run_dir: Path, *, plan: Path, worktree: Path) -> tuple[dict[str, Any], str]:
     """Create or re-arm the autopilot state for a typed ``/start-work`` and return its token.
 
@@ -553,6 +611,7 @@ def arm(run_dir: Path, *, plan: Path, worktree: Path) -> tuple[dict[str, Any], s
                 "run_started_ms": int(time.time() * 1000),
             }
             _choose_autonomy(state, root, run_dir)
+            state["finished_earlier"] = finish_left_open(worktree, keep=run_dir)
             _event(state, "armed", charter=bool(info.charter), goal_native=info.goal_native, autonomy=state["autonomy"])
         else:
             state["status"] = "active" if state.get("status") != "completed" else "completed"
@@ -792,6 +851,9 @@ def start_display(state: dict[str, Any]) -> str:
         lines = ["Autopilot: on. Risky steps are parked in one list for the end of the run."]
         if state.get("autonomy_note"):
             lines.append(str(state["autonomy_note"]))
+    if state.get("finished_earlier"):
+        names = ", ".join(code_span(str(name)) for name in state["finished_earlier"][:3])
+        lines.append(f"The earlier run of {names} had every row ticked and was recorded as finished; its `Done when` check was not run at that moment.")
     charter = state.get("charter")
     if charter:
         lines.append(f"Run charter: local commits on `{charter['branch']}` in `{charter['repo']}` (never push).")
@@ -2178,17 +2240,26 @@ def helper_stopped(parent_session_id: Any, child_session_id: Any) -> None:
     _helper_change(parent_session_id, child_session_id, started=False)
 
 
+def _helper_is_stale(record: Any) -> bool:
+    try:
+        since = datetime.fromisoformat(str((record or {}).get("since") or ""))
+    except ValueError:
+        return True
+    return not since.tzinfo or since <= utc_now() - HELPER_STALE
+
+
+def _helpers_at_work(state: dict[str, Any]) -> bool:
+    """True when a helper of this run reported a start within the stale window and no stop."""
+    helpers = state.get("helpers") if isinstance(state.get("helpers"), dict) else {}
+    return any(not _helper_is_stale(record) for record in helpers.values())
+
+
 def _finalize_stale_helpers(state: dict[str, Any]) -> list[str]:
     """Close helpers that never reported a stop within HELPER_STALE; their ids, for the closing line."""
     helpers = state.get("helpers") if isinstance(state.get("helpers"), dict) else {}
-    cutoff = utc_now() - HELPER_STALE
     stale = []
     for child, record in list(helpers.items()):
-        try:
-            since = datetime.fromisoformat(str((record or {}).get("since") or ""))
-        except ValueError:
-            since = None
-        if since is None or not since.tzinfo or since <= cutoff:
+        if _helper_is_stale(record):
             stale.append(child)
             helpers.pop(child, None)
             _event(state, "helper_finalized", helper=str(child)[:64])

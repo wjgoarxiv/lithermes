@@ -121,3 +121,54 @@ test("lithermes doctor prints the restart line for a live gateway that predates 
   const version = require("../package.json").version;
   assert.match(doctor.stdout, new RegExp(`^update: gateway pid ${gateway.pid} started before ${version.replaceAll(".", "\\.")} was installed and still runs the older plugin; restart it: hermes gateway restart$`, "m"), doctor.stdout + doctor.stderr);
 });
+
+test("doctor never advises a version that is not newer than the one installed (9.213)", (t) => {
+  const home = tempHome(t);
+  manifest(home, { version: "2.0.3" });
+  writeState(home, "auto-update-attempt.json", { schemaVersion: 1, at: "2026-10-17T11:00:00Z", currentVersion: "2.0.0", latestVersion: "2.0.2", status: "failed", reason: "automatic-install-failed" });
+  writeState(home, "auto-update-receipt.json", { status: "failed", reason: "post-install doctor did not prove a healthy payload", doctor: "failed", currentVersion: "2.0.0", targetVersion: "2.0.2", completedAt: "2026-10-17T11:00:00.000Z", rollback: { status: "restored" } });
+  const out = lines(home).join("\n");
+  assert.match(out, /^update: installed 2\.0\.3 /m);
+  assert.doesNotMatch(out, /2\.0\.2/, out);
+  assert.doesNotMatch(out, /install it by hand|update: remedy:/, out);
+  // The same record against an older install is still advice worth giving.
+  manifest(home, { version: "2.0.1" });
+  assert.match(lines(home).join("\n"), /2\.0\.2 failed its check after install and was rolled back; you are still on 2\.0\.1/);
+});
+
+test("a typed update is never held back by the automatic update's backoff, and a newer CLI updates the older plugin (9.213)", async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lithermes-typed-update-"));
+  t.after(() => fs.rmSync(dir, { force: true, recursive: true }));
+  const make = (name) => fs.mkdirSync(path.join(dir, name), { recursive: true }) && path.join(dir, name);
+  const [home, hermesHome, repo, tools] = ["home", "hermes-home", "hermes-repo", "tools"].map(make);
+  fs.writeFileSync(path.join(tools, "hermes"), "#!/bin/sh\n[ \"$1\" = \"--version\" ] && echo 'Hermes Agent v0.21.0' && exit 0\nexit 1\n", { mode: 0o700 });
+  const env = { PATH: `${tools}${path.delimiter}${process.env.PATH || ""}`, HOME: home, USERPROFILE: home, TMPDIR: os.tmpdir(), LANG: "C", LC_ALL: "C", TERM: "dumb", NO_COLOR: "1", CI: "1", NO_UPDATE_NOTIFIER: "1", LITHERMES_NO_AUTO_UPDATE: "1" };
+  const installed = spawnSync(process.execPath, [bin, "install", "--yes", "--offline", "--no-hud", "--no-style", "--no-patch-installed-hermes", "--no-auto-update", "--hermes-home", hermesHome, "--hermes-repo", repo], { cwd: dir, encoding: "utf8", env });
+  assert.equal(installed.status, 0, installed.stdout + installed.stderr);
+  const running = require("../package.json").version;
+  const manifestFile = path.join(hermesHome, "lithermes", "install-manifest.json");
+  const record = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
+  fs.writeFileSync(manifestFile, JSON.stringify({ ...record, version: "0.0.1" }));
+  fs.writeFileSync(path.join(hermesHome, "lithermes", "auto-update-attempt.json"), JSON.stringify({
+    schemaVersion: 1, at: new Date().toISOString(), currentVersion: running, latestVersion: "999.0.0", status: "skipped", reason: "backoff-after-failure",
+    failedReason: "automatic-install-failed", failedAt: new Date().toISOString(),
+  }));
+  const savedEnv = { ...process.env };
+  Object.assign(process.env, env);
+  const { main } = require("../src/cli");
+  const out = [];
+  const saved = { log: console.log, error: console.error, code: process.exitCode };
+  console.log = (...parts) => out.push(parts.join(" "));
+  console.error = (...parts) => out.push(parts.join(" "));
+  try {
+    await main(["update", "--yes", "--hermes-home", hermesHome, "--hermes-repo", repo], { env, fetchLatestVersion: async () => running });
+  } finally {
+    console.log = saved.log;
+    console.error = saved.error;
+    process.exitCode = saved.code;
+    for (const key of Object.keys(process.env)) if (!(key in savedEnv)) delete process.env[key];
+    Object.assign(process.env, savedEnv);
+  }
+  assert.doesNotMatch(out.join("\n"), /throttl|backoff|nothing was changed/i, out.join("\n"));
+  assert.equal(JSON.parse(fs.readFileSync(manifestFile, "utf8")).version, running, out.join("\n"));
+});

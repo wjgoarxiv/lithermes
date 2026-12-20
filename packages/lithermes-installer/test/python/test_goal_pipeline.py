@@ -286,9 +286,8 @@ class GoalPipeline(unittest.TestCase):
             gp.answer_consent(self.ws, "yes goal", session_id="s1", now=1.0, start=self._starter()[0])
             self.plan.write_text(PLAN.replace("- [ ] 2.", "- [x] 2.").replace("- [ ] F1.", "- [x] F1."), encoding="utf-8")
             calls.clear()
-            gp.falsify_loop(self.ws, "npm test", run=run)
             gp.turn_end_check(self.ws, run=run)
-        self.assertEqual(len(calls), 2)
+        self.assertEqual(len(calls), 1)
         for _argv, kwargs in calls:
             env = kwargs.get("env")
             self.assertIsInstance(env, dict)
