@@ -368,13 +368,13 @@ function onPty(root, steps) {
   return { ...run, text: strip(run.output) };
 }
 
-const enterThrough = (total) => [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [`LIT ${n}/${total}`, ENTER]);
+const enterThrough = (total) => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => [`LIT ${n}/${total}`, ENTER]);
 const skillsOf = (root) => path.join(root, "home", ".hermes", "skills");
 const offerOf = (root) => path.join(root, "home", ".hermes", "lithermes", "extension-offer.json");
 
-test("C on the real installer: a tenth card asks the pack, and one y installs it with no second command", { skip: !python && "needs python3 pty" }, (t) => {
+test("C on the real installer: an eleventh card asks the pack, and one y installs it with no second command", { skip: !python && "needs python3 pty" }, (t) => {
   const root = hostBox(t);
-  const run = onPty(root, [...enterThrough(10), ["LIT 10/10", "y"]]);
+  const run = onPty(root, [...enterThrough(11), ["LIT 11/11", "y"]]);
   assert.equal(run.status, 0, run.text.slice(-2000));
   assert.match(run.text, /LitFamily extensions \[y\/N\]/);
   assert.match(run.text, /install 10 skills that make files/);
@@ -383,15 +383,15 @@ test("C on the real installer: a tenth card asks the pack, and one y installs it
   assert.doesNotMatch(run.text, /extensions install lit-pptx --yes/);
 });
 
-test("C on the real installer: Enter installs nothing, the no is remembered, and the next install asks nine questions", { skip: !python && "needs python3 pty" }, (t) => {
+test("C on the real installer: Enter installs nothing, the no is remembered, and the next install asks ten questions", { skip: !python && "needs python3 pty" }, (t) => {
   const root = hostBox(t);
-  const first = onPty(root, [...enterThrough(10), ["LIT 10/10", ENTER]]);
+  const first = onPty(root, [...enterThrough(11), ["LIT 11/11", ENTER]]);
   assert.equal(first.status, 0, first.text.slice(-2000));
   assert.equal(fs.existsSync(skillsOf(root)), false, "nothing installed");
   assert.equal(JSON.parse(fs.readFileSync(offerOf(root), "utf8")).declined, true);
   const flat = first.text.replace(/[│\s]+/g, " ");
   assert.match(flat, /Add them later: ask Hermes for a deck, or run `[^`]*extensions install lit-pptx`/);
-  const second = onPty(root, enterThrough(9));
+  const second = onPty(root, enterThrough(10));
   assert.equal(second.status, 0, second.text.slice(-2000));
   assert.doesNotMatch(second.text, /LitFamily extensions \[y\/N\]/);
   assert.equal(fs.existsSync(skillsOf(root)), false);

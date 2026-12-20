@@ -72,6 +72,7 @@ Install LitHermes, the lit workflow plugin for Hermes Agent, on this machine.
    - Output style: the reply style stays as it is; --style ID
    - Finish bell: no bell; --bell
    - Permission mode: none recorded; --permission-mode safe|balanced|yolo (Hermes takes it per run, for example hermes --yolo)
+   - Auto handoff: unchanged, off at first; --auto-handoff PERCENT|off (the percent of the context at which a handoff note is written; 40 suits a default Hermes)
    A different route for a Hermes that already has one also needs --reconfigure-model.
    Icon font: --round adds SymbolsNerdFontMono-Regular.ttf and its licence to ~/Library/Fonts on macOS or
    ${XDG_DATA_HOME:-~/.local/share}/fonts on Linux, only when no icon font is here.

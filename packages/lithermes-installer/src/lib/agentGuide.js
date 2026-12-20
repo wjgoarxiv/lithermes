@@ -24,6 +24,7 @@ const QUESTIONS = Object.freeze([
   { title: "Output style", flags: ["style"], text: "the reply style stays as it is; another: --style ID (asd-ste100, asd-ste100-ko, eli5, eli5-ko)" },
   { title: "Finish bell", flags: ["bell"], text: "no bell when a turn finishes; on: --bell" },
   { title: "Permission mode", flags: ["permission-mode"], text: "nothing is recorded; another: --permission-mode safe|balanced|yolo (stored for LitHermes; Hermes takes it per run, for example hermes --yolo)" },
+  { title: "Auto handoff", flags: ["auto-handoff"], text: "unchanged (off at first); another: --auto-handoff PERCENT|off, the percent of the context at which LIT writes a handoff note (1 to 99; about 40 suits a default Hermes, which compacts at 50)" },
 ]);
 
 function agentGuide() {

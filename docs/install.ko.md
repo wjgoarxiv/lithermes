@@ -72,6 +72,7 @@ npm exec --yes --package "$LITHERMES_PACK" -- lithermes hud off
    - 답변 문체: 지금 문체 그대로, --style ID
    - 완료 벨: 끔, --bell
    - 권한 모드: 기록하지 않음, --permission-mode safe|balanced|yolo (Hermes는 실행마다 받습니다. 예: hermes --yolo)
+   - 자동 핸드오프: 지금 설정 그대로(처음에는 끔), --auto-handoff PERCENT|off (컨텍스트가 몇 퍼센트일 때 핸드오프 노트를 쓸지. 기본 Hermes에는 40이 알맞습니다)
    이미 모델 경로가 있는 Hermes에서 다른 경로로 바꾸려면 --reconfigure-model도 붙여야 해.
    아이콘 글꼴: --round는 아이콘 글꼴이 하나도 없을 때만 SymbolsNerdFontMono-Regular.ttf와 라이선스 파일을
    macOS에서는 ~/Library/Fonts, Linux에서는 ${XDG_DATA_HOME:-~/.local/share}/fonts에 추가해.

@@ -26,7 +26,8 @@ const { EXTENSION_ASK_LINE, EXTENSION_IDS, SHELF_URL, extensionsNoticeLines, lef
 const { VERBS, declineOffer, extensionsSummary, offerCandidates, offerDeclined, runExtensions } = require("./lib/extensions");
 const { writeProjectAgentFile } = require("./lib/agentFile");
 const {
-  PERMISSION_HINTS, PERMISSION_MODES, current: currentSetting, permissionLine, resolveInstallPermissionMode, runConfig, writeProductConfig,
+  PERMISSION_HINTS, PERMISSION_MODES, current: currentSetting, hostCompactionPercent, parseAutoHandoff, permissionLine,
+  resolveInstallPermissionMode, runConfig, setAutoHandoff, writeProductConfig,
 } = require("./lib/settings");
 const { spawnSync } = require("node:child_process");
 const {
@@ -41,7 +42,7 @@ const {
 // Every option the CLI understands. A flag is a boolean switch unless it is listed in VALUE_FLAGS.
 const VALUE_FLAGS = new Set([
   "hermes-home", "hermes-repo", "provider", "model", "effort", "child-provider", "child-model", "child-effort",
-  "hud", "style", "glyphs", "installed-version", "from", "family", "older-than", "permission-mode", "dir",
+  "hud", "style", "glyphs", "installed-version", "from", "family", "older-than", "permission-mode", "dir", "auto-handoff",
 ]);
 
 const CAPS_USAGE = "auto|round|square";
@@ -56,7 +57,7 @@ const COMMAND_SPECS = {
       yes: "", "dry-run": "", offline: "", json: "", force: "", "reconfigure-model": "",
       provider: "ID", model: "ID", effort: "LEVEL", "child-provider": "ID", "child-model": "ID", "child-effort": "LEVEL",
       spinner: "", "no-spinner": "", hud: "<accent>", "no-hud": "", style: "ID", "no-style": "", bell: "", "no-bell": "",
-      round: "", glyphs: CAPS_USAGE, agent: "", "permission-mode": "MODE", yolo: "",
+      round: "", glyphs: CAPS_USAGE, agent: "", "permission-mode": "MODE", yolo: "", "auto-handoff": "PERCENT|off",
       "patch-installed-hermes": "", "no-patch-installed-hermes": "", "no-auto-update": "", ...HOME, "hermes-repo": "PATH",
     },
   },
@@ -209,6 +210,9 @@ function validateArgs({ command, flags, positionals, problems }) {
     if (!Object.prototype.hasOwnProperty.call(spec.flags, key)) issues.push(`unknown option '--${key}'`);
   }
   if (flags.glyphs !== undefined && !CAPS.includes(flags.glyphs)) issues.push(`option '--glyphs' expects auto, round or square, not '${flags.glyphs}'`);
+  if (flags["auto-handoff"] !== undefined && parseAutoHandoff(flags["auto-handoff"]) === null) {
+    issues.push(`option '--auto-handoff' expects a whole number from 1 to 99 or off, not '${flags["auto-handoff"]}'`);
+  }
   const extra = positionals.slice(1);
   const [min, max] = spec.positionals;
   if (extra.length > max) issues.push(`unexpected argument '${extra[max]}'`);
@@ -571,6 +575,84 @@ async function maybePickPermissionMode(flags, runtime = {}, { prompt = false, ca
   say(permissionLine(picked));
 }
 
+// The automatic handoff dial. The percent is a user-level default, stored in the profile's lithermes/auto-handoff.json,
+// the file `lithermes config autoHandoff`, the hooks, the HUD and doctor already read. It is written only on an
+// explicit pick: --auto-handoff, or the answer to the dial. Enter on an untouched dial, --yes, --json, --dry-run, CI
+// and a pipe change nothing. The environment variable still wins over the file, and the receipt says so.
+const HANDOFF_ENV = "LITHERMES_AUTO_HANDOFF";
+const handoffLabel = (value) => (value === "off" ? "off" : `${value}%`);
+
+function handoffFacts(home, env) {
+  const now = currentSetting(home, "autoHandoff", env);
+  const start = now === "off" ? null : Number(now);
+  const host = hostCompactionPercent(home);
+  // A percent that leaves Hermes room to act first: ten points under its own compaction, and 80 at most.
+  const suggested = host === null ? 80 : Math.min(80, Math.floor((host - 10) / 5) * 5);
+  const pinned = String(env[HANDOFF_ENV] || "").trim() ? ` ${HANDOFF_ENV} is set here and wins over this answer.` : "";
+  return {
+    start,
+    host,
+    about: `Hermes cannot be told to compact, so LIT writes the note and asks you to run /compact.${pinned}`,
+    first: suggested >= 10 && start === null ? `${suggested} is a good start.` : "",
+    over: (value) => (host !== null && value !== "off" && value >= host
+      ? `Hermes compacts at about ${host}% of the window, so it compacts first and no note is written. Choose a lower percent.` : ""),
+  };
+}
+
+async function maybePickAutoHandoff(flags, runtime = {}, { prompt = false, cards = null, report = logLine } = {}) {
+  const named = typeof flags["auto-handoff"] === "string" ? parseAutoHandoff(flags["auto-handoff"]) : null;
+  if (flags["dry-run"]) {
+    if (named !== null) report("Auto handoff", `Auto handoff: would be set to ${handoffLabel(named)}`);
+    return;
+  }
+  const home = resolveHome(flags);
+  const env = runtime.env || process.env;
+  let picked = named;
+  if (picked === null && prompt) {
+    const { input, output, interactive } = terminalOf(runtime);
+    if (!interactive) return;
+    const facts = handoffFacts(home, env);
+    const intro = "When the chat fills up, LIT writes a handoff note so nothing is lost.";
+    if (cards) {
+      const answer = await cards.dial({
+        title: "Auto handoff",
+        note: `${intro} At how much context?`,
+        about: facts.about,
+        start: facts.start,
+        watch: (value) => (facts.over(value) ? { text: facts.over(value), warn: true } : { text: value === "off" && facts.start === null ? facts.first : "" }),
+      });
+      picked = answer;
+    } else {
+      const shown = facts.start === null ? "off" : String(facts.start);
+      picked = await new Promise((resolve) => {
+        const rl = readline.createInterface({ input, output, terminal: false });
+        rl.on("close", () => resolve(null));
+        output.write(`${["Auto handoff", intro, facts.about, facts.first].filter(Boolean).join("\n")}\n`);
+        rl.question(`At how much context? A percent from 1 to 99, or off [${shown}]: `, (answer) => {
+          const word = answer.trim();
+          const value = word === "" ? null : parseAutoHandoff(word);
+          if (word !== "" && value === null) console.log(`Auto handoff: '${word.slice(0, 20)}' is not a percent from 1 to 99 or off; nothing changed.`);
+          resolve(value);
+          rl.close();
+        });
+      });
+    }
+  }
+  if (picked === null) return;
+  const say = flags.json ? () => {} : (text) => report("Auto handoff", cards ? text : `Auto handoff: ${text}`);
+  try {
+    setAutoHandoff(home, picked);
+  } catch (error) {
+    console.error(`Auto handoff: not saved (${error instanceof Error ? error.message : String(error)}). Set it later with \`lithermes config autoHandoff <percent|off>\`.`);
+    return;
+  }
+  const { over } = handoffFacts(home, env);
+  const lines = [handoffLabel(picked)];
+  if (String(env[HANDOFF_ENV] || "").trim()) lines[0] += ` (${HANDOFF_ENV} is set here and wins until you unset it)`;
+  if (over(picked)) lines.push(over(picked));
+  say(lines.join("\n"));
+}
+
 async function maybeOfferBell(flags, runtime = {}, { prompt = false, cards = null, report = logLine } = {}) {
   if (flags["dry-run"] || flags["no-bell"]) return;
   const say = flags.json ? console.error : (text) => report("Finish bell", text);
@@ -647,7 +729,7 @@ async function settleRoundEnds(flags, runtime = {}, report = logLine) {
 }
 
 // The cards for this run, or null where the plain prompts stay. The step pill counts the questions
-// the flags and the config leave open: five for the model route, then skin, reply style, bell and permission mode.
+// the flags and the config leave open: five for the model route, then skin, reply style, bell, permission mode and auto handoff.
 async function installCards(flags, runtime = {}) {
   const env = runtime.env || process.env;
   const streams = runtime.streams || { stdin: process.stdin, stdout: process.stdout };
@@ -660,6 +742,7 @@ async function installCards(flags, runtime = {}) {
     !named("style") && !flags["no-style"],
     !flags.bell && !flags["no-bell"] && readBellOnCompleteConfig(readConfig(resolveHome(flags))) === null,
     !named("permission-mode") && !flags.yolo,
+    !named("auto-handoff"),
     Boolean(extensionOfferPlan(flags, runtime, true)),
   ];
   // Round or square is the TUI card's own answer, so every surface agrees; asked once for the run.
@@ -707,6 +790,7 @@ async function installWithCards(flags, runtime, cards) {
     await maybePickOutputStyle(flags, { prompt: true, cards, report });
     await maybeOfferBell(flags, runtime, { prompt: true, cards, report });
     await maybePickPermissionMode(flags, runtime, { prompt: true, cards, report });
+    await maybePickAutoHandoff(flags, runtime, { prompt: true, cards, report });
     await maybeOfferExtensions(flags, runtime, { prompt: true, cards, report });
   } finally {
     close();
@@ -940,6 +1024,7 @@ async function main(argv, runtime = {}) {
     await maybePickOutputStyle(flags, { prompt: prompted === "chosen" });
     await maybeOfferBell(flags, runtime, { prompt: prompted === "chosen" });
     await maybePickPermissionMode(flags, runtime, { prompt: prompted === "chosen" });
+    await maybePickAutoHandoff(flags, runtime, { prompt: prompted === "chosen" });
     await maybeOfferExtensions(flags, runtime, { prompt: offerPrompt });
     const ends = await settleRoundEnds(flags, runtime);
     if (ends) console.log(ends);

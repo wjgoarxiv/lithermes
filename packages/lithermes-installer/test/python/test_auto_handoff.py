@@ -958,5 +958,42 @@ class HostWiring(AutoHandoffCase):
                                           conversation_history=[], model="m", is_first_turn=False)
 
 
+class InstallerWrittenSetting(AutoHandoffCase):
+    """The installer's dial writes this file, in this shape; every reader below it must agree."""
+
+    def install_wrote(self, text):
+        path = self.home / "lithermes" / "auto-handoff.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text + "\n")
+
+    def test_the_dial_pick_is_the_percent_in_force(self):
+        self.install_wrote('{"enabled":true,"percent":40,"save":true,"updated":"2026-12-20T00:00:00.000Z"}')
+        setting = self.ah.resolve({})
+        self.assertTrue(setting.on)
+        self.assertEqual((setting.percent, setting.percent_source), (40, "saved"))
+        self.assertIn("ON at 40%", self.ah.run_command("status"))
+        self.observe(90_000)
+        self.assertIn("handoff", (self.ask() or "").lower())
+
+    def test_the_environment_wins_over_the_dial(self):
+        self.install_wrote('{"enabled":true,"percent":40,"save":true,"updated":"x"}')
+        self.assertEqual(self.ah.resolve({"LITHERMES_AUTO_HANDOFF_PERCENT": "70"}).percent, 70)
+        self.assertFalse(self.ah.resolve({"LITHERMES_AUTO_HANDOFF": "0"}).on)
+
+    def test_an_off_pick_stays_off_and_keeps_the_last_percent(self):
+        self.install_wrote('{"enabled":false,"percent":40,"save":true,"updated":"x"}')
+        self.assertFalse(self.ah.resolve({}).on)
+        self.observe(150_000)
+        self.assertEqual(self.ask(), "")
+        self.assertIn("40", self.ah.run_command("on"))
+
+    def test_a_typed_off_after_the_dial_wins_and_a_typed_percent_replaces_it(self):
+        self.install_wrote('{"enabled":true,"percent":40,"save":true,"updated":"x"}')
+        self.ah.run_command("off")
+        self.assertFalse(self.ah.resolve({}).on)
+        self.ah.run_command("on 55")
+        self.assertEqual(self.ah.resolve({}).percent, 55)
+
+
 if __name__ == "__main__":
     unittest.main()

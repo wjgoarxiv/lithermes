@@ -193,7 +193,7 @@ test("installing native skins moves only a shipped spinner block to the flame fa
   const dir = path.join(home, "skins");
   fs.mkdirSync(dir);
   const ignition = findAccent("ignition");
-  const [previous, oldest] = SHIPPED_SPINNERS;
+  const [, previous, oldest] = SHIPPED_SPINNERS;
   const recent = path.join(dir, "lithermes-ignition.yaml");
   fs.writeFileSync(recent, renderSkinYaml(ignition, { spinner: previous }), { mode: 0o644 });
   const recolored = path.join(dir, "lithermes-cyan.yaml");
@@ -221,7 +221,7 @@ test("installing native skins keeps a shipped spinner the user edited and leaves
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const dir = path.join(home, "skins");
   fs.mkdirSync(dir);
-  const [previous, oldest] = SHIPPED_SPINNERS;
+  const [, previous, oldest] = SHIPPED_SPINNERS;
   const oneVerb = path.join(dir, "lithermes-ignition.yaml");
   const oneVerbText = renderSkinYaml(findAccent("ignition"), { spinner: previous }).replace("[lit-looping, ", "[musing, lit-looping, ");
   fs.writeFileSync(oneVerb, oneVerbText);
@@ -308,4 +308,22 @@ test("new skin files retain private modes under permissive umask without changin
   for (const file of created) assert.equal(fs.statSync(file).mode & 0o777, 0o600, file);
   assert.equal(fs.statSync(existing).mode & 0o777, 0o640);
   assert.equal(fs.readFileSync(existing, "utf8"), "# custom cyan\n");
+});
+
+test("a skin from 1.1.0 gets the fire words on the next install, and one with its own words keeps them", (t) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "lithermes-skin-fire-"));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const dir = path.join(home, "skins");
+  fs.mkdirSync(dir);
+  const before = (entry) => renderSkinYaml(entry, { spinner: SHIPPED_SPINNERS[0], version: "1.1.0" });
+  const shipped = path.join(dir, "lithermes-cyan.yaml");
+  fs.writeFileSync(shipped, before(HUD_ACCENTS[0]));
+  const own = path.join(dir, "lithermes-rose.yaml");
+  const ownText = before(HUD_ACCENTS[5]).replace("[igniting, ", "[daydreaming, ");
+  fs.writeFileSync(own, ownText);
+
+  installSkins(home);
+  assert.equal(fs.readFileSync(shipped, "utf8"), renderSkinYaml(HUD_ACCENTS[0]));
+  assert.equal(yaml.parse(fs.readFileSync(own, "utf8")).spinner.thinking_verbs[0], "daydreaming");
+  assert.equal(fs.readFileSync(own, "utf8"), ownText);
 });

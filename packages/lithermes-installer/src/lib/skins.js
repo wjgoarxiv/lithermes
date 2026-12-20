@@ -186,15 +186,30 @@ function recolorMarkup(rows, palette) {
 // Hermes picks one face at random for each thinking step and each tool call,
 // so the four frames read as a flame moving through "lit" across a turn.
 const FLAME_FACES = '["(🔥 lit)", "( 🔥lit)", "(lit🔥 )", "(lit 🔥)"]';
+// The fire words come first, then what lit does. The flame is in the faces, so the words carry none.
+const THINKING_VERBS = Object.freeze([
+  "igniting", "kindling", "sparking", "smoldering", "blazing", "burning", "combusting", "flaring",
+  "flaming", "flickering", "stoking", "glowing", "crackling", "scorching", "searing", "charring",
+  "torching", "roasting", "incinerating", "preheating", "superheating", "autoigniting",
+  "deflagrating", "oxidizing", "pyrolyzing", "catching fire", "fanning the flames",
+  "feeding the fire", "striking a match", "lighting the fuse", "raking the embers",
+  "burning bright", "lit-looping", "planning", "verifying", "gathering evidence",
+  "checking criteria", "reviewing",
+]);
 const SPINNER_LINES = Object.freeze([
   `  waiting_faces: ${FLAME_FACES}`,
   `  thinking_faces: ${FLAME_FACES}`,
-  "  thinking_verbs: [igniting, lit-looping, planning, verifying, gathering evidence, checking criteria, reviewing]",
+  `  thinking_verbs: [${THINKING_VERBS.join(", ")}]`,
 ]);
 // Spinner blocks earlier releases wrote, newest first. A preset whose spinner
-// block still matches one of them byte for byte gets the flame faces on the
+// block still matches one of them byte for byte gets today's spinner on the
 // next install; everything else in the file, and any edited spinner, stays.
 const SHIPPED_SPINNERS = Object.freeze([
+  Object.freeze([
+    `  waiting_faces: ${FLAME_FACES}`,
+    `  thinking_faces: ${FLAME_FACES}`,
+    "  thinking_verbs: [igniting, lit-looping, planning, verifying, gathering evidence, checking criteria, reviewing]",
+  ]),
   Object.freeze([
     '  waiting_faces: ["(lit)", "(◜)", "(◝)", "(◞)", "(◟)"]',
     '  thinking_faces: ["(lit)", "(✦)", "(◇)", "(⌁)"]',
@@ -465,7 +480,9 @@ const SHIPPED_SKIN_SHA256 = Object.freeze({
 const sha256 = (text) => crypto.createHash("sha256").update(text).digest("hex");
 
 function isShippedSkin(text, entry) {
-  if ((SHIPPED_SKIN_SHA256[entry.accent] || []).includes(sha256(text))) return true;
+  // The digests were pinned while the flame-face spinner was current, so today's spinner counts as that one.
+  const pinned = text.replace(spinnerBlock(SPINNER_LINES), spinnerBlock(SHIPPED_SPINNERS[0]));
+  if ((SHIPPED_SKIN_SHA256[entry.accent] || []).some((digest) => digest === sha256(text) || digest === sha256(pinned))) return true;
   // The version row is the one line a release changes on its own, so a file this
   // renderer wrote under another version is pristine too: render that version again
   // and compare every byte.
@@ -573,7 +590,7 @@ function readRegularSkin(file) {
   return fs.readFileSync(file, "utf8");
 }
 
-// A shipped spinner block is moved to the flame faces, and a file whose bytes are a
+// A shipped spinner block is moved to today's faces and words, and a file whose bytes are a
 // shipped release (before or after that move) also gets the identity keys.
 function upgradeShippedSkin(file, entry) {
   const text = readRegularSkin(file);

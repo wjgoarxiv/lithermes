@@ -178,6 +178,7 @@ One command shows and changes every setting. `hermes lithermes config` lists eac
 | `hermes lithermes workflow-check`, `workflow-stage <family> <stage>` | Reports whether this Hermes has native `/goal`, `delegate_task` and `pre_verify`; moves a row of the workflow map (outside a Hermes session add `--session <id>`) |
 | `lithermes update` | Asks npm now and installs the newest version with your saved choices. `--dry-run` only prints the line. `--yes` is accepted for scripts and does the same update; it never installs the extension pack |
 | `lithermes install --permission-mode safe\|balanced\|yolo` | Stores your pick and prints the Hermes line for it, such as `hermes --yolo`; Hermes takes the mode per run |
+| `lithermes install --auto-handoff <percent>\|off` | Sets the context percent at which automatic handoff writes its note, and skips the install question for it. The installer's dial asks the same thing; Enter on the dial keeps what is in force |
 | `lithermes path`, `lithermes run -- <args>` | Prints the installed plugin folder; starts `hermes` with your arguments |
 | `lithermes extensions prune-versions` | Explains that Hermes keeps one installed copy of each extension and points at `prune-backups` |
 

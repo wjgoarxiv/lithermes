@@ -38,10 +38,11 @@ versions without direct user approval.
 Note: `payload-version.json` is a source-sync manifest, not a product version.
 Re-sync only if bundled plugin files changed.
 
-### 1.1.6 factual release scope
+### 1.1.7 factual release scope
 
-This checklist covers the 1.1.6 release.
+This checklist covers the 1.1.7 release.
 
+- [ ] The LIT skins carry 32 fire words plus the work words; a shipped skin is refreshed on install or update and a skin with edited words is kept (`test/skins-full.test.js`, `test/ignition-skin.test.js`, `test/skin-identity.test.js`). Both READMEs play the new demo film.
 - [ ] `lithermes update --yes` asks nothing and leaves the extension pack out (`test/extension-yes-no.test.js`); a closed plan sets no north star in `lit adhd recap`; both READMEs are short and the details are in `docs/reference.md`.
 - [ ] `lit adhd recap` draws the journey map from the collector (`node scripts/adhd.mjs --recap`; `--format md`, `--glyphs ascii`, `--lang ko|en`, colour only on a terminal) and writes nothing (`test/lit-adhd-journey.test.js`, `test_lit_recap.py`); `--brief` and a session id keep the digest views.
 - [ ] The LIT card pill and the TUI widget name the loaded plugin version, a quoted or listed `lit` result line does not route, and a `WAITING-ON-USER` reply ends the continuation (`test_hud_fix.py`, `test_tui_card.py`, `test_reported_lit_lines.py`, `test_start_work_waiting_reply.py`).
@@ -367,7 +368,7 @@ Releases are published by hand from a maintainer machine; no CI workflow publish
 
 - [ ] Run from `packages/lithermes-installer` with `clean main` aligned to `live origin/main`.
 - [ ] Confirm `https://registry.npmjs.org/`, `npm whoami`, and a structured target-version `E404`
-  from `npm view @litfamily/lithermes@1.1.6 version`.
+  from `npm view @litfamily/lithermes@1.1.7 version`.
 - [ ] Run the full gates, both `scan-forbidden-tokens` modes, and `qa:real-surface`.
 - [ ] Record explicit approval. The `prepublishOnly` source-only guard repeats the gates and records
   a SHA-256 digest for its inspected preflight tarball. It is **not byte-identical** to the published
@@ -389,10 +390,10 @@ stop and diagnose; an existing version may mean publication succeeded despite th
 success, download and inspect the published artifact.
 
 ```sh
-  npm view @litfamily/lithermes@1.1.6 version --json --registry=https://registry.npmjs.org/
+  npm view @litfamily/lithermes@1.1.7 version --json --registry=https://registry.npmjs.org/
 VERIFY_DIR="$(mktemp -d)"
-  npm pack @litfamily/lithermes@1.1.6 --pack-destination "$VERIFY_DIR" --registry=https://registry.npmjs.org/
-  tar -tzf "$VERIFY_DIR/litfamily-lithermes-1.1.6.tgz"
-  node test/scripts/scan-forbidden-tokens.js --pack-tar "$VERIFY_DIR/litfamily-lithermes-1.1.6.tgz"
+  npm pack @litfamily/lithermes@1.1.7 --pack-destination "$VERIFY_DIR" --registry=https://registry.npmjs.org/
+  tar -tzf "$VERIFY_DIR/litfamily-lithermes-1.1.7.tgz"
+  node test/scripts/scan-forbidden-tokens.js --pack-tar "$VERIFY_DIR/litfamily-lithermes-1.1.7.tgz"
 rm -rf "$VERIFY_DIR"
 ```

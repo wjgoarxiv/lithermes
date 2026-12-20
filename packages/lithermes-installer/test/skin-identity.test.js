@@ -88,7 +88,7 @@ test("the identity keys and the sunset mark are the only changes from the 1.0.38
       delete old.branding.welcome;
     }
     assert.deepEqual(full, old, entry.accent);
-    assert.ok(skins.SHIPPED_SKIN_SHA256[entry.accent].includes(sha(legacy(entry))), `${entry.accent}: 1.0.38 render not pinned`);
+    assert.ok(skins.SHIPPED_SKIN_SHA256[entry.accent].includes(sha(legacy(entry, { spinner: SHIPPED_SPINNERS[0] }))), `${entry.accent}: 1.0.38 render not pinned`);
     assert.equal(skins.addIdentityKeys(legacy(entry), entry), renderSkinYaml(entry), entry.accent);
   }
 });
@@ -102,7 +102,7 @@ test("every pinned digest belongs to one shipped skin, four shipped shapes each"
   }
 });
 
-test("a pristine skin from the last release before the sunset mark upgrades, and an edited one is kept byte for byte", (t) => {
+test("a pristine skin from the last release before the sunset mark upgrades, and an edited one keeps its own lines", (t) => {
   const home = skinHome(t);
   const fixture = fs.readFileSync(path.join(__dirname, "fixtures", "skins-pre-sunset-cyan.yaml"), "utf8");
   assert.ok(skins.SHIPPED_SKIN_SHA256.cyan.includes(sha(fixture)), "fixture is the pinned pre-sunset bytes");
@@ -115,8 +115,9 @@ test("a pristine skin from the last release before the sunset mark upgrades, and
   const written = installSkins(home);
   assert.equal(fs.readFileSync(file(cyan), "utf8"), renderSkinYaml(cyan));
   assert.ok(written.includes(file(cyan)));
-  assert.equal(fs.readFileSync(file(blue), "utf8"), edited);
-  assert.equal(written.includes(file(blue)), false);
+  // The edited file keeps every line of its own; only the shipped spinner words move to today's.
+  const words = (text) => text.match(/^ {2}thinking_verbs: .*$/m)[0];
+  assert.equal(fs.readFileSync(file(blue), "utf8"), edited.replace(words(edited), words(renderSkinYaml(blue))));
   assert.equal(installSkins(home).includes(file(cyan)), false, "an upgraded skin is not rewritten again");
 });
 

@@ -19,11 +19,11 @@ LitHermes가 있으면 같은 요청에 `lit`만 붙이면 됩니다. Hermes는 
 
 <p align="center"><a href="#설치">설치</a> &nbsp; <a href="#빠른-시작">빠른 시작</a> &nbsp; <a href="#화면으로-보기">화면</a> &nbsp; <a href="./docs/guide.ko.md"><img src="./docs/assets/readme/lucide-book-open.svg" width="16" alt="" /> 사용 안내</a> &nbsp; <a href="./docs/skills.ko.md">스킬</a> &nbsp; <a href="./docs/guide.ko.md#안전-모델">안전</a> &nbsp; <a href="./README.md">English</a> &nbsp; <a href="https://www.npmjs.com/package/@litfamily/lithermes">npm</a></p>
 
-<p align="center"><img src="./docs/assets/demo-ko.webp" width="960" alt="LitHermes를 쓰는 Hermes TUI 세션의 무음 반복 영상입니다. 프롬프트 &quot;lit add a --shout flag that prints the greeting in capitals, with a test&quot;에 &quot;Set goal for this lit-loop: /goal ...? (yes / no)&quot; 질문과 답변 안내가 나오고, yes 뒤에 goal_set이 목표 카드를 프롬프트 아래 독에 올립니다. 실패한 실행 R001 ✗ exit 1과 통과한 실행 R002 ✓가 카드에 남고 증명이 1/1이 되어 게이트가 OPEN ✓, 이어서 DONE ✓가 됩니다. 카드는 다음 메시지와 함께 떠납니다." /><br /><sub>요청 하나가 끝나기까지의 한 판입니다. 목표 질문, 독에 뜨는 목표 카드, 서명된 실패와 통과 실행, 열린 게이트, DONE. 카드는 LitHermes의 카드 코드가 직접 그린 출력이고, 그 주변의 Hermes 화면은 다시 그린 것입니다.</sub></p> <!-- demo-gif -->
+<p align="center"><img src="./docs/assets/demo-ko.webp" width="960" alt="LitHermes를 쓰는 Hermes 세션의 무음 반복 영상이며, 여덟 단계마다 자막이 붙습니다. LIT 스킨이 환영 배너를 그리고, 프롬프트 &quot;lit --shout 플래그가 대문자로 출력되게 고치고, 테스트도 같이 만들어 줘&quot;로 작업이 시작되면 생각 줄에 불꽃 얼굴과 igniting, sparking, stoking 같은 불 단어가 나옵니다. goal_set이 기준 C1을 0/1로 적고, npm test가 exit 1로 실패한 뒤 패치 후에 통과합니다. node greet.js --shout Ada가 HELLO, ADA!를 출력하고 goal_complete가 실행됩니다. 마지막에 /litgoal이 목표 카드를 보여 줍니다. 증명 1/1, 실행 R001 ✗ exit 1, R002 ✓, R003 ✓, 게이트 OPEN ✓, DONE ✓입니다." /><br /><sub>요청 하나가 끝나기까지의 한 판입니다. 먼저 적는 기준, 실패한 실행과 통과한 실행, 열린 게이트, 그리고 <code>/litgoal</code>이 보여 주는 목표 카드입니다. 카드는 LitHermes의 카드 코드가 직접 그린 출력이고, 그 주변의 Hermes 화면은 다시 그린 것입니다.</sub></p> <!-- demo-gif -->
 
 ## 설치
 
-Hermes Agent 0.21.3 이상과 Node.js 18 이상, 그리고 Hermes 홈(기본 `~/.hermes`)에 쓸 권한이 필요합니다. 이 문서는 `@litfamily/lithermes@1.1.6` 기준입니다. 아무 터미널에서나 한 번 실행하세요.
+Hermes Agent 0.21.3 이상과 Node.js 18 이상, 그리고 Hermes 홈(기본 `~/.hermes`)에 쓸 권한이 필요합니다. 이 문서는 `@litfamily/lithermes@1.1.7` 기준입니다. 아무 터미널에서나 한 번 실행하세요.
 
 ```sh
 npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes --no-style
@@ -31,7 +31,7 @@ npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes --no-
 
 이 줄은 아무것도 묻지 않습니다. 플러그인을 Hermes 홈에 복사하고, `config.yaml`을 백업한 뒤 플러그인을 켭니다. 이미 골라 둔 모델과 스킨, 답변 문체는 그대로 둡니다. 끝나면 Hermes CLI와 실행 중인 gateway를 다시 시작하세요. Hermes는 시작할 때만 새 플러그인을 불러옵니다.
 
-직접 고르고 싶다면 `--yes --no-style`을 빼세요. 모델, 스킨, 답변 문체, 종료 벨, 권한 모드, 확장 묶음을 카드 한 장씩 묻습니다. Enter를 누르면 표시된 답으로 넘어가고, 모델을 확인하기 전에는 아무것도 쓰지 않습니다.
+직접 고르고 싶다면 `--yes --no-style`을 빼세요. 모델, 스킨, 답변 문체, 종료 벨, 권한 모드, 자동 핸드오프를 쓸 컨텍스트 퍼센트, 확장 묶음을 카드 한 장씩 묻습니다. Enter를 누르면 표시된 답으로 넘어가고, 모델을 확인하기 전에는 아무것도 쓰지 않습니다.
 
 먼저 살펴보고 싶다면 `--yes --no-style` 자리에 `--dry-run`을 넣으세요. 바뀔 내용을 모두 보여 주고 아무것도 바꾸지 않습니다. 코딩 에이전트에게 맡길 때는 [이 프롬프트](./docs/install.ko.md#코딩-에이전트에게-설치-맡기기)를 주면 됩니다. 에이전트가 승인을 기다렸다가 설치합니다. 모든 옵션과 평소 환경을 건드리지 않는 시험용 프로필은 [설치 문서](./docs/install.ko.md)에, 무엇이 어디에 놓이는지는 [레퍼런스](./docs/reference.ko.md#설치되는-자리)에 있습니다.
 

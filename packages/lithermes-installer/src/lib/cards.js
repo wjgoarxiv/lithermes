@@ -40,10 +40,12 @@ const BAD = ink("#f7768e", 91);
 const PRETTY = Object.freeze({
   corners: "╭╮╰╯", across: "─", side: "│", at: "❯", done: "✓", stop: "✗", warn: "!", dot: "·", run: "▸",
   updown: "↑ ↓", leftright: "← →", more: ["↑", "↓"], box: "╭─╮│╰╯", held: "╔═╗║╚╝", swatch: "██",
+  fill: "━", rest: "─", knob: "●", lower: "◂", higher: "▸", sides: "←/→", ups: "↑/↓",
 });
 const PLAIN = Object.freeze({
   corners: "++++", across: "-", side: "|", at: ">", done: "ok", stop: "x", warn: "!", dot: "-", run: ">",
   updown: "Up Down", leftright: "Left Right", more: ["^", "v"], box: "+-+|++", held: "#=####", swatch: "##",
+  fill: "=", rest: "-", knob: "O", lower: "<", higher: ">", sides: "Left/Right", ups: "Up/Down",
 });
 const SPELLED = { "—": "-", "·": "-", "…": "...", "→": "->", "한국어": "Korean" };
 
@@ -454,6 +456,92 @@ function createCards({ input, output, env = process.env, total = 1, caps = false
     return index;
   }
 
+  // The dial's stops for the arrow keys: off, then 10 to 95 in steps of 5. Up and down move by one, from off to 1.
+  const DIAL_TOP = 99;
+  const nudge = (value, by) => {
+    const at = value === "off" ? 0 : value;
+    const next = Math.max(0, Math.min(DIAL_TOP, at + by));
+    return next ? next : "off";
+  };
+  const leap = (value, way) => {
+    const at = value === "off" ? 0 : value;
+    if (way > 0) return at >= 95 ? value : Math.max(10, (Math.floor(at / 5) + 1) * 5);
+    if (at <= 10) return "off";
+    return (Math.ceil(at / 5) - 1) * 5;
+  };
+
+  /**
+   * A dial for one percent, or off. `start` is the value in force (a number, or null for off); `about` is the one
+   * honest line about what happens at that point; `watch(value)` returns { text, warn } for a line that depends on
+   * the value. Left and right move by 5, up and down by 1, digits type a number, o turns it off. Answers a number,
+   * "off", or null when the question is skipped.
+   */
+  async function dial({ title, note, about = "", start = null, watch = () => ({ text: "" }) }) {
+    const tag = nextTag();
+    const first = start === null ? "off" : start;
+    let value = first;
+    let typed = { text: "", when: -Infinity };
+    const label = (of) => (of === "off" ? "off" : `${of}%`);
+
+    function track(room) {
+      const low = ascii ? `${g.lower} off ` : `${g.lower}  off `;
+      const high = ascii ? ` ${DIAL_TOP} ${g.higher}` : ` ${DIAL_TOP}  ${g.higher}`;
+      const long = Math.max(6, Math.min(48, room - cells(low) - cells(high)));
+      const at = value === "off" ? 0 : Math.round((value / DIAL_TOP) * (long - 1));
+      const done = g.fill.repeat(at);
+      const left = g.rest.repeat(long - at - 1);
+      const row = quiet(low) + style(done, { fg: VIOLET }) + style(g.knob, { fg: AMBER, bold: true }) + quiet(left) + quiet(high);
+      const chip = depth === "none" ? `[${label(value)}]` : filled(label(value), [PINK, VIOLET]);
+      const where = cells(low) + at;
+      const lead = Math.max(0, Math.min(room - cells(chip), where - Math.floor(cells(chip) / 2)));
+      return [row, " ".repeat(lead) + chip];
+    }
+
+    function view() {
+      const room = inner();
+      const aside = watch(value) || { text: "" };
+      const fact = aside.text ? wrap(say(aside.text), room - 2).map((row, i) => (aside.warn ? (i ? "  " : `${style(g.warn, { fg: WARN, bold: true })} `) + style(row, { bold: true }) : `  ${quiet(row)}`)) : [];
+      const noteRows = wrap(say(note), room);
+      const aboutRows = about ? wrap(say(about), room).map(quiet) : [];
+      const press = value === first ? "keeps this" : `sets ${label(value)}`;
+      const keys = hints([`${g.sides} 5 points`, `${g.ups} 1 point`, "type a number", "o off", `Enter ${press}`, stopHint(false)]);
+      const dialRows = track(room);
+      const options = [
+        [noteRows, dialRows, aboutRows, fact, keys],
+        [noteRows, dialRows, fact, keys],
+        [dialRows, fact, keys],
+      ];
+      for (const sections of options) {
+        const rows = spaced(tag, title, sections);
+        if (rows.length < lines()) return rows;
+      }
+      return spaced(tag, title, options[2]);
+    }
+
+    function type(digit) {
+      const joined = typed.text + digit;
+      const text = now() - typed.when < DIGIT_MS && joined.length <= 2 ? joined : digit;
+      typed = { text, when: now() };
+      value = Number(text) ? Number(text) : "off";
+    }
+
+    return ask({
+      title,
+      view,
+      fold: label,
+      key({ text, name, enter }) {
+        if (enter) return { value };
+        if (name === "left") value = leap(value, -1);
+        else if (name === "right") value = leap(value, 1);
+        else if (name === "up") value = nudge(value, 1);
+        else if (name === "down") value = nudge(value, -1);
+        else if (/^[oO]$/.test(text || "")) { value = "off"; typed = { text: "", when: -Infinity }; }
+        else if (/^\d$/.test(text || "")) type(text);
+        return null;
+      },
+    });
+  }
+
   // One button of three rows, or of one. The lit one is a filled chip in a gradient outline.
   function button(label, on, tall) {
     const size = cells(label) + 4;
@@ -603,7 +691,7 @@ function createCards({ input, output, env = process.env, total = 1, caps = false
   }
 
   return {
-    pick, confirm, review, steps, summary,
+    pick, confirm, dial, review, steps, summary,
     note: (text) => output.write(`\n${wrap(say(atHome(text)), width()).map((row) => ` ${quiet(row)}`).join("\n")}\n`),
     notice,
     onStop: (action) => { beforeStop = action; },

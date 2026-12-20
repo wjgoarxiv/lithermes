@@ -412,10 +412,10 @@ test("renderModelRouteCard prints one helper row without the provider when it ma
 
 test("renderInstallBanner uses the synthwave mark with the version under it", () => {
   const synthwave = require("../src/lib/synthwaveMark");
-  const banner = renderInstallBanner({ version: "1.1.6", color: false, env: { LANG: "en_US.UTF-8" }, stream: { isTTY: true } });
+  const banner = renderInstallBanner({ version: "1.1.7", color: false, env: { LANG: "en_US.UTF-8" }, stream: { isTTY: true } });
   const rows = banner.split("\n");
   assert.deepEqual(rows.slice(0, -1), synthwave.synthwaveRows({ cols: 80, mode: "none" }));
-  assert.equal(rows.at(-1).trim(), "lithermes v1.1.6");
+  assert.equal(rows.at(-1).trim(), "lithermes v1.1.7");
   assert.equal(rows.length, 25);
   assert.doesNotMatch(banner, /\x1b/);
   // Not a terminal: the plain line and the version only.
@@ -590,7 +590,7 @@ test("interactive install on an already-routed home shows the picker and preserv
   const { text, threw } = await runInteractiveMain([
     "install", "--offline", "--no-hud", "--no-style", "--no-bell", "--no-auto-update", "--no-spinner",
     "--hermes-home", home, "--hermes-repo", repo,
-  ], ["", "", "", "", ""], { "Permission mode:": "" });
+  ], ["", "", "", "", ""], { "Permission mode:": "", "At how much context?": "" });
   assert.equal(threw, null, String(threw));
   assert.match(text, /Model route: currently gpt-5\.6-sol · xhigh/);
   assert.match(text, /MODEL ROUTE/);
@@ -622,7 +622,7 @@ test("interactive existing-route selection still writes the chosen managed route
   const { text, threw } = await runInteractiveMain([
     "install", "--offline", "--no-hud", "--no-style", "--no-bell", "--no-auto-update", "--no-spinner",
     "--hermes-home", home, "--hermes-repo", repo,
-  ], ["1", "", "", "", ""], { "Permission mode:": "" });
+  ], ["1", "", "", "", ""], { "Permission mode:": "", "At how much context?": "" });
   assert.equal(threw, null, String(threw));
   assert.match(text, /Model route: currently gpt-5\.6-sol · xhigh/);
   const config = fs.readFileSync(path.join(home, "config.yaml"), "utf8");
@@ -637,7 +637,7 @@ test("interactive fresh install writes only after the summary-card Enter", async
   const { text, threw } = await runInteractiveMain([
     "install", "--offline", "--no-hud", "--no-style", "--no-auto-update", "--no-spinner",
     "--hermes-home", home, "--hermes-repo", repo,
-  ], ["1", "", "", "", ""], { "[y/N]": "y", "Permission mode:": "" });
+  ], ["1", "", "", "", ""], { "[y/N]": "y", "Permission mode:": "", "At how much context?": "" });
   assert.equal(threw, null, String(threw));
   assert.match(text, /╭─ MODEL ROUTE/);
   assert.match(text, /│ Provider   xai/);

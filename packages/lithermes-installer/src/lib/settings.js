@@ -11,6 +11,7 @@ const { writeFileAtomic } = require("./files");
 const { readConfig, readBellOnCompleteConfig, setBellOnCompleteConfig, writeConfig } = require("./config");
 const { readSettings: readTuiCardSettings, syncTuiCard, applyCaps } = require("./tuiCard");
 const { applyGlobalAgentFile } = require("./agentFile");
+const { parseDocument } = require("yaml");
 
 const SPEC = Object.freeze(JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "assets", "lithermes-plugin", "settings-keys.json"), "utf8")));
 const SETTING_KEYS = Object.freeze(Object.keys(SPEC));
@@ -160,6 +161,42 @@ function runConfig(home, positionals, env = process.env) {
   return lines;
 }
 
+// The dial and the --auto-handoff flag take "off" or a whole number from 1 to 99 (a trailing % is allowed).
+// Returns "off", the number, or null for anything else.
+function parseAutoHandoff(text) {
+  const word = String(text ?? "").trim().toLowerCase().replace(/%$/, "");
+  if (word === "off") return "off";
+  return /^[0-9]{1,2}$/.test(word) && Number(word) >= 1 ? Number(word) : null;
+}
+
+// Where Hermes starts its own compaction, as a percent of the window, from config.yaml: compression.threshold
+// (a ratio), 50 when none is written. null when it cannot be said: compression off, per-model thresholds, a token
+// cap, or a file that does not parse. The plugin's doctor reads the live window and compares exactly.
+function hostCompactionPercent(home) {
+  try {
+    const document = parseDocument(readConfig(home), { strict: true, uniqueKeys: true });
+    if (document.errors.length) return null;
+    const compression = document.get("compression");
+    if (compression === undefined || compression === null) return 50;
+    if (!compression || typeof compression.get !== "function") return null;
+    if (compression.get("enabled") === false || compression.get("model_thresholds") != null || compression.get("threshold_tokens") != null) return null;
+    const ratio = compression.get("threshold");
+    if (ratio === undefined || ratio === null) return 50;
+    return typeof ratio === "number" && ratio > 0 && ratio <= 1 ? Math.round(ratio * 100) : null;
+  } catch {
+    return null;
+  }
+}
+
+// The installer's write for the dial and the flag: the same file and the same shape `config autoHandoff` writes.
+// An answer that equals what is in force writes nothing, so Enter on an untouched dial changes nothing.
+function setAutoHandoff(home, value) {
+  const shown = value === "off" ? "off" : String(value);
+  if (current(home, "autoHandoff") === shown) return false;
+  store(home, "autoHandoff", shown);
+  return true;
+}
+
 // The permission mode an install records: only an explicit --permission-mode or --yolo is a pick. An environment
 // variable is not, and a re-install without a flag keeps what was stored.
 function resolveInstallPermissionMode(flags = {}) {
@@ -181,9 +218,12 @@ module.exports = {
   SPEC,
   current,
   formatConfigList,
+  hostCompactionPercent,
+  parseAutoHandoff,
   permissionLine,
   readProductConfig,
   resolveInstallPermissionMode,
   runConfig,
+  setAutoHandoff,
   writeProductConfig,
 };

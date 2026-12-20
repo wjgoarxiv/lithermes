@@ -19,11 +19,11 @@ With LitHermes you add `lit` to the same request. Hermes first writes down what 
 
 <p align="center"><a href="#install">Install</a> &nbsp; <a href="#quick-start">Quick start</a> &nbsp; <a href="#what-you-see">Showcase</a> &nbsp; <a href="./docs/guide.md"><img src="./docs/assets/readme/lucide-book-open.svg" width="16" alt="" /> Guide</a> &nbsp; <a href="./docs/skills.md">Skills</a> &nbsp; <a href="./docs/guide.md#safety">Safety</a> &nbsp; <a href="./README_Ko-KR.md">한국어</a> &nbsp; <a href="https://www.npmjs.com/package/@litfamily/lithermes">npm</a></p>
 
-<p align="center"><img src="./docs/assets/demo.webp" width="960" alt="A silent loop of a Hermes TUI session with LitHermes. The prompt &quot;lit add a --shout flag that prints the greeting in capitals, with a test&quot; gets the question &quot;Set goal for this lit-loop: /goal ...? (yes / no)&quot; with its answer guide; after yes, goal_set puts the goal card in the dock under the prompt. A red run R001 ✗ exit 1 and a green run R002 ✓ land on the card, proof reaches 1/1 and the gate shows OPEN ✓, then DONE ✓. The card leaves with the next message." /><br /><sub>One request from start to finish: the goal question, the goal card in the dock, a red and a green signed run, the open gate and DONE. The card is LitHermes' own output, drawn by its own card code; the Hermes screen around it is redrawn.</sub></p> <!-- demo-gif -->
+<p align="center"><img src="./docs/assets/demo.webp" width="960" alt="A silent loop of a Hermes session with LitHermes, in eight captioned steps. The LIT skin draws the welcome banner, and the prompt &quot;lit fix the --shout flag so it prints capitals, with a test&quot; starts the work while the thinking line shows a flame face and fire words: igniting, sparking, stoking. goal_set writes criterion C1 down at 0/1, npm test fails with exit 1, and it passes after the patch. node greet.js --shout Ada prints HELLO, ADA!, goal_complete runs, and /litgoal prints the goal card: proof 1/1, runs R001 ✗ exit 1, R002 ✓ and R003 ✓, gate OPEN ✓ and DONE ✓." /><br /><sub>One request from start to finish: the criterion written down first, a red and a green run, the open gate, and the goal card that <code>/litgoal</code> prints. The card is LitHermes' own output, drawn by its own card code; the Hermes screen around it is redrawn.</sub></p> <!-- demo-gif -->
 
 ## Install
 
-You need Hermes Agent 0.21.3 or later, Node.js 18 or later, and write access to your Hermes home (normally `~/.hermes`). This page describes `@litfamily/lithermes@1.1.6`. Run this once, in any terminal:
+You need Hermes Agent 0.21.3 or later, Node.js 18 or later, and write access to your Hermes home (normally `~/.hermes`). This page describes `@litfamily/lithermes@1.1.7`. Run this once, in any terminal:
 
 ```sh
 npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes --no-style
@@ -31,7 +31,7 @@ npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes --no-
 
 This line asks nothing. It copies the plugin into your Hermes home, switches it on in `config.yaml` after a backup, and keeps the models, skin and reply style you already chose. When it finishes, restart the Hermes CLI and any running gateway, because Hermes loads a new plugin only when it starts.
 
-To choose for yourself, leave out `--yes --no-style`. The installer then asks one card at a time about the models, the skin, the reply style, the finish bell, the permission mode and the extension pack. Enter takes the marked answer, and nothing is written before you confirm the models.
+To choose for yourself, leave out `--yes --no-style`. The installer then asks one card at a time about the models, the skin, the reply style, the finish bell, the permission mode, the context percent for automatic handoff and the extension pack. Enter takes the marked answer, and nothing is written before you confirm the models.
 
 Want to look first? Put `--dry-run` in place of `--yes --no-style` to see every change and make none. A coding agent can do the install for you with [this prompt](./docs/install.md#hand-the-install-to-a-coding-agent), which waits for your yes. [The install page](./docs/install.md) has every option, a trial profile that leaves your everyday setup alone, and [what goes where](./docs/reference.md#what-lithermes-puts-where).
 

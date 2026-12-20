@@ -178,6 +178,7 @@ helper는 일의 모양에 따라 다섯 단계 사다리로 붙습니다. `sing
 | `hermes lithermes workflow-check`, `workflow-stage <family> <stage>` | 이 Hermes에 네이티브 `/goal`, `delegate_task`, `pre_verify`가 있는지 알려 주고, 워크플로 지도의 한 줄을 옮깁니다(Hermes 세션 밖에서는 `--session <id>`를 붙이세요) |
 | `lithermes update` | 지금 npm에 물어 최신 버전을 저장된 선택 그대로 설치합니다. `--dry-run`은 줄만 출력합니다. `--yes`는 스크립트용으로 받으며 하는 일은 같고, 확장 묶음은 설치하지 않습니다 |
 | `lithermes install --permission-mode safe\|balanced\|yolo` | 고른 값을 저장하고 그에 맞는 Hermes 줄(`hermes --yolo` 등)을 출력합니다. 모드는 Hermes가 실행마다 받습니다 |
+| `lithermes install --auto-handoff <percent>\|off` | 자동 핸드오프가 노트를 쓸 컨텍스트 퍼센트를 정하고, 이 설치 질문을 건너뜁니다. 설치기의 다이얼도 같은 값을 묻고, 다이얼에서 Enter를 누르면 지금 설정이 그대로 남습니다 |
 | `lithermes path`, `lithermes run -- <인자>` | 설치된 플러그인 폴더를 출력하고, 인자를 그대로 넣어 `hermes`를 시작합니다 |
 | `lithermes extensions prune-versions` | Hermes는 확장마다 설치본 하나만 둔다고 설명하고 `prune-backups`를 가리킵니다 |
 

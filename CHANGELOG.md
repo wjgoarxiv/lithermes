@@ -4,6 +4,12 @@ All notable changes to LitHermes are documented here. Older entries are kept as
 neutral summaries so release history remains useful without carrying retired
 identity or source-provenance tokens in tracked files.
 
+## [1.1.7] - 2026-12-20
+
+- **Fire words while Hermes thinks.** The LIT skins now pick from 32 fire words (igniting, kindling, stoking, fanning the flames and more) next to the words for planning, verifying and reviewing. Skins from earlier releases get them on the next install or update, and a skin whose words you changed keeps yours. The classic Hermes screen reads them; its newer TUI draws its own fixed words.
+- **Choose the automatic handoff percent at install.** `lithermes install` asks once, on a dial from off to 99 (left and right move by 5, up and down by 1, digits type a number, `o` turns it off). It starts at the percent in force, so Enter changes nothing. The dial says that Hermes cannot be told to compact and warns when your percent is at or above the point where Hermes compacts on its own. `--auto-handoff <percent|off>` answers it from a script. The answer lands in the saved setting that `lit-handoff auto`, the hooks, the HUD, `lithermes config autoHandoff` and doctor already read, so it holds in every project of the profile. `--yes`, `--json`, `--dry-run`, CI and a pipe never ask and never change it.
+- **A new demo film.** Both READMEs play a new 20-second loop: the criterion is written down first, the test fails and then passes, and `/litgoal` prints the finished goal card.
+
 ## [1.1.6] - 2026-12-19
 
 - **`lit adhd recap` leaves finished work behind.** A closed plan no longer sets the north star, and a finished goal no longer counts as an open roadmap row. The "Running now" box names the helper agents that the next step waits for. The Korean next step for a plan that has not started now reads naturally, and the footer lists the terminal multiplexer as unread only when you run inside it.

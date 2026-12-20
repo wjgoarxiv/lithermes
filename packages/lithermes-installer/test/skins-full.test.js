@@ -87,7 +87,13 @@ test("spinner ships flame faces, work verbs, and wings as [left, right] pairs", 
   assert.deepEqual(spinner.waiting_faces, flames);
   assert.deepEqual(spinner.thinking_faces, flames);
   assert.deepEqual(spinner.thinking_verbs, [
-    "igniting", "lit-looping", "planning", "verifying", "gathering evidence", "checking criteria", "reviewing",
+    "igniting", "kindling", "sparking", "smoldering", "blazing", "burning", "combusting",
+    "flaring", "flaming", "flickering", "stoking", "glowing", "crackling", "scorching", "searing",
+    "charring", "torching", "roasting", "incinerating", "preheating", "superheating",
+    "autoigniting", "deflagrating", "oxidizing", "pyrolyzing", "catching fire",
+    "fanning the flames", "feeding the fire", "striking a match", "lighting the fuse",
+    "raking the embers", "burning bright",
+    "lit-looping", "planning", "verifying", "gathering evidence", "checking criteria", "reviewing",
   ]);
   assert.ok(Array.isArray(spinner.wings) && spinner.wings.length >= 1);
   for (const pair of spinner.wings) {
