@@ -57,6 +57,7 @@ Most days `lit <task>` is all you need. For a bigger job, go one step at a time;
 | --- | --- | --- |
 | Get a task done and checked | `lit <task>` | A failing test, the fix, the check, and a short report |
 | Think before building | `lit plan <task>` | A written plan. No code changes until you answer `yes` |
+| Check a plan before or during its run | `lit crucible` | How the plan would most likely fail, or mid-run: continue, fix or stop |
 | Let a plan run on its own | `yes` to that plan, or `/start-work <plan file>` | The whole plan worked through, then one report |
 | Clear up a vague idea | `/deep-interview <idea>` | Questions until the goal is clear |
 | Have work reviewed | `/review-work` | Five reviewers read the change separately, problems first |
@@ -70,7 +71,7 @@ On a Telegram gateway, the plan and loop commands are `/lit_plan` and `/lit_loop
 
 Every picture here is drawn by LitHermes's own code, from made-up projects.
 
-**While it works,** a card sits under the prompt in `hermes --tui`. It shows the goal, how much of it is proven, what comes next, and the helpers working beside it. The classic CLI prints the same goal as a card in the reply, and in Hermes Desktop 0.23 or later you can switch on [a pane for it](./docs/reference.md#in-hermes-desktop).
+**While it works,** a card sits under the prompt in `hermes --tui`. It shows the goal, how much of it is proven, what comes next, and the helpers working beside it. The classic CLI prints the same goal as a card in the reply, and in Hermes Desktop 0.23 or later you can switch on [a pane for it](./docs/reference.md#in-hermes-desktop), which has not yet been tried in the live app.
 
 <p align="center"><img src="./docs/assets/showcase/tui-working.webp" width="860" alt="The goal card in hermes --tui: the GATE stage, proof two of three, the goal about commas in quoted CSV fields, the passing run R001, three helper lanes, the loaded skills, context at 31 percent and a closed gate." /></p>
 

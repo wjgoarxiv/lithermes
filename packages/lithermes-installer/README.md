@@ -46,6 +46,7 @@ The reply opens with a `🔥 **LIT IGNITED · <discipline>** 🔥` line. In `her
 | --- | --- |
 | `lit <task>` | A failing test, the fix, the check, and a short report |
 | `lit plan <task>` | A written plan; no code changes until you answer `yes` |
+| `lit crucible` | How a plan would most likely fail, or mid-run: continue, fix or stop |
 | `yes` to that plan, or `/start-work <plan file>` | The whole plan run without questions, then one report |
 | `/review-work` | Five reviewers read the change separately |
 | `/lit-handoff` | The result and the next step, saved to a file |
