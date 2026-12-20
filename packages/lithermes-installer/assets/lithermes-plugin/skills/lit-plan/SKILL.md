@@ -573,8 +573,8 @@ the question, add one line in the user's language that says they can review it w
 (`/review-plan plans/<slug>.md` runs a read-only plan review, orchestration included). That command reads
 the `## Done when` block, builds the condition
 `Every row in plans/<slug>.md is ticked and \`<check>\` exits 0 [lit:<id>]` (at most 500
-characters), lints it, and runs the check once, time-boxed, to prove the condition is false right
-now. When everything holds it prints the question and, on the next line, the goal it offers:
+characters), lints it, and refuses a plan with no open row. Nothing from the project runs until the
+user answers. When everything holds it prints the question and, on the next line, the goal it offers:
 
 ```
 Approve plan and start work? (yes / yes goal / edit / no)

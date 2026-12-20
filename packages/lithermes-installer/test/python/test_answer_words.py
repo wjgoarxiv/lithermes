@@ -16,7 +16,6 @@ import tempfile
 import threading
 import time
 from pathlib import Path
-from types import SimpleNamespace
 from unittest.mock import patch
 
 try:
@@ -44,10 +43,6 @@ PLAN = """# Plan
 - check: `npm test`
 """
 GO_NOTHING = "LitHermes go: no plan is waiting for approval in this session; type `/start-work plans/p.md` to start it."
-
-
-def _failing_check(argv, **kwargs):
-    return SimpleNamespace(returncode=1)
 
 
 class HookCase(NaturalRoutingCase):
@@ -80,7 +75,7 @@ class HookCase(NaturalRoutingCase):
         """The asking turn: the turn starts, lit-plan records the question, the turn ends and binds it."""
         folder = folder or self.ws
         self.hook("plan the thing", session, folder=folder)
-        out = self.gp.propose(folder, "plans/p.md", run=_failing_check)
+        out = self.gp.propose(folder, "plans/p.md")
         os.chdir(folder)
         try:
             self.pkg._post_llm_call(session_id=session, platform="cli", user_message="plan the thing", assistant_response="")

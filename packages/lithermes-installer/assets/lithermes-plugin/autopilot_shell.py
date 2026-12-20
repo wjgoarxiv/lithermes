@@ -50,7 +50,7 @@ READERS = frozenset(
 GIT_READERS = frozenset({"status", "diff", "log", "show", "blame", "ls-files", "rev-parse", "branch"})
 # The plugin's own CLI calls that run during a run. The three reads only print the litgoal state of the
 # current folder; `goal propose <plans/x.md>` (see `_own_goal_propose`) writes only the project's own litgoal
-# consent file and dry-runs the plan's allowlisted check. `set`, `clear`, `complete` and the rest park like any other step.
+# consent file and starts no project command. `set`, `clear`, `complete` and the rest park like any other step.
 _OWN_CALLS = (
     ["lithermes", "goal", "status"],
     ["lithermes", "goal", "sessions"],
@@ -1284,11 +1284,11 @@ def git_globals(words: list[str], cwd: Path) -> tuple[Path | None, list[str], bo
 
 
 def _own_goal_propose(words: list[str], cwd: Path, root: Path) -> bool:
-    """`hermes lithermes goal propose plans/<name>.md` when the call runs nothing the guard would park.
+    """`hermes lithermes goal propose plans/<name>.md` for one plan of the project.
 
-    `propose` really runs the plan's `check:` once, so the call runs at once only for one plan path below the
-    project (a plain file, no link, no flag, no second word) whose `check:` line is absent or is itself a command
-    `runner_allowed` lets run. A plan that names any other check parks the call like any other step.
+    `propose` reads the plan and writes the plugin's own consent file; it starts no project command. The call runs
+    at once for one plan path below the project (a plain file, no link, no flag, no second word); anything else
+    parks the call like any other step.
     """
     if words[:4] != ["hermes", "lithermes", "goal", "propose"] or len(words) != 5:
         return False
@@ -1300,21 +1300,9 @@ def _own_goal_propose(words: list[str], cwd: Path, root: Path) -> bool:
         return False
     path = resolve_word(words[4], cwd)
     try:
-        if path.is_symlink() or not path.is_file() or not _local_path(path, root) or path.stat().st_size > 1_000_000:
-            return False
-        text = path.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
+        return not path.is_symlink() and path.is_file() and _local_path(path, root) and path.stat().st_size <= 1_000_000
+    except OSError:
         return False
-    try:
-        from . import goal_pipeline
-    except ImportError:
-        import goal_pipeline  # type: ignore
-    done = goal_pipeline.parse_done_when(text)
-    if not done["ok"]:
-        return True
-    check = str(done["check"])
-    check_words = words_of(check)
-    return bool(check_words) and not uncheckable(check) and not verb_hold(check_words) and runner_allowed(check_words, cwd, root)
 
 
 def _own_plan_check(words: list[str], cwd: Path, root: Path) -> bool:

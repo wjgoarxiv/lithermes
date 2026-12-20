@@ -112,10 +112,29 @@ test("a reply with $(...) and backticks stays data through the quoted heredoc", 
     const script = `node ${JSON.stringify(ANSWER)} <<'LIT_REPLY_END_9Q7'\n${reply}\nLIT_REPLY_END_9Q7\n`;
     const out = spawnSync("/bin/sh", ["-c", script], { encoding: "utf8", cwd: tmp });
     assert.equal(out.status, 0, out.stderr);
-    assert.deepEqual(JSON.parse(out.stdout), { answer: "launch", children: 100 });
+    assert.equal(JSON.parse(out.stdout).answer, "ask", "a count inside a sentence never launches");
     assert.deepEqual(fs.readdirSync(tmp), [], "nothing in the reply ran");
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("only a bare count or an offered label launches; a refusal stops; anything else asks again", () => {
+  const launch = (children) => ({ answer: "launch", children });
+  const rows = [
+    ["100.", launch(100)], ["40 agents", launch(40)], ["100명", launch(100)], ["300 (recommended)", launch(300)],
+    ["300명 (Recommended)", launch(300)], ["  100  ", launch(100)], ["１００", launch(100)], ["(Recommended) 100 (recommended minimum)", launch(100)],
+  ];
+  for (const reply of ["No, not 100 agents", "no 100", "don't launch 100", "cancel the 100", "아니요, 100명은 싫어요", "100명 하지 마", "취소해 100",
+    "no problem, 100", "No idea, 100?", "Nope, 300", "stop, 100"]) rows.push([reply, { answer: "stop" }]);
+  for (const reply of ["100 is too many", "100명은 너무 많아", "maybe 40", "why 100", "100 or 300?", "not sure", "-100", "1.5", "100%", "100k",
+    "Launch 100", "yes, 100", "yes", "2. 300", "run 100 agents please", "0", "901", ""]) rows.push([reply, null]);
+  for (const [reply, expected] of rows) {
+    const out = answer(reply);
+    assert.equal(out.status, 0, out.stderr);
+    const got = JSON.parse(out.stdout);
+    if (expected) assert.deepEqual(got, expected, reply);
+    else assert.equal(got.answer, "ask", `${reply}: ${out.stdout}`);
   }
 });
 

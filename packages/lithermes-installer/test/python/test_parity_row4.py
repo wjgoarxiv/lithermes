@@ -160,7 +160,7 @@ class R07YesWindow(unittest.TestCase):
         self.addCleanup(env.stop)
 
     def _ask(self, now):
-        gp.propose(self.ws, "plans/p.md", run=lambda argv, **kw: type("R", (), {"returncode": 1})(), now=now)
+        gp.propose(self.ws, "plans/p.md", now=now)
         self.assertTrue(gp.bind_consent(self.ws, "s1", since=now))
 
     def test_yes_answers_only_within_two_hours(self):

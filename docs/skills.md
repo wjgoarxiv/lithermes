@@ -18,7 +18,7 @@ These are all the skills you can call in LitHermes, with the words that start ea
 <tr>
 <td><img src="./assets/skills/lit-plan.webp" width="240" alt="A plan file with numbered task rows that start-work can execute. Nothing is edited yet." /></td>
 <td><code>lit-plan</code><br /><sub><code>lit plan &lt;what&gt;</code> · <code>/lit-plan</code></sub></td>
-<td>A plan file with numbered task rows that <code>start-work</code> can execute, ending in a <code>## Done when</code> block with one test command. When that command fails today, lit-plan asks once whether to make it your goal; an exact <code>yes</code> gives you the <code>/goal</code> lines to paste. Nothing is edited yet.</td>
+<td>A plan file with numbered task rows that <code>start-work</code> can execute, ending in a <code>## Done when</code> block with one test command. While the plan has an open row, lit-plan asks once whether to make it your goal; an exact <code>yes</code> gives you the <code>/goal</code> lines to paste. Nothing is edited yet.</td>
 </tr>
 <tr>
 <td><img src="./assets/skills/start-work.webp" width="240" alt="Runs a plan row by row. A box is checked only after all five gates pass." /></td>

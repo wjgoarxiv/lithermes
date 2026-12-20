@@ -5,9 +5,9 @@ turns it into one condition of at most 500 characters,
 
     Every row in plans/<f>.md is ticked and `<command>` exits 0 [lit:<id>]
 
-lints it (no judgment words, no push/publish-only success, an allowlisted test command), and runs
-the command once, read-only and time-boxed, to prove the condition is false now. The condition goes
-under the plan approval question as its own answer: only a whole prompt typed in the session that
+lints it (no judgment words, no push/publish-only success, an allowlisted test command), and
+refuses a plan with no open row. Nothing from the project runs until the user answers: the check
+runs only after the yes, at turn end. The condition goes under the plan approval question as its own answer: only a whole prompt typed in the session that
 was asked counts, and `yes` starts the work alone while `yes goal` starts it and takes the goal.
 
 Hermes has a native `/goal` (with deterministic `/goal gate add <cmd>` gates), but LitHermes keeps
@@ -62,7 +62,7 @@ _OUTWARD_ONLY = re.compile(
     r"^\s*(?:git\s+push|npm\s+publish|pnpm\s+publish|yarn\s+publish|gh\s+(?:release|pr\s+merge)|git\s+tag)\b",
     re.IGNORECASE,
 )
-# Test runners the dry run may start. Anything else is refused before it runs.
+# Test runners the check may start, after the user's yes. Anything else is refused before it runs.
 _CHECK_ALLOWLIST = (
     r"npm (?:test|run [\w:.-]+)(?: --[\w-]+)*",
     r"npm --prefix [\w./-]+ (?:test|run [\w:.-]+)",
@@ -236,33 +236,6 @@ def lint_condition(condition: str, check: str) -> dict[str, Any]:
     return {"ok": not reasons, "reasons": reasons}
 
 
-def falsify(workspace: Path, plan_text: str, check: str, *, timeout: int = FALSIFY_TIMEOUT_SECONDS, run=subprocess.run) -> dict[str, Any]:
-    """The dry run: the condition must be false right now, or the goal would be met at once.
-
-    Runs the allowlisted check once, no shell, stdin closed, output discarded, time-boxed. Unticked
-    rows already make it false, but the check still runs so an unrunnable or hanging command is
-    caught before it becomes a goal.
-    """
-    ticked, total = plan_rows(plan_text)
-    argv = shlex.split(check)
-    planned_script = argv[:1] in (["bash"], ["sh"]) and len(argv) == 2 and argv[1] in str(plan_text)
-    try:
-        result = run(
-            argv, cwd=str(workspace), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL, timeout=timeout, check=False, shell=False, env=scrubbed_env(),
-        )
-    except subprocess.TimeoutExpired:
-        return {"ok": False, "reason": f"`{check}` did not finish within {timeout} s"}
-    except (OSError, ValueError):
-        return {"ok": False, "reason": f"`{check}` cannot run here"}
-    code = result.returncode
-    if code == 127 and not planned_script:
-        return {"ok": False, "reason": f"`{check}` cannot run here"}
-    if code == 0 and total and ticked == total:
-        return {"ok": False, "reason": "the goal is already true (every row is ticked and the check exits 0)"}
-    return {"ok": True, "open": total - ticked, "exit": code}
-
-
 def loop_objective(text: str) -> str:
     """The objective a lit-loop goal names: one redacted line, slash lines and risky commands gone.
 
@@ -351,8 +324,8 @@ def _read_json(path: Path) -> dict[str, Any] | None:
     return data if isinstance(data, dict) else None
 
 
-def propose(workspace: Path, plan_arg: str, *, now: float | None = None, timeout: int = FALSIFY_TIMEOUT_SECONDS, run=subprocess.run) -> dict[str, Any]:
-    """Build, lint and dry-run the condition for one plan; record the question. Returns {line, consent?}.
+def propose(workspace: Path, plan_arg: str, *, now: float | None = None) -> dict[str, Any]:
+    """Build and lint the condition for one plan; record the question. Returns {line, consent?}. Runs nothing.
 
     The question asks to start the work and, when the condition passed every check, to set the goal.
     When the goal was refused, the question asks to start the work alone and a second line names why.
@@ -369,7 +342,7 @@ def propose(workspace: Path, plan_arg: str, *, now: float | None = None, timeout
         plan_text = plan_path.read_text(encoding="utf-8")
     except OSError:
         return {"line": STATUS["not_started"].format(reason=f"{plan} cannot be read")}
-    refused = _goal_refusal(workspace, plan, plan_text, timeout=timeout, run=run)
+    refused = _goal_refusal(plan, plan_text)
     asked = time.time() if now is None else now
     if isinstance(refused, str):
         consent = {"version": 2, "condition": "", "check": "", "id": "", "plan": plan, "askedAt": asked}
@@ -475,7 +448,7 @@ def _loop_is_live(consent: dict[str, Any], now: float) -> bool:
     return isinstance(asked, (int, float)) and 0 <= now - asked <= LOOP_CONSENT_TTL_SECONDS
 
 
-def _goal_refusal(workspace: Path, plan: str, plan_text: str, *, timeout: int, run) -> str | dict[str, str]:
+def _goal_refusal(plan: str, plan_text: str) -> str | dict[str, str]:
     """The reason no goal can be set for this plan, or {condition, check, id} when one can."""
     if re.search(r"(?m)^goal:\s*never\s*$", plan_text):
         return "this plan is marked goal: never"
@@ -488,9 +461,9 @@ def _goal_refusal(workspace: Path, plan: str, plan_text: str, *, timeout: int, r
     lint = lint_condition(built["condition"], done["check"])
     if not lint["ok"]:
         return "; ".join(lint["reasons"])
-    dry = falsify(workspace, plan_text, done["check"], timeout=timeout, run=run)
-    if not dry["ok"]:
-        return dry["reason"]
+    ticked, total = plan_rows(plan_text)
+    if total and ticked == total:
+        return f"{plan} has no open row"
     return {"condition": built["condition"], "check": done["check"], "id": built["id"]}
 
 

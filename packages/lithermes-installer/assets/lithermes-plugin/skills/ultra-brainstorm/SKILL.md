@@ -173,11 +173,13 @@ Before running it, check the reply: if any of its lines is exactly `LIT_REPLY_EN
 the command and treat the reply as `ask`. The parser takes no arguments and refuses any. It prints
 one JSON line:
 
-- `{"answer":"launch","children":N}`: one count from 1 to 900. Launch N idea children.
-- `{"answer":"stop"}`: a plain no (`no`, `stop`, `cancel`, `아니요`, `취소`). Say in one line that
-  nothing was launched, and end the skill. Do not ask again.
-- `{"answer":"ask","reason":"..."}`: no count, two counts (`100 or 300?`), a question, or a count
-  out of range. Ask the launch question once more; after a second `ask`, stop without launching.
+- `{"answer":"launch","children":N}`: the whole reply is one count from 1 to 900, bare or with an
+  option's label words (`100`, `40 agents`, `300명 (Recommended)`). Launch N idea children.
+- `{"answer":"stop"}`: a no, or a reply that opens with one even when it names a number (`no`, `No,
+  not 100 agents`, `cancel the 100`, `100명 하지 마`). Say that nothing was launched, and end the skill. Do not ask again.
+- `{"answer":"ask","reason":"..."}`: anything else, such as a count inside a sentence (`100 is too
+  many`, `yes, 100`), two counts (`100 or 300?`), a question or a count out of range. Ask the launch
+  question once more; after a second `ask`, stop without launching.
 
 ## The run
 

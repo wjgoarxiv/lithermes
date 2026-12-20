@@ -4,6 +4,11 @@ All notable changes to LitHermes are documented here. Older entries are kept as
 neutral summaries so release history remains useful without carrying retired
 identity or source-provenance tokens in tracked files.
 
+## [1.1.8] - 2026-12-20
+
+- **Only a bare count launches an ultra-brainstorm.** The launch reply must be one number, alone or with the option's own label words (`100`, `40 agents`, `300명 (Recommended)`). A reply that opens with a refusal stops the run even when it names a number (`No, not 100 agents`), and a number inside a sentence (`100 is too many`) asks again.
+- **Proposing a plan goal runs nothing from your project.** `hermes lithermes goal propose` builds and lints the condition and refuses a plan with no open row, but starts no check, script or command until you answer. After your `yes goal` the check runs at turn end, as before.
+
 ## [1.1.7] - 2026-12-20
 
 - **Fire words while Hermes thinks.** The LIT skins now pick from 32 fire words (igniting, kindling, stoking, fanning the flames and more) next to the words for planning, verifying and reviewing. Skins from earlier releases get them on the next install or update, and a skin whose words you changed keeps yours. The classic Hermes screen reads them; its newer TUI draws its own fixed words.

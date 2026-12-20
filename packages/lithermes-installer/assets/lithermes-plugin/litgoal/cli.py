@@ -123,7 +123,7 @@ def setup(parser) -> None:
 
     p_prop = sub.add_parser(
         "propose",
-        help="build, lint and dry-run the goal condition of an approved plan (or, with --loop --check, a lit-loop's); print the consent line",
+        help="build and lint the goal condition of an approved plan, running nothing from the project (or, with --loop --check, a lit-loop's); print the consent line",
     )
     p_prop.add_argument("words", nargs="*", help="plans/<slug>.md inside the workspace, or with --loop the objective")
     p_prop.add_argument("--loop", action="store_true", help="ask the lit-loop goal question instead of a plan's")

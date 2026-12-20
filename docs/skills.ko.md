@@ -18,7 +18,7 @@ LitHermes에서 부를 수 있는 모든 스킬과 그 스킬을 시작하는 �
 <tr>
 <td><img src="./assets/skills/lit-plan.webp" width="240" alt="start-work가 그대로 실행할 수 있는 번호 붙은 작업 목록이 파일로 나옵니다. 코드는 아직 건드리지 않습니다." /></td>
 <td><code>lit-plan</code><br /><sub><code>lit plan &lt;what&gt;</code> · <code>/lit-plan</code></sub></td>
-<td><code>start-work</code>가 그대로 실행할 수 있는 번호 붙은 작업 목록이 파일로 나옵니다. 끝에는 테스트 명령 하나를 적은 <code>## Done when</code> 블록이 붙습니다. 그 명령이 지금 실패하면 lit-plan이 목표로 삼을지 한 번 묻고, 정확히 <code>yes</code>라고 답하면 붙여 넣을 <code>/goal</code> 줄을 줍니다. 코드는 아직 건드리지 않습니다.</td>
+<td><code>start-work</code>가 그대로 실행할 수 있는 번호 붙은 작업 목록이 파일로 나옵니다. 끝에는 테스트 명령 하나를 적은 <code>## Done when</code> 블록이 붙습니다. 계획에 열린 줄이 남아 있으면 lit-plan이 목표로 삼을지 한 번 묻고, 정확히 <code>yes</code>라고 답하면 붙여 넣을 <code>/goal</code> 줄을 줍니다. 코드는 아직 건드리지 않습니다.</td>
 </tr>
 <tr>
 <td><img src="./assets/skills/start-work.webp" width="240" alt="계획을 한 줄씩 실행합니다. 다섯 관문을 모두 통과해야 체크 표시가 붙습니다." /></td>

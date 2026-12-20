@@ -502,12 +502,12 @@
     },
     "lit-plan": {
       "skillMd": {
-        "bytes": 34991,
-        "sha256": "6b17b47dfc723da5b0c715669d51a803bf04bc365ff930563b628c6c90bb0bb5"
+        "bytes": 35002,
+        "sha256": "c2bd2958d1a4ab44995cd8ea94b768958bd101ad3310dc4db57b9ea32ce812fd"
       },
       "files": 1,
-      "bytes": 34991,
-      "sha256": "b6479b12408b5fa30eaa0cdfdd6097ccb64d0a5b1efddec765984e988a20b136"
+      "bytes": 35002,
+      "sha256": "e4ebe167d2501e523a74ec859470a3cafd12382d1b070b8c1af3aeb2ce4fa9f8"
     },
     "lit-pptx": {
       "skillMd": {
@@ -664,12 +664,12 @@
     },
     "ultra-brainstorm": {
       "skillMd": {
-        "bytes": 13022,
-        "sha256": "0e480ae7be26da1ec6e0bc0c0b8e02ed1e1c00d7ee5bb9b93e8d5f1fe11335c8"
+        "bytes": 13261,
+        "sha256": "3b84b3f2b52af225621e97cffcdc6a7e54a109a8460b6055d9c7889cb10c9f1f"
       },
       "files": 5,
-      "bytes": 27467,
-      "sha256": "a508e7718e694328af49a9cf806661f1297f4399a97203ed374cc62474a96631"
+      "bytes": 28732,
+      "sha256": "0f6cd05b5bb288d60b1d208f073f74de36c0a30407c2011a6a3a775aa2db402b"
     },
     "visual-qa": {
       "skillMd": {

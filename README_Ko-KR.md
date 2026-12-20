@@ -23,7 +23,7 @@ LitHermes가 있으면 같은 요청에 `lit`만 붙이면 됩니다. Hermes는 
 
 ## 설치
 
-Hermes Agent 0.21.3 이상과 Node.js 18 이상, 그리고 Hermes 홈(기본 `~/.hermes`)에 쓸 권한이 필요합니다. 이 문서는 `@litfamily/lithermes@1.1.7` 기준입니다. 아무 터미널에서나 한 번 실행하세요.
+Hermes Agent 0.21.3 이상과 Node.js 18 이상, 그리고 Hermes 홈(기본 `~/.hermes`)에 쓸 권한이 필요합니다. 이 문서는 `@litfamily/lithermes@1.1.8` 기준입니다. 아무 터미널에서나 한 번 실행하세요.
 
 ```sh
 npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes --no-style

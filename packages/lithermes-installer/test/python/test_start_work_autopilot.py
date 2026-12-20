@@ -1608,39 +1608,27 @@ class OwnReadersPassTheGuard(AutopilotCase):
                 self.assertIsNone(self.term(command), command)
         self.assertEqual(self.state()["steps"], [])
 
-    def test_g154_m1_propose_runs_the_plans_check_so_it_runs_only_when_that_check_would(self):
+    def test_g154_m1_propose_runs_nothing_so_the_plans_check_does_not_decide_whether_it_runs(self):
         self.start()
         plans = self.ws / "plans"
-        (self.ws / "package.json").write_text('{"scripts":{"test":"node check.mjs"}}\n', encoding="utf-8")
-        allowed = {
+        checks = {
             "ok-node": "node check.mjs",
             "ok-npm": "npm test",
             "ok-node-test": "node --test src",
-        }
-        for name, check in allowed.items():
-            (plans / f"{name}.md").write_text(plan_text(ROWS_OPEN, check=check), encoding="utf-8")
-        (plans / "nocheck.md").write_text(plan_text(ROWS_OPEN, check=None), encoding="utf-8")
-        for name in (*allowed, "nocheck"):
-            with self.subTest(plan=name):
-                self.assertIsNone(self.term(f"hermes lithermes goal propose plans/{name}.md"), name)
-        self.assertEqual(self.state()["steps"], [])
-        refused = {
             "out-node": "node ../outside.mjs",
             "out-npm": "npm --prefix /tmp/x run y",
-            "arg-node": "node check.mjs --write x",
             "run-script": "npm run release",
             "make": "make test",
             "shell-script": "bash scripts/x.sh",
             "expand": "node $(echo check.mjs)",
         }
-        for name, check in refused.items():
+        for name, check in checks.items():
             (plans / f"{name}.md").write_text(plan_text(ROWS_OPEN, check=check), encoding="utf-8")
-        for name in refused:
+        (plans / "nocheck.md").write_text(plan_text(ROWS_OPEN, check=None), encoding="utf-8")
+        for name in (*checks, "nocheck"):
             with self.subTest(plan=name):
-                self.assertIsNotNone(self.term(f"hermes lithermes goal propose plans/{name}.md"), name)
-        parked = {step["command"]: step["tier"] for step in self.state()["steps"]}
-        self.assertEqual(len(parked), len(refused))
-        self.assertEqual(set(parked.values()), {"X"})
+                self.assertIsNone(self.term(f"hermes lithermes goal propose plans/{name}.md"), name)
+        self.assertEqual(self.state()["steps"], [])
 
     def test_g154_m1_b_a_missing_linked_or_outside_plan_parks_the_call(self):
         self.start()

@@ -16,7 +16,6 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
 from unittest.mock import patch
 
 try:
@@ -35,10 +34,6 @@ PLAN = """# Plan
 - check: `npm test`
 """
 OBJECTIVE = "fix the login redirect"
-
-
-def _ran(code: int):
-    return lambda argv, **kwargs: SimpleNamespace(returncode=code)
 
 
 def _dry(*args, **kwargs):
@@ -94,11 +89,11 @@ class AnswerGuideSurfaces(unittest.TestCase):
         self.addCleanup(home.stop)
 
     def test_propose_keeps_the_line_and_adds_the_guide(self):
-        out = gp.propose(self.ws, "plans/p.md", run=_ran(1))
+        out = gp.propose(self.ws, "plans/p.md")
         self.assertEqual(out["line"], gp.STATUS["asked"].format(condition=out["consent"]["condition"]))
         self.assertEqual(out["guide"], gp.answer_guide("asked", out["consent"]["condition"]))
         (self.ws / "plans" / "p.md").write_text(PLAN + "goal: never\n", encoding="utf-8")
-        refused = gp.propose(self.ws, "plans/p.md", run=_ran(1))
+        refused = gp.propose(self.ws, "plans/p.md")
         self.assertEqual(refused["guide"], gp.answer_guide("asked_start"))
         self.assertNotIn("guide", gp.propose(self.ws, "plans/missing.md"))
 
@@ -106,7 +101,7 @@ class AnswerGuideSurfaces(unittest.TestCase):
         from litgoal import cli
 
         out = io.StringIO()
-        with patch.object(gp, "falsify", _dry), patch.object(gp, "falsify_loop", _dry), contextlib.redirect_stdout(out):
+        with patch.object(gp, "falsify_loop", _dry), contextlib.redirect_stdout(out):
             self.assertEqual(cli.main(["--workspace", str(self.ws), "propose", "plans/p.md"]), 0)
         line, guide = out.getvalue().rstrip("\n").split("\n\n", 1)
         self.assertTrue(line.startswith("Approve plan and start work? (yes / yes goal / edit / no)\nGoal: /goal "), line)
@@ -117,7 +112,7 @@ class AnswerGuideSurfaces(unittest.TestCase):
 
         (self.ws / "package.json").write_text(json.dumps({"scripts": {"test": "node --test"}}), encoding="utf-8")
         out = io.StringIO()
-        with patch.object(gp, "falsify", _dry), patch.object(gp, "falsify_loop", _dry), contextlib.redirect_stdout(out):
+        with patch.object(gp, "falsify_loop", _dry), contextlib.redirect_stdout(out):
             cli.main(["--workspace", str(self.ws), "propose", "--loop", "--check", "npm test", *OBJECTIVE.split()])
         line, guide = out.getvalue().rstrip("\n").split("\n\n", 1)
         self.assertTrue(line.startswith("Set goal for this lit-loop: /goal "), line)

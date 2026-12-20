@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-12-19T17:25:15.280Z",
+  "syncedAt": "2026-12-20T01:48:10.113Z",
   "source": "bundled-payload",
-  "sourceHash": "c35b3743b140fe70bc3da1ff44a7fcc91aa6bf7bd4f0584406f221f5ebfa510e",
+  "sourceHash": "7a7ada157106275611a1a941e0c375a78633c7b2412e8d1e414a1835cc2a88ea",
   "files": [
     {
       "path": "NOTICE.md",
@@ -37,7 +37,7 @@
     },
     {
       "path": "autopilot_shell.py",
-      "sha256": "33b677949243c12b37055493e0d5a3a18be14e0f7d5091ec139151c269afa36c"
+      "sha256": "7298ac984ba08ead87c2fcde6576fafced9f257542eeca73f3dcc6172d8f481f"
     },
     {
       "path": "bounded_work.py",
@@ -61,7 +61,7 @@
     },
     {
       "path": "core_contexts.py",
-      "sha256": "8ae20ed3927d27af86a14da69509ad44df50f1acda3515bb83dfb0aa13a5e9d9"
+      "sha256": "3e1b6f61b9bb40ca9926cba958574d12ca7974630701f1116ba4642469a620c5"
     },
     {
       "path": "core_contract.py",
@@ -133,7 +133,7 @@
     },
     {
       "path": "goal_pipeline.py",
-      "sha256": "5763f03346d7369b2a741233ce0627c92955a7a45dc664e2d12462a9d07360b0"
+      "sha256": "110a6af7ad174f81ee8dd5bcef0fd420d166d91f5a864d8a513c9d8508f03919"
     },
     {
       "path": "goal_stages.py",
@@ -201,7 +201,7 @@
     },
     {
       "path": "litgoal/cli.py",
-      "sha256": "1ad65c77e1174c8441217190e9615aea3987a935e80456ba92964e5db5ab2a91"
+      "sha256": "e4ebff16d956659a3a8d9e97602aa6287b983cc1364b7e33bfd1210ca397dd46"
     },
     {
       "path": "litgoal/fingerprint.py",
@@ -273,7 +273,7 @@
     },
     {
       "path": "plugin.yaml",
-      "sha256": "d5fa4fb21b62cde16f7ec301ef915407eb4750b3033c6d5dccb4c1b48718ac90"
+      "sha256": "9d380139e420766540e8ef07e731f1a0138bb822dff31cd32b00983a2804b8f5"
     },
     {
       "path": "provider_metrics.py",
@@ -1469,7 +1469,7 @@
     },
     {
       "path": "skills/lit-plan/SKILL.md",
-      "sha256": "6b17b47dfc723da5b0c715669d51a803bf04bc365ff930563b628c6c90bb0bb5"
+      "sha256": "c2bd2958d1a4ab44995cd8ea94b768958bd101ad3310dc4db57b9ea32ce812fd"
     },
     {
       "path": "skills/lit-pptx/SKILL.md",
@@ -1649,7 +1649,7 @@
     },
     {
       "path": "skills/ultra-brainstorm/SKILL.md",
-      "sha256": "0e480ae7be26da1ec6e0bc0c0b8e02ed1e1c00d7ee5bb9b93e8d5f1fe11335c8"
+      "sha256": "3b84b3f2b52af225621e97cffcdc6a7e54a109a8460b6055d9c7889cb10c9f1f"
     },
     {
       "path": "skills/ultra-brainstorm/references/fan-out.md",
@@ -1665,7 +1665,7 @@
     },
     {
       "path": "skills/ultra-brainstorm/scripts/launch-answer.mjs",
-      "sha256": "6cdb02df676311ed5f877c0684e399e030867574246a05e11ef4e7c09200affc"
+      "sha256": "659b5a35ec32ff981014faaae504851d924aa00fc7a28b70aeb6014866eebfb8"
     },
     {
       "path": "skills/visual-qa/SKILL.md",

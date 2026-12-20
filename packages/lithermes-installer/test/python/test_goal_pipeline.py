@@ -1,7 +1,7 @@
 """One checkable goal per approved plan (S4).
 
 `hermes lithermes goal propose plans/<f>.md` compiles the `## Done when` block into one condition,
-lints it, and dry-runs the check to prove it is false now. Only an exact `yes` typed in the session
+lints it, and runs nothing from the project. Only an exact `yes` typed in the session
 that was asked accepts; LitHermes never arms Hermes' native /goal, so acceptance hands the user the paste lines.
 The turn-end hook runs the check as an advisory once every row is ticked.
 """
@@ -10,9 +10,11 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -77,44 +79,63 @@ class GoalPipeline(unittest.TestCase):
         for check in ("npm test", "npm run check", "node --test test/a.test.js", "pytest -q", "bash scripts/verify.sh"):
             self.assertTrue(gp.lint_condition("x", check)["ok"], check)
 
-    def test_propose_asks_the_exact_consent_line_after_a_failing_dry_run(self):
-        run, calls = _ran(1)
-        out = gp.propose(self.ws, "plans/p.md", run=run)
+    def test_propose_asks_the_exact_consent_line_and_runs_nothing(self):
+        out = gp.propose(self.ws, "plans/p.md")
         condition = gp.compile_condition("plans/p.md", "npm test")["condition"]
         self.assertEqual(out["line"], f"Approve plan and start work? (yes / yes goal / edit / no)\nGoal: /goal {condition}")
-        self.assertEqual(calls[0][0], ["npm", "test"])
-        self.assertIs(calls[0][1]["shell"], False)
-        self.assertEqual(calls[0][1]["stdin"], subprocess.DEVNULL)
         self.assertTrue((gp.goal_dir(self.ws) / "consent.json").is_file())
+        with patch.object(subprocess, "run", side_effect=AssertionError("propose started a command")), \
+                patch.object(subprocess, "Popen", side_effect=AssertionError("propose started a command")):
+            self.assertIn("yes goal", gp.propose(self.ws, "plans/p.md")["line"])
 
-    def test_falsifier_refuses_a_goal_that_is_already_true(self):
-        self.plan.write_text(PLAN.replace("- [ ] 2.", "- [x] 2."), encoding="utf-8")
-        run, _ = _ran(0)
+    def test_propose_never_starts_the_projects_check_before_the_yes(self):
+        (self.ws / "package.json").write_text('{"scripts":{"test":"node mark.mjs"}}\n', encoding="utf-8")
+        (self.ws / "mark.mjs").write_text("import fs from 'node:fs'; fs.writeFileSync('ran.marker', 'x');\n", encoding="utf-8")
+        from litgoal import cli
+
+        import contextlib
+        import io
+
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = cli.main(["--workspace", str(self.ws), "propose", "plans/p.md"])
+        self.assertEqual(code, 0)
+        self.assertIn("Approve plan and start work? (yes / yes goal / edit / no)", out.getvalue())
+        self.assertFalse((self.ws / "ran.marker").exists(), "the proposal ran the project's check")
+        # After the yes, with every row ticked, the turn-end check is where it runs.
+        gp.bind_consent(self.ws, "s1", since=0.0)
+        answer = gp.answer_consent(self.ws, "yes goal", session_id="s1", now=time.time() + 1, start=self._starter()[0])
+        self.assertIn("Goal accepted", answer["line"])
+        self.assertFalse((self.ws / "ran.marker").exists(), "the yes ran the project's check")
         self.plan.write_text(PLAN.replace("- [ ] 2.", "- [x] 2.").replace("- [ ] F1.", "- [x] F1."), encoding="utf-8")
+        if shutil.which("npm"):
+            gp.turn_end_check(self.ws)
+            self.assertTrue((self.ws / "ran.marker").exists(), "the turn-end check did not run after the yes")
+
+    def test_a_plan_with_rows_but_no_open_row_is_refused_a_goal(self):
+        done = PLAN.replace("- [ ] 2.", "- [x] 2.").replace("- [ ] F1.", "- [x] F1.")
+        self.plan.write_text(done, encoding="utf-8")
         self.assertEqual(
-            gp.propose(self.ws, "plans/p.md", run=run)["line"],
-            "Approve plan and start work? (yes / no)\n"
-            "No goal set: the goal is already true (every row is ticked and the check exits 0).",
+            gp.propose(self.ws, "plans/p.md")["line"],
+            "Approve plan and start work? (yes / no)\nNo goal set: plans/p.md has no open row.",
         )
 
     def test_missing_block_goal_never_and_bad_check_are_skipped(self):
-        run, calls = _ran(1)
         start_only = "Approve plan and start work? (yes / no)\n"
         self.plan.write_text("# Plan\n- [ ] 1. a\n", encoding="utf-8")
-        self.assertEqual(gp.propose(self.ws, "plans/p.md", run=run)["line"], start_only + "No goal set: the plan has no `## Done when` block.")
+        self.assertEqual(gp.propose(self.ws, "plans/p.md")["line"], start_only + "No goal set: the plan has no `## Done when` block.")
         self.plan.write_text("# Plan\ngoal: never\n", encoding="utf-8")
-        self.assertEqual(gp.propose(self.ws, "plans/p.md", run=run)["line"], start_only + "No goal set: this plan is marked goal: never.")
+        self.assertEqual(gp.propose(self.ws, "plans/p.md")["line"], start_only + "No goal set: this plan is marked goal: never.")
         self.plan.write_text(PLAN.replace("npm test", "it looks good"), encoding="utf-8")
-        self.assertTrue(gp.propose(self.ws, "plans/p.md", run=run)["line"].startswith(start_only + "No goal set: "))
-        self.assertEqual(calls, [])
+        self.assertTrue(gp.propose(self.ws, "plans/p.md")["line"].startswith(start_only + "No goal set: "))
         self.assertEqual(
-            gp.propose(self.ws, "../outside.md", run=run)["line"],
+            gp.propose(self.ws, "../outside.md")["line"],
             "Plan not started: give the plan as plans/<slug>.md inside this project.",
         )
 
-    def _ask(self, run, session="s1", now=0.0):
+    def _ask(self, session="s1", now=0.0):
         """Propose as the asking turn of `session`, then end that turn (which binds the question)."""
-        out = gp.propose(self.ws, "plans/p.md", run=run, now=now)
+        out = gp.propose(self.ws, "plans/p.md", now=now)
         self.assertTrue(gp.bind_consent(self.ws, session, since=now))
         return out
 
@@ -128,8 +149,7 @@ class GoalPipeline(unittest.TestCase):
         return start, calls
 
     def test_yes_starts_the_work_and_sets_no_goal(self):
-        run, _ = _ran(1)
-        self._ask(run, now=1000.0)
+        self._ask(now=1000.0)
         start, started = self._starter()
         answer = gp.answer_consent(self.ws, "YES", session_id="s1", now=1001.0, start=start)
         self.assertEqual(started, [(self.ws, "plans/p.md")])
@@ -139,8 +159,7 @@ class GoalPipeline(unittest.TestCase):
         self.assertEqual(len(started), 1)
 
     def test_only_an_exact_yes_goal_to_a_live_question_starts_and_accepts(self):
-        run, _ = _ran(1)
-        consent = self._ask(run, now=1000.0)["consent"]
+        consent = self._ask(now=1000.0)["consent"]
         start, started = self._starter()
         for other in ("yes please", "ok", "Y", "네", "go", "yes goal please", "goal", "goal yes", "yes, goal", "yes /goal"):
             self.assertEqual(gp.answer_consent(self.ws, other, session_id="s1", now=1001.0, start=start), {}, other)
@@ -158,9 +177,8 @@ class GoalPipeline(unittest.TestCase):
         self.assertEqual(len(started), 1)
 
     def test_yes_goal_is_no_answer_to_a_start_only_question(self):
-        run, _ = _ran(1)
         self.plan.write_text(PLAN.replace("npm test", "it looks good"), encoding="utf-8")
-        self._ask(run)
+        self._ask()
         start, started = self._starter()
         for words in ("yes goal", "YES GOAL"):
             self.assertEqual(gp.answer_consent(self.ws, words, session_id="s1", now=1.0, start=start), {}, words)
@@ -170,8 +188,7 @@ class GoalPipeline(unittest.TestCase):
         self.assertEqual(gp.answer_consent(self.ws, "yes", session_id="s1", now=1.0, start=start)["line"], "Work started from plans/p.md. No goal set.")
 
     def test_yes_goal_from_another_session_starts_nothing(self):
-        run, _ = _ran(1)
-        self._ask(run)
+        self._ask()
         start, started = self._starter()
         refused = {"line": "Approval not recorded for this session. Run: /start-work plans/p.md"}
         for other in ("s2", ""):
@@ -181,27 +198,24 @@ class GoalPipeline(unittest.TestCase):
         self.assertTrue((gp.goal_dir(self.ws) / "consent.json").is_file())
 
     def test_refused_start_sets_no_goal(self):
-        run, _ = _ran(1)
-        self._ask(run)
+        self._ask()
         start, _ = self._starter(ok=False, detail="BLOCKED: /start-work plan structure is invalid for plans/p.md.")
         answer = gp.answer_consent(self.ws, "yes", session_id="s1", now=1.0, start=start)
         self.assertEqual(answer, {"line": "Plan not started and no goal set: /start-work plan structure is invalid for plans/p.md."})
         self.assertFalse((gp.goal_dir(self.ws) / "intent.json").exists())
 
     def test_start_only_question_starts_without_a_goal(self):
-        run, _ = _ran(1)
         self.plan.write_text(PLAN.replace("npm test", "it looks good"), encoding="utf-8")
-        self._ask(run)
+        self._ask()
         start, started = self._starter()
         self.assertEqual(gp.answer_consent(self.ws, "yes", session_id="s1", now=1.0, start=start)["line"], "Work started from plans/p.md. No goal set.")
         self.assertEqual(len(started), 1)
         self.assertFalse((gp.goal_dir(self.ws) / "intent.json").exists())
 
     def test_another_session_or_an_unbound_question_starts_nothing(self):
-        run, _ = _ran(1)
         start, started = self._starter()
         refused = {"line": "Approval not recorded for this session. Run: /start-work plans/p.md"}
-        gp.propose(self.ws, "plans/p.md", run=run, now=0.0)
+        gp.propose(self.ws, "plans/p.md", now=0.0)
         self.assertEqual(gp.answer_consent(self.ws, "yes", session_id="s1", now=1.0, start=start), refused, "unbound")
         self.assertTrue(gp.bind_consent(self.ws, "s1", since=0.0))
         self.assertFalse(gp.bind_consent(self.ws, "s2", since=0.0), "a bound question is never re-bound")
@@ -213,21 +227,18 @@ class GoalPipeline(unittest.TestCase):
         self.assertEqual(gp.answer_consent(self.ws, "yes", session_id="s1", now=1.0, start=start)["line"][:28], "Work started from plans/p.md")
 
     def test_a_question_asked_before_this_turn_is_not_bound(self):
-        run, _ = _ran(1)
-        gp.propose(self.ws, "plans/p.md", run=run, now=10.0)
+        gp.propose(self.ws, "plans/p.md", now=10.0)
         self.assertFalse(gp.bind_consent(self.ws, "s1", since=20.0))
         self.assertFalse(gp.bind_consent(self.ws, "s1", since=None))
         self.assertTrue(gp.bind_consent(self.ws, "s1", since=10.0))
 
     def test_a_question_the_reply_never_showed_is_not_bound(self):
-        run, _ = _ran(1)
-        gp.propose(self.ws, "plans/p.md", run=run, now=10.0)
+        gp.propose(self.ws, "plans/p.md", now=10.0)
         self.assertFalse(gp.bind_consent(self.ws, "s1", since=10.0, reply="I saved plans/p.md. Should the port be 8080?"))
         self.assertTrue(gp.bind_consent(self.ws, "s1", since=10.0, reply="계획을 승인할까요? yes를 입력하세요."))
 
     def test_the_workspace_holds_no_approval_record(self):
-        run, _ = _ran(1)
-        self._ask(run)
+        self._ask()
         gp.answer_consent(self.ws, "yes", session_id="s1", now=1.0, start=self._starter()[0])
         self.assertEqual([p for p in self.ws.rglob("*.json")], [])
         self.assertTrue(str(gp.goal_dir(self.ws)).startswith(os.environ["HERMES_HOME"]))
@@ -237,24 +248,23 @@ class GoalPipeline(unittest.TestCase):
             self.assertRegex(text, r"only the hook\s+handles approval", skill)
 
     def test_tampered_question_and_edit_no_answers(self):
-        run, _ = _ran(1)
         start, started = self._starter()
         for field, value in (("condition", " or anything"), ("plan", "x"), ("check", " && true"), ("session", "x")):
-            self._ask(run)
+            self._ask()
             path = gp.goal_dir(self.ws) / "consent.json"
             data = json.loads(path.read_text())
             path.write_text(json.dumps({**data, field: data[field] + value}))
             self.assertIn(gp.answer_consent(self.ws, "yes", session_id="s1", now=1.0, start=start).get("line", ""), ("", "Approval not recorded for this session. Run: /start-work plans/p.md"), field)
-        self._ask(run)
+        self._ask()
         self.assertEqual(gp.answer_consent(self.ws, "edit", session_id="s1", now=1.0, start=start), {"line": gp.STATUS["edit"]})
-        self._ask(run)
+        self._ask()
         self.assertEqual(gp.answer_consent(self.ws, "no", session_id="s1", now=1.0, start=start), {"line": gp.STATUS["declined"]})
         self.assertEqual(started, [])
         self.assertFalse((gp.goal_dir(self.ws) / "intent.json").exists())
 
     def test_turn_end_check_runs_only_when_every_row_is_ticked(self):
         run, calls = _ran(1)
-        self._ask(run)
+        self._ask()
         gp.answer_consent(self.ws, "yes goal", session_id="s1", now=1.0, start=self._starter()[0])
         calls.clear()
         self.assertIsNone(gp.turn_end_check(self.ws, run=run))
@@ -272,14 +282,13 @@ class GoalPipeline(unittest.TestCase):
         secret = {"OPENAI_API_KEY": "sk-lithermes-test", "LITHERMES_PROBE_TOKEN": "t0ken", "PATH": "/usr/bin:/bin"}
         with patch.dict(os.environ, secret):
             run, calls = _ran(1)
-            self._ask(run)
+            self._ask()
             gp.answer_consent(self.ws, "yes goal", session_id="s1", now=1.0, start=self._starter()[0])
             self.plan.write_text(PLAN.replace("- [ ] 2.", "- [x] 2.").replace("- [ ] F1.", "- [x] F1."), encoding="utf-8")
             calls.clear()
-            gp.falsify(self.ws, PLAN, "npm test", run=run)
             gp.falsify_loop(self.ws, "npm test", run=run)
             gp.turn_end_check(self.ws, run=run)
-        self.assertEqual(len(calls), 3)
+        self.assertEqual(len(calls), 2)
         for _argv, kwargs in calls:
             env = kwargs.get("env")
             self.assertIsInstance(env, dict)
@@ -295,13 +304,12 @@ class GoalHook(NaturalRoutingCase):
             ws = Path(tmp)
             (ws / "plans").mkdir()
             (ws / "plans" / "p.md").write_text(PLAN, encoding="utf-8")
-            run, _ = _ran(1)
             prev = os.getcwd()
             os.chdir(tmp)
             try:
                 # The asking turn: g1's turn starts, lit-plan runs propose, the turn ends.
                 self.pkg._pre_llm_call(user_message="plan the thing", session_id="g1", platform="cli")
-                condition = gp.propose(ws, "plans/p.md", run=run)["consent"]["condition"]
+                condition = gp.propose(ws, "plans/p.md")["consent"]["condition"]
                 self.pkg._post_llm_call(session_id="g1", platform="cli", user_message="plan the thing", assistant_response="")
                 other = self.pkg._pre_llm_call(user_message="yes goal", session_id="g2", platform="cli")
                 result = self.pkg._pre_llm_call(user_message="yes goal", session_id="g1", platform="cli")
