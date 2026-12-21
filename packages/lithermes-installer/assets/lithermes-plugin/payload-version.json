@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-12-21T08:34:36.422Z",
+  "syncedAt": "2026-12-21T10:45:23.120Z",
   "source": "bundled-payload",
-  "sourceHash": "56ad165e065ac1784333ea8d19a365dc9cd55b5b4f14eaa7599773df1c843827",
+  "sourceHash": "b0176a45d4e3eecceb6f2a3d447854140971a8e8526055292496f9ab916d2494",
   "files": [
     {
       "path": "NOTICE.md",
@@ -33,7 +33,7 @@
     },
     {
       "path": "autopilot.py",
-      "sha256": "65decbe9590479b58be3ebb4baa0cc92825905ea245841f4e821776e36a000a5"
+      "sha256": "d4bd9cdb14504035b92a298271d93e748fbdaa5ece8a83115b964ffeeff2ff79"
     },
     {
       "path": "autopilot_shell.py",

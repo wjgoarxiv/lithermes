@@ -1998,6 +1998,8 @@ def _complete(state: dict[str, Any], info: PlanInfo, check: dict[str, Any]) -> s
     state["snapshot"] = None
     if check.get("status") == "not-allowlisted":
         passed = f"`{info.check}` was not run (it is not a check LitHermes runs)"
+    elif check.get("status") == "timeout":
+        passed = f"`{info.check}` timed out in the stop, so it is not proven here; run it yourself"
     else:
         passed = f"`{info.check}` passed" if info.check else "the plan has no Done-when check"
     count = len(set_aside)
@@ -2058,8 +2060,9 @@ def decide(state: dict[str, Any], reply: Any = None) -> Decision:
         )
         check = _cached_check(state, info, key)
         status = check["status"]
-        # A check LitHermes cannot run is handed to the model once; at the next stop of the same state the run closes.
-        handed_over = status == "not-allowlisted" and state.get("check_handed") == key
+        # A check LitHermes cannot run, or one that timed out, is said once; at the next stop of the same state the
+        # run closes and the check is handed to the user.
+        handed_over = status in {"not-allowlisted", "timeout"} and state.get("check_handed") == key
         if status in {"pass", "none"} or handed_over:
             outward = [s for s in state.get("steps", []) if s.get("outward", True)]
             if not outward and not state.get("boundaries"):
@@ -2072,6 +2075,7 @@ def decide(state: dict[str, Any], reply: Any = None) -> Decision:
         if status == "timeout":
             why = f"`{info.check}` timed out, so the run is not proven done"
             limit = 1
+            state["check_handed"] = key
         elif status == "not-allowlisted":
             why = (
                 f"`{info.check}` is not an allowlisted check (an in-project `node <file>`, `node --test`, pytest, `npm test`, "
@@ -2828,7 +2832,10 @@ def _approve(run_dir: Path, state: dict[str, Any], tier: str) -> tuple[str, str]
         if turn in stopped:
             results.append(f"{shown} did not run: {stopped[turn]}; it stays parked.")
             continue
-        hold = _recheck(step, state, run_dir)
+        # A step that timed out on an earlier answer would spend the whole budget again and starve the steps behind it.
+        hold = _recheck(step, state, run_dir) or (
+            "it timed out on an earlier answer; run it yourself" if step.get("last_result") == "timed out" else ""
+        )
         if hold:
             step["held"] = hold
             results.append(f"{shown} did not run: it is held now ({hold}).")

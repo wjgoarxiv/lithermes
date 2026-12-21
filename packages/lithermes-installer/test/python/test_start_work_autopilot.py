@@ -186,12 +186,23 @@ class SelfClosing(AutopilotCase):
         with patch.dict(os.environ, {"LITHERMES_DONE_CHECK_TIMEOUT": "1"}):
             first = self.end()
             self.assertIn("timed out, so the run is not proven done", first)
-            with patch.object(autopilot, "run_check", side_effect=AssertionError("check rerun in the same prompt")):
-                second = self.end()
-            self.assertIn("needs you once", second)
+            self.assertEqual(self.state()["status"], "active")
             self.check(0)
             self.prompt("check is fast now")
             self.assertIn("is complete", self.end())
+
+    def test_a_check_that_timed_out_once_is_handed_over_at_the_next_stop(self):
+        self.start()
+        (self.ws / "slow.mjs").write_text("setTimeout(() => {}, 20000);\n", encoding="utf-8")
+        self.write_plan(plan_text(ROWS_DONE, check="node slow.mjs"))
+        with patch.dict(os.environ, {"LITHERMES_DONE_CHECK_TIMEOUT": "1"}):
+            first = self.end()
+            self.assertIn("timed out, so the run is not proven done", first)
+            self.assertEqual(self.state()["status"], "active")
+            with patch.object(autopilot, "run_check", side_effect=AssertionError("check rerun in the same prompt")):
+                second = self.end()
+        self.assertEqual(self.state()["status"], "completed")
+        self.assertIn("`node slow.mjs` timed out in the stop, so it is not proven here; run it yourself", second)
 
     def test_s_a1_05_override_only_shortens_the_cap(self):
         with patch.dict(os.environ, {"LITHERMES_DONE_CHECK_TIMEOUT": "500"}):
@@ -590,6 +601,27 @@ class InboxAndWords(AutopilotCase):
         steps = self.state()["steps"]
         self.assertEqual([s["last_result"] for s in steps], ["timed out"])
         self.assertFalse((self.ws / "after-kill.txt").exists())
+
+    def test_a_step_that_timed_out_is_held_and_the_steps_behind_it_run(self):
+        self._waiting_plan()
+        self.start()
+        (self.ws / "slow.mjs").write_text("setTimeout(() => {}, 20000);\n", encoding="utf-8")
+        (self.ws / "quick.mjs").write_text("import fs from 'node:fs'; fs.writeFileSync('quick.txt', 'x');\n", encoding="utf-8")
+        self.term("node slow.mjs --write x")
+        self.end()
+        with patch.dict(os.environ, {"LITHERMES_REPLAY_BUDGET": "2"}):
+            self.prompt("lit approve x")
+            self.assertEqual([s["last_result"] for s in self.state()["steps"]], ["timed out"])
+            self.term("node quick.mjs --write x")
+            self.end()
+            for _ in range(2):  # a step parked after the answered list makes the first answer redraw the list
+                self.prompt("lit approve x")
+                if (self.ws / "quick.txt").exists():
+                    break
+        self.assertTrue((self.ws / "quick.txt").exists())
+        steps = self.state()["steps"]
+        self.assertEqual([s["command"] for s in steps], ["node slow.mjs --write x"])
+        self.assertIn("timed out on an earlier answer; run it yourself", steps[0]["held"])
 
     def test_approved_x_replay_gets_no_provider_keys(self):
         self._waiting_plan()
