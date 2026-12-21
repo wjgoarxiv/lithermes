@@ -4,6 +4,11 @@ All notable changes to LitHermes are documented here. Older entries are kept as
 neutral summaries so release history remains useful without carrying retired
 identity or source-provenance tokens in tracked files.
 
+## [1.1.12] - 2026-12-22
+
+- A parked step that timed out on an earlier answer is held with that reason instead of running again, and the steps after it still run.
+- A finished run whose `## Done when` check timed out at the stop says so once. At the next stop in the same state the run closes and asks you to run the check yourself, so it no longer stays open.
+
 ## [1.1.11] - 2026-12-21
 
 - Round ends come by default. `install` and `update` add the pinned icon font on macOS and Linux with no question, only where no icon font is here (Windows is unchanged). A failed or offline download is one line and the install still exits 0. A session that starts with no icon font here begins one detached font install, at most once a day, on a 60 second clock and with a throttle file in the state folder, and the session start never waits for it.
