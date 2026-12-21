@@ -106,13 +106,20 @@ test("C15: one store: the installer writes the files the plugin reads", () => {
   assert.deepEqual([readJson(state(box, "auto-handoff.json")).enabled, readJson(state(box, "auto-handoff.json")).percent], [true, 65]);
   assert.match(config(box, "look", "still").stdout, /^LOOK: still$/m);
   assert.equal(readJson(state(box, "tui-card.json")).mode, "still");
-  assert.match(config(box, "glyphs", "round").stdout, /^GLYPHS: round$/m);
-  assert.equal(readJson(state(box, "tui-card.json")).glyphs, "round");
   assert.equal(fs.existsSync(state(box, "settings.json")), false);
   const listed = config(box).stdout;
-  for (const [key, value] of [["autonomy", "ask"], ["notice", "off"], ["autoHandoff", "65"], ["look", "still"], ["glyphs", "round"]]) {
+  for (const [key, value] of [["autonomy", "ask"], ["notice", "off"], ["autoHandoff", "65"], ["look", "still"]]) {
     assert.match(listed, new RegExp(`^${key}\\s+${value}\\s`, "m"), key);
   }
+});
+
+test("auto is the only caps choice: glyphs is not a setting key", () => {
+  const box = sandbox();
+  const result = config(box, "glyphs", "round");
+  assert.equal(result.status, 64);
+  assert.match(result.stderr, /Unknown key 'glyphs'/);
+  assert.doesNotMatch(config(box).stdout, /^glyphs\s/m);
+  assert.equal(fs.existsSync(state(box, "tui-card.json")), false);
 });
 
 test("C15: a wrong value or key exits 64 and writes nothing; one key prints its row", () => {

@@ -2,7 +2,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { configHasLitHermes, readConfig } = require("./config");
-const { readSettings, widgetSource } = require("./tuiCard");
+const { widgetSource } = require("./tuiCard");
 
 // The rules are the TUI card's own, so this line and every surface agree.
 const rules = () => import(pathToFileURL(widgetSource).href);
@@ -22,34 +22,25 @@ function plainTerminal(env) {
   return ["this terminal reports a light ground", "use a dark ground"];
 }
 
-/** The one line that closes an install, an update and a doctor run. `fontWhy` says why `--round` added no font. */
+/**
+ * The one line that closes an install, an update and a doctor run. `fontWhy` says why the install added no font.
+ * Auto is the only choice: the line never asks for one. The one escape is LITHERMES_HUD_GLYPHS=square.
+ */
 async function roundEndsLine({ home, env = process.env, stream = process.stdout, platform = process.platform, fontWhy = null, hasIconFont = null }) {
   const widget = await rules();
   const square = (reason, fix) => `ROUND_ENDS: square (${reason.replace(/;/g, ",")}; ${fix})`;
   if (!surfaceOn(home)) return square("no surface enabled", "run the install");
-  const asked = widget.glyphSetting(env);
-  const saved = readSettings(home).glyphs;
-  const choice = asked || saved || "auto";
-  const word = `LITHERMES_HUD_GLYPHS is ${(env.LITHERMES_HUD_GLYPHS || "").trim().toLowerCase()}`;
-  const check = (why) => `ROUND_ENDS: check (${why}; show your user " LIT " and rerun the install `
-    + "with --glyphs round if both ends are round, or --glyphs square if they are boxes)";
-  if (choice === "square") {
-    return asked
-      ? square(word, "unset it")
-      : square("the choice is square", "rerun the install with --glyphs auto");
-  }
+  if (widget.squareAsked(env)) return square("LITHERMES_HUD_GLYPHS is square", "unset it");
   if (stream.isTTY && !widget.isRich(env)) return square(...plainTerminal(env));
-  // Only a saved round is the user's own word; the environment speaks for this shell alone.
-  if (choice === "round") return saved === "round" ? "ROUND_ENDS: shown" : check(`${word} in this shell, and no round choice is saved`);
-  const auto = { ...env, LITHERMES_HUD_GLYPHS: "auto" };
-  if (widget.hasRoundCaps(auto, "auto", () => false)) return `ROUND_ENDS: ready${stream.isTTY ? "" : " in a dark full-colour terminal"}`;
-  if (!widget.hasRoundCaps(auto, "auto", () => true)) return square("SSH, so the fonts here are not the ones on screen", "rerun the install with --glyphs round if your user sees round ends");
+  if (widget.hasRoundCaps(env, () => false)) return `ROUND_ENDS: ready${stream.isTTY ? "" : " in a dark full-colour terminal"}`;
+  if (!widget.hasRoundCaps(env, () => true)) return square("SSH, so the fonts here are not the ones on screen", "run Hermes in a terminal on the machine you sit at");
   if ((hasIconFont || widget.hasIconFont)(env)) {
-    return check("an icon font is here, and this terminal is not known to draw the ends itself");
+    return "ROUND_ENDS: check (an icon font is here, and this terminal is not known to draw the ends itself; "
+      + "show your user \"\ue0b6 LIT \ue0b4\" and, if both ends are boxes, add the icon font as a second font of the terminal, as the install guide says)";
   }
-  if (fontWhy) return square(`font not installed: ${fontWhy}`, "rerun the install with --round");
+  if (fontWhy) return square(`font not installed: ${fontWhy}`, "run the install again while online");
   if (platform === "win32") return square("Windows console", "start Hermes in Windows Terminal");
-  return square("no icon font", "rerun the install with --round");
+  return square("no icon font", "run the install again while online");
 }
 
 module.exports = { roundEndsLine, rules };

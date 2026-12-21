@@ -667,9 +667,9 @@ export const cardDepth = (env, textColor) => {
 
 export const isRich = (env, textColor) => cardDepth(env, textColor).rich;
 
-// Whether pills and gauges end in round caps (U+E0B6, U+E0B4). LITHERMES_HUD_GLYPHS wins, then the
-// saved choice, then a terminal that draws the caps itself; over SSH the fonts here are not the ones on
-// screen; else an icon font installed on this machine, told by file names alone. `round_caps.py`
+// Whether pills and gauges end in round caps (U+E0B6, U+E0B4). Auto is the only choice: a terminal that draws
+// the caps itself; over SSH the fonts here are not the ones on screen; else an icon font installed on this
+// machine, told by file names alone. LITHERMES_HUD_GLYPHS=square is the one escape, for a terminal that draws boxes. `round_caps.py`
 // answers the same for the classic CLI, and one test runs both through one table.
 const ICON_FONT = /(?:nerd[ _-]?font|[a-z0-9]NF[MP]?[ _.-]).*\.(?:ttf|otf|ttc)$/i;
 const fontFolders = (env, platform) => {
@@ -702,11 +702,9 @@ export const hasIconFont = (env, platform = process.platform, limit = 4000) => {
   }
   return false;
 };
-const GLYPH_WORDS = new Map([["auto", "auto"], ["round", "round"], ["nerd", "round"], ["square", "square"], ["basic", "square"]]);
-export const glyphSetting = (env) => GLYPH_WORDS.get((env.LITHERMES_HUD_GLYPHS ?? "").trim().toLowerCase()) ?? null;
-export const hasRoundCaps = (env, saved = "auto", iconFont = () => hasIconFont(env)) => {
-  const glyphs = glyphSetting(env) ?? saved;
-  if (glyphs === "round" || glyphs === "square") return glyphs === "round";
+export const squareAsked = (env) => (env.LITHERMES_HUD_GLYPHS ?? "").trim().toLowerCase() === "square";
+export const hasRoundCaps = (env, iconFont = () => hasIconFont(env)) => {
+  if (squareAsked(env)) return false;
   if (env.WT_SESSION || /^(?:vscode|wezterm|ghostty)$/i.test(env.TERM_PROGRAM ?? "")) return true;
   if (env.TERM === "xterm-kitty" || env.KITTY_WINDOW_ID) return true;
   return env.SSH_CONNECTION ? false : iconFont();
@@ -731,9 +729,9 @@ export default function register(sdk) {
   const iconFont = () => (font ??= hasIconFont(env));
   const load = () => {
     const session = active ? readJson(active)?.session_id : null;
-    const { mode = "on", glyphs } = readJson(path.join(state, "tui-card.json")) ?? {};
+    const { mode = "on" } = readJson(path.join(state, "tui-card.json")) ?? {};
     if (typeof session !== "string" || !session || mode === "off") return { model: null, still: false, caps: false };
-    return { model: toModel(readJson(path.join(records, recordName(session)))), still: mode === "still", caps: hasRoundCaps(env, glyphs, iconFont) };
+    return { model: toModel(readJson(path.join(records, recordName(session)))), still: mode === "still", caps: hasRoundCaps(env, iconFont) };
   };
 
   function Card({ model, still, width, rich, caps, rows }) {

@@ -161,7 +161,7 @@ helper는 일의 모양에 따라 다섯 단계 사다리로 붙습니다. `sing
 
 ## 명령과 설정
 
-설정은 명령 하나로 보고 바꿉니다. `hermes lithermes config`는 키마다 지금 값과 고를 수 있는 값을 보여 주고 아무것도 쓰지 않으며, `config <키> <값>`은 하나를 바꿉니다. 설치 프로그램의 `lithermes config`도 같은 파일을 읽고 씁니다. 키나 값이 틀리면 아무것도 바꾸지 않고 64로 끝납니다. 키는 `autonomy`, `receiptGate`, `verifyNudge`, `mark`, `look`, `glyphs`, `notice`, `autoHandoff`, `club`, `agentFile`, `autoUpdate`, `permissionMode`, `bell`, `attribution`(Hermes에 그런 설정이 없어 그렇다고만 알려 줍니다)이고, 각각의 뜻은 [안내서](./guide.ko.md#핵심-명령)에 있습니다. 직접 정한 값은 삭제해도 남습니다.
+설정은 명령 하나로 보고 바꿉니다. `hermes lithermes config`는 키마다 지금 값과 고를 수 있는 값을 보여 주고 아무것도 쓰지 않으며, `config <키> <값>`은 하나를 바꿉니다. 설치 프로그램의 `lithermes config`도 같은 파일을 읽고 씁니다. 키나 값이 틀리면 아무것도 바꾸지 않고 64로 끝납니다. 키는 `autonomy`, `receiptGate`, `verifyNudge`, `mark`, `look`, `notice`, `autoHandoff`, `club`, `agentFile`, `autoUpdate`, `permissionMode`, `bell`, `attribution`(Hermes에 그런 설정이 없어 그렇다고만 알려 줍니다)이고, 각각의 뜻은 [안내서](./guide.ko.md#핵심-명령)에 있습니다. 직접 정한 값은 삭제해도 남습니다.
 
 | 명령 | 하는 일 |
 | --- | --- |
@@ -209,7 +209,7 @@ LitHermes는 프로젝트에 저장된 계획, 실행 기록, litgoal 기준을 
 - **다른 스킨.** Ignition은 설치 중 HUD 색상 카드나 `install --hud ignition`으로 고릅니다. 다른 스킨은 `lithermes hud`로 볼 수 있고, 밝은 터미널에서는 `/skin lithermes-tokyonight-day`가 잘 읽힙니다.
 - **벨.** 긴 작업 중에 자리를 비운다면 설치할 때 `--bell`을 붙이세요. 턴이 끝날 때 터미널 벨이 울리고, 붙이지 않으면 꺼져 있으며, 이미 정해 둔 `display.bell_on_complete` 값은 그대로 둡니다.
 - **LIT 마크.** `lithermes install`, `doctor`, `--help`는 터미널 너비에 맞춘 큰 신스웨이브 LIT 마크와 그 아래 버전 줄로 시작합니다. 파이프, CI 로그, 에이전트의 도구 호출, UTF-8을 쓰지 않는 터미널에는 `LIT · hermes agent` 한 줄과 버전만 나옵니다. truecolor나 256색을 알리고 배경이 어둡거나 알 수 없는 터미널(기본 프로필이 밝은 Apple 터미널은 직접 켜기 전까지 막대 줄 그대로)의 클래식 CLI에서는 HUD 카드가 `🔥 LIT` 배지로 시작하는 테두리 카드로 나오고(명령을 gateway에서 실행하는 Hermes 0.23에서는 막대 줄 그대로입니다), 자리가 있으면 글 옆에 멈춘 노을 그림이 함께 나옵니다.
-- **`hermes --tui`의 목표 카드.** 세션에 lit 목표가 있으면 입력창 아래에 테두리 카드가 놓입니다. 지금 단계, 목표, 어디까지 증명했는지, 다음 할 일을 보여 줍니다. Hermes가 알려 주면 지금 도는 도구, 함께 일하는 도우미, 쓰고 있는 스킬, 컨텍스트가 찬 정도도 나옵니다. 카드의 빈자리에는 작은 바다 위로 해가 집니다. 해와 바다는 작업이 도는 동안에만 움직이고, 사용자 차례가 되면 멈춥니다. 목표가 없으면 카드는 한 줄도 차지하지 않습니다. `lithermes hud card still`은 움직임을 멈추고 `lithermes hud card off`는 카드를 없앱니다. 배지 모양은 `lithermes hud caps round`나 `square`로 직접 정할 수 있습니다.
+- **`hermes --tui`의 목표 카드.** 세션에 lit 목표가 있으면 입력창 아래에 테두리 카드가 놓입니다. 지금 단계, 목표, 어디까지 증명했는지, 다음 할 일을 보여 줍니다. Hermes가 알려 주면 지금 도는 도구, 함께 일하는 도우미, 쓰고 있는 스킬, 컨텍스트가 찬 정도도 나옵니다. 카드의 빈자리에는 작은 바다 위로 해가 집니다. 해와 바다는 작업이 도는 동안에만 움직이고, 사용자 차례가 되면 멈춥니다. 목표가 없으면 카드는 한 줄도 차지하지 않습니다. `lithermes hud card still`은 움직임을 멈추고 `lithermes hud card off`는 카드를 없앱니다. 배지와 막대의 끝은 터미널이 그릴 수 있으면 둥급니다.
 - **gateway.** gateway 메시지에는 CLI 스킨이 나오지 않습니다. [스킨, 마크, 영상](./tour.ko.md).
 
 ## Hermes Desktop에서

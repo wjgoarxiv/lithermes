@@ -4,6 +4,13 @@ All notable changes to LitHermes are documented here. Older entries are kept as
 neutral summaries so release history remains useful without carrying retired
 identity or source-provenance tokens in tracked files.
 
+## Unreleased
+
+- Round ends come by default. `install` and `update` add the pinned icon font on macOS and Linux with no question, only where no icon font is here (Windows is unchanged). A failed or offline download is one line and the install still exits 0. A session that starts with no icon font here begins one detached font install, at most once a day, on a 60 second clock and with a throttle file in the state folder, and the session start never waits for it.
+- Auto is the only choice for the ends. A `square` or `round` saved by an earlier release is read as auto. `install --glyphs round|square`, `hud caps` and the `glyphs` config key are gone; `--glyphs auto` and `--round` are still accepted and say nothing. `LITHERMES_HUD_GLYPHS=square` stays as the one escape, and `round`, `nerd` and `basic` are no longer words of it.
+- Gauges are drawn as their cells, with no brackets, and never with cap glyphs when the rule finds no font.
+- The `ROUND_ENDS:` line, doctor, the help, the agent install guide and the docs describe the new default: `shown` is gone, and no line asks for a choice.
+
 ## [1.1.10] - 2026-12-20
 
 - A route word counts only as a word of its own. `lit review.md is wrong`, `lit plan/x.md` or `review-work.md` no longer pick review or plan, and `lit continue <path>` keeps the path as its argument. `recap-oc2` and `lit.md` pick no route either. A slash token such as `lit review/tidy this` keeps its route, and Korean text or more dots after a full stop (`lit review.고쳐줘`, `lit... fix this`) never join the word to a name.

@@ -18,9 +18,9 @@ _ANSI = re.compile(r"\x1b\[[0-9;]*m")
 _VERSION_WORD = re.compile(r" v\d+(?:\.\d+)+")
 _PACKAGE_VERSION = json.loads((Path(__file__).resolve().parents[2] / "package.json").read_text(encoding="utf-8"))["version"]
 BASE = {"LANG": "en_US.UTF-8", "TERM": "xterm-256color"}
-TRUECOLOR = {**BASE, "COLORTERM": "truecolor", "LITHERMES_HUD_GLYPHS": "round"}
-INDEXED = {**BASE, "LITHERMES_HUD_GLYPHS": "round"}
-BASIC = {**TRUECOLOR, "LITHERMES_HUD_GLYPHS": "basic"}
+TRUECOLOR = {**BASE, "COLORTERM": "truecolor", "TERM_PROGRAM": "ghostty"}
+INDEXED = {**BASE, "TERM_PROGRAM": "ghostty"}
+BASIC = {**TRUECOLOR, "LITHERMES_HUD_GLYPHS": "square"}
 
 
 def _snapshot():
@@ -51,7 +51,7 @@ class HudCardFix(unittest.TestCase):
 
     def draw(self, columns, env, surface="cli", snapshot=None):
         with tempfile.TemporaryDirectory() as home:
-            with mock.patch.object(self.sunset, "columns", return_value=columns), mock.patch.object(self.card, "get_hermes_home", return_value=Path(home)):
+            with mock.patch.object(self.sunset, "columns", return_value=columns):
                 return self.card.render(_snapshot() if snapshot is None else snapshot, "litwork", surface, env)
 
     def width(self, text):
@@ -116,7 +116,7 @@ class HudCardFix(unittest.TestCase):
             self.assertEqual(drawn, case["card"], case["name"])
 
     def test_apple_terminal_keeps_the_bar_rows_unless_the_user_opts_in(self):
-        apple = {**BASE, "TERM_PROGRAM": "Apple_Terminal", "LITHERMES_HUD_GLYPHS": "round"}
+        apple = {**BASE, "TERM_PROGRAM": "Apple_Terminal"}
         bars = self.draw(120, apple)
         self.assertNotIn("╭", bars)
         self.assertIn("▌", bars)
@@ -174,7 +174,7 @@ class HeadPillVersion(unittest.TestCase):
 
     def test_the_longest_route_keeps_the_version_and_the_state_word_at_the_narrowest_frame(self):
         longest = "x" * 24
-        with mock.patch.object(self.sunset, "columns", return_value=62), mock.patch.object(self.card, "get_hermes_home", return_value=Path("/nonexistent")):
+        with mock.patch.object(self.sunset, "columns", return_value=62):
             top = _ANSI.sub("", self.card.render(_snapshot(), longest, "cli", TRUECOLOR).splitlines()[0])
         self.assertIn(f"v{_PACKAGE_VERSION}", top)
         self.assertRegex(top, r"REVIEW ●|READY ○|GOAL ●")

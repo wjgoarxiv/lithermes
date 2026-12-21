@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import re
 import shlex
 import sys
@@ -118,6 +119,11 @@ try:
     from . import hud_card as _hud_card
 except (ImportError, ModuleNotFoundError):
     import hud_card as _hud_card
+
+try:
+    from . import round_caps as _round_caps
+except (ImportError, ModuleNotFoundError):
+    import round_caps as _round_caps
 
 try:
     from . import adhd_stack as _adhd_stack
@@ -267,7 +273,33 @@ def on_session_start(**kwargs: Any) -> None:
     _auto_handoff.begin_session(kwargs.get("session_id"))
     _print_agents_nudge(str(kwargs.get("platform") or ""))
     _archive_stale_sessions_quietly(kwargs.get("session_id"))
+    if not is_delegate_child_platform(str(kwargs.get("platform") or "")):
+        _start_font_install_quietly()
     return None
+
+
+def _start_font_install_quietly() -> None:
+    """Session-start upkeep: where no icon font is here, begin one detached install of it, once a day.
+
+    Only the npm channel can run the installer, so a copy without it starts nothing. The child is the installer
+    at the version in place (``lithermes __icon-font``); this hook never waits for it, and a failure shows nothing.
+    """
+    try:
+        channel = _npm_channel_module()
+        if channel is None:
+            return
+        home = Path(get_hermes_home())
+        version = channel.installed_version(home)
+        if not version:
+            return
+        env = channel.sanitized_environment(home)
+        command = [
+            channel.resolve_command("npx", env), "--yes", "--package", f"@litfamily/lithermes@{version}",
+            "--", "lithermes", "__icon-font", "--hermes-home", str(home),
+        ]
+        _round_caps.start_font_install(os.environ, home, command, child_env=env)
+    except Exception:
+        return
 
 
 def _archive_stale_sessions_quietly(session_id: Any) -> None:

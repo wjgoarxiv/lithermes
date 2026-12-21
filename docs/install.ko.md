@@ -21,7 +21,7 @@ npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes --no-
 | 스킨 | Ignition 스킨과 LIT 스킨 열두 개를 더합니다 |
 | `--yes`, `--no-style` | 중간에 묻지 않고 끝까지 진행하고, 답변 문체는 그대로 둡니다 |
 
-배지와 막대 끝을 둥글게 하려면 `--round`를 붙이세요. 이 컴퓨터에 아이콘 글꼴이 없으면 `SymbolsNerdFontMono-Regular.ttf` 한 개(Nerd Fonts 3.5.1, 라이선스 파일 포함)를 macOS에서는 `~/Library/Fonts`, Linux에서는 `${XDG_DATA_HOME:-~/.local/share}/fonts`에 추가합니다. 이미 있는 파일은 절대 덮어쓰지 않습니다. Windows Terminal과 VS Code는 둥근 끝을 스스로 그리므로 Windows에는 글꼴을 넣지 않습니다. `--glyphs auto|round|square`는 끝 모양을 저장합니다. 설치와 `doctor`의 마지막 줄 `ROUND_ENDS:`가 상태를 알려 줍니다. `shown`, `ready`, `check`(배지를 보고 정하기), 이유와 해결 방법이 하나씩 붙은 `square` 가운데 하나입니다. 아이콘 글꼴이 설치돼 있어도 터미널이 그 글꼴을 써야 합니다. 터미널 글꼴을 Nerd Font로 바꾸거나 심볼 글꼴을 대체 글꼴로 더하세요(iTerm2의 Non-ASCII Font, VS Code의 `fontFamily`, kitty의 `symbol_map`). Terminal.app에는 대체 글꼴 설정이 없어서 글꼴 자체를 Nerd Font로 바꿔야 합니다. `LITHERMES_HUD_GLYPHS`(`auto`, `round`, `nerd`, `square`, `basic`)는 그 셸에서만 적용되고 저장한 값보다 먼저 봅니다.
+배지와 막대 끝은 터미널이 그릴 수 있으면 둥급니다. 이 컴퓨터에 아이콘 글꼴이 없으면 macOS와 Linux에서는 설치와 업데이트가 `SymbolsNerdFontMono-Regular.ttf` 한 개(Nerd Fonts 3.5.1, 라이선스 파일 포함)를 macOS에서는 `~/Library/Fonts`, Linux에서는 `${XDG_DATA_HOME:-~/.local/share}/fonts`에 묻지 않고 추가합니다. 이미 있는 파일은 절대 덮어쓰지 않습니다. Windows Terminal과 VS Code는 둥근 끝을 스스로 그리므로 Windows에는 글꼴을 넣지 않습니다. 내려받기가 실패하면 한 줄로 알리고 설치는 그대로 끝납니다. 글꼴이 없는 채로 세션이 시작되면 같은 설치를 하루에 한 번 백그라운드에서 시도하며 기다리지 않습니다. 설치와 `doctor`의 마지막 줄 `ROUND_ENDS:`가 상태를 알려 줍니다. `ready`, `check`(배지를 확인하기), 이유와 해결 방법이 하나씩 붙은 `square` 가운데 하나입니다. 아이콘 글꼴이 설치돼 있어도 터미널이 그 글꼴을 써야 합니다. 터미널 글꼴을 Nerd Font로 바꾸거나 심볼 글꼴을 대체 글꼴로 더하세요(iTerm2의 Non-ASCII Font, VS Code의 `fontFamily`, kitty의 `symbol_map`). Terminal.app에는 대체 글꼴 설정이 없어서 글꼴 자체를 Nerd Font로 바꿔야 합니다.
 
 모델과 스킨, 답변 문체를 직접 고르고 싶다면 `install` 뒤의 `--yes`와 `--no-style`을 빼세요. 터미널에서 질문이 한 장씩 카드로 나오고, `Enter`는 표시된 기본값을 고르며, 모델 경로를 확인하기 전에는 아무것도 쓰지 않습니다. 묻는 것은 에이전트 제공자, 리드 모델, 도우미 제공자, 도우미 모델, 그 경로로 진행할지, HUD 스킨, 답변 문체, 종료 벨, 권한 모드입니다. 마지막에는 LitFamily 확장 묶음을 설치할지 묻습니다. 아니오라고 하면 기억해 두고, `--yes`나 `--offline`에서는 아예 묻지 않습니다.
 
@@ -61,7 +61,7 @@ npm exec --yes --package "$LITHERMES_PACK" -- lithermes hud off
 1. 먼저 확인해줘: Hermes Agent가 설치되어 있는지(hermes --version), Node.js가 18 이상인지
    (node --version), 내 Hermes 홈(~/.hermes, HERMES_HOME이 설정되어 있으면 그 경로)에 쓸 수 있는지.
 2. 설치를 미리 보고 무엇이 바뀌는지 보여줘. 아무것도 바꾸지 않는 명령이야:
-   npx --yes --package @litfamily/lithermes@latest -- lithermes install --dry-run --round
+   npx --yes --package @litfamily/lithermes@latest -- lithermes install --dry-run
 3. 나에게 물어봐. 첫 번째 보기는 "모두 기본값"이야. 질문과 기본값, 다르게 답할 때 붙일 옵션은 이래:
    - 에이전트 제공자: 지금 Hermes에 있는 값, --provider ID
    - 리드 모델: 지금 Hermes에 있는 값, --model ID --effort LEVEL
@@ -74,23 +74,24 @@ npm exec --yes --package "$LITHERMES_PACK" -- lithermes hud off
    - 권한 모드: 기록하지 않음, --permission-mode safe|balanced|yolo (Hermes는 실행마다 받습니다. 예: hermes --yolo)
    - 자동 핸드오프: 지금 설정 그대로(처음에는 끔), --auto-handoff PERCENT|off (컨텍스트가 몇 퍼센트일 때 핸드오프 노트를 쓸지. 기본 Hermes에는 40이 알맞습니다)
    이미 모델 경로가 있는 Hermes에서 다른 경로로 바꾸려면 --reconfigure-model도 붙여야 해.
-   아이콘 글꼴: --round는 아이콘 글꼴이 하나도 없을 때만 SymbolsNerdFontMono-Regular.ttf와 라이선스 파일을
-   macOS에서는 ~/Library/Fonts, Linux에서는 ${XDG_DATA_HOME:-~/.local/share}/fonts에 추가해.
+   아이콘 글꼴: 설치는 아이콘 글꼴이 하나도 없을 때만 SymbolsNerdFontMono-Regular.ttf와 라이선스 파일을
+   macOS에서는 ~/Library/Fonts, Linux에서는 ${XDG_DATA_HOME:-~/.local/share}/fonts에 묻지 않고 추가해. Windows에는 넣지 않아.
+   내려받기가 실패하면 설치는 한 줄로 알리고 그대로 끝나.
    보이는 화면: hermes --tui의 목표 카드와 클래식 CLI의 HUD 카드. 둘 다 기본으로 켜져 있어.
 4. 내가 좋다고 할 때까지 아무것도 바꾸지 말고 기다려줘. 공식 npm 패키지 @litfamily/lithermes만 쓰고, 다른 출처를
    더하거나 저장소를 clone하거나 플러그인 파일을 손으로 복사하지 마. 훅, 신뢰, 로그인을 나 대신 승인하지도 마.
 5. 설치 명령이야. 내가 다르게 답한 옵션은 끝에 붙여줘:
-   npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes --round
+   npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes
    나중에 업데이트할 때도 같은 줄을 쓰면 되고, 저장한 선택은 그대로 남아.
 6. 확인 명령:
    npx --yes --package @litfamily/lithermes@latest -- lithermes doctor --offline
    PASS가 아닌 줄은 빠짐없이 보여줘. 오프라인에서는 "loaded plugin: PARTIAL"이 정상이고, 모델 경로가 unavailable로
    나올 수 있어. 설치 출력에는 ROUND_ENDS:로 시작하는 줄이 있어야 해. 한 단계라도 실패하면 그 줄을 보여 주고 멈춰.
 7. 이걸 보여 주고 양쪽 끝이 둥근지 물어봐:  LIT 
-   둘 다 둥글면 설치 줄에 --glyphs round를 붙여 다시 실행해. 네모 상자로 보이면 --glyphs square를 붙여줘. 나중에
-   둥글게 하려면 내가 터미널 글꼴을 전체 Nerd Font(full Nerd Font)로 바꾸거나 Symbols Nerd Font Mono를 대체 글꼴로
+   둘 다 둥글면 더 할 일은 없어. 네모 상자로 보이면 터미널이 설치한 아이콘 글꼴을 쓰지 않는 거야. 내가 터미널
+   글꼴을 전체 Nerd Font(full Nerd Font)로 바꾸거나 Symbols Nerd Font Mono를 대체 글꼴로
    더하면 돼(iTerm2: Non-ASCII Font, VS Code: fontFamily, kitty: symbol_map). Terminal.app에는 대체 글꼴 설정이 없어서
-   글꼴 자체를 전체 Nerd Font로 바꿔야 해. SSH나 휴대폰에서 보고 있다면 그대로 둬. 되돌릴 때는 --glyphs auto야.
+   글꼴 자체를 전체 Nerd Font로 바꿔야 해. SSH나 휴대폰에서 보고 있다면 그대로 둬.
 8. Hermes나 gateway를 직접 다시 시작하지는 마. 플러그인이 불러와지도록 Hermes CLI를 껐다 켜고 실행 중인 Hermes
    gateway(Telegram, Discord 등)를 다시 시작하라고 알려 주고, 로그인이 필요하면 hermes model로 하면 된다고, 그다음
    요청 앞에 lit을 붙여 작업을 시작하면 된다고 말해줘.
@@ -170,4 +171,4 @@ Hermes 로그에 import 오류가 보이면 플러그인을 불러오지 못한 
 npx --yes --package @litfamily/lithermes@latest -- lithermes uninstall --yes
 ```
 
-설치 프로그램이 Hermes에 호환성 수정을 했다면 `--rollback-patches`를 붙여 되돌리세요. 삭제하면 TUI 목표 카드와 그 기록은 지워지고, 스킨 파일과 `display.skin` 선택, 저장해 둔 `hud card off`·`still`은 남습니다. `--round`가 추가한 아이콘 글꼴도 내용이 바뀌지 않았다면 지우며, 그 뒤 다른 제품에서는 끝이 네모로 보일 수 있습니다. Hermes 기본 모습으로 돌아가려면 같은 프로필에서 `npx --yes --package @litfamily/lithermes@latest -- lithermes hud off`를 실행하세요. 선택만 지우고, 스킨 파일과 다른 설정은 그대로 둡니다.
+설치 프로그램이 Hermes에 호환성 수정을 했다면 `--rollback-patches`를 붙여 되돌리세요. 삭제하면 TUI 목표 카드와 그 기록은 지워지고, 스킨 파일과 `display.skin` 선택, 저장해 둔 `hud card off`·`still`은 남습니다. 설치가 추가한 아이콘 글꼴도 내용이 바뀌지 않았다면 지우며, 그 뒤 다른 제품에서는 끝이 네모로 보일 수 있습니다. Hermes 기본 모습으로 돌아가려면 같은 프로필에서 `npx --yes --package @litfamily/lithermes@latest -- lithermes hud off`를 실행하세요. 선택만 지우고, 스킨 파일과 다른 설정은 그대로 둡니다.

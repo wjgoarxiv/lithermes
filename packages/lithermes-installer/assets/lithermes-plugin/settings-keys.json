@@ -4,7 +4,6 @@
   "verifyNudge": {"choices": ["on", "off"], "default": "off", "file": "config.json", "env": "LITHERMES_VERIFY_NUDGE"},
   "mark": {"choices": ["on", "meta", "off"], "default": "on", "file": "config.json", "env": "LITHERMES_MARK"},
   "look": {"choices": ["on", "still", "off"], "default": "on", "file": "tui-card.json"},
-  "glyphs": {"choices": ["auto", "round", "square"], "default": "auto", "file": "tui-card.json"},
   "notice": {"choices": ["on", "off"], "default": "on", "file": "park-ping.json", "env": "LITHERMES_PARK_PING"},
   "autoHandoff": {"choices": ["off", "1-99"], "default": "off", "file": "auto-handoff.json", "env": "LITHERMES_AUTO_HANDOFF"},
   "club": {"choices": ["on", "off"], "default": "on", "file": "config.json"},

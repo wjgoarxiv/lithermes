@@ -6,9 +6,9 @@ const { sha256, writeFileAtomic } = require("./files");
 // The goal card of the Hermes Ink TUI. Hermes loads every .mjs file in <home>/tui-widgets/, so the
 // installer copies the packaged widget there and records its hash beside the setting, in
 // <home>/lithermes/tui-card.json. A file whose bytes are not the recorded ones is the user's: it is
-// never replaced and never removed. Nothing is written through a symlink.
+// never replaced and never removed. Nothing is written through a symlink. A `glyphs` choice that an older release
+// saved beside the mode is read as auto and left out of the next write: auto is the only choice.
 const MODES = Object.freeze(["on", "still", "off"]);
-const CAPS = Object.freeze(["round", "square", "auto"]);
 const FILE = "lit-card.mjs";
 const widgetSource = path.resolve(__dirname, "../../assets/lithermes-plugin/tui-widgets", FILE);
 
@@ -21,16 +21,15 @@ const lstat = (file) => fs.lstatSync(file, { throwIfNoEntry: false });
 function readSettings(home) {
   const file = settingsPath(home);
   const stat = lstat(file);
-  if (!stat || !stat.isFile() || stat.size > 4096) return { mode: "on", sha256: null, glyphs: null };
+  if (!stat || !stat.isFile() || stat.size > 4096) return { mode: "on", sha256: null };
   try {
     const saved = JSON.parse(fs.readFileSync(file, "utf8"));
     return {
       mode: MODES.includes(saved?.mode) ? saved.mode : "on",
       sha256: /^[0-9a-f]{64}$/.test(saved?.sha256) ? saved.sha256 : null,
-      glyphs: saved?.glyphs === "round" || saved?.glyphs === "square" ? saved.glyphs : null,
     };
   } catch {
-    return { mode: "on", sha256: null, glyphs: null };
+    return { mode: "on", sha256: null };
   }
 }
 
@@ -41,7 +40,6 @@ function writeSettings(home, settings) {
   const text = `${JSON.stringify({
     mode: settings.mode,
     ...(settings.sha256 ? { sha256: settings.sha256 } : {}),
-    ...(settings.glyphs ? { glyphs: settings.glyphs } : {}),
   })}\n`;
   const stat = lstat(file);
   if (stat && !stat.isFile()) throw new Error(`${file} is not a regular file`);
@@ -103,7 +101,7 @@ function removeTuiCard(home) {
     if (fs.readdirSync(records).length === 0) fs.rmdirSync(records);
   }
   if (!lstat(settingsPath(home))?.isFile()) return;
-  if (settings.mode === "on" && !settings.glyphs) fs.unlinkSync(settingsPath(home));
+  if (settings.mode === "on") fs.unlinkSync(settingsPath(home));
   else writeSettings(home, { ...settings, sha256: null });
 }
 
@@ -120,16 +118,6 @@ function applyTuiCard(mode, home) {
     `widget: ${widgetPath(home)}`,
     "A running TUI picks the change up within a second; /lit-card puts the card away for that TUI.",
   ].join("\n");
-}
-
-// Whether pills and gauges end in round caps, for the TUI card, the classic CLI card and the installer.
-function applyCaps(choice, home) {
-  writeSettings(home, { ...readSettings(home), glyphs: choice === "auto" ? null : choice });
-  return `Round caps: ${choice}. ${{
-    round: "Pills and gauges end in round caps everywhere; the terminal font needs U+E0B6 and U+E0B4.",
-    square: "Pills and gauges are square everywhere.",
-    auto: "The terminal and the installed fonts decide.",
-  }[choice]}`;
 }
 
 function tuiCardStatus(home) {
@@ -174,9 +162,7 @@ module.exports = {
   COMPACT_MIN,
   cardColourNote,
   cardSizeNote,
-  CAPS,
   MODES,
-  applyCaps,
   applyTuiCard,
   readSettings,
   removeTuiCard,

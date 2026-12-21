@@ -68,7 +68,7 @@ class _Cli(_PluginCase):
 
 
 class C15OneSettingsCommand(_Cli):
-    KEYS = ("autonomy", "receiptGate", "verifyNudge", "mark", "look", "glyphs", "notice", "autoHandoff",
+    KEYS = ("autonomy", "receiptGate", "verifyNudge", "mark", "look", "notice", "autoHandoff",
             "club", "agentFile", "autoUpdate", "permissionMode", "bell", "attribution")
 
     def test_bare_config_lists_every_key_with_its_default_and_writes_nothing(self):
@@ -112,16 +112,19 @@ class C15OneSettingsCommand(_Cli):
         self.assertRegex(self.run_cli("config")[1], r"(?m)^notice\s+off\b")
         self.assertFalse(self.pkg.park_ping.enabled({})[0])
 
-    def test_look_and_glyphs_write_the_card_settings_and_keep_the_widget_record(self):
+    def test_look_writes_the_card_setting_and_keeps_the_widget_record(self):
         card = self.hermes / "lithermes" / "tui-card.json"
         card.parent.mkdir(parents=True, exist_ok=True)
         card.write_text(json.dumps({"mode": "on", "sha256": "a" * 64}) + "\n", encoding="utf-8")
         self.assertEqual(self.run_cli("config", "look", "still")[1].splitlines()[0], "LOOK: still")
-        self.assertEqual(self.run_cli("config", "glyphs", "round")[1].splitlines()[0], "GLYPHS: round")
         saved = json.loads(card.read_text(encoding="utf-8"))
-        self.assertEqual(saved, {"mode": "still", "sha256": "a" * 64, "glyphs": "round"})
-        self.run_cli("config", "glyphs", "auto")
-        self.assertNotIn("glyphs", json.loads(card.read_text(encoding="utf-8")))
+        self.assertEqual(saved, {"mode": "still", "sha256": "a" * 64})
+
+    def test_glyphs_is_not_a_key_because_auto_is_the_only_choice(self):
+        code, text = self.run_cli("config", "glyphs", "round")
+        self.assertNotEqual(code, 0, text)
+        self.assertNotIn("glyphs", self.run_cli("config")[1])
+        self.assertFalse((self.hermes / "lithermes" / "tui-card.json").exists())
 
     def test_mark_takes_on_meta_off_and_refuses_anything_else(self):
         self.assertEqual(self.run_cli("config", "mark", "meta")[1].strip(), "MARK: meta")

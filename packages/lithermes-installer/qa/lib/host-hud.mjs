@@ -14,9 +14,9 @@ export const pluginRoot = path.join(packageRoot, "assets", "lithermes-plugin");
 const widgetUrl = pathToFileURL(path.join(pluginRoot, "tui-widgets", "lit-card.mjs")).href;
 
 export const MODES = [
-  { mode: "truecolor", env: { COLORTERM: "truecolor", TERM: "xterm-256color", LITHERMES_HUD_GLYPHS: "round" }, unset: [] },
-  { mode: "256color", env: { TERM: "xterm-256color", LITHERMES_HUD_GLYPHS: "round" }, unset: ["COLORTERM"] },
-  { mode: "basic-glyphs", env: { COLORTERM: "truecolor", TERM: "xterm-256color", LITHERMES_HUD_GLYPHS: "basic" }, unset: [] },
+  { mode: "truecolor", env: { COLORTERM: "truecolor", TERM: "xterm-256color", TERM_PROGRAM: "ghostty" }, unset: [] },
+  { mode: "256color", env: { TERM: "xterm-256color", TERM_PROGRAM: "ghostty" }, unset: ["COLORTERM"] },
+  { mode: "basic-glyphs", env: { COLORTERM: "truecolor", TERM: "xterm-256color", LITHERMES_HUD_GLYPHS: "square" }, unset: [] },
 ];
 
 // Variables that would change how the card or the slash card decides its colours; every drawn pane starts without them.
@@ -84,7 +84,7 @@ export const SILENT_NO_OPS = [
   "Desktop pane and chip (desktop/plugin.js, dashboard/plugin_api.py): need Hermes Desktop, not a terminal",
   "reply ignition mark (LIT IGNITED row): plain text in the model's reply by design (hud_card.py docstring), no colour to capture",
   "installer cards and the HUD picker (src/lib/cards.js, hud.js): drawn by `lithermes install`, not while using Hermes",
-  "icon font files (--round): an install option; the third mode shows the product's own switch LITHERMES_HUD_GLYPHS=basic instead",
+  "icon font files: an install step; the third mode shows the product's own switch LITHERMES_HUD_GLYPHS=square instead",
   "TUI sun card on a terminal under 8 columns or 6 rows: nothing fits even the badge, so nothing is drawn (not captured)",
   "HOST-LIMIT, skin colour depth and the empty session at each Hermes start: both belong to the Hermes launcher; LitHermes only supplies the skin's hex values",
   "HOST-LIMIT, `hermes skills list`: the launcher builds a runtime in the given home, so no probe uses it; read the folder walk of <home>/skills instead",
@@ -231,7 +231,7 @@ export async function renderSunCard({ env, cols, rows, now = Date.now() }) {
   if (form === "none") return "";
   const model = widget.toModel(sampleRecord(now), now, () => true);
   const rich = widget.isRich(env, undefined);
-  const caps = widget.hasRoundCaps(env, "auto", () => false);
+  const caps = widget.hasRoundCaps(env, () => false);
   const depth = /truecolor|24bit/i.test(env.COLORTERM ?? "") ? "truecolor" : "256";
   const paint = (row) => row.map((span) => spanAnsi(span, depth)).join("");
   if (form === "compact") return paint(widget.compactRow(model, { width: Math.max(3, Math.min(widget.MAX_WIDTH, cols - 4)), now, rich, caps }));

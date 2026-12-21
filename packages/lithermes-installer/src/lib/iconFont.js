@@ -6,8 +6,9 @@ const zlib = require("node:zlib");
 const { spawnSync } = require("node:child_process");
 const { sha256, writeFileAtomic } = require("./files");
 
-// `install --round`: the symbols-only Nerd Font, for the round ends of pills and gauges, in the user's
-// own font folder. It is added only where no icon font is found, it never replaces or follows anything
+// Every `install` and `update` on macOS and Linux, and the session-start step (`__icon-font`): the symbols-only Nerd
+// Font, for the round ends of pills and gauges, in the user's own font folder. It is added only where no icon font
+// is found, with no question, it never replaces or follows anything
 // that stands at its place, and <home>/lithermes/icon-font.json names what an uninstall may take away.
 const PINS = Object.freeze({
   family: "Symbols Nerd Font Mono",
@@ -180,7 +181,7 @@ async function addIconFont({ home, env = process.env, platform = process.platfor
   return { line: `icon font: added ${pins.files[0].name} (${pins.family}) and its licence to ${folder}`, why: null };
 }
 
-/** What `--round` would do, for a dry run: the file and the folder, with nothing read from the network. */
+/** What the install would do about the font, for a dry run: the file and the folder, with nothing read from the network. */
 function planIconFont({ env = process.env, platform = process.platform, pins = PINS, hasIconFont }) {
   const folder = fontFolder(env, platform);
   if (!folder) return WINDOWS;

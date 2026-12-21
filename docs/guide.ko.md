@@ -77,7 +77,7 @@ npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes
 
 `--yes`로 설치하면 `PREPARING INSTALL` 요약과 `INSTALL RECEIPT` 또는 조치 가능한 `INSTALL STOPPED` 패널을 보여줍니다. `NO_COLOR`에서는 카드가 색 없이 나옵니다. 화면 낭독기를 쓸 때처럼 번호만 묻는 plain 질문이 필요하면 `--no-spinner`를 붙이세요. dumb 터미널이나 가로 40칸, 세로 12줄보다 작은 창에서도 plain 질문이 나옵니다. redirect, CI, dry-run, `--no-spinner`에서는 plain하고 script-safe한 출력을 사용합니다.
 
-`--yes`는 터미널에서도 아무것도 묻지 않습니다. `--style ID`나 `--hud <accent>`로 정하지 않으면 답변 문체와 HUD 색상은 그대로입니다. `--round`와 `--glyphs`는 [배지와 막대 끝](./install.ko.md#설치)을 정하고, 설치는 언제나 `ROUND_ENDS:` 줄로 끝납니다.
+`--yes`는 터미널에서도 아무것도 묻지 않습니다. `--style ID`나 `--hud <accent>`로 정하지 않으면 답변 문체와 HUD 색상은 그대로입니다. 설치는 [배지와 막대 끝](./install.ko.md#설치)을 둥글게 그릴 아이콘 글꼴도 없을 때 추가하고, 언제나 `ROUND_ENDS:` 줄로 끝납니다.
 
 ## 첫 사용
 
@@ -191,7 +191,7 @@ Natural routing은 standalone lit 또는 litwork, 그리고 정확한 `lit`, `li
 
 `/start-work`에 계획 이름을 주지 않으면 열린 계획(체크되지 않은 행이 있는 계획)이 하나일 때만 그 계획을 시작합니다. 여러 개면 목록만 보여 주고 아무것도 시작하지 않으며, 하나도 없으면 그렇다고 말합니다. 세션의 첫 프롬프트에는 열린 행이 있는 가장 최근의 올바른 계획이 적힙니다. 다만 그 세션이 이미 다른 계획을 실행 중이면 적지 않습니다. LitHermes가 도구 호출을 거절할 때는 언제나 `Not a crash: LitHermes stopped this call on purpose.`로 시작합니다. `hermes lithermes config`의 설정 가운데 두 가지는 턴 끝 점검입니다. `receiptGate`(`off`, 기본값 `shadow`, `enforce`)는 lit-loop, litwork, start-work 턴이 코드를 바꿨다면 그 뒤에 통과한 검사를 요구하고, `verifyNudge`(기본값 `off`)는 코드를 고친 모든 턴에 수정마다 한 번 검사를 돌리라고 합니다. enforce는 한 프롬프트에 최대 두 번까지 턴을 붙잡습니다. Hermes 훅은 세션을 끝낼 수 없으므로, 그 뒤에는 경고와 함께 턴이 끝납니다. lit-loop, litwork, litgoal 턴이 브라우저가 그리는 파일을 고치면 frontend-ui-ux 프로브를 돌리거나 답의 끝에 `Interface limitation: <이유>` 한 줄을 적어야 합니다. 수정이 새로 넣은 한 줄짜리 주석은 comment-checker로 넘어갑니다. lit-plan 턴은 인터뷰 질문(`Q1. ...?`)으로 끝날 수 있고, 그렇지 않으면 계획이 파일로 저장되어 있어야 합니다. `hermes lithermes plan scaffold <slug>`는 초안을 한 번만 쓰고, `--reset`은 `--force` 없이는 손으로 고친 내용을 지우지 않습니다. `hermes lithermes plan check`는 `## Orchestration` 절도 확인합니다. litgoal은 기준이 남아 있는 동안 턴을 이어 가되, 목표마다 최대 8번 또는 30분까지입니다(`pause`나 `멈춰`를 입력하면 그 턴은 끝납니다). `hermes lithermes goal unknown add|resolve|list`는 열린 질문을 기록하며, 열린 critical 질문이 있으면 완료할 수 없습니다. `hermes lithermes goal native-worker --condition "<한 줄>"`은 `hermes -z "/goal ..."` 명령을 보여 주고, `--execute`를 붙이면 실행합니다. `lit workflow`와 `lit ultracode`는 Kanban 워크플로를 제안하고, 무엇이든 만들기 전에 먼저 묻습니다.
 
-설정은 명령 하나로 다룹니다. `hermes lithermes config`(설치기에서는 `lithermes config`)는 키마다 지금 값과 고를 수 있는 값을 보여 주고 아무것도 쓰지 않습니다. `config <키> <값>`은 하나를 바꾸고 `KEY: 값`을 출력합니다. 키나 값이 틀리면 64로 끝나고 아무것도 쓰지 않습니다. 키는 `autonomy`(`zero-touch` 또는 `ask`: 계획 실행이 아무것도 묻지 않을지, 위험한 단계를 보류할지), `receiptGate`, `verifyNudge`, `mark`(on, meta, off: 확장 엔진이 만드는 파일에 붙는 표시), `look`(TUI 카드: on, still, off), `glyphs`, `notice`(멈춘 단계마다 메시지 하나), `autoHandoff`(off 또는 퍼센트), `club`, `agentFile`(이미 있는 프로필 `SOUL.md` 안의 LitHermes 블록이며, LitHermes는 이 파일을 새로 만들지 않습니다), `autoUpdate`, `permissionMode`(safe, balanced, yolo. Hermes는 실행할 때마다 모드를 받으므로 LitHermes는 저장만 하고 `hermes --yolo` 같은 플래그를 알려 줍니다), `bell`(설치기가 `display.bell_on_complete`를 추가), `attribution`(host-no)입니다. 두 명령은 같은 파일을 읽고 쓰며, 직접 정한 값은 제거한 뒤에도 남습니다. 설치는 `--permission-mode`나 `--yolo`로 고르거나 설치 질문에 답했을 때만 권한 모드를 기록합니다. 다른 명령도 있습니다. `hermes lithermes prune`(또는 프롬프트 전체가 `lit prune`)은 Hermes가 세션마다 읽는 글(AGENTS.md, .cursorrules, SOUL.md, 메모리 파일)을 토큰 추정치와 함께 보여 주고, 테스트나 린트가 더 잘 지킬 줄을 짚으며, 파일은 하나도 바꾸지 않습니다. `sessions`는 최근 7일 동안 이 프로젝트의 세션을 보여 줍니다. `start-work-next`는 가장 최근의 열린 계획을 이어 가는 줄을 출력합니다. `agent-file project`(lit-init도 실행)는 프로젝트 AGENTS.md에 표시된 블록을 씁니다. `workflow-check`는 Hermes에 네이티브 `/goal`, `delegate_task`, `pre_verify` 훅이 있는지 알려 줍니다. `workflow-stage <family> <stage>`는 워크플로 지도 줄을 옮깁니다. `public-read <url>`(그리고 `lithermes_public_read` 도구)은 쿠키 없이 공개 페이지를 읽고, 로그인 벽, 챌린지, 없는 페이지, 속도 제한에서는 멈춥니다. `invite @id`(또는 프롬프트 전체가 `lit invite @id`)는 누가 초대했는지를 이 컴퓨터에만 기록합니다. 설치기의 `lithermes update`는 지금 npm을 확인하고 저장된 선택 그대로 최신 버전을 설치하며, `lithermes extensions prune-versions`는 Hermes가 확장마다 설치본을 하나만 둔다고 알려 주고 `prune-backups`를 가리킵니다. `hermes lithermes evidence`(또는 `/lit-evidence`)는 기준과 근거, 레인, 게이트 세 칸을 읽기만 하고 상태는 바꾸지 않습니다.
+설정은 명령 하나로 다룹니다. `hermes lithermes config`(설치기에서는 `lithermes config`)는 키마다 지금 값과 고를 수 있는 값을 보여 주고 아무것도 쓰지 않습니다. `config <키> <값>`은 하나를 바꾸고 `KEY: 값`을 출력합니다. 키나 값이 틀리면 64로 끝나고 아무것도 쓰지 않습니다. 키는 `autonomy`(`zero-touch` 또는 `ask`: 계획 실행이 아무것도 묻지 않을지, 위험한 단계를 보류할지), `receiptGate`, `verifyNudge`, `mark`(on, meta, off: 확장 엔진이 만드는 파일에 붙는 표시), `look`(TUI 카드: on, still, off), `notice`(멈춘 단계마다 메시지 하나), `autoHandoff`(off 또는 퍼센트), `club`, `agentFile`(이미 있는 프로필 `SOUL.md` 안의 LitHermes 블록이며, LitHermes는 이 파일을 새로 만들지 않습니다), `autoUpdate`, `permissionMode`(safe, balanced, yolo. Hermes는 실행할 때마다 모드를 받으므로 LitHermes는 저장만 하고 `hermes --yolo` 같은 플래그를 알려 줍니다), `bell`(설치기가 `display.bell_on_complete`를 추가), `attribution`(host-no)입니다. 두 명령은 같은 파일을 읽고 쓰며, 직접 정한 값은 제거한 뒤에도 남습니다. 설치는 `--permission-mode`나 `--yolo`로 고르거나 설치 질문에 답했을 때만 권한 모드를 기록합니다. 다른 명령도 있습니다. `hermes lithermes prune`(또는 프롬프트 전체가 `lit prune`)은 Hermes가 세션마다 읽는 글(AGENTS.md, .cursorrules, SOUL.md, 메모리 파일)을 토큰 추정치와 함께 보여 주고, 테스트나 린트가 더 잘 지킬 줄을 짚으며, 파일은 하나도 바꾸지 않습니다. `sessions`는 최근 7일 동안 이 프로젝트의 세션을 보여 줍니다. `start-work-next`는 가장 최근의 열린 계획을 이어 가는 줄을 출력합니다. `agent-file project`(lit-init도 실행)는 프로젝트 AGENTS.md에 표시된 블록을 씁니다. `workflow-check`는 Hermes에 네이티브 `/goal`, `delegate_task`, `pre_verify` 훅이 있는지 알려 줍니다. `workflow-stage <family> <stage>`는 워크플로 지도 줄을 옮깁니다. `public-read <url>`(그리고 `lithermes_public_read` 도구)은 쿠키 없이 공개 페이지를 읽고, 로그인 벽, 챌린지, 없는 페이지, 속도 제한에서는 멈춥니다. `invite @id`(또는 프롬프트 전체가 `lit invite @id`)는 누가 초대했는지를 이 컴퓨터에만 기록합니다. 설치기의 `lithermes update`는 지금 npm을 확인하고 저장된 선택 그대로 최신 버전을 설치하며, `lithermes extensions prune-versions`는 Hermes가 확장마다 설치본을 하나만 둔다고 알려 주고 `prune-backups`를 가리킵니다. `hermes lithermes evidence`(또는 `/lit-evidence`)는 기준과 근거, 레인, 게이트 세 칸을 읽기만 하고 상태는 바꾸지 않습니다.
 
 `lit` 요청이 여러 스킬에 맞으면(예: 발표자료와 흐름도), 맞는 스킬이 모두 작업 순서대로 스킬 계획에 들어갑니다. 발표자료나 그림 같은 결과물 경로는 `litwork`를 바탕으로 두고 그 위에 붙으며, `litwork`를 밀어내지 않습니다. `lit plan`, `lit review`, start-work 같은 작업 흐름 경로는 자기 경로가 이끕니다. 함께 붙는 스킬이 여덟 개를 넘거나 계획 블록이 3000바이트를 넘을 때만 잘라 내고, 빠진 스킬마다 이름과 이유를 적습니다. `lit-schematic`과 `lit-diagram-drawer`가 둘 다 맞으면 `lit-schematic`이 남습니다. 옮겨 간 스킬은 이 프로필에 설치돼 있을 때만 들어가고, 아니면 계획 끝에 빠진 스킬 이름을 적은 한 줄이 붙고 Hermes가 모두 묶어 한 번만 묻습니다. 턴이 끝나기 전에 계획에 든 스킬은 저마다 `skill_view`로 불러오거나, 답 안에 `SKIP <skill>: <reason>` 줄로 이름을 적어야 합니다. 핵심 단계(core)가 있는 스킬은 다음에 나오는 `Skills:` 줄이 같은 일을 합니다. 코드를 고친 턴은 빠진 이름을 들어 한 번 붙잡고, 다른 턴은 다음 프롬프트에 그 이름을 적은 줄 하나를 붙입니다. 이 확인은 계획마다 한 번만 돌고, 질문으로 끝나는 답은 통과합니다. 마이그레이션, 아키텍처, 보안처럼 위험한 설계 요청에는 `lit-crucible`이 함께 붙고, 검토처럼 읽기만 하는 길에는 쓰는 스킬이 붙지 않습니다. 스킬을 직접 고르려면 `lit` 뒤에 적습니다: `lit +viz +review build the results page`.
 
@@ -442,21 +442,20 @@ hex 값만 내놓으므로 둘 다 호스트 한계입니다. 클래식 CLI 카�
 `🔥 LIT`과 상태만 담은 한 줄이 나오고, 8칸 또는 6줄보다 작으면 아무것도 나오지 않습니다.
 `lithermes hud card`가 지금 셸에서 어떤 카드가 나오는지와 이유를 알려 줍니다.
 
-배지와 막대의 끝은 터미널이 그릴 수 있으면 모두 둥글고, 아니면 모두 네모입니다. 환경 변수
-`LITHERMES_HUD_GLYPHS`(`auto`, `round`, `nerd`, `square`, `basic`)가 먼저이고, 그다음이
-저장한 값입니다. 둘 다 없으면 Windows Terminal, VS Code, WezTerm, Ghostty, kitty에서는
+배지와 막대의 끝은 터미널이 그릴 수 있으면 모두 둥글고, 아니면 모두 네모입니다.
+Windows Terminal, VS Code, WezTerm, Ghostty, kitty에서는
 둥글고, 이 컴퓨터의 글꼴과 화면의 글꼴이 다른 SSH에서는 네모이며, 그 밖에는 Nerd Font가
-설치되어 있을 때 둥급니다. 글꼴은 파일 이름만 보고 알아냅니다. 끝이 빈 상자로 보이면
-`lithermes hud caps square`로 바꾸세요. `install --glyphs`도 같은 값을 저장하고,
-`install --round`는 아이콘 글꼴이 없을 때 하나를 추가합니다. 설치 카드와 클래식 HUD 카드도 같은 규칙을 따릅니다.
+설치되어 있을 때 둥급니다. 글꼴은 파일 이름만 보고 알아냅니다. macOS와 Linux에서는 설치와
+업데이트가 아이콘 글꼴이 없을 때 하나를 추가하고, 글꼴 없이 시작한 세션은 같은 시도를 하루에 한 번
+백그라운드에서 합니다. 설치 카드와 클래식 HUD 카드도 같은 규칙을 따르고, 막대는 괄호 없이 칸만 그립니다.
+끝이 빈 상자로 보이면 터미널 글꼴에 아이콘 글꼴을 대체 글꼴로 더하세요([설치](./install.ko.md#설치) 참고).
+문제 해결용으로 환경 변수 `LITHERMES_HUD_GLYPHS=square`는 그 셸에서만 네모로 그립니다.
 
 ```text
 lithermes hud card         # 카드 상태 보기
 lithermes hud card still   # 카드는 두고 그림만 멈추기
 lithermes hud card off     # 카드 없애기(업데이트해도 유지)
 lithermes hud card on      # 다시 켜기
-lithermes hud caps         # 둥근 끝 설정 보기(round, square, auto)
-lithermes hud caps square  # 모두 네모로(또는 round, auto)
 /lit-card                  # TUI 안에서 이번 실행 동안 치우거나 다시 열기
 ```
 

@@ -89,6 +89,24 @@ test("the context gauge moves at every percent, round and square, at the same wi
   assert.doesNotMatch(text(gaugeOf(30, false)), /[▏▎▍▌▋▊▉]/u, "square cells only brighten");
 });
 
+test("auto with no font draws no cap glyph and no bracket, auto with a font draws round, and square in the environment draws plain", async () => {
+  const card = await load();
+  const env = { HOME: "/nonexistent", XDG_DATA_HOME: "/nonexistent", TERM: "xterm-256color" };
+  const withFont = card.hasRoundCaps(env, () => true);
+  const noFont = card.hasRoundCaps(env, () => false);
+  const asked = card.hasRoundCaps({ ...env, LITHERMES_HUD_GLYPHS: "square" }, () => true);
+  assert.deepEqual([withFont, noFont, asked], [true, false, false]);
+  const model = card.toModel(record(FULL), NOW);
+  const drawn = (caps) => [...card.cardRows(model, { width: 100, t: 2, now: NOW, caps }), card.compactRow(model, { width: 100, now: NOW, caps })].map(text).join("\n");
+  for (const caps of [noFont, asked]) {
+    assert.doesNotMatch(drawn(caps), CAP, "no cap glyph where the rule says there is no font");
+    assert.doesNotMatch(drawn(caps), /[[\]]/u, "and no bracket around a gauge");
+  }
+  assert.match(drawn(withFont), CAP);
+  assert.doesNotMatch(drawn(withFont), /[[\]]/u);
+  assert.equal(card.cardRows(model, { width: 100, t: 2, now: NOW, caps: false }).length, card.cardRows(model, { width: 100, t: 2, now: NOW, caps: true }).length, "the same rows either way");
+});
+
 test("lanes take only the rows the window has over 24", async () => {
   const card = await load();
   const model = card.toModel(record({ ...FULL, lanes: Array(9).fill(LANES[0]) }), NOW);
@@ -151,7 +169,7 @@ test("one rule for round caps, the same in the widget and in Python", async (t) 
       fs.writeFileSync(path.join(home, "fonts", font), "");
     }
     const env = { XDG_DATA_HOME: home, HOME: path.join(home, "none"), ...row.env };
-    assert.equal(card.hasRoundCaps(env, row.choice ?? "auto", () => card.hasIconFont(env, "linux")), row.round, `${i} ${row.name}`);
+    assert.equal(card.hasRoundCaps(env, () => card.hasIconFont(env, "linux")), row.round, `${i} ${row.name}`);
   }
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "lithermes-caps."));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
@@ -159,7 +177,7 @@ test("one rule for round caps, the same in the widget and in Python", async (t) 
   fs.writeFileSync(path.join(home, "fonts", "HackNerdFont-Regular.ttf"), "");
   assert.equal(card.hasIconFont({ XDG_DATA_HOME: home, HOME: home }, "linux", 0), false, "the read is bounded");
   let asked = 0;
-  for (const env of [{ TERM_PROGRAM: "ghostty" }, { SSH_CONNECTION: "x" }]) card.hasRoundCaps(env, "auto", () => { asked += 1; return true; });
+  for (const env of [{ TERM_PROGRAM: "ghostty" }, { SSH_CONNECTION: "x" }]) card.hasRoundCaps(env, () => { asked += 1; return true; });
   assert.equal(asked, 0, "the folders are not read when the answer is known");
 });
 
@@ -413,10 +431,20 @@ test("the end of the turn, another session and the settings reach the card witho
   assert.equal(host.render(), null, "a session without a goal has no card");
   fs.writeFileSync(host.active, JSON.stringify({ session_id: "s-1" }));
   await host.until(() => host.state.model !== null);
-  for (const [glyphs, caps] of [["round", true], ["square", false]]) {
-    fs.writeFileSync(path.join(host.home, "lithermes", "tui-card.json"), JSON.stringify({ mode: "on", glyphs }));
-    await host.until(() => host.state.caps === caps);
-    assert.equal(CAP.test(JSON.stringify(host.render())), caps, glyphs);
+  // Auto is the only choice: the escape variable draws the plain form, and a choice saved by an older release is read as auto.
+  const cardFile = path.join(host.home, "lithermes", "tui-card.json");
+  process.env.TERM_PROGRAM = "ghostty";
+  process.env.LITHERMES_HUD_GLYPHS = "square";
+  fs.writeFileSync(cardFile, JSON.stringify({ mode: "on", glyphs: "round" }));
+  await host.until(() => host.state.caps === false);
+  assert.equal(CAP.test(JSON.stringify(host.render())), false, "the escape variable draws the plain form");
+  delete process.env.LITHERMES_HUD_GLYPHS;
+  for (const glyphs of ["square", "round"]) {
+    fs.writeFileSync(cardFile, JSON.stringify({ mode: "off" }));
+    await host.until(() => host.state.model === null);
+    fs.writeFileSync(cardFile, JSON.stringify({ mode: "on", glyphs }));
+    await host.until(() => host.state.caps === true);
+    assert.equal(CAP.test(JSON.stringify(host.render())), true, `a saved ${glyphs} is read as auto, and this terminal draws the ends`);
   }
   fs.writeFileSync(path.join(host.home, "lithermes", "tui-card.json"), JSON.stringify({ mode: "off" }));
   await host.until(() => host.state.model === null);
@@ -557,29 +585,23 @@ test("hud card saves the choice and a later install honours it", (t) => {
   assert.equal(run(home, "hud", "rose", "extra").status, 2);
 });
 
-test("hud caps saves the choice, and card changes, installs and uninstalls keep it", (t) => {
+test("auto is the only caps choice: hud caps is gone, and a choice saved by an older release is dropped", (t) => {
   const { home, widget, settings } = installed(t);
   const saved = () => JSON.parse(fs.readFileSync(settings, "utf8"));
-  assert.match(run(home, "hud", "caps").stdout, /Round caps: auto/);
-  assert.match(run(home, "hud", "caps", "square", "--dry-run").stdout, /Nothing was changed/);
-  assert.equal(saved().glyphs, undefined);
-  assert.match(run(home, "hud", "caps", "square").stdout, /Round caps: square/);
-  assert.match(run(home, "hud", "card").stdout, /PASS \(on\)/, "the recorded widget hash is kept");
+  assert.notEqual(run(home, "hud", "caps").status, 0, "there is no caps command");
+  assert.notEqual(run(home, "hud", "caps", "square").status, 0);
+  fs.writeFileSync(settings, JSON.stringify({ mode: "on", glyphs: "square" }));
+  assert.match(run(home, "hud", "card").stdout, /PASS|MISSING|OUTDATED/, "an old file still reads");
   run(home, "hud", "card", "still");
-  assert.equal(run(home, "install", "--yes", "--offline", "--no-patch-installed-hermes").status, 0);
-  run(home, "hud", "card", "off");
-  run(home, "hud", "card", "on");
-  assert.deepEqual([saved().mode, saved().glyphs], ["on", "square"]);
+  assert.deepEqual([saved().mode, saved().glyphs], ["still", undefined], "the next write leaves the old choice out");
+  fs.writeFileSync(settings, JSON.stringify({ mode: "still", glyphs: "round" }));
   fs.appendFileSync(widget, "// my edit\n");
-  run(home, "hud", "card", "still");
-  assert.equal(saved().glyphs, "square", "also beside a foreign widget");
-  fs.copyFileSync(source, widget);
   run(home, "hud", "card", "on");
+  assert.equal(saved().glyphs, undefined, "also beside a foreign widget");
+  fs.copyFileSync(source, widget);
+  fs.writeFileSync(settings, JSON.stringify({ mode: "on", glyphs: "square" }));
   run(home, "uninstall", "--yes");
-  assert.equal(saved().glyphs, "square", "a choice outlives an uninstall");
-  assert.match(run(home, "hud", "caps", "auto").stdout, /Round caps: auto/);
-  assert.equal(saved().glyphs, undefined);
-  assert.equal(run(home, "hud", "caps", "oval").status, 4);
+  assert.equal(fs.existsSync(settings), false, "an uninstall keeps no caps choice");
 });
 
 test("the top edge names the plugin version after the LIT mark and drops it before the state word", async () => {

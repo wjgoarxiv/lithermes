@@ -34,13 +34,11 @@ from typing import Any, Mapping
 
 try:
     from . import hud_frame, lit_mark, round_caps, screen_facts, sunset
-    from .core_runtime import get_hermes_home
 except ImportError:  # standalone import (tests load modules from the payload folder)
     import hud_frame  # type: ignore
     import lit_mark  # type: ignore
     import round_caps  # type: ignore
     import screen_facts  # type: ignore
-    from core_runtime import get_hermes_home  # type: ignore
     import sunset  # type: ignore
 
 TUI_LIMIT = 400
@@ -220,7 +218,7 @@ def render(snapshot: Mapping[str, Any] | None, route: str, surface: str, env: Ma
         if width:
             gate = (snapshot or {}).get("gate") or {}
             return "\n".join(hud_frame.render(
-                snapshot, label, width=width, caps=round_caps.round_caps(values, round_caps.saved_choice(get_hermes_home())),
+                snapshot, label, width=width, caps=round_caps.round_caps(values),
                 runs=run_marks((snapshot or {}).get("receipts") or [], gate.get("reasons") or []), next_step=next_step(snapshot or {}),
                 depth=depth, version=version,
             ))

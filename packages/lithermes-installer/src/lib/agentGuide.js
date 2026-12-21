@@ -5,8 +5,8 @@ const { PROVIDER_IDS, managedRequest } = require("./modelRoutePolicy");
 // same commands, flags and files; test/agent-guide.test.js holds the three and the parser together.
 const RUN = "npx --yes --package @litfamily/lithermes@latest -- lithermes";
 const COMMANDS = Object.freeze({
-  preview: `${RUN} install --dry-run --round`,
-  install: `${RUN} install --yes --round`,
+  preview: `${RUN} install --dry-run`,
+  install: `${RUN} install --yes`,
   doctor: `${RUN} doctor --offline`,
 });
 const POINTER = "Agent? See npx --yes @litfamily/lithermes@latest install --agent.";
@@ -39,7 +39,7 @@ If you are a coding agent and your user asked you to install LitHermes, follow t
 2. Ask your user. The first answer to offer is: keep every default. Each line is a question, its default and the flag for another answer.
 ${QUESTIONS.map(({ title, text }) => `   - ${title}: ${text}.`).join("\n")}
    When Hermes already has a model route, another route also needs --reconfigure-model.
-   Icon font: --round adds ${PINS.files[0].name} and its licence to ~/Library/Fonts on macOS or \${XDG_DATA_HOME:-~/.local/share}/fonts on Linux, only when no icon font is here. Windows gets no font.
+   Icon font: the install adds ${PINS.files[0].name} and its licence to ~/Library/Fonts on macOS or \${XDG_DATA_HOME:-~/.local/share}/fonts on Linux, only when no icon font is here, and asks nothing. Windows gets no font. If the download fails, the install says so in one line and still finishes.
    Visible surface: the goal card in \`hermes --tui\` and the HUD card of the classic CLI. Both are on by default; your user can put the goal card away with \`lithermes hud card off\`.
 
 3. Wait for your user's yes. Use only this package; add no other source, and do not approve hooks, trust or sign-in for your user.
@@ -55,10 +55,9 @@ ${QUESTIONS.map(({ title, text }) => `   - ${title}: ${text}.`).join("\n")}
    The install must print a line that starts with ROUND_ENDS:. If a step fails, show your user the lines and stop.
 
 7. Rounded ends. Show your user this and ask if both ends are round:  LIT 
-   Both ends are round: rerun the install line with --glyphs round.
-   Boxes: rerun it with --glyphs square. To get round ends later, your user sets the terminal's own font to a full Nerd Font, or adds ${PINS.family} as its fallback font (iTerm2: Non-ASCII Font; VS Code: fontFamily; kitty: symbol_map). Terminal.app has no fallback setting, so it needs a full Nerd Font as its font.
+   Both ends are round: nothing more to do.
+   Boxes: the terminal does not use the icon font the install added. Your user sets the terminal's own font to a full Nerd Font, or adds ${PINS.family} as its fallback font (iTerm2: Non-ASCII Font; VS Code: fontFamily; kitty: symbol_map). Terminal.app has no fallback setting, so it needs a full Nerd Font as its font.
    Over SSH or from a phone: leave it as it is.
-   To undo a choice: rerun it with --glyphs auto.
 
 8. Only your user can:
    - quit and start the Hermes CLI again, and restart any running Hermes gateway (\`hermes gateway restart\`), so that the plugin loads;

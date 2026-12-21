@@ -21,7 +21,7 @@ This one line fetches the installer, puts the plugin into your Hermes home and c
 | Skins | Adds the Ignition skin and twelve more LIT skins |
 | `--yes`, `--no-style` | Run it without stopping to ask, and keep the reply wording as it is |
 
-Add `--round` for round ends on pills and gauges. If no icon font is on this machine, it adds one file, `SymbolsNerdFontMono-Regular.ttf` (Nerd Fonts 3.5.1, its licence beside it), to `~/Library/Fonts` on macOS or `${XDG_DATA_HOME:-~/.local/share}/fonts` on Linux, and never replaces a file that is there. Windows gets no font, because Windows Terminal and VS Code draw the ends themselves. `--glyphs auto|round|square` saves how the ends are drawn. The last line of every install and every `doctor` run, `ROUND_ENDS:`, says how it stands: `shown`, `ready`, `check` (look at the pill and decide) or `square` with the reason and one fix. An installed icon font still needs a terminal that uses it: set the terminal's own font to a full Nerd Font, or add the symbols font as its fallback font (iTerm2's Non-ASCII Font, VS Code's `fontFamily`, kitty's `symbol_map`). Terminal.app has no fallback setting, so it needs a full Nerd Font as its font. `LITHERMES_HUD_GLYPHS` (`auto`, `round`, `nerd`, `square` or `basic`) decides for one shell and comes before the saved choice.
+Pills and gauges have round ends where the terminal can draw them. If no icon font is on this machine, an install or update on macOS or Linux adds one file, `SymbolsNerdFontMono-Regular.ttf` (Nerd Fonts 3.5.1, its licence beside it), to `~/Library/Fonts` or `${XDG_DATA_HOME:-~/.local/share}/fonts`, asks nothing, and never replaces a file that is there. Windows gets no font, because Windows Terminal and VS Code draw the ends themselves. A download that fails is one line, and the install still finishes. A session that starts with no icon font here tries the same install once a day in the background and never waits for it. The last line of every install and every `doctor` run, `ROUND_ENDS:`, says how it stands: `ready`, `check` (look at the pill) or `square` with the reason and one fix. An installed icon font still needs a terminal that uses it: set the terminal's own font to a full Nerd Font, or add the symbols font as its fallback font (iTerm2's Non-ASCII Font, VS Code's `fontFamily`, kitty's `symbol_map`). Terminal.app has no fallback setting, so it needs a full Nerd Font as its font.
 
 To choose the models, the skin and the reply style yourself, leave out the `--yes` and `--no-style` after `install`. In a terminal the questions then come one card at a time, `Enter` takes the marked default, and nothing is written before you confirm the model route. They ask for the agent provider, the lead model, the helper provider, the helper model, your go-ahead for that route, the HUD skin, the reply style, the finish bell and the permission mode. The last one offers the LitFamily extension pack; a no is remembered, and `--yes` or `--offline` never offers it.
 
@@ -61,7 +61,7 @@ Install LitHermes, the lit workflow plugin for Hermes Agent, on this machine.
 1. Check first: Hermes Agent is installed (hermes --version), Node.js is 18 or later
    (node --version), and you can write to my Hermes home (~/.hermes, or $HERMES_HOME if set).
 2. Preview the install and show me what it would change. This changes nothing:
-   npx --yes --package @litfamily/lithermes@latest -- lithermes install --dry-run --round
+   npx --yes --package @litfamily/lithermes@latest -- lithermes install --dry-run
 3. Ask me, and offer "keep every default" first. The questions, the defaults and the flags for other answers:
    - Agent provider: what Hermes has now; --provider ID
    - Lead model: what Hermes has now; --model ID --effort LEVEL
@@ -74,23 +74,24 @@ Install LitHermes, the lit workflow plugin for Hermes Agent, on this machine.
    - Permission mode: none recorded; --permission-mode safe|balanced|yolo (Hermes takes it per run, for example hermes --yolo)
    - Auto handoff: unchanged, off at first; --auto-handoff PERCENT|off (the percent of the context at which a handoff note is written; 40 suits a default Hermes)
    A different route for a Hermes that already has one also needs --reconfigure-model.
-   Icon font: --round adds SymbolsNerdFontMono-Regular.ttf and its licence to ~/Library/Fonts on macOS or
-   ${XDG_DATA_HOME:-~/.local/share}/fonts on Linux, only when no icon font is here.
+   Icon font: the install adds SymbolsNerdFontMono-Regular.ttf and its licence to ~/Library/Fonts on macOS or
+   ${XDG_DATA_HOME:-~/.local/share}/fonts on Linux, only when no icon font is here, and asks nothing. Windows gets
+   no font. If the download fails, the install says so in one line and still finishes.
    Visible surface: the goal card in hermes --tui and the HUD card of the classic CLI, both on by default.
 4. Wait for my yes before you change anything. Use only the official npm package @litfamily/lithermes: add no
    other source, clone no repository, copy no plugin files by hand, and do not approve hooks, trust or sign-in for me.
 5. Install, with the flags for my other answers at the end:
-   npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes --round
+   npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes
    The same line updates it later and keeps my saved choices.
 6. Verify with:
    npx --yes --package @litfamily/lithermes@latest -- lithermes doctor --offline
    Report every line that is not PASS. "loaded plugin: PARTIAL" is expected offline, and model routes may show
    as unavailable. The install must print a line that starts with ROUND_ENDS:. If a step fails, show me the lines and stop.
 7. Show me this and ask if both ends are round:  LIT 
-   Both round: rerun the install line with --glyphs round. Boxes: rerun it with --glyphs square. To get round
-   ends later, I set the terminal's own font to a full Nerd Font, or add Symbols Nerd Font Mono as its fallback font
+   Both round: nothing more to do. Boxes: the terminal does not use the icon font the install added. I set the
+   terminal's own font to a full Nerd Font, or add Symbols Nerd Font Mono as its fallback font
    (iTerm2: Non-ASCII Font; VS Code: fontFamily; kitty: symbol_map). Terminal.app has no fallback setting, so it
-   needs a full Nerd Font as its font. Over SSH or from a phone: leave it. To undo a choice: --glyphs auto.
+   needs a full Nerd Font as its font. Over SSH or from a phone: leave it.
 8. Do not restart Hermes or its gateway yourself. Remind me to quit and start the Hermes CLI again and to restart any
    running Hermes gateway (Telegram, Discord and so on) so the plugin loads, to sign in with hermes model if needed,
    and then to start a task with lit in front.
@@ -170,4 +171,4 @@ There is one install route: the installer. Hermes 0.23 can also add a plugin fro
 npx --yes --package @litfamily/lithermes@latest -- lithermes uninstall --yes
 ```
 
-If the installer made compatibility edits to Hermes, add `--rollback-patches` to undo them. Uninstalling removes the TUI goal card and its records, and keeps the skin files, your `display.skin` choice and a saved `hud card off` or `still`. An icon font that `--round` added goes too, as long as its bytes are unchanged; other products may then draw square ends. To go back to the Hermes default look, run `npx --yes --package @litfamily/lithermes@latest -- lithermes hud off` in the same profile; it clears the choice and keeps the skin files and your other settings.
+If the installer made compatibility edits to Hermes, add `--rollback-patches` to undo them. Uninstalling removes the TUI goal card and its records, and keeps the skin files, your `display.skin` choice and a saved `hud card off` or `still`. An icon font that the install added goes too, as long as its bytes are unchanged; other products may then draw square ends. To go back to the Hermes default look, run `npx --yes --package @litfamily/lithermes@latest -- lithermes hud off` in the same profile; it clears the choice and keeps the skin files and your other settings.

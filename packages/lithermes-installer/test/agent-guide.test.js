@@ -56,8 +56,8 @@ test("the guide walks the steps in order", () => {
     /^LitHermes install guide for coding agents\n\nIf you are a coding agent and your user asked you to install LitHermes, follow these steps\. They are written for your user to read too\.\n/,
     /install --dry-run[^]*Show your user what it would change\./, /keep every default/, /SymbolsNerdFontMono-Regular\.ttf/, /hermes --tui/,
     /Wait for your user's yes\. Use only this package; add no other source, and do not approve hooks, trust or sign-in for your user\./,
-    /install --yes --round/, /Update later/, /doctor --offline[^]*ROUND_ENDS:[^]*If a step fails, show your user the lines and stop\./,
-    /Show your user this and ask if both ends are round:  LIT /u, /--glyphs round/, /--glyphs auto/, /Only your user can/, /restart/i,
+    /install --yes\n/, /Update later/, /doctor --offline[^]*ROUND_ENDS:[^]*If a step fails, show your user the lines and stop\./,
+    /Show your user this and ask if both ends are round:  LIT /u, /full Nerd Font/, /Only your user can/, /restart/i,
   ];
   let at = 0;
   for (const step of steps) {
@@ -90,7 +90,7 @@ test("guide, parser flags, style list, providers and both prompts stay one text"
       assert.ok(flags.has(flag) || doctorFlags.has(flag) || ["package", "version", "tui"].includes(flag), `text ${i}: --${flag} is no flag`);
     }
     for (const command of Object.values(COMMANDS)) assert.ok(text.includes(command), `text ${i} lacks: ${command}`);
-    for (const word of [PINS.files[0].name, "~/Library/Fonts", "fonts", "ROUND_ENDS:", " LIT ", "full Nerd Font", PINS.family, "Non-ASCII Font", "fontFamily", "symbol_map", "Terminal.app", "--glyphs round", "--glyphs auto", "hermes --tui", "gateway"]) {
+    for (const word of [PINS.files[0].name, "~/Library/Fonts", "fonts", "ROUND_ENDS:", " LIT ", "full Nerd Font", PINS.family, "Non-ASCII Font", "fontFamily", "symbol_map", "Terminal.app", "hermes --tui", "gateway"]) {
       assert.ok(text.includes(word), `text ${i} lacks: ${word}`);
     }
     for (const { flags: own, later } of QUESTIONS) {
@@ -104,5 +104,7 @@ test("guide, parser flags, style list, providers and both prompts stay one text"
     for (const flag of own) assert.ok(flags.has(flag), flag);
   }
   for (const id of [...PROVIDER_IDS, ...STYLE_MENU.map((style) => style.id)]) assert.ok(guide.includes(id), id);
-  for (const flag of ["agent", "round", "glyphs"]) assert.ok(flags.has(flag), flag);
+  assert.ok(flags.has("agent"));
+  for (const gone of ["round", "glyphs"]) assert.ok(!flags.has(gone), `--${gone} is not in the help`);
+  assert.doesNotMatch(guide, /--round|--glyphs/, "the guide names no flag for the font or the ends");
 });

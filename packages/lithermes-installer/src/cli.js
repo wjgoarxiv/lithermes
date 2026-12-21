@@ -7,8 +7,8 @@ const { pickModelRoute, promptModelRouteSession, renderInstallBanner, routeFromC
 const { checkLitHermes, doctorLitHermes } = require("./lib/check");
 const { cardTerminal, cardWidth, createCards } = require("./lib/cards");
 const { INSTALL_STEPS, createSpinner, receiptSections, renderInstallReceipt, shouldUseSpinner, stepTarget } = require("./lib/spinner");
-const { listHud, applyHud, clearHud, previewClearHud, previewHud, hudCaps, hudCard, pickAccent, promptAccent, resolveHome } = require("./lib/hud");
-const { CAPS, applyCaps, readSettings, widgetSource } = require("./lib/tuiCard");
+const { listHud, applyHud, clearHud, previewClearHud, previewHud, hudCard, pickAccent, promptAccent, resolveHome } = require("./lib/hud");
+const { widgetSource } = require("./lib/tuiCard");
 const { HELP_LINE, POINTER, agentGuide } = require("./lib/agentGuide");
 const { addIconFont, planIconFont } = require("./lib/iconFont");
 const { roundEndsLine, rules } = require("./lib/roundEnds");
@@ -31,6 +31,7 @@ const {
 } = require("./lib/settings");
 const { spawnSync } = require("node:child_process");
 const {
+  AUTO_UPDATE_GUARD_ENV,
   PACKAGE_NAME,
   compareStableSemver,
   fetchLatestVersion,
@@ -45,8 +46,6 @@ const VALUE_FLAGS = new Set([
   "hud", "style", "glyphs", "installed-version", "from", "family", "older-than", "permission-mode", "dir", "auto-handoff",
 ]);
 
-const CAPS_USAGE = "auto|round|square";
-
 // What each command accepts, and how help shows it. A command refuses anything not listed here.
 const HOME = { "hermes-home": "PATH" };
 const COMMAND_SPECS = {
@@ -57,9 +56,12 @@ const COMMAND_SPECS = {
       yes: "", "dry-run": "", offline: "", json: "", force: "", "reconfigure-model": "",
       provider: "ID", model: "ID", effort: "LEVEL", "child-provider": "ID", "child-model": "ID", "child-effort": "LEVEL",
       spinner: "", "no-spinner": "", hud: "<accent>", "no-hud": "", style: "ID", "no-style": "", bell: "", "no-bell": "",
-      round: "", glyphs: CAPS_USAGE, agent: "", "permission-mode": "MODE", yolo: "", "auto-handoff": "PERCENT|off",
+      agent: "", "permission-mode": "MODE", yolo: "", "auto-handoff": "PERCENT|off",
       "patch-installed-hermes": "", "no-patch-installed-hermes": "", "no-auto-update": "", ...HOME, "hermes-repo": "PATH",
     },
+    // Accepted, never listed: install lines of earlier releases carry them. The font comes with every install now,
+    // so --round is a no-op, and auto is the only caps choice, so --glyphs takes that word and nothing else.
+    quiet: ["round", "glyphs"],
   },
   check: {
     usage: "check",
@@ -95,7 +97,7 @@ const COMMAND_SPECS = {
     note: "(starts hermes with the given arguments after the install; --dry-run only prints the command)",
   },
   hud: {
-    usage: "hud [<accent>|off|card [on|still|off]|caps [round|square|auto]]",
+    usage: "hud [<accent>|off|card [on|still|off]]",
     positionals: [0, 2],
     flags: { list: "", "dry-run": "", ...HOME },
     note: "(Hermes HUD skin accents and the TUI goal card)",
@@ -126,6 +128,8 @@ const COMMAND_SPECS = {
   help: { usage: "help", positionals: [0, 1], flags: {}, hidden: true },
   // Private bridge for the installed plugin's automatic update; deliberately absent from help.
   "__auto-update": { usage: "__auto-update", positionals: [0, 0], flags: { ...HOME, "installed-version": "VERSION" }, hidden: true },
+  // Private bridge for the plugin's session-start font step (detached, once a day); deliberately absent from help.
+  "__icon-font": { usage: "__icon-font", positionals: [0, 0], flags: { ...HOME }, hidden: true },
 };
 
 const COMMAND_ALIASES = { "--version": "version", "-v": "version", "--help": "help", "-h": "help" };
@@ -207,9 +211,9 @@ function validateArgs({ command, flags, positionals, problems }) {
   if (!spec) throw new UsageError(`lithermes: unknown command '${command}'.`);
   const issues = [...problems];
   for (const key of Object.keys(flags)) {
-    if (!Object.prototype.hasOwnProperty.call(spec.flags, key)) issues.push(`unknown option '--${key}'`);
+    if (!Object.prototype.hasOwnProperty.call(spec.flags, key) && !(spec.quiet || []).includes(key)) issues.push(`unknown option '--${key}'`);
   }
-  if (flags.glyphs !== undefined && !CAPS.includes(flags.glyphs)) issues.push(`option '--glyphs' expects auto, round or square, not '${flags.glyphs}'`);
+  if (flags.glyphs !== undefined && flags.glyphs !== "auto") issues.push(`option '--glyphs' only accepts auto, not '${flags.glyphs}'`);
   if (flags["auto-handoff"] !== undefined && parseAutoHandoff(flags["auto-handoff"]) === null) {
     issues.push(`option '--auto-handoff' expects a whole number from 1 to 99 or off, not '${flags["auto-handoff"]}'`);
   }
@@ -253,7 +257,7 @@ function packageVersion() {
 function printCommandBanner(command, flags, runtime = {}) {
   // Keep machine-oriented routes byte-stable: their stdout is consumed as a
   // version line or JSON receipt rather than a human-facing command report.
-  if (flags.json || command === "version" || command === "__auto-update" || command === "path" || command === "run") return;
+  if (flags.json || command === "version" || command === "__auto-update" || command === "__icon-font" || command === "path" || command === "run") return;
   const env = runtime.env || process.env;
   const streams = runtime.streams || { stdout: process.stdout };
   const output = streams.stdout || process.stdout;
@@ -702,30 +706,37 @@ async function maybeOfferBell(flags, runtime = {}, { prompt = false, cards = nul
   say("Finish bell on: Hermes rings the terminal when a turn finishes (display.bell_on_complete).");
 }
 
-// --glyphs and --round, then the line that closes the run. Nothing here can fail an install that went through.
+// The icon font, then the line that closes the run. The font comes with every install and update on macOS and Linux,
+// with no question, and only where no icon font is here; Windows draws the ends itself. The automatic update does not
+// download (it is unseen and on a short clock): the next install or update, or the session-start step, covers it.
+// Nothing here can fail an install that went through: a failed download is one line.
 async function settleRoundEnds(flags, runtime = {}, report = logLine) {
   const home = resolveHome(flags);
   const env = runtime.env || process.env;
-  const { hasIconFont } = await rules();
+  const platform = runtime.platform || process.platform;
+  const hasIconFont = runtime.hasIconFont || (await rules()).hasIconFont;
+  const wanted = platform !== "win32" && !hasIconFont(env) && !(AUTO_UPDATE_GUARD_ENV in env);
   if (flags["dry-run"]) {
-    if (flags.glyphs) report("Rounded ends", `round ends: would save ${flags.glyphs}`);
-    if (flags.round) report("Icon font", planIconFont({ env, hasIconFont }));
+    if (wanted) report("Icon font", planIconFont({ env, platform, hasIconFont }));
     return null;
   }
-  if (flags.glyphs) {
-    try {
-      report("Rounded ends", applyCaps(flags.glyphs, home));
-    } catch (error) {
-      console.error(`Round caps: not saved (${error.message}).`);
-    }
-  }
   let fontWhy = null;
-  if (flags.round) {
-    const font = await addIconFont({ home, env, hasIconFont, pins: runtime.iconFontPins });
+  if (wanted) {
+    const font = await addIconFont({ home, env, platform, hasIconFont, pins: runtime.iconFontPins });
     fontWhy = font.why;
     report("Icon font", font.line);
   }
-  return roundEndsLine({ home, env, stream: runtime.streams?.stdout || process.stdout, fontWhy });
+  return roundEndsLine({ home, env, stream: runtime.streams?.stdout || process.stdout, platform, fontWhy, hasIconFont: runtime.hasIconFont });
+}
+
+// The private bridge the session-start step runs, detached: add the font if none is here, say one line. Never fails.
+async function runIconFontBridge(flags, runtime = {}) {
+  const env = runtime.env || process.env;
+  const hasIconFont = runtime.hasIconFont || (await rules()).hasIconFont;
+  const platform = runtime.platform || process.platform;
+  if (platform === "win32" || hasIconFont(env)) return;
+  const font = await addIconFont({ home: resolveHome(flags), env, platform, hasIconFont, pins: runtime.iconFontPins });
+  console.log(font.line);
 }
 
 // The cards for this run, or null where the plain prompts stay. The step pill counts the questions
@@ -747,7 +758,7 @@ async function installCards(flags, runtime = {}) {
   ];
   // Round or square is the TUI card's own answer, so every surface agrees; asked once for the run.
   const { hasRoundCaps, isRich } = await import(pathToFileURL(widgetSource).href);
-  const caps = isRich(env) && hasRoundCaps(env, flags.glyphs || readSettings(resolveHome(flags)).glyphs || "auto");
+  const caps = isRich(env) && hasRoundCaps(env);
   return createCards({ input, output, env, caps, hint: POINTER, total: 5 + asks.filter(Boolean).length });
 }
 
@@ -900,7 +911,7 @@ async function main(argv, runtime = {}) {
   }
   if (command === "hud") {
     const accent = positionals[1];
-    if (positionals[2] !== undefined && accent !== "card" && accent !== "caps") throw new UsageError(`lithermes hud: unexpected argument '${positionals[2]}'.`);
+    if (positionals[2] !== undefined && accent !== "card") throw new UsageError(`lithermes hud: unexpected argument '${positionals[2]}'.`);
     if (flags.list || !accent) {
       console.log(listHud({ color: supportsColor(), hermesHome: resolveHome(flags) }));
       return;
@@ -911,7 +922,6 @@ async function main(argv, runtime = {}) {
     }
     try {
       if (accent === "card") console.log(await hudCard(positionals[2], flags));
-      else if (accent === "caps") console.log(hudCaps(positionals[2], flags));
       else console.log(flags["dry-run"] ? previewHud(accent, flags) : applyHud(accent, flags));
     } catch (error) {
       console.error(error.message);
@@ -954,6 +964,10 @@ async function main(argv, runtime = {}) {
   }
   if (command === "update") {
     await runUpdate(flags, runtime);
+    return;
+  }
+  if (command === "__icon-font") {
+    await runIconFontBridge(flags, runtime);
     return;
   }
   if (command === "agent-file") {

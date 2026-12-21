@@ -467,7 +467,7 @@ class RoundCaps(unittest.TestCase):
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.touch()
                 env = {"XDG_DATA_HOME": home, "HOME": home + "/none", **row.get("env", {})}
-                self.assertIs(rule.round_caps(env, row.get("choice", "auto"), lambda: rule.has_icon_font(env, "linux")), row["round"])
+                self.assertIs(rule.round_caps(env, lambda: rule.has_icon_font(env, "linux")), row["round"])
         with tempfile.TemporaryDirectory() as home:
             Path(home, "fonts").mkdir()
             Path(home, "fonts", "HackNerdFont-Regular.ttf").touch()
@@ -475,22 +475,15 @@ class RoundCaps(unittest.TestCase):
 
     def test_folders_that_are_not_known_are_left_out(self):
         rule = _load_plugin_package().hud_card.round_caps
-        self.assertEqual(rule.saved_choice(None), "auto")
         self.assertEqual(rule._folders({}, "win32"), [])
         self.assertEqual(len(rule._folders({"WINDIR": "W"}, "win32")), 1)
         self.assertEqual(len(rule._folders({"LOCALAPPDATA": "L", "WINDIR": "W"}, "win32")), 2)
         home = {"HOME": "/h", "XDG_DATA_HOME": "data"}
         self.assertEqual(rule._folders(home, "linux")[0], os.path.join("/h", ".local", "share", "fonts"))
 
-    def test_the_saved_choice_and_one_read_per_process(self):
+    def test_nothing_saved_is_read_and_the_folders_are_read_once_per_process(self):
         rule = _load_plugin_package().hud_card.round_caps
-        with tempfile.TemporaryDirectory() as home:
-            path = Path(home, "lithermes", "tui-card.json")
-            self.assertEqual(rule.saved_choice(home), "auto")
-            path.parent.mkdir()
-            for text, expected in (('{"glyphs": "square"}', "square"), ('{"glyphs": "x"}', "auto"), ("[]", "auto"), ("{", "auto")):
-                path.write_text(text, encoding="utf-8")
-                self.assertEqual(rule.saved_choice(home), expected)
+        self.assertFalse(hasattr(rule, "saved_choice"), "auto is the only choice: no saved choice is read")
         rule._FOUND.clear()
         self.addCleanup(rule._FOUND.clear)
         with mock.patch.object(rule, "has_icon_font", return_value=True) as look:
@@ -508,7 +501,7 @@ class FramedCard(unittest.TestCase):
         cls.card, cls.sunset = cls.pkg.hud_card, cls.pkg.hud_card.sunset
 
     def render(self, columns=102, env=None, snapshot=None, surface="cli", first=False):
-        with mock.patch.object(self.sunset, "columns", lambda: columns), mock.patch.object(self.card, "get_hermes_home", lambda: "/nonexistent"):
+        with mock.patch.object(self.sunset, "columns", lambda: columns):
             return self.card.render(None if first else snapshot or self.snapshot(), "litwork", surface, env or self.SQUARE)
 
     @staticmethod

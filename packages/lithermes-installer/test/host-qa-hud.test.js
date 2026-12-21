@@ -49,10 +49,10 @@ test("judgeCapture passes a good capture and names what is wrong with a bad one"
 test("the sun card is the same card in every colour mode, round-capped only when asked, one clean line when small", async () => {
   const { judgeCapture, renderSunCard, SURFACES } = await lib();
   const def = SURFACES.find((item) => item.surface === "sun-card");
-  const base = { LITHERMES_HUD_GLYPHS: "round", TERM: "xterm-256color", LANG: "en_US.UTF-8" };
+  const base = { TERM_PROGRAM: "ghostty", TERM: "xterm-256color", LANG: "en_US.UTF-8" };
   const truecolor = await renderSunCard({ env: { ...base, COLORTERM: "truecolor" }, cols: 120, rows: 40 });
   const indexed = await renderSunCard({ env: base, cols: 120, rows: 40 });
-  const basic = await renderSunCard({ env: { ...base, COLORTERM: "truecolor", LITHERMES_HUD_GLYPHS: "basic" }, cols: 120, rows: 40 });
+  const basic = await renderSunCard({ env: { ...base, COLORTERM: "truecolor", LITHERMES_HUD_GLYPHS: "square" }, cols: 120, rows: 40 });
   assert.equal(judgeCapture(def, "truecolor", truecolor).verdict, "PASS", judgeCapture(def, "truecolor", truecolor).reason);
   assert.equal(judgeCapture(def, "256color", indexed).verdict, "PASS", judgeCapture(def, "256color", indexed).reason);
   assert.equal(judgeCapture(def, "basic-glyphs", basic).verdict, "PASS", judgeCapture(def, "basic-glyphs", basic).reason);

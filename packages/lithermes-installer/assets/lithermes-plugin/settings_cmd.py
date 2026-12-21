@@ -6,7 +6,7 @@ the allowed choices, exits 64 and writes nothing. Each value stays in the file i
 
 - ``autonomy``, ``receiptGate``, ``verifyNudge``, ``mark``, ``club``, ``agentFile``, ``autoUpdate``,
   ``permissionMode``: ``lithermes/config.json``;
-- ``look`` (the TUI card mode) and ``glyphs`` (round caps): ``lithermes/tui-card.json``, read live by the card;
+- ``look`` (the TUI card mode): ``lithermes/tui-card.json``, read live by the card;
 - ``notice`` (one message per parked step): ``lithermes/park-ping.json``;
 - ``autoHandoff``: ``lithermes/auto-handoff.json``.
 
@@ -95,11 +95,6 @@ def _look() -> str:
     return mode if mode in ("on", "still", "off") else "on"
 
 
-def _glyphs() -> str:
-    glyphs = _json_file(_card_path()).get("glyphs")
-    return glyphs if glyphs in ("round", "square") else "auto"
-
-
 def _auto_handoff() -> str:
     setting = auto_handoff.resolve()
     return str(setting.percent) if setting.on and setting.percent else "off"
@@ -115,13 +110,8 @@ def _set_product(key: str, choice: str) -> list[str]:
 
 def _set_card(key: str, choice: str) -> list[str]:
     data = _json_file(_card_path())
-    if key == "look":
-        data["mode"] = choice
-    elif choice == "auto":
-        data.pop("glyphs", None)
-    else:
-        data["glyphs"] = choice
-    data.setdefault("mode", "on")
+    data["mode"] = choice
+    data.pop("glyphs", None)  # a caps choice saved by an older release is dropped: auto is the only choice
     _write_json(_card_path(), data)
     return ["A running `hermes --tui` picks this up within a second."]
 
@@ -182,7 +172,6 @@ KEYS: dict[str, Key] = {
                     quality_gates.ENV["verifyNudge"]),
     "mark": (_PRODUCT["mark"][0], mark, _set_product, "LITHERMES_MARK"),
     "look": (("on", "still", "off"), _look, _set_card, ""),
-    "glyphs": (("auto", "round", "square"), _glyphs, _set_card, ""),
     "notice": (("on", "off"), lambda: "on" if park_ping.enabled()[0] else "off", _set_notice, park_ping.FLAG),
     "autoHandoff": (("off", "1-99"), _auto_handoff, _set_auto_handoff, auto_handoff.FLAG),
     "club": (_PRODUCT["club"][0], lambda: value("club"), _set_product, ""),
@@ -227,7 +216,7 @@ def handle_cli(args: Any) -> int:
         for name in ALL_KEYS:
             print(_row(name))
         print("Change one: hermes lithermes config <key> <value>. It applies from your next message "
-              "(look and glyphs: within a second in a running TUI).")
+              "(look: within a second in a running TUI).")
         return 0
     if choice is None:
         print(_row(key))

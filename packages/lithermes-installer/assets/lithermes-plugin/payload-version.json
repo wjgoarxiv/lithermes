@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-12-20T14:33:41.493Z",
+  "syncedAt": "2026-12-21T03:53:04.489Z",
   "source": "bundled-payload",
-  "sourceHash": "b716e99b9936c9e64217c4ea5db186f676ecbafdf551ccfdfb268bc9e6373e23",
+  "sourceHash": "79cc4a573523fc38d2c5d6ddf5649744d91f8611ba625a0b6fa3a8116e8f44cb",
   "files": [
     {
       "path": "NOTICE.md",
@@ -53,7 +53,7 @@
     },
     {
       "path": "core.py",
-      "sha256": "e2d6a4b194d0d2f01a689214964b7f26a4d1322f9352f8ccbe9be49627a3b705"
+      "sha256": "6477975382e3e352f9772a9124a220bda5a269505b3f3f494e7012a2fd7e14fa"
     },
     {
       "path": "core_commands.py",
@@ -153,7 +153,7 @@
     },
     {
       "path": "hud_card.py",
-      "sha256": "b6f91ac6e6205e4dcf7e45cb30eaa99696b1ab639f4a97d8d2e7bd1248d211f3"
+      "sha256": "9f0eae5134650c5f341f098121f4bc2ec33f29140655dd234dfc9cca355b7d1c"
     },
     {
       "path": "hud_frame.py",
@@ -317,7 +317,7 @@
     },
     {
       "path": "round_caps.py",
-      "sha256": "dcfa04d2d094c71247a1eff6e005d2f04a52da1733fd944c05634648a134b465"
+      "sha256": "eef3fd4c5d1e3d89f30b2a27c9d5528e3bf1b70e54b519cacd083368e77133a6"
     },
     {
       "path": "route_ladder.py",
@@ -381,11 +381,11 @@
     },
     {
       "path": "settings-keys.json",
-      "sha256": "f482a8b38b4cd9f6ff994ec455548771406dca77032e762e049f5b6f0ce6f4f0"
+      "sha256": "f12128dd0fc68538505ed813b3dd0defa8a8387d741f9d60231100747014c05e"
     },
     {
       "path": "settings_cmd.py",
-      "sha256": "0dca8cbc1c0238a8ae4854e8988036f81aca5cc9eeb26c83b7e5a80c654d2cfe"
+      "sha256": "2d2b79be361e62d29cee5719e5d2114559a05e420777fba767ebafb6a7867b67"
     },
     {
       "path": "shown_record.py",
@@ -1749,7 +1749,7 @@
     },
     {
       "path": "tui-widgets/lit-card.mjs",
-      "sha256": "22e5a76fdb5300f72068f539fce3f1faa70243966442e63157175b991e346a56"
+      "sha256": "814daccb38364bb9e431b94b74157fac38a671b5e4a35b8ba6e6f29e664d1737"
     },
     {
       "path": "tui_card.py",
