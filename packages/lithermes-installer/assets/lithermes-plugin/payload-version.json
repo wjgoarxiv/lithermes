@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-12-22T11:27:42.315Z",
+  "syncedAt": "2026-12-22T15:32:46.227Z",
   "source": "bundled-payload",
-  "sourceHash": "938822b0f13357ae76a60af8b6e5e062eadd5dcc4c0c642a4f69433b3bed75e1",
+  "sourceHash": "64395e6200ab0a353d5fabdc8a9a358ed69d233722fbd8bdc2b1c80e97925880",
   "files": [
     {
       "path": "NOTICE.md",
@@ -181,7 +181,7 @@
     },
     {
       "path": "knowledge.py",
-      "sha256": "ef11fb0f568ae191809a81eb19015f8a3c8d2141d141e3453bd7f8b515a9a8b0"
+      "sha256": "be6f6bf1665b2df5466323277242558ab83bc08418a706bce5ae650a236a157f"
     },
     {
       "path": "knowledge_tools.py",

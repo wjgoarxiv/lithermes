@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -488,6 +489,33 @@ class WikifyKnowledgeRuntime(unittest.TestCase):
         self.assertEqual(third["status"], "duplicate")
         lines = self.knowledge.authority_lines(self.workspace)
         self.assertEqual(len(lines), 1)
+
+    def test_parallel_captures_all_wait_their_turn_and_none_is_lost(self):
+        if not self.knowledge._pinned_directory_io_supported():
+            self.skipTest("descriptor-pinned mutation is unavailable")
+        for round_number, notes in enumerate((1, 1, 1, 1, 1, 1, 10)):
+            workspace = self.workspace / f"project-{round_number}"
+            workspace.mkdir()
+            start = threading.Barrier(4)
+            receipts = []
+
+            def save(saver):
+                start.wait()
+                for number in range(notes):
+                    event = self.event(text=f"Note {saver}-{number}.")
+                    receipts.append(self.knowledge.capture_event(workspace, event))
+
+            threads = [threading.Thread(target=save, args=(saver,)) for saver in range(4)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+
+            self.assertEqual([item for item in receipts if item["status"] != "review-needed"], [])
+            self.assertEqual(
+                sorted(item["text"] for item in self.knowledge.current_records(workspace)),
+                sorted(f"Note {saver}-{number}." for saver in range(4) for number in range(notes)),
+            )
 
     def test_authority_size_limit_fails_before_decoding_an_oversized_file(self):
         authority = self.workspace / ".hermes" / "lithermes" / "knowledge" / "claims.jsonl"

@@ -10,6 +10,7 @@ import json
 import os
 import re
 import stat
+import time
 import unicodedata
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -26,6 +27,7 @@ try:
 except (ImportError, ModuleNotFoundError):  # pragma: no cover - Hermes targets POSIX hosts
     fcntl = None
 
+_TURN_WAIT_SECONDS = 5.0
 _DIR_FD_FUNCTIONS = (os.open, os.stat, os.mkdir, os.unlink)
 
 KINDS = frozenset({"fact", "decision", "failure", "risk", "rule", "checkpoint"})
@@ -292,6 +294,23 @@ def _verify_pinned_directory(root: Path, root_fd: int, expected: os.stat_result)
         raise OSError("knowledge directory identity changed during durable write")
 
 
+def _wait_for_turn(directory_fd: int) -> None:
+    """Take the workspace's knowledge turn, held until `directory_fd` closes.
+
+    The identity checks below compare times that every write changes, so another saver at work would look like a
+    swapped file. One reader or writer at a time keeps the checks strict and lets parallel saves all succeed.
+    """
+    deadline = time.monotonic() + _TURN_WAIT_SECONDS
+    while True:
+        try:
+            fcntl.flock(directory_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return
+        except BlockingIOError:
+            if time.monotonic() >= deadline:
+                raise OSError("knowledge state is busy") from None
+            time.sleep(0.005)
+
+
 @contextmanager
 def _pinned_state_directory(
     workspace: Path | str | None, *, create: bool
@@ -303,7 +322,13 @@ def _pinned_state_directory(
     if not stat.S_ISDIR(expected_base.st_mode):
         raise UnsafeKnowledgeRoot("workspace is not a directory")
     parent_fd = os.open(base, _directory_flags())
+    turn_fd = -1
     try:
+        if fcntl is not None:
+            turn_fd = os.dup(parent_fd)
+            _wait_for_turn(turn_fd)
+            # Another saver may have made `.hermes` here while this one waited.
+            expected_base = os.stat(base, follow_symlinks=False)
         if not _same_immutable_directory_identity(expected_base, os.fstat(parent_fd)):
             raise OSError("workspace directory changed during open")
         expected_root = expected_base
@@ -315,10 +340,11 @@ def _pinned_state_directory(
         _verify_pinned_directory(root, parent_fd, expected_root)
         yield root, parent_fd, expected_root
     finally:
-        try:
-            os.close(parent_fd)
-        except OSError:
-            pass
+        for held_fd in (parent_fd, turn_fd):
+            try:
+                os.close(held_fd)
+            except OSError:
+                pass
 
 
 def _read_bounded_state_file(

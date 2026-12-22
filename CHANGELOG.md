@@ -7,6 +7,7 @@ identity or source-provenance tokens in tracked files.
 ## [Unreleased]
 
 - `doctor` no longer reports an unexpected file when it runs at the moment Hermes writes Python cache files into the plugin folder.
+- Notes saved by several sessions or lanes at the same moment all succeed. Before, a note could be refused with `durable-write-failed` while another one was being saved.
 
 ## [1.1.13] - 2026-12-22
 
