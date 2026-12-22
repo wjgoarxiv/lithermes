@@ -2382,8 +2382,8 @@ def _prompt_turn(session_id: Any, user_message: Any) -> tuple[bool, str]:
                 _save(run_dir, state)
             except OSError:
                 note = (
-                    "LitHermes start-work: this answer could not be saved. No step ran and every step is still parked; "
-                    "type `lit approve` to see where the run stands."
+                    "LitHermes start-work: this answer could not be saved. No step ran and every step is still parked. "
+                    "Nothing else in this answer was saved. The list is unchanged: `lit approve` runs its [B] steps."
                 ) if untaken else (
                     "LitHermes start-work: this answer could not be saved. A step shown as `Ran` did run and does not run "
                     "again; every other listed step is off the list, also where a line below says it stays parked, and "

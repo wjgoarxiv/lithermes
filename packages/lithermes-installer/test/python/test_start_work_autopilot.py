@@ -703,6 +703,7 @@ class InboxAndWords(AutopilotCase):
             handled, context = self.prompt("lit approve x")
         self.assertTrue(handled)
         self.assertIn("every step is still parked", context)
+        self.assertIn("`lit approve` runs its [B] steps", context)
         self.assertNotIn("off the list", context)
         self.assertEqual(len(self.state()["steps"]), 1)
 
