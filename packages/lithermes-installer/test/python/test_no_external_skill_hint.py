@@ -54,7 +54,8 @@ class NoExternalSkillHint(unittest.TestCase):
         cls.pkg = _load_plugin_package()
 
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
+        # A random temp folder name can hold the retired letters by chance; here it always does.
+        self._tmp = tempfile.TemporaryDirectory(prefix=f"{_OLD}-")
         self.home = Path(self._tmp.name)
         self._env = patch.dict(os.environ, {
             "HERMES_HOME": str(self.home),
@@ -66,6 +67,11 @@ class NoExternalSkillHint(unittest.TestCase):
         self._env.start()
         self._cwd = os.getcwd()
         os.chdir(self.home)
+
+    def _without_home(self, text):
+        for home in (str(self.home.resolve()), str(self.home)):
+            text = text.replace(home, "")
+        return text
 
     def tearDown(self):
         os.chdir(self._cwd)
@@ -94,7 +100,7 @@ class NoExternalSkillHint(unittest.TestCase):
             reply = self.pkg._transform_llm_output(session_id="hint-gone", response_text="model reply")
         context = str((result or {}).get("context") or "") if isinstance(result, dict) else str(result or "")
         for text in (context, str(reply or ""), out.getvalue(), err.getvalue()):
-            self.assertNotRegex(text, HINT_TEXT)
+            self.assertNotRegex(self._without_home(text), HINT_TEXT)
         self.assertIn(reply, (None, "model reply"))
         self.assertFalse((self.home / "lithermes").exists() and any((self.home / "lithermes").glob(f"{_OLD}-*")))
 
@@ -106,8 +112,8 @@ class NoExternalSkillHint(unittest.TestCase):
             path.write_text("{}\n", encoding="utf-8")
         diagnostics = __import__(self.pkg.__name__ + ".diagnostics", fromlist=["x"])
         lines, _ = diagnostics.doctor_report("0.21.3")
-        self.assertFalse([line for line in lines if HINT_TEXT.search(line)])
-        self.assertNotRegex(diagnostics.status_report("0.21.3"), HINT_TEXT)
+        self.assertFalse([line for line in lines if HINT_TEXT.search(self._without_home(line))])
+        self.assertNotRegex(self._without_home(diagnostics.status_report("0.21.3")), HINT_TEXT)
         self.assertTrue(all(path.exists() for path in leftovers))
 
 

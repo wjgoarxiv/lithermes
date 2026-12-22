@@ -4,6 +4,10 @@ All notable changes to LitHermes are documented here. Older entries are kept as
 neutral summaries so release history remains useful without carrying retired
 identity or source-provenance tokens in tracked files.
 
+## [Unreleased]
+
+- A plugin test no longer fails by chance when the temporary folder's random name holds the letters it looks for.
+
 ## [1.1.12] - 2026-12-22
 
 - A parked step that timed out on an earlier answer is held with that reason instead of running again, and the steps after it still run.
