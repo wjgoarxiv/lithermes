@@ -107,11 +107,12 @@ function writeFileAtomic(filePath, data, encoding) {
 }
 
 // The payload-relative source a host-written bytecode path belongs to, or null.
-// Only CPython's own layout counts: <dir>/__pycache__/<module>.<tag>[.opt-N].pyc.
+// Only CPython's own layout counts: <dir>/__pycache__/<module>.<tag>[.opt-N].pyc,
+// with .<number> after it while Python still writes the file.
 function hostBytecodeSource(relative) {
   const segments = relative.split("/");
   if (segments.length < 2 || segments[segments.length - 2] !== "__pycache__") return null;
-  const match = /^([^.]+)\.[a-zA-Z][a-zA-Z0-9_-]*(?:\.opt-[0-9]+)?\.pyc$/.exec(segments[segments.length - 1]);
+  const match = /^([^.]+)\.[a-zA-Z][a-zA-Z0-9_-]*(?:\.opt-[0-9]+)?\.pyc(?:\.[0-9]+)?$/.exec(segments[segments.length - 1]);
   return match ? [...segments.slice(0, -2), `${match[1]}.py`].join("/") : null;
 }
 

@@ -243,6 +243,39 @@ test("upgrade and uninstall carry host import caches out of the plugin folder", 
   assert.equal(reinstall.status, 0, reinstall.stdout + reinstall.stderr);
 });
 
+// CPython writes `<name>.pyc.<number>` and renames it onto `<name>.pyc`, so a check
+// that runs while Hermes imports the plugin can list the first name, or list it and
+// find it gone a moment later.
+test("the payload check accepts bytecode that Python is still writing", (t) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "lithermes-half-written-bytecode."));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const plugin = path.join(home, "plugin");
+  fs.cpSync(path.join(__dirname, "..", "assets", "lithermes-plugin"), plugin, {
+    recursive: true,
+    filter: (source) => path.basename(source) !== "__pycache__",
+  });
+  const manifest = JSON.parse(fs.readFileSync(path.join(plugin, "payload-version.json"), "utf8"));
+  const cache = path.join(plugin, "__pycache__");
+  fs.mkdirSync(cache);
+  const unexpected = (names, onList = () => {}) => {
+    for (const name of names) fs.writeFileSync(path.join(cache, name), "half");
+    const inspection = inspectSkillPayload(plugin, manifest, true, {
+      readDirectory: (directory, options) => {
+        const entries = fs.readdirSync(directory, options);
+        if (directory === cache) onList();
+        return entries;
+      },
+    });
+    for (const name of names) fs.rmSync(path.join(cache, name), { force: true });
+    return inspection.failures;
+  };
+  const half = "core.cpython-314.pyc.4387651232";
+  assert.deepEqual(unexpected([half]), []);
+  assert.deepEqual(unexpected([half], () => fs.renameSync(path.join(cache, half), path.join(cache, "core.cpython-314.pyc"))), []);
+  assert.equal(unexpected(["x.cpython-314.pyc.4387651232"]).length, 1, "a module the payload does not ship stays foreign");
+  assert.equal(unexpected(["core.cpython-314.pyc.bak"]).length, 1, "only a number may follow the name");
+});
+
 for (const [label, relative, expected] of [
   ["bytecode for a module the payload does not ship", "__pycache__/x.cpython-314.pyc", /x\.cpython-314\.pyc unexpected/i],
   ["a non-bytecode file inside a cache folder", "litgoal/__pycache__/notes.txt", /notes\.txt unexpected/i],

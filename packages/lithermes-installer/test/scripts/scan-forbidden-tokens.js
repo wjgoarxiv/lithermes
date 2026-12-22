@@ -285,13 +285,15 @@ function payloadManifestProtection(files, root) {
     const captured = capturePayloadManifest(manifestPath);
     if (!captured.ok || !captured.manifest) throw new Error("payload JSON invalid");
     const inspection = inspectSkillPayload(pluginRoot, captured.manifest, true);
-    if (!inspection.ok) throw new Error("payload invalid");
+    if (!inspection.ok) {
+      throw new Error(inspection.failures.slice(0, 5).map((failure) => `${failure.path} ${failure.reason}`).join(", ") || "payload invalid");
+    }
     return { paths: new Set([manifestPath]), capture: captured.capture, failure: null };
-  } catch {
+  } catch (error) {
     return {
       paths: new Set(),
       capture: null,
-      failure: { path: path.relative(root, manifestPath), where: "payload-manifest-verification-failed" },
+      failure: { path: path.relative(root, manifestPath), where: "payload-manifest-verification-failed", detail: error.message },
     };
   }
 }
@@ -894,7 +896,7 @@ function scanExternalPackArchive(archive, terms) {
 }
 
 function formatHits(hits) {
-  return hits.map((hit) => `${hit.path} ${hit.where}`).join("\n");
+  return hits.map((hit) => `${hit.path} ${hit.where}${hit.detail ? ` (${hit.detail})` : ""}`).join("\n");
 }
 
 function formatExternalHits(hits) {

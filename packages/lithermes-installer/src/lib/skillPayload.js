@@ -246,7 +246,10 @@ function inspectSkillPayload(pluginPath, manifest, verifySourceHash = false, opt
   const isHostBytecode = (entryPath) => {
     const source = hostBytecodeSource(entryPath);
     if (!source || !(inspected.entries.has(source) || source === "auto_update.py")) return false;
-    return isRegularFile(entryPath);
+    // Python renames <name>.pyc.<number> onto <name>.pyc, so a listed one may be gone by now.
+    const renamedAway = /\.pyc\.[0-9]+$/.test(entryPath)
+      && !fs.lstatSync(path.join(pluginPath, ...entryPath.split("/")), { throwIfNoEntry: false });
+    return renamedAway || isRegularFile(entryPath);
   };
   const isNpmChannelFile = (entryPath) =>
     (entryPath === "auto_update.py" || entryPath === ".lithermes-npm-channel") && isRegularFile(entryPath);

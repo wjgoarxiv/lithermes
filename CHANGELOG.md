@@ -4,6 +4,10 @@ All notable changes to LitHermes are documented here. Older entries are kept as
 neutral summaries so release history remains useful without carrying retired
 identity or source-provenance tokens in tracked files.
 
+## [Unreleased]
+
+- `doctor` no longer reports an unexpected file when it runs at the moment Hermes writes Python cache files into the plugin folder.
+
 ## [1.1.13] - 2026-12-22
 
 - A plugin test no longer fails by chance when the temporary folder's random name holds the letters it looks for.
