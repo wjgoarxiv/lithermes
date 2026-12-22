@@ -681,6 +681,31 @@ class InboxAndWords(AutopilotCase):
         self.assertIn("too many processes", context)
         self.assertEqual(len(self.state()["steps"]), 2)
 
+    def test_a_check_that_fails_holds_its_step_and_keeps_the_others_parked(self):
+        self._waiting_plan()
+        self.start()
+        self.term("node one.mjs --write x")
+        self.end()
+        self.term("node two.mjs --write x")
+        self.end()
+        with patch.object(autopilot, "_recheck", side_effect=PermissionError("folder")):
+            handled, context = self.prompt("lit approve x")
+        self.assertTrue(handled)
+        self.assertIn("the check before it runs failed", context)
+        self.assertEqual(len(self.state()["steps"]), 2)
+
+    def test_an_answer_that_took_nothing_off_the_list_does_not_say_it_did(self):
+        self._waiting_plan()
+        self.start()
+        self.term("node one.mjs --write x")
+        self.end()
+        with patch.object(autopilot, "_save", side_effect=OSError("disk full")):
+            handled, context = self.prompt("lit approve x")
+        self.assertTrue(handled)
+        self.assertIn("every step is still parked", context)
+        self.assertNotIn("off the list", context)
+        self.assertEqual(len(self.state()["steps"]), 1)
+
     def test_a_step_the_time_did_not_reach_is_not_called_timed_out(self):
         self._waiting_plan()
         self.start()

@@ -8,7 +8,7 @@ identity or source-provenance tokens in tracked files.
 
 - A plugin test no longer fails by chance when the temporary folder's random name holds the letters it looks for.
 - A step you approve with `lit approve` or `lit approve x` runs once at most: it leaves the list before it runs, and nothing runs when the run's state cannot be saved. An answer that could not be saved says so.
-- A step whose output is not plain text, or that cannot be started, no longer loses the other parked steps. A step the answer's time did not reach stays parked as it was, instead of being held as timed out.
+- A step whose output is not plain text, or that cannot be checked or started, no longer loses the other parked steps. A step the answer's time did not reach stays parked as it was, instead of being held as timed out.
 
 ## [1.1.12] - 2026-12-22
 

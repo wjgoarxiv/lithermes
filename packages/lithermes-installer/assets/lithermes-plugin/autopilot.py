@@ -2377,10 +2377,14 @@ def _prompt_turn(session_id: Any, user_message: Any) -> tuple[bool, str]:
         state["last_active"] = _now()
         handled, context, display = _approval_words(run_dir, state, raw)
         if handled:
+            untaken = state.pop("untaken", False)
             try:
                 _save(run_dir, state)
             except OSError:
                 note = (
+                    "LitHermes start-work: this answer could not be saved. No step ran and every step is still parked; "
+                    "type `lit approve` to see where the run stands."
+                ) if untaken else (
                     "LitHermes start-work: this answer could not be saved. A step shown as `Ran` did run and does not run "
                     "again; every other listed step is off the list, also where a line below says it stays parked, and "
                     "parks again when it is needed. The rest of this answer may not be in effect; type `lit approve` to see where the run stands."
@@ -2827,6 +2831,7 @@ def _approve(run_dir: Path, state: dict[str, Any], tier: str) -> tuple[str, str]
     try:
         _save(run_dir, state)
     except OSError:
+        state["untaken"] = True  # tells prompt_turn, which drops it, that the list on disk is whole
         message = "\n".join(["LitHermes start-work: nothing ran, because the run's state could not be saved.", *lines])
         return _relay(message + " Carry on with the plan."), message
     finally:
@@ -2852,9 +2857,12 @@ def _approve(run_dir: Path, state: dict[str, Any], tier: str) -> tuple[str, str]
             results.append(f"{shown} did not run: {stopped[turn]}; it stays parked.")
             continue
         # A step that timed out on an earlier answer would spend the whole budget again and starve the steps behind it.
-        hold = _recheck(step, state, run_dir) or (
-            "it timed out on an earlier answer; run it yourself" if step.get("last_result") == "timed out" else ""
-        )
+        try:
+            hold = _recheck(step, state, run_dir)
+        except (OSError, ValueError):  # a folder that cannot be read; the final save must still come
+            hold = "the check before it runs failed"
+        if not hold and step.get("last_result") == "timed out":
+            hold = "it timed out on an earlier answer; run it yourself"
         if hold:
             step["held"] = hold
             results.append(f"{shown} did not run: it is held now ({hold}).")
