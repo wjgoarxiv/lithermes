@@ -654,6 +654,47 @@ class InboxAndWords(AutopilotCase):
             self.end()
         self.assertEqual(marks.read_text(encoding="utf-8"), "x", "neither the used list nor a new one runs it again")
 
+    def test_output_that_is_not_utf8_keeps_the_other_steps_parked(self):
+        self._waiting_plan()
+        self.start()
+        (self.ws / "raw.mjs").write_text("process.stdout.write(Buffer.from([0xff, 0xfe, 0x41]));\n", encoding="utf-8")
+        (self.ws / "bad.mjs").write_text("process.exit(3);\n", encoding="utf-8")
+        self.term("node raw.mjs --write x")
+        self.end()
+        self.term("node bad.mjs --write x")
+        self.end()
+        handled, context = self.prompt("lit approve x")
+        self.assertTrue(handled)
+        self.assertIn("Ran `node raw.mjs --write x`", context)
+        self.assertEqual([s["command"] for s in self.state()["steps"]], ["node bad.mjs --write x"])
+
+    def test_a_step_that_cannot_be_started_keeps_the_other_steps_parked(self):
+        self._waiting_plan()
+        self.start()
+        self.term("node one.mjs --write x")
+        self.end()
+        self.term("node two.mjs --write x")
+        self.end()
+        with patch.object(autopilot, "_run_x_shell", side_effect=OSError("too many processes")):
+            handled, context = self.prompt("lit approve x")
+        self.assertTrue(handled)
+        self.assertIn("too many processes", context)
+        self.assertEqual(len(self.state()["steps"]), 2)
+
+    def test_a_step_the_time_did_not_reach_is_not_called_timed_out(self):
+        self._waiting_plan()
+        self.start()
+        (self.ws / "slow.mjs").write_text("setTimeout(() => {}, 20000);\n", encoding="utf-8")
+        self.term("node slow.mjs --write x")
+        self.end()
+        self.prompt("carry on")  # another turn, so the slow step's failure does not stop the next one
+        self.term("node next.mjs --write x")
+        self.end()
+        with patch.dict(os.environ, {"LITHERMES_REPLAY_BUDGET": "2"}):
+            handled, context = self.prompt("lit approve x")
+        self.assertIn("the time for this answer ran out", context)
+        self.assertEqual([s.get("last_result") for s in self.state()["steps"]], ["timed out", ""])
+
     def test_approved_x_replay_gets_no_provider_keys(self):
         self._waiting_plan()
         self.start()

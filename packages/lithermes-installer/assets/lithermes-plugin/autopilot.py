@@ -2382,8 +2382,8 @@ def _prompt_turn(session_id: Any, user_message: Any) -> tuple[bool, str]:
             except OSError:
                 note = (
                     "LitHermes start-work: this answer could not be saved. A step shown as `Ran` did run and does not run "
-                    "again; a listed step that was tried but is not shown so is off the list and parks again when it is "
-                    "needed. The rest of this answer may not be in effect; type `lit approve` to see where the run stands."
+                    "again; every other listed step is off the list, also where a line below says it stays parked, and "
+                    "parks again when it is needed. The rest of this answer may not be in effect; type `lit approve` to see where the run stands."
                 )
                 context = _relay(note) + "\n" + context
                 display = "\n".join(part for part in (note, display) if part)
@@ -2654,7 +2654,7 @@ def _run_b_native(command: str, cwd: Path, deadline: float) -> tuple[bool, str]:
                 remaining = max(1.0, deadline - time.monotonic())
                 argv = ["git", "add", "--", *args[1:]] if args[:1] == ["add"] else ["git", *args]
                 done = subprocess.run(
-                    argv, cwd=str(current), capture_output=True, text=True, stdin=subprocess.DEVNULL,
+                    argv, cwd=str(current), capture_output=True, text=True, errors="replace", stdin=subprocess.DEVNULL,
                     timeout=remaining, env=scrubbed_env(),
                 )
                 if done.returncode != 0:
@@ -2696,7 +2696,7 @@ def _run_group(argv: list[str], cwd: Path, timeout: float) -> tuple[int | None, 
     """
     process = subprocess.Popen(
         argv, cwd=str(cwd), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-        start_new_session=os.name == "posix", env=scrubbed_env(),
+        errors="replace", start_new_session=os.name == "posix", env=scrubbed_env(),
     )
     try:
         output, _ = process.communicate(timeout=max(timeout, 0.01))
@@ -2859,11 +2859,18 @@ def _approve(run_dir: Path, state: dict[str, Any], tier: str) -> tuple[str, str]
             step["held"] = hold
             results.append(f"{shown} did not run: it is held now ({hold}).")
             continue
-        if tier == "B":
-            ok, output = _run_b_native(step["command"], Path(step["cwd"]), deadline)
-            outcome = "ok" if ok else ("timed out" if output == "timed out" else "failed")
-        else:
-            outcome, output = _run_x_shell(step["command"], Path(step["cwd"]), deadline)
+        if time.monotonic() >= deadline:
+            results.append(f"{shown} did not run: the time for this answer ran out; it stays parked.")
+            continue
+        try:
+            if tier == "B":
+                ok, output = _run_b_native(step["command"], Path(step["cwd"]), deadline)
+                outcome = "ok" if ok else ("timed out" if output == "timed out" else "failed")
+            else:
+                outcome, output = _run_x_shell(step["command"], Path(step["cwd"]), deadline)
+        except (OSError, ValueError) as exc:
+            # One step's own error must not skip the final save, which puts the other steps back on the list.
+            outcome, output = "failed", str(exc)
         tail = output[-OUTPUT_TAIL:].strip()
         if outcome == "ok":
             state["steps"] = [s for s in state["steps"] if s["id"] != step["id"]]
