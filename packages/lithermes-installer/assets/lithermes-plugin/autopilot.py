@@ -2377,7 +2377,16 @@ def _prompt_turn(session_id: Any, user_message: Any) -> tuple[bool, str]:
         state["last_active"] = _now()
         handled, context, display = _approval_words(run_dir, state, raw)
         if handled:
-            _save(run_dir, state)
+            try:
+                _save(run_dir, state)
+            except OSError:
+                note = (
+                    "LitHermes start-work: this answer could not be saved. A step shown as `Ran` did run and does not run "
+                    "again; a listed step that was tried but is not shown so is off the list and parks again when it is "
+                    "needed. The rest of this answer may not be in effect; type `lit approve` to see where the run stands."
+                )
+                context = _relay(note) + "\n" + context
+                display = "\n".join(part for part in (note, display) if part)
             if display:
                 _PENDING_DISPLAY.setdefault(sid, []).append(display)
             if state.get("status") == "cancelled":
@@ -2812,6 +2821,16 @@ def _approve(run_dir: Path, state: dict[str, Any], tier: str) -> tuple[str, str]
         if changed:
             stale[entry["id"]] = changed
     dropped: list[tuple[str, list[str]]] = []
+    # On disk the listed steps go before any of them runs, so a save that fails later can never run one a second time.
+    parked_steps, wanted_ids = state.get("steps", []), {entry["id"] for entry in wanted}
+    state.update({"steps": [s for s in parked_steps if s["id"] not in wanted_ids], "snapshot": None})
+    try:
+        _save(run_dir, state)
+    except OSError:
+        message = "\n".join(["LitHermes start-work: nothing ran, because the run's state could not be saved.", *lines])
+        return _relay(message + " Carry on with the plan."), message
+    finally:
+        state.update({"steps": parked_steps, "snapshot": snapshot})
     for entry in wanted:
         shown = code_span(entry["command"])
         step = next(

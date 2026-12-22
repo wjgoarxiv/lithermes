@@ -7,6 +7,7 @@ identity or source-provenance tokens in tracked files.
 ## [Unreleased]
 
 - A plugin test no longer fails by chance when the temporary folder's random name holds the letters it looks for.
+- A step you approve with `lit approve` or `lit approve x` runs once at most: it leaves the list before it runs, and nothing runs when the run's state cannot be saved. An answer that could not be saved says so.
 
 ## [1.1.12] - 2026-12-22
 

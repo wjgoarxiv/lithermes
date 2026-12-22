@@ -623,6 +623,37 @@ class InboxAndWords(AutopilotCase):
         self.assertEqual([s["command"] for s in steps], ["node slow.mjs --write x"])
         self.assertIn("timed out on an earlier answer; run it yourself", steps[0]["held"])
 
+    def test_an_approved_step_runs_once_at_most_when_the_state_cannot_be_saved(self):
+        self._waiting_plan()
+        self.start()
+        (self.ws / "go.mjs").write_text("import fs from 'node:fs'; fs.appendFileSync('runs.txt', 'x');\n", encoding="utf-8")
+        marks = self.ws / "runs.txt"
+        self.term("node go.mjs --write x")
+        self.end()
+        with patch.object(autopilot, "_save", side_effect=OSError("disk full")):
+            handled, context = self.prompt("lit approve x")
+        self.assertTrue(handled)
+        self.assertIn("nothing ran", context)
+        self.assertFalse(marks.exists(), "no step runs while the state cannot be saved")
+        save, calls = autopilot._save, []
+
+        def fails_after_the_first(run_dir, state):
+            calls.append(1)
+            if len(calls) > 1:
+                raise OSError("disk full")
+            save(run_dir, state)
+
+        with patch.object(autopilot, "_save", side_effect=fails_after_the_first):
+            handled, context = self.prompt("lit approve x")
+        self.assertTrue(handled)
+        self.assertIn("could not be saved", context)
+        self.assertEqual(marks.read_text(encoding="utf-8"), "x")
+        self.assertIn("could not be saved", self.end())
+        for _ in range(2):
+            self.prompt("lit approve x")
+            self.end()
+        self.assertEqual(marks.read_text(encoding="utf-8"), "x", "neither the used list nor a new one runs it again")
+
     def test_approved_x_replay_gets_no_provider_keys(self):
         self._waiting_plan()
         self.start()
