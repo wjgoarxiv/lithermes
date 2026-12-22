@@ -4,7 +4,7 @@ All notable changes to LitHermes are documented here. Older entries are kept as
 neutral summaries so release history remains useful without carrying retired
 identity or source-provenance tokens in tracked files.
 
-## [Unreleased]
+## [1.1.14] - 2026-12-23
 
 - `doctor` no longer reports an unexpected file when it runs at the moment Hermes writes Python cache files into the plugin folder.
 - Notes saved by several sessions or lanes at the same moment all succeed. Before, a note could be refused with `durable-write-failed` while another one was being saved.
