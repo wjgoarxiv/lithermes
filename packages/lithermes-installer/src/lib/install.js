@@ -17,6 +17,7 @@ const {
 } = require("./config");
 const { copyTree, inspectStateLock, reclaimStateLock, removeEmptyDirs, removeHostBytecode, sha256, writeFileAtomic } = require("./files");
 const { assertStateParent, assertPluginParent, defaultHermesHome, defaultHermesRepo, detectHermesRuntimeRepo, detectHermesVersion, ensureHermesHome, inspectHermesHostCapabilities, LitHermesError } = require("./hermesDiscovery");
+const { compareStableSemver } = require("./updateNotifier");
 const { NOT_PROBED_HOST_VERSION } = require("./modelConfigBoundary");
 const { patchInstalledHermes, patchManifestPath, rollbackPatches, unsupportedPatchNotice } = require("./patch");
 const {
@@ -550,6 +551,19 @@ function installStatusLine(installedVersion, packageVersion) {
   return `Upgraded LitHermes ${installedVersion} → ${packageVersion}`;
 }
 
+// `npx` without a version can run an old global copy; it must not quietly replace a newer install.
+function assertNotOlder(flags = {}, hermesHome = defaultHermesHome(flags)) {
+  if (flags["allow-downgrade"] || !fs.existsSync(pluginDest(hermesHome))) return;
+  const installed = loadManifest(hermesHome)?.version;
+  const { version } = require(path.join(packageRoot, "package.json"));
+  if (compareStableSemver(String(installed), version) !== 1) return;
+  throw new LitHermesError([
+    `This copy is LitHermes ${version}, older than the installed ${installed}. Nothing was changed.`,
+    "Get the newest with: npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes",
+    `To go back to ${version} on purpose, add --allow-downgrade.`,
+  ].join("\n"), 5);
+}
+
 function capabilityLines(plan, { dryRun = false } = {}) {
   const {
     autoCompaction,
@@ -682,6 +696,7 @@ function installLitHermes(flags = {}) {
     : ensureHermesHome(flags, { forInstall: true });
   const { hermesHome, hermesRepo } = homeInfo;
   const state = assertStateParent(hermesHome);
+  assertNotOlder(flags, hermesHome);
   const dest = pluginDest(hermesHome);
   const onProgress = typeof flags.onProgress === "function" ? flags.onProgress : () => {};
   const beforeConfig = readConfig(hermesHome);
@@ -737,6 +752,7 @@ function installLitHermes(flags = {}) {
     assertPluginParent(hermesHome);
     onProgress("Inspecting existing plugin");
     checkState();
+    assertNotOlder(flags, hermesHome);
     const existingManifest = loadManifest(hermesHome);
     const packageVersion = require(path.join(packageRoot, "package.json")).version;
     const destinationExists = Boolean(fs.lstatSync(dest, { throwIfNoEntry: false }));
@@ -1035,6 +1051,7 @@ module.exports = {
   pluginDrift,
   describeDrift,
   replacedFilesRoot,
+  assertNotOlder,
   previewModelRoute,
   previewUninstall,
   uninstallLitHermes,

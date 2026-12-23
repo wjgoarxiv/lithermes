@@ -2,7 +2,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const readline = require("node:readline");
 const { pathToFileURL } = require("node:url");
-const { installLitHermes, previewModelRoute, previewUninstall, uninstallLitHermes } = require("./lib/install");
+const { installLitHermes, assertNotOlder, previewModelRoute, previewUninstall, uninstallLitHermes } = require("./lib/install");
 const { pickModelRoute, promptModelRouteSession, renderInstallBanner, routeFromConfig } = require("./lib/modelPrompt");
 const { checkLitHermes, doctorLitHermes } = require("./lib/check");
 const { cardTerminal, cardWidth, createCards } = require("./lib/cards");
@@ -53,7 +53,7 @@ const COMMAND_SPECS = {
     usage: "install",
     positionals: [0, 0],
     flags: {
-      yes: "", "dry-run": "", offline: "", json: "", force: "", "reconfigure-model": "",
+      yes: "", "dry-run": "", offline: "", json: "", force: "", "allow-downgrade": "", "reconfigure-model": "",
       provider: "ID", model: "ID", effort: "LEVEL", "child-provider": "ID", "child-model": "ID", "child-effort": "LEVEL",
       spinner: "", "no-spinner": "", hud: "<accent>", "no-hud": "", style: "ID", "no-style": "", bell: "", "no-bell": "",
       agent: "", "permission-mode": "MODE", yolo: "", "auto-handoff": "PERCENT|off",
@@ -1003,6 +1003,7 @@ async function main(argv, runtime = {}) {
       process.exitCode = error.exitCode || 64;
       return;
     }
+    assertNotOlder(flags);
     const cards = await installCards(flags, runtime);
     const prompted = await maybePromptModelRoute(flags, runtime, cards);
     if (prompted === "aborted") {

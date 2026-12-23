@@ -371,3 +371,17 @@ test("cache relocation refuses a symlinked backup parent", (t) => {
   assert.equal(fs.existsSync(cache), true);
   assert.deepEqual(fs.readdirSync(outside), ["install-manifest.json"]);
 });
+
+test("an older copy does not replace a newer install unless --allow-downgrade says so", (t) => {
+  const { home, owned, flags } = fixture(t);
+  const newer = JSON.stringify({ ...JSON.parse(fs.readFileSync(manifestPath(home), "utf8")), version: "99.0.0" });
+  fs.writeFileSync(manifestPath(home), newer);
+  for (const extra of [{}, { "dry-run": true }, { force: true }]) {
+    assert.throws(() => installLitHermes({ ...flags, ...extra }), (error) => error.exitCode === 5
+      && /older than the installed 99\.0\.0/.test(error.message) && /@litfamily\/lithermes@latest/.test(error.message));
+  }
+  assert.equal(fs.readFileSync(manifestPath(home), "utf8"), newer);
+  assert.equal(fs.readFileSync(owned, "utf8"), "prior managed payload\n");
+  installLitHermes({ ...flags, "allow-downgrade": true });
+  assert.equal(JSON.parse(fs.readFileSync(manifestPath(home), "utf8")).version, require("../package.json").version);
+});

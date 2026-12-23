@@ -4,6 +4,10 @@ All notable changes to LitHermes are documented here. Older entries are kept as
 neutral summaries so release history remains useful without carrying retired
 identity or source-provenance tokens in tracked files.
 
+## [Unreleased]
+
+- `install` stops when the copy that runs is older than the installed LitHermes, says so and changes nothing. Before, `npx` could pick an old global copy and put it over a newer install. `--allow-downgrade` installs the older one on purpose.
+
 ## [1.1.14] - 2026-12-23
 
 - `doctor` no longer reports an unexpected file when it runs at the moment Hermes writes Python cache files into the plugin folder.
