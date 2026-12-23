@@ -4,6 +4,12 @@ All notable changes to LitHermes are documented here. Older entries are kept as
 neutral summaries so release history remains useful without carrying retired
 identity or source-provenance tokens in tracked files.
 
+## [1.1.16] - 2026-12-23
+
+- The extension pack now includes seven 3D scenes skills (`3d-director`, `3d-build`, `3d-lookdev`, `3d-assets`, `3d-web`, `3d-review`, `3d-plant`): 17 skills in seven families. `extensions list`, `install` (one id, `--family 3dscenes` or `--all`), `update`, `remove` and `check` know them. They have no same-name stub and add no text, route or suggestion to a session, so a person reaches them from the pack question at the end of `install` or from the command. A person who has the ten and never said no is offered the missing seven once; a no stays a no. Rendering needs Blender, which the pack does not install.
+- `extensions install` pulls the cached shelf first when it lacks an id you named, so a clone made before the 3D editions no longer stops the install. A dry run says the id is not in the cached copy yet and does not fetch.
+- `install --agent` and the install prompts in `docs/install.md` and `docs/install.ko.md` ask the agent's user about the extension pack, with No as the default. Only an explicit yes, after the install finished, runs `npx --yes --package @litfamily/lithermes@latest -- lithermes extensions install --all --yes`. The product's own `--yes` is still not consent.
+
 ## [1.1.15] - 2026-12-23
 
 - `install` stops when the copy that runs is older than the installed LitHermes, says so and changes nothing. Before, `npx` could pick an old global copy and put it over a newer install. `--allow-downgrade` installs the older one on purpose.
