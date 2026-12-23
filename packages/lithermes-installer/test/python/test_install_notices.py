@@ -46,6 +46,7 @@ class InstallNotices(NaturalRoutingCase):
         for part in (
             "LIT · LitFamily extensions",
             "LitHermes's core is complete and works on its own.",
+            "Seventeen skills that make files (decks, documents, sheets, figures, design, video covers and 3D scenes)",
             "are now LitFamily extensions, kept on the extension shelf at https://github.com/wjgoarxiv/wjgoarxiv-skills",
             "full LitFamily experience",
             "Ask for one (a deck, for example) and LitHermes asks one yes/no question, then installs it.",
@@ -74,6 +75,7 @@ class InstallNotices(NaturalRoutingCase):
         self.assertIn("LIT · LitFamily 확장", shown)
         self.assertIn("LitHermes의 코어는 그 자체로 완성되어 있고", shown)
         self.assertIn("LitFamily를 온전히 쓸 수 있습니다", shown)
+        self.assertIn("파일을 만드는 스킬 열일곱 개(발표자료, 문서, 스프레드시트, 그림, 디자인, 영상 커버, 3D 장면)", shown)
         self.assertIn("이 확장을 설치하지 않는다면 지워도 됩니다", shown)
         self.assertIn("예/아니오 한 번만 묻고", shown)
         self.assertIn("lithermes extensions install lit-pptx\n", shown)

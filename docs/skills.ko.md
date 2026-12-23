@@ -290,7 +290,7 @@ Telegram gateway에서는 `/lit_loop`와 `/lit_plan` 별칭을 씁니다. 전체
 
 패키지 안에는 `litwork`, `lit-plan`부터 `review-work`, `lit-handoff`, `lit-humanizer`까지 코어 스킬 32개가 들어 있고, `lit`으로 여는 모든 경로가 이 스킬들 위에서 돕니다. 확장 열 개는 패키지에 같은 이름의 스텁만 남겼습니다. 아래 그림에는 이 두 부분과 선반의 패밀리, 그리고 `lithermes extensions install`이 확장 하나를 프로필에 들이는 네 단계(확인, 옮겨 두기, 복사, 영수증)가 함께 있습니다.
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/diagrams/core-extensions.ko.dark.png" /><img src="./assets/readme/diagrams/core-extensions.ko.light.png" width="960" alt="LitHermes 패키지에는 다섯 묶음(일 굴리기, 검토하기, 생각하고 조사하기, 이어 가기, 문장과 코드 도구)으로 나눈 코어 스킬 32개와 확장 스텁 10개가 들어 있다. 스텁은 wjgoarxiv-skills 선반의 variants/lithermes/&lt;id&gt;를 가리키고, 선반에는 decks, documents(lit-docx와 lit-xlsx), figures, design, video-covers 다섯 패밀리에 열 스킬이 있다. lithermes extensions install &lt;id&gt; --yes는 네 단계로 하나를 들인다. Hermes가 스킬을 읽는 폴더에 같은 이름의 스킬이 있는지 보고 겹치면 멈추고, 예전 skills/&lt;id&gt;를 extension-backups/로 통째로 옮기고, 비워진 자리에 Hermes판을 복사하고, 영수증 .litfamily-extension.json을 남긴다. 나머지 동사는 list, check, update, remove, prune-backups다." /></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/diagrams/core-extensions.ko.dark.png" /><img src="./assets/readme/diagrams/core-extensions.ko.light.png" width="960" alt="LitHermes 패키지에는 다섯 묶음(일 굴리기, 검토하기, 생각하고 조사하기, 이어 가기, 문장과 코드 도구)으로 나눈 코어 스킬 32개와 확장 스텁 10개가 들어 있다. 스텁은 wjgoarxiv-skills 선반의 variants/lithermes/&lt;id&gt;를 가리키고, 선반에는 decks, documents, sheets, figures, design, video-covers, 3dscenes 일곱 패밀리에 스킬 열일곱 개가 있다. 3dscenes의 스킬 일곱 개는 스텁이 없다. lithermes extensions install &lt;id&gt; --yes는 네 단계로 하나를 들인다. Hermes가 스킬을 읽는 폴더에 같은 이름의 스킬이 있는지 보고 겹치면 멈추고, 예전 skills/&lt;id&gt;를 extension-backups/로 통째로 옮기고, 비워진 자리에 Hermes판을 복사하고, 영수증 .litfamily-extension.json을 남긴다. 나머지 동사는 list, check, update, remove, prune-backups다." /></picture></p>
 
 그 스킬을 열던 경로는 모두 그대로 동작합니다. `lit-pptx`, `/lit-pptx`, 슬라이드를 말하는 맨 `lit` 요청은 모두 같은 이름의 짧은 스텁에 닿습니다. 진짜 스킬이 설치되어 있지 않으면 스텁이 예/아니오를 한 번 묻고, 분명한 예이면 설치한 뒤 하던 요청을 이어 가며, 아니오면 아무것도 만들지 않고 그 세션에서 다시 묻지 않습니다. 설치 줄은 손으로 하는 길로 아래에 남아 있습니다. 설치되어 있으면 `skill_view`로 불러 넘겨줍니다.
 
@@ -302,7 +302,7 @@ npx --package @litfamily/lithermes@latest -- lithermes extensions install lit-pp
 
 | 동사 | 하는 일 |
 | --- | --- |
-| `list [--json]` | 열 개 각각이 설치 안 됨인지, 설치됨(영수증에 언제 어디서 왔는지 있음)인지, 사용자 관리(영수증 없는 폴더)인지 보여 주고, Hermes가 읽는 같은 이름의 다른 스킬이 있으면 그 경로도 보여 줍니다 |
+| `list [--json]` | 열일곱 개 각각이 설치 안 됨인지, 설치됨(영수증에 언제 어디서 왔는지 있음)인지, 사용자 관리(영수증 없는 폴더)인지 보여 주고, Hermes가 읽는 같은 이름의 다른 스킬이 있으면 그 경로도 보여 줍니다 |
 | `check [--json]` | 읽기만 합니다. 같은 이름의 두 번째 복사본(`skills/` 안의 백업이나 분류 폴더에 있으면 Hermes가 둘 다 거부합니다), 영수증 없는 폴더, 원본이 사라진 영수증, 플러그인 폴더에 남은 옛 스킬 본문, 백업과 그 전체 크기를 고치는 줄과 함께 짚어 줍니다. 손볼 것이 있으면 1로 끝납니다 |
 | `install <id>...`, `--family <이름>`, `--all` | Hermes가 읽는 폴더를 모두 살피고, 같은 이름의 다른 스킬이 있으면 경로를 알려 주며 멈춥니다. 그 복사본이 `skills/` 밖에 있으면 `--allow-shadow`로 경고와 함께 진행합니다. 예전 `skills/<id>/`를 `extension-backups/<날짜-시각>-XXXXXX/`로 통째로 옮기고, 비워진 자리에 Hermes판을 복사하고, 파일 해시까지 담은 영수증을 남깁니다 |
 | `update [<id>...]` | 사본을 새로 받은 다음, 설치된 확장 가운데 원본과 파일이 다른 것만 다시 설치합니다. 나머지는 `current`라고 알려 줍니다. 영수증이 없는 폴더나 설치 뒤 파일이 바뀐 폴더는 건드리지 않습니다 |

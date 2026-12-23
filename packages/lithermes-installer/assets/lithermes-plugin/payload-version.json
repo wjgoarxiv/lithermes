@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-12-23T04:54:38.810Z",
+  "syncedAt": "2026-12-23T06:59:46.433Z",
   "source": "bundled-payload",
-  "sourceHash": "03195bed7ff1c0ff23749813fb68b134207eda7136a11c4e370ca3e31fc7e460",
+  "sourceHash": "1ea402984da7cd9acb70c343bd9286d90558d230e961640a6313facbc2cbe00b",
   "files": [
     {
       "path": "NOTICE.md",
@@ -173,7 +173,7 @@
     },
     {
       "path": "install_notices.py",
-      "sha256": "82003b6691f878f4c2bc66627e072dd9d329a168bd726849e83a8ee01912a764"
+      "sha256": "a3a8defeea2a666ae9b588cc4848a11b58196645c944264e6062858fc2fa76ee"
     },
     {
       "path": "invite.py",

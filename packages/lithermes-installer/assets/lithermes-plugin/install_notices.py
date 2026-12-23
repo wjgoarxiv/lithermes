@@ -5,7 +5,7 @@ plugin shows it under the first top-level reply that follows, through the same
 ``transform_llm_output`` row that carries the goal-resume offer. Two notices exist:
 
 - ``extensions``: a new LitHermes version was installed or updated. It says the core
-  works on its own, that the nine file-making skills are LitFamily extensions on the
+  works on its own, that the seventeen file-making skills are LitFamily extensions on the
   wjgoarxiv-skills shelf, and says that asking for one gets one yes/no question and an install; the
   ``extensions install`` command, which asks y/N at a terminal, is the other way. When the
   installer's ``extensions check`` found something in the profile it adds the check line,
@@ -122,7 +122,7 @@ def extensions_text(record: dict[str, Any], *, korean: bool = False) -> str:
         lines = [
             "LIT · LitFamily 확장",
             "LitHermes의 코어는 그 자체로 완성되어 있고, 혼자서도 제대로 돌아갑니다. "
-            "파일을 만드는 스킬 열 개(발표자료, 문서, 스프레드시트, 그림, 디자인, 영상 커버)는 이제 LitFamily 확장이 되어 "
+            "파일을 만드는 스킬 열일곱 개(발표자료, 문서, 스프레드시트, 그림, 디자인, 영상 커버, 3D 장면)는 이제 LitFamily 확장이 되어 "
             f"확장 선반 {SHELF_URL} 에 있습니다. 쓰는 것만 골라 LitHermes 옆에 설치하면 LitFamily를 온전히 쓸 수 있습니다. "
             "필요한 것을 말씀해 주시면(예: 발표자료) LitHermes가 예/아니오 한 번만 묻고, 예라고 하면 알아서 설치합니다. "
             "터미널에서는 아래 명령도 설치 전에 y/N 으로 먼저 묻습니다(lit-pptx 자리에 다른 이름을 넣어도 됩니다). "
@@ -137,8 +137,8 @@ def extensions_text(record: dict[str, Any], *, korean: bool = False) -> str:
     else:
         lines = [
             "LIT · LitFamily extensions",
-            "LitHermes's core is complete and works on its own. Ten skills that make files (decks, documents, "
-            "sheets, figures, design and video covers) are now LitFamily extensions, kept on the extension shelf at "
+            "LitHermes's core is complete and works on its own. Seventeen skills that make files (decks, documents, "
+            "sheets, figures, design, video covers and 3D scenes) are now LitFamily extensions, kept on the extension shelf at "
             f"{SHELF_URL}. Install the ones you use alongside LitHermes to get the full LitFamily experience. "
             "Ask for one (a deck, for example) and LitHermes asks one yes/no question, then installs it. At a terminal the command "
             "below asks y/N before it installs too; put another name in place of lit-pptx. "
