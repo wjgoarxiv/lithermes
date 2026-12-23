@@ -286,6 +286,8 @@ Telegram gateway에서는 `/lit_loop`와 `/lit_plan` 별칭을 씁니다. 전체
 | `lit-typographic-motion` | `variants/lithermes/lit-typographic-motion` |
 | `readme-studio` | `variants/lithermes/readme-studio` |
 
+같은 선반에는 3D 장면을 만드는 스킬 일곱 개가 더 있습니다. `3d-director`, `3d-build`, `3d-lookdev`, `3d-assets`, `3d-web`, `3d-review`, `3d-plant`이고, 각각 `variants/lithermes/<id>`에 있습니다. 이 스킬들은 LitHermes에 들어 있던 적이 없어 같은 이름의 스텁이 없고, 작업 중에 Hermes가 먼저 권하지도 않습니다. `install` 끝의 확장 묶음 질문(기본값은 아니오)에서 더하거나 `npx --package @litfamily/lithermes@latest -- lithermes extensions install --family 3dscenes`로 설치하세요. 렌더링에는 Blender가 필요하고, 묶음이 설치해 주지는 않습니다. `extensions install --all`은 17개를 모두 설치합니다.
+
 패키지 안에는 `litwork`, `lit-plan`부터 `review-work`, `lit-handoff`, `lit-humanizer`까지 코어 스킬 32개가 들어 있고, `lit`으로 여는 모든 경로가 이 스킬들 위에서 돕니다. 확장 열 개는 패키지에 같은 이름의 스텁만 남겼습니다. 아래 그림에는 이 두 부분과 선반의 패밀리, 그리고 `lithermes extensions install`이 확장 하나를 프로필에 들이는 네 단계(확인, 옮겨 두기, 복사, 영수증)가 함께 있습니다.
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/diagrams/core-extensions.ko.dark.png" /><img src="./assets/readme/diagrams/core-extensions.ko.light.png" width="960" alt="LitHermes 패키지에는 다섯 묶음(일 굴리기, 검토하기, 생각하고 조사하기, 이어 가기, 문장과 코드 도구)으로 나눈 코어 스킬 32개와 확장 스텁 10개가 들어 있다. 스텁은 wjgoarxiv-skills 선반의 variants/lithermes/&lt;id&gt;를 가리키고, 선반에는 decks, documents(lit-docx와 lit-xlsx), figures, design, video-covers 다섯 패밀리에 열 스킬이 있다. lithermes extensions install &lt;id&gt; --yes는 네 단계로 하나를 들인다. Hermes가 스킬을 읽는 폴더에 같은 이름의 스킬이 있는지 보고 겹치면 멈추고, 예전 skills/&lt;id&gt;를 extension-backups/로 통째로 옮기고, 비워진 자리에 Hermes판을 복사하고, 영수증 .litfamily-extension.json을 남긴다. 나머지 동사는 list, check, update, remove, prune-backups다." /></picture></p>

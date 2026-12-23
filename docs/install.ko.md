@@ -73,16 +73,23 @@ npm exec --yes --package "$LITHERMES_PACK" -- lithermes hud off
    - 완료 벨: 끔, --bell
    - 권한 모드: 기록하지 않음, --permission-mode safe|balanced|yolo (Hermes는 실행마다 받습니다. 예: hermes --yolo)
    - 자동 핸드오프: 지금 설정 그대로(처음에는 끔), --auto-handoff PERCENT|off (컨텍스트가 몇 퍼센트일 때 핸드오프 노트를 쓸지. 기본 Hermes에는 40이 알맞습니다)
+   - 확장 묶음: 발표자료, 문서, 통합 문서, 그림, 웹 화면, 표지와 영상, 3D 장면을 만드는 스킬 17개,
+     github.com/wjgoarxiv/wjgoarxiv-skills에서 받아(3D 렌더링에는 Blender가 필요하고, 묶음이 설치해 주지는 않아).
+     기본값은 아니오야. 답이 없거나 "모두 기본값"이면 아니오야. 아무것도 설치하지 말고 더 말하지도 마.
+     install --yes는 묶음에 대한 예가 아니야.
    이미 모델 경로가 있는 Hermes에서 다른 경로로 바꾸려면 --reconfigure-model도 붙여야 해.
    아이콘 글꼴: 설치는 아이콘 글꼴이 하나도 없을 때만 SymbolsNerdFontMono-Regular.ttf와 라이선스 파일을
    macOS에서는 ~/Library/Fonts, Linux에서는 ${XDG_DATA_HOME:-~/.local/share}/fonts에 묻지 않고 추가해. Windows에는 넣지 않아.
    내려받기가 실패하면 설치는 한 줄로 알리고 그대로 끝나.
    보이는 화면: hermes --tui의 목표 카드와 클래식 CLI의 HUD 카드. 둘 다 기본으로 켜져 있어.
 4. 내가 좋다고 할 때까지 아무것도 바꾸지 말고 기다려줘. 공식 npm 패키지 @litfamily/lithermes만 쓰고, 다른 출처를
-   더하거나 저장소를 clone하거나 플러그인 파일을 손으로 복사하지 마. 훅, 신뢰, 로그인을 나 대신 승인하지도 마.
+   더하지 마(예외는 내가 예라고 한 확장 묶음 하나뿐이야). 저장소를 clone하거나 플러그인 파일을 손으로 복사하지 마. 훅, 신뢰, 로그인을 나 대신 승인하지도 마.
 5. 설치 명령이야. 내가 다르게 답한 옵션은 끝에 붙여줘:
    npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes
    나중에 업데이트할 때도 같은 줄을 쓰면 되고, 저장한 선택은 그대로 남아.
+   확장 묶음에 내가 예라고 했을 때만, 그리고 설치가 끝난 뒤에만 이 줄을 실행해줘(설치에 --hermes-home을
+   붙였다면 같은 값을 붙여줘):
+   npx --yes --package @litfamily/lithermes@latest -- lithermes extensions install --all --yes
 6. 확인 명령:
    npx --yes --package @litfamily/lithermes@latest -- lithermes doctor --offline
    PASS가 아닌 줄은 빠짐없이 보여줘. 오프라인에서는 "loaded plugin: PARTIAL"이 정상이고, 모델 경로가 unavailable로

@@ -22,8 +22,8 @@ const {
   setOutputStyleConfig,
   writeConfig,
 } = require("./lib/config");
-const { EXTENSION_ASK_LINE, EXTENSION_IDS, SHELF_URL, extensionsNoticeLines, leftoverPaths, removeNotice } = require("./lib/sessionNotices");
-const { VERBS, declineOffer, extensionsSummary, offerCandidates, offerDeclined, runExtensions } = require("./lib/extensions");
+const { EXTENSION_ASK_PACK_LINE, EXTENSION_CLI, EXTENSION_IDS, FAMILY_WORDS, SHELF_URL, extensionsNoticeLines, leftoverPaths, removeNotice } = require("./lib/sessionNotices");
+const { EXTENSION_FAMILIES, VERBS, declineOffer, extensionsSummary, offerCandidates, offerDeclined, runExtensions } = require("./lib/extensions");
 const { writeProjectAgentFile } = require("./lib/agentFile");
 const {
   PERMISSION_HINTS, PERMISSION_MODES, current: currentSetting, hostCompactionPercent, parseAutoHandoff, permissionLine,
@@ -504,7 +504,10 @@ async function maybeOfferExtensions(flags, runtime = {}, { prompt = false, cards
   if (!plan) return null;
   const { env, input, output } = terminalOf(runtime);
   const count = plan.ids.length;
-  const question = `LitFamily extensions (optional): install ${count} ${count === 1 ? "skill that makes" : "skills that make"} files (decks, documents, sheets, figures, design, video covers) from ${SHELF_URL} into ${path.join(plan.home, "skills")}? Nothing of yours is moved or deleted.`;
+  // Only the families that would be installed: a person who has the ten is asked about the 3D scenes alone.
+  const makes = [...new Set(plan.ids.map((id) => FAMILY_WORDS[EXTENSION_FAMILIES[id]]))].join(", ");
+  const only3d = plan.ids.every((id) => EXTENSION_FAMILIES[id] === "3dscenes");
+  const question = `LitFamily extensions (optional): install ${count} ${count === 1 ? "skill that makes" : "skills that make"} files (${makes}) from ${SHELF_URL} into ${path.join(plan.home, "skills")}? Nothing of yours is moved or deleted.`;
   const left = plan.skipped.length ? `Left alone, a skill of that name is already there: ${plan.skipped.map(({ id }) => id).join(", ")}.` : "";
   let wanted;
   if (cards) {
@@ -515,7 +518,7 @@ async function maybeOfferExtensions(flags, runtime = {}, { prompt = false, cards
   }
   if (!wanted) {
     declineOffer(plan.home);
-    report("LitFamily extensions", `Not installed. Add them later: ask Hermes for a deck, or run \`${EXTENSION_ASK_LINE}\` (it asks first).`);
+    report("LitFamily extensions", `Not installed. Add them later: ${only3d ? `run \`${EXTENSION_CLI} extensions install --family 3dscenes\`` : `ask Hermes for a deck, or run \`${EXTENSION_ASK_PACK_LINE}\``} (it asks first).`);
     return "declined";
   }
   const say = cards ? (text) => report("LitFamily extensions", text) : (text) => console.error(text);
@@ -530,7 +533,7 @@ async function maybeOfferExtensions(flags, runtime = {}, { prompt = false, cards
     report("LitFamily extensions", result.message);
     return "installed";
   } catch (error) {
-    say(`LitFamily extensions: not installed. ${error instanceof Error ? error.message : String(error)}\nTry again later with \`${EXTENSION_ASK_LINE}\`, or follow the manual lines in the lit-pptx skill.`);
+    say(`LitFamily extensions: not installed. ${error instanceof Error ? error.message : String(error)}\nTry again later with \`${only3d ? `${EXTENSION_CLI} extensions install --family 3dscenes` : EXTENSION_ASK_PACK_LINE}\`${only3d ? "." : ", or follow the manual lines in the lit-pptx skill."}`);
     return "failed";
   }
 }

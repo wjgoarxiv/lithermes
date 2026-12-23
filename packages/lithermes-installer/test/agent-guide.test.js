@@ -5,8 +5,9 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const { test } = require("node:test");
 const { COMMAND_SPECS, STYLE_MENU, helpText } = require("../src/cli");
-const { COMMANDS, POINTER, QUESTIONS, agentGuide } = require("../src/lib/agentGuide");
+const { COMMANDS, PACK_QUESTION, POINTER, QUESTIONS, agentGuide } = require("../src/lib/agentGuide");
 const { PINS } = require("../src/lib/iconFont");
+const { EXTENSION_IDS } = require("../src/lib/sessionNotices");
 const { PROVIDER_IDS } = require("../src/lib/modelRoutePolicy");
 
 const bin = path.join(__dirname, "..", "bin", "lithermes.js");
@@ -54,9 +55,10 @@ test("the guide walks the steps in order", () => {
   const guide = agentGuide();
   const steps = [
     /^LitHermes install guide for coding agents\n\nIf you are a coding agent and your user asked you to install LitHermes, follow these steps\. They are written for your user to read too\.\n/,
-    /install --dry-run[^]*Show your user what it would change\./, /keep every default/, /SymbolsNerdFontMono-Regular\.ttf/, /hermes --tui/,
-    /Wait for your user's yes\. Use only this package; add no other source, and do not approve hooks, trust or sign-in for your user\./,
-    /install --yes\n/, /Update later/, /doctor --offline[^]*ROUND_ENDS:[^]*If a step fails, show your user the lines and stop\./,
+    /install --dry-run[^]*Show your user what it would change\./, /keep every default/,
+    /Extension pack: [^]*17 skills[^]*3D scenes[^]*github\.com\/wjgoarxiv\/wjgoarxiv-skills[^]*default is No/, /SymbolsNerdFontMono-Regular\.ttf/, /hermes --tui/,
+    /Wait for your user's yes\. Use only this package; add no other source \(the one exception is the extension pack, after your user's yes to it\), and do not approve hooks, trust or sign-in for your user\./,
+    /install --yes\n/, /extensions install --all --yes/, /Update later/, /doctor --offline[^]*ROUND_ENDS:[^]*If a step fails, show your user the lines and stop\./,
     /Show your user this and ask if both ends are round:  LIT /u, /full Nerd Font/, /Only your user can/, /restart/i,
   ];
   let at = 0;
@@ -67,6 +69,28 @@ test("the guide walks the steps in order", () => {
   }
   for (const word of [/\bstar\b/i, /do not ask/i, /sponsor/i, /finds the (?:symbols )?font by itself/i]) assert.doesNotMatch(guide, word);
   assert.match(guide, /Terminal\.app/);
+});
+
+test("the pack is a question with No as the default, and its one command runs only after the install and a yes", () => {
+  const guide = agentGuide();
+  assert.equal(COMMANDS.pack, "npx --yes --package @litfamily/lithermes@latest -- lithermes extensions install --all --yes");
+  const bullet = guide.split("\n").find((line) => line.startsWith("   - Extension pack"));
+  assert.ok(bullet, "the pack is one of the questions");
+  assert.equal(PACK_QUESTION.title, "Extension pack");
+  assert.ok(!QUESTIONS.some(({ title }) => title === PACK_QUESTION.title), "the cards' question list is the ten that carry a flag");
+  const pack = EXTENSION_IDS.length;
+  assert.equal(pack, 17);
+  for (const part of [`${pack} skills`, "decks, documents, workbooks, figures, web interfaces, covers and films, and 3D scenes", "github.com/wjgoarxiv/wjgoarxiv-skills",
+    "default is No", "no answer", "keep every default", "nothing more", "Blender"]) {
+    assert.ok(bullet.includes(part), `the pack question lacks: ${part}`);
+  }
+  assert.match(bullet, /install --yes[^.]*is not (?:a yes|consent)/i, "the product's own --yes is not consent");
+  assert.equal(guide.split(COMMANDS.pack).length - 1, 1, "the line is given once");
+  const step = guide.slice(guide.indexOf("4. Install"), guide.indexOf("5. Update later"));
+  assert.ok(step.includes(COMMANDS.pack), "the pack line is in step 4, after the install line");
+  assert.ok(step.indexOf(COMMANDS.install) < step.indexOf(COMMANDS.pack));
+  assert.match(step, /only after the install above has finished[^]*explicit yes/);
+  assert.doesNotMatch(COMMANDS.install, /extensions/);
 });
 
 test("help and a run without a person point at the guide", (t) => {
@@ -84,10 +108,11 @@ test("guide, parser flags, style list, providers and both prompts stay one text"
   const guide = agentGuide();
   const flags = new Set(Object.keys(COMMAND_SPECS.install.flags));
   const doctorFlags = new Set(Object.keys(COMMAND_SPECS.doctor.flags));
+  const packFlags = new Set(Object.keys(COMMAND_SPECS.extensions.flags));
   const prompts = ["install.md", "install.ko.md"].map((name) => /```text\n([^]*?)```/.exec(fs.readFileSync(path.join(docs, name), "utf8"))[1]);
   for (const [i, text] of [guide, ...prompts].entries()) {
     for (const [, flag] of text.matchAll(/(?<![\w-])--([a-z][a-z-]*)/g)) {
-      assert.ok(flags.has(flag) || doctorFlags.has(flag) || ["package", "version", "tui"].includes(flag), `text ${i}: --${flag} is no flag`);
+      assert.ok(flags.has(flag) || doctorFlags.has(flag) || packFlags.has(flag) || ["package", "version", "tui"].includes(flag), `text ${i}: --${flag} is no flag`);
     }
     for (const command of Object.values(COMMANDS)) assert.ok(text.includes(command), `text ${i} lacks: ${command}`);
     for (const word of [PINS.files[0].name, "~/Library/Fonts", "fonts", "ROUND_ENDS:", " LIT ", "full Nerd Font", PINS.family, "Non-ASCII Font", "fontFamily", "symbol_map", "Terminal.app", "hermes --tui", "gateway"]) {

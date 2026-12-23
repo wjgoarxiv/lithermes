@@ -58,7 +58,7 @@ Telegram gateway에서는 `/lit_loop`와 `/lit_plan`을 쓰세요. `lit` 없는 
 
 ## 확장
 
-LitHermes의 코어는 그 자체로 완성되어 있고, 혼자서도 제대로 돌아갑니다. 파일을 만드는 스킬 열 개(발표자료, 문서, 스프레드시트, 그림, 디자인, 영상 커버)는 LitFamily 확장이 되어 확장 선반 [`wjgoarxiv-skills`](https://github.com/wjgoarxiv/wjgoarxiv-skills)에 있습니다. 쓰는 것만 골라 LitHermes 옆에 설치하면 LitFamily를 온전히 쓸 수 있습니다. `lit`으로 발표자료를 부탁하면 Hermes가 설치할지 한 번 묻고, 예라고 하면 설치해서 만들어 줍니다. [확장 열 개와 직접 설치하는 방법](https://github.com/wjgoarxiv/lithermes/blob/main/docs/skills.ko.md#wjgoarxiv-skills로-옮겨-간-스킬)
+LitHermes의 코어는 그 자체로 완성되어 있고, 혼자서도 제대로 돌아갑니다. 파일을 만드는 스킬 열일곱 개(발표자료, 문서, 스프레드시트, 그림, 디자인, 영상 커버, 3D 장면)는 LitFamily 확장이 되어 확장 선반 [`wjgoarxiv-skills`](https://github.com/wjgoarxiv/wjgoarxiv-skills)에 있습니다. 쓰는 것만 골라 LitHermes 옆에 설치하면 LitFamily를 온전히 쓸 수 있습니다. `lit`으로 발표자료를 부탁하면 Hermes가 설치할지 한 번 묻고, 예라고 하면 설치해서 만들어 줍니다. 3D 장면은 `install` 끝의 확장 묶음 질문(기본값은 아니오)으로 더하고, 렌더링에는 Blender가 필요하며 묶음이 설치해 주지는 않습니다. [확장과 직접 설치하는 방법](https://github.com/wjgoarxiv/lithermes/blob/main/docs/skills.ko.md#wjgoarxiv-skills로-옮겨-간-스킬)
 
 ## 확인, 업데이트, 삭제
 

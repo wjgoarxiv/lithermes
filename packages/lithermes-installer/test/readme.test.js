@@ -245,7 +245,7 @@ test("GitHub and npm READMEs keep their own bilingual skeletons", () => {
   }
 });
 
-test("every README presents the ten file-making skills as LitFamily extensions and links the Hermes copy lines", () => {
+test("every README presents the seventeen file-making skills as LitFamily extensions and links the Hermes copy lines", () => {
   const copy = [
     "git clone https://github.com/wjgoarxiv/wjgoarxiv-skills.git",
     ...require("../src/lib/sessionNotices").INSTALL_LINES.slice(1),
@@ -275,6 +275,7 @@ test("every README presents the ten file-making skills as LitFamily extensions a
     const start = text.indexOf(lang === "en" ? "\n## Extensions\n" : "\n## 확장\n");
     const section = text.slice(start, text.indexOf("\n## ", start + 1));
     for (const phrase of [...framing[lang], `${manual[lang][2]})`]) assert.ok(section.includes(phrase), `${file} Extensions: ${phrase}`);
+    for (const phrase of [lang === "en" ? "Seventeen skills" : "열일곱 개", lang === "en" ? "3D scenes" : "3D 장면", "Blender"]) assert.ok(section.includes(phrase), `${file} Extensions: ${phrase}`);
     assert.doesNotMatch(text, /Moved to `wjgoarxiv-skills`|`wjgoarxiv-skills`로 옮겨 감/, `${file} calls them extensions`);
   }
 });

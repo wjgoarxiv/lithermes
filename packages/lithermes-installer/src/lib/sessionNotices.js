@@ -4,12 +4,21 @@ const path = require("node:path");
 const { writeFileAtomic } = require("./files");
 const { assertStateParent } = require("./hermesDiscovery");
 
-// The ten skills that left LitHermes for the extension shelf. The plugin's own list is
-// core_contract.MOVED_SKILL_FAMILIES; a test keeps the two in step.
-const EXTENSION_IDS = [
+// The ten skills that left LitHermes for the extension shelf, each with a same-name stub in the plugin. The
+// plugin's own list is core_contract.MOVED_SKILL_FAMILIES; a test keeps the two in step.
+const STUB_IDS = [
   "lit-pptx", "lit-docx", "lit-xlsx", "lit-diagram-drawer", "lit-schematic", "lit-scientific-visualization",
   "frontend-ui-ux", "visual-qa", "lit-typographic-motion", "readme-studio",
 ];
+// The 3D scenes family has no stub: the plugin carries no text, route or skill for it. It installs only from the
+// pack (`extensions install --family 3dscenes`, `--all`) and from the end-of-install offer.
+const THREE_D_IDS = ["3d-director", "3d-build", "3d-lookdev", "3d-assets", "3d-web", "3d-review", "3d-plant"];
+// The whole pack: what `extensions list` shows and `--all` and the offer install.
+const EXTENSION_IDS = [...STUB_IDS, ...THREE_D_IDS];
+// What each family makes, in the words a person reads; the offer names only the families it would install.
+const FAMILY_WORDS = {
+  decks: "decks", documents: "documents", sheets: "sheets", figures: "figures", design: "design", "video-covers": "video covers", "3dscenes": "3D scenes",
+};
 const SHELF_URL = "https://github.com/wjgoarxiv/wjgoarxiv-skills";
 // One extension goes into the profile in five pasted lines (bash or zsh): name it, check for other
 // copies (read only), move an existing skills/<id>/ whole into extension-backups/<stamp>/ (outside
@@ -41,6 +50,8 @@ const EXTENSION_CLI = "npx --package @litfamily/lithermes@latest -- lithermes";
 const EXTENSION_COMMAND_LINE = `${EXTENSION_CLI} extensions install lit-pptx --yes`;
 // What a person is shown: the same verb without --yes, which asks y/N at a terminal. The agent runs the --yes line.
 const EXTENSION_ASK_LINE = `${EXTENSION_CLI} extensions install lit-pptx`;
+// The whole pack, asked the same way. The 3D scenes have no stub, so only this line (or --family 3dscenes) reaches them.
+const EXTENSION_ASK_PACK_LINE = `${EXTENSION_CLI} extensions install --all`;
 
 // Notices wait here for the plugin to show them once, at the end of the first reply
 // after they were written (install_notices.py). The plugin renames a notice to
@@ -110,7 +121,7 @@ function extensionsNoticeLines({ upgradedFrom = null, leftovers = [], needsActio
   const lines = [""];
   if (hint) {
     lines.push(
-      `  LitFamily extensions (optional, not installed): ${EXTENSION_IDS.length} skills that make files (decks, documents, sheets, figures, design, video covers) from ${SHELF_URL}. Ask Hermes for one, or run \`${EXTENSION_ASK_LINE}\` at a terminal; either asks y/N before it installs.`,
+      `  LitFamily extensions (optional, not installed): ${EXTENSION_IDS.length} skills that make files (${Object.values(FAMILY_WORDS).join(", ")}) from ${SHELF_URL}. Ask Hermes for a deck, or run \`${EXTENSION_ASK_PACK_LINE}\` at a terminal; either asks y/N before it installs.`,
     );
   }
   if (needsAction > 0) {
@@ -127,13 +138,17 @@ function extensionsNoticeLines({ upgradedFrom = null, leftovers = [], needsActio
 
 module.exports = {
   EXTENSION_ASK_LINE,
+  EXTENSION_ASK_PACK_LINE,
   EXTENSION_CLI,
   EXTENSION_COMMAND_LINE,
   EXTENSION_IDS,
   EXTENSION_REMOVE_LINE,
   EXTENSION_STEP_LINES,
+  FAMILY_WORDS,
   INSTALL_LINES,
   SHELF_URL,
+  STUB_IDS,
+  THREE_D_IDS,
   extensionSetupLine,
   extensionsNoticeLines,
   leftoverPaths,

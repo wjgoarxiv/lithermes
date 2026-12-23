@@ -36,9 +36,9 @@ function ageInstall(hermesHome, from = "1.0.39") {
 
 const NOTICE_LINES = [
   "LitFamily extensions (optional, not installed):",
-  "skills that make files (decks, documents, sheets, figures, design, video covers) from https://github.com/wjgoarxiv/wjgoarxiv-skills",
-  "Ask Hermes for one, or run",
-  `\`${require("../src/lib/sessionNotices").EXTENSION_ASK_LINE}\``,
+  "17 skills that make files (decks, documents, sheets, figures, design, video covers, 3D scenes) from https://github.com/wjgoarxiv/wjgoarxiv-skills",
+  "Ask Hermes for a deck, or run",
+  `\`${require("../src/lib/sessionNotices").EXTENSION_ASK_PACK_LINE}\``,
   "either asks y/N before it installs",
 ];
 
@@ -182,12 +182,16 @@ test("an automatic update refused by a changed file leaves a notice for the next
   assert.equal(fs.existsSync(path.join(h, "lithermes", "notices", "update-blocked.shown.json")), false);
 });
 
-test("the installer's extension ids match the plugin's moved-skill list", () => {
-  const { EXTENSION_IDS } = require("../src/lib/sessionNotices");
+test("the installer's stub ids match the plugin's moved-skill list, and the pack adds the seven 3D scenes after them", () => {
+  const { EXTENSION_IDS, STUB_IDS } = require("../src/lib/sessionNotices");
   const contract = fs.readFileSync(path.join(pkg, "assets", "lithermes-plugin", "core_contract.py"), "utf8");
   const block = /MOVED_SKILL_FAMILIES = \{([^}]*)\}/.exec(contract)[1];
   const ids = [...block.matchAll(/"([a-z-]+)": "/g)].map((match) => match[1]);
-  assert.deepEqual(EXTENSION_IDS, ids);
+  assert.deepEqual(STUB_IDS, ids);
+  assert.deepEqual(EXTENSION_IDS, [...ids, "3d-director", "3d-build", "3d-lookdev", "3d-assets", "3d-web", "3d-review", "3d-plant"]);
+  for (const id of EXTENSION_IDS.slice(ids.length)) {
+    assert.equal(fs.existsSync(path.join(pkg, "assets", "lithermes-plugin", "skills", id)), false, `${id} has no stub in the plugin`);
+  }
 });
 
 test("an empty folder or a stray cache file in the plugin folder is named too, so no refusal is silent", async () => {

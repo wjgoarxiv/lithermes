@@ -16,9 +16,10 @@ const { readConfig, readExternalSkillDirsConfig } = require("./config");
 const { writeFileAtomic } = require("./files");
 const { describeSpawnFailure, spawnTool } = require("./hostExec");
 const { LitHermesError, assertStateParent, ensureHermesHome, expandHome } = require("./hermesDiscovery");
-const { EXTENSION_CLI, EXTENSION_IDS, SHELF_URL, leftoverPaths } = require("./sessionNotices");
+const { EXTENSION_CLI, EXTENSION_IDS, SHELF_URL, STUB_IDS, leftoverPaths } = require("./sessionNotices");
 
-// The same families as core_contract.MOVED_SKILL_FAMILIES (a test keeps them in step).
+// The same families as core_contract.MOVED_SKILL_FAMILIES for the ten stubs (a test keeps them in step), then
+// the 3D scenes, which have no stub.
 const EXTENSION_FAMILIES = {
   "lit-pptx": "decks",
   "lit-docx": "documents",
@@ -30,6 +31,13 @@ const EXTENSION_FAMILIES = {
   "visual-qa": "design",
   "lit-typographic-motion": "video-covers",
   "readme-studio": "video-covers",
+  "3d-director": "3dscenes",
+  "3d-build": "3dscenes",
+  "3d-lookdev": "3dscenes",
+  "3d-assets": "3dscenes",
+  "3d-web": "3dscenes",
+  "3d-review": "3dscenes",
+  "3d-plant": "3dscenes",
 };
 const VERBS = ["list", "check", "install", "update", "remove", "prune-backups", "prune-versions"];
 const VERB_FLAGS = {
@@ -303,7 +311,7 @@ function listBackups(home) {
 }
 
 function stalePluginBodies(home) {
-  return EXTENSION_IDS.filter((id) => {
+  return STUB_IDS.filter((id) => {
     try {
       const text = fs.readFileSync(path.join(home, "plugins", "lithermes", "skills", id, "SKILL.md"), "utf8");
       return !/^\s*stub: true$/m.test(text);
@@ -436,8 +444,9 @@ function variantsOf(root) {
 }
 
 // Where the extensions come from: --from <clone>, or this package's own shallow, sparse clone of
-// variants/lithermes/ in the cache folder. `refresh` pulls the cache first (update does).
-function resolveSource(flags, ctx, { refresh = false, write = false } = {}) {
+// variants/lithermes/ in the cache folder. `refresh` pulls the cache first (update does). `need` names the ids a
+// write must find: an older cached clone that lacks one of them is pulled first, as the shelf may have gained it since.
+function resolveSource(flags, ctx, { refresh = false, write = false, need = [] } = {}) {
   if (typeof flags.from === "string") {
     const root = path.resolve(expandHome(flags.from));
     const variants = variantsOf(root);
@@ -469,7 +478,8 @@ function resolveSource(flags, ctx, { refresh = false, write = false } = {}) {
     }
     return { kind: "cache", root, variants: variantsOf(root), fetched: true, label: `${variantsOf(root)} (fetched from ${SHELF_GIT})` };
   }
-  if (refresh) {
+  const lacking = need.some((id) => !lstat(path.join(variantsOf(root), id, "SKILL.md"))?.isFile());
+  if (refresh || lacking) {
     let result = runGit(["-C", root, "fetch", "--depth", "1", "--no-tags", "origin"], ctx.env);
     if (result.status !== 0 || result.error) throw gitFailure("fetch", result);
     result = runGit(["-C", root, "reset", "--hard", "--quiet", "FETCH_HEAD"], ctx.env);
@@ -660,7 +670,7 @@ function installOrUpdate(verb, flags, positionals, runtime) {
     return { ok: false, message: lines.join("\n") };
   }
   if (!work.length) return { ok: true, message: lines.join("\n") };
-  const source = resolveSource(flags, ctx, { refresh: verb === "update", write });
+  const source = resolveSource(flags, ctx, { refresh: verb === "update", write, need: verb === "install" ? work.map((record) => record.id) : [] });
   lines.push(`source: ${source.label}`);
   // A dry run never fetches, so an update can only compare with the copy already in the cache.
   if (verb === "update" && !write && source.kind === "cache") {
@@ -672,11 +682,18 @@ function installOrUpdate(verb, flags, positionals, runtime) {
   }
   const plans = [];
   let skipped = 0;
+  let waiting = 0;
   for (const record of work) {
     const sourceDir = path.join(source.variants, record.id);
     if (!source.pending) {
       const stat = lstat(sourceDir);
       if (!stat || stat.isSymbolicLink() || !stat.isDirectory() || !lstat(path.join(sourceDir, "SKILL.md"))?.isFile()) {
+        // A dry run never fetches; the cached copy may simply be older than the shelf, and --yes pulls it first.
+        if (verb === "install" && !write && source.kind === "cache") {
+          lines.push(`${record.id}: not in the cached copy yet; --yes fetches first and installs it`);
+          waiting += 1;
+          continue;
+        }
         // An install names what it wants, so a missing folder stops it; an update keeps the copy it has.
         if (verb === "install") throw fail(`LitHermes extensions: ${sourceDir} is missing or holds no SKILL.md. Nothing was changed.`, 3);
         lines.push(`${record.id}: kept as it is: ${sourceDir} is missing or holds no SKILL.md`);
@@ -710,7 +727,7 @@ function installOrUpdate(verb, flags, positionals, runtime) {
     lines.push(`${record.id}: ${verb === "update" ? "updated" : "copied"}: ${placed.dest} (receipt ${RECEIPT})`);
   }
   if (write && plans.length) lines.push("Start a new Hermes session (or restart the gateway) to load the change.");
-  return { ok: skipped === 0, message: lines.join("\n"), changes: write ? 0 : plans.length };
+  return { ok: skipped === 0, message: lines.join("\n"), changes: write ? 0 : plans.length + waiting };
 }
 
 function removeExtensions(flags, positionals, runtime) {

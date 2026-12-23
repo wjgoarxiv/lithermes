@@ -5,7 +5,7 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const { test } = require("node:test");
 const {
-  EXTENSION_CLI, EXTENSION_IDS, EXTENSION_REMOVE_LINE, EXTENSION_STEP_LINES, INSTALL_LINES, extensionSetupLine,
+  EXTENSION_CLI, STUB_IDS, EXTENSION_REMOVE_LINE, EXTENSION_STEP_LINES, INSTALL_LINES, extensionSetupLine,
 } = require("../src/lib/sessionNotices");
 
 // The Hermes install lines for one LitFamily extension: name it, check, move any old copy aside, copy, receipt.
@@ -57,7 +57,7 @@ const backups = (home) => {
 };
 
 test("every stub gives the extensions command, then the five install lines and the remove line, and no line that merges into skills/", () => {
-  for (const id of EXTENSION_IDS) {
+  for (const id of STUB_IDS) {
     const text = stub(id);
     const [command, install, remove] = codeBlocks(text, "Install for Hermes");
     assert.deepEqual(command, [`${EXTENSION_CLI} extensions install ${id} --yes`], `${id} command`);
@@ -76,7 +76,7 @@ test("every surface that tells the user to run the extension verbs uses one comm
     "docs/skills.md", "docs/skills.ko.md", "packages/lithermes-installer/src/lib/sessionNotices.js",
     "packages/lithermes-installer/src/lib/extensions.js", "packages/lithermes-installer/assets/lithermes-plugin/core_contract.py",
     "packages/lithermes-installer/assets/lithermes-plugin/install_notices.py",
-    ...EXTENSION_IDS.map((id) => `packages/lithermes-installer/assets/lithermes-plugin/skills/${id}/SKILL.md`)];
+    ...STUB_IDS.map((id) => `packages/lithermes-installer/assets/lithermes-plugin/skills/${id}/SKILL.md`)];
   for (const file of files) {
     const text = fs.readFileSync(path.join(repo, file), "utf8");
     assert.doesNotMatch(text, /@litfamily\/lithermes -- lithermes extensions/, `${file} names the package without @latest`);

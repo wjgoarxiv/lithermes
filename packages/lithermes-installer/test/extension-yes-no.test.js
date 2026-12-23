@@ -6,8 +6,8 @@ const { PassThrough } = require("node:stream");
 const { spawnSync } = require("node:child_process");
 const { test } = require("node:test");
 const { main, maybeOfferExtensions } = require("../src/cli");
-const { RECEIPT } = require("../src/lib/extensions");
-const { EXTENSION_IDS } = require("../src/lib/sessionNotices");
+const { RECEIPT, runExtensions } = require("../src/lib/extensions");
+const { EXTENSION_IDS, STUB_IDS } = require("../src/lib/sessionNotices");
 
 // Extensions install from one y/N answer: `extensions install|update|remove` ask at a terminal, and the end of a
 // product install offers the pack once. Everything runs in a throwaway Hermes home with a stand-in shelf clone.
@@ -222,7 +222,7 @@ test("C: one y/N at the end of install; a y installs the pack with no second com
   const b = box(t);
   const run = await offer(b, "y");
   assert.ok(run.asked, run.shown);
-  assert.match(run.shown, /LitFamily extensions \(optional\): install 10 skills that make files/);
+  assert.match(run.shown, /LitFamily extensions \(optional\): install 17 skills that make files \(decks, documents, sheets, figures, design, video covers, 3D scenes\)/);
   assert.ok(run.shown.includes("https://github.com/wjgoarxiv/wjgoarxiv-skills"), "says where it comes from");
   assert.ok(run.shown.includes(path.join(b.home, "skills")), "says where it goes");
   assert.equal(run.result, "installed");
@@ -250,13 +250,53 @@ test("C: a no or Enter installs nothing, leaves one line on how to add it later,
     const run = await offer(b, answer);
     assert.equal(run.result, "declined");
     assert.equal(fs.existsSync(skill(b, "lit-pptx")), false);
-    assert.match(run.logs, /extensions install lit-pptx/, "one line on how to add it later");
+    assert.match(run.logs, /extensions install --all`/, "one line on how to add it later");
     assert.doesNotMatch(run.logs, /--yes/, "that line is not the typed-in install command");
     assert.equal(JSON.parse(fs.readFileSync(declinedFile(b), "utf8")).declined, true);
     const again = await offer(b, null);
     assert.equal(again.asked, false, "the next update does not ask");
     assert.equal(again.result, null);
   }
+});
+
+// A person who installed the ten earlier and never said no is offered only the seven that are missing.
+function holdTen(b) {
+  const done = runExtensions("install", STUB_IDS, { "hermes-home": b.home, from: b.clone, yes: true }, { env: {} });
+  assert.equal(done.ok, true, done.message);
+}
+const THREE_D = EXTENSION_IDS.filter((id) => !STUB_IDS.includes(id));
+
+test("C: with the ten installed and no earlier no, the offer is the seven 3D skills only, and a y leaves the ten as they were", async (t) => {
+  const b = box(t);
+  holdTen(b);
+  const before = STUB_IDS.map((id) => fs.readFileSync(path.join(skill(b, id), RECEIPT), "utf8"));
+  assert.equal(THREE_D.length, 7);
+  const run = await offer(b, "y");
+  assert.ok(run.asked, run.shown);
+  assert.match(run.shown, /install 7 skills that make files \(3D scenes\) from https:\/\/github\.com\/wjgoarxiv\/wjgoarxiv-skills/);
+  assert.doesNotMatch(run.shown, /decks|documents/, "the ten are not offered again");
+  assert.equal(run.result, "installed");
+  for (const id of THREE_D) assert.ok(fs.existsSync(path.join(skill(b, id), RECEIPT)), id);
+  assert.deepEqual(STUB_IDS.map((id) => fs.readFileSync(path.join(skill(b, id), RECEIPT), "utf8")), before, "the ten keep their receipts");
+  assert.deepEqual(fs.readdirSync(path.join(b.home, "extension-backups")).filter((name) => !name.startsWith(".")), [], "nothing was moved aside");
+});
+
+test("C: with the ten installed, a no to the seven is remembered and the next run does not ask; an earlier no is never asked again", async (t) => {
+  const b = box(t);
+  holdTen(b);
+  const no = await offer(b, "");
+  assert.equal(no.result, "declined");
+  assert.match(no.logs, /extensions install --family 3dscenes/, "the later line names the 3D family, not a deck");
+  assert.equal(THREE_D.some((id) => fs.existsSync(skill(b, id))), false);
+  assert.equal((await offer(b, null)).asked, false);
+
+  const earlier = box(t);
+  holdTen(earlier);
+  fs.mkdirSync(path.dirname(declinedFile(earlier)), { recursive: true });
+  fs.writeFileSync(declinedFile(earlier), `${JSON.stringify({ schemaVersion: 1, declined: true, at: "2026-12-01T00:00:00.000Z" })}\n`);
+  const quiet = await offer(earlier, null);
+  assert.equal(quiet.asked, false);
+  assert.equal(quiet.result, null);
 });
 
 test("C: the product's own --yes, --dry-run, --json, --offline, CI and a non-terminal are never consent and never wait", async (t) => {
@@ -293,7 +333,7 @@ test("C: a skill of the user's with a pack name is left alone, left out of the q
   fs.mkdirSync(own, { recursive: true });
   fs.writeFileSync(path.join(own, "SKILL.md"), "---\nname: lit-docx\n---\nmine\n");
   const run = await offer(b, "y");
-  assert.match(run.shown, /install 9 skills that make files/);
+  assert.match(run.shown, /install 16 skills that make files/);
   assert.match(run.logs + run.shown, /lit-docx/);
   assert.equal(fs.readFileSync(path.join(own, "SKILL.md"), "utf8"), "---\nname: lit-docx\n---\nmine\n");
   assert.equal(fs.existsSync(path.join(b.home, "extension-backups", "lit-docx")), false);
@@ -315,8 +355,8 @@ test("C: the one-line notice replaces the command list when no question follows,
   assert.equal(run.status, 0, run.stderr);
   const block = run.stdout.split("\n").filter((line) => /LitFamily extensions/.test(line));
   assert.equal(block.length, 1, run.stdout);
-  assert.ok(/extensions install lit-pptx/.test(block[0]) && !/--yes/.test(block[0]), block[0]);
-  assert.doesNotMatch(run.stdout, /extensions install lit-pptx --yes/);
+  assert.ok(/extensions install --all`/.test(block[0]) && !/--yes/.test(block[0]), block[0]);
+  assert.doesNotMatch(run.stdout, /extensions install --all --yes/);
   for (const id of EXTENSION_IDS) assert.equal(fs.existsSync(skill(b, id)), false, `${id} was not installed by --yes`);
   assert.equal(fs.existsSync(declinedFile(b)), false);
 });
@@ -377,10 +417,10 @@ test("C on the real installer: an eleventh card asks the pack, and one y install
   const run = onPty(root, [...enterThrough(11), ["LIT 11/11", "y"]]);
   assert.equal(run.status, 0, run.text.slice(-2000));
   assert.match(run.text, /LitFamily extensions \[y\/N\]/);
-  assert.match(run.text, /install 10 skills that make files/);
+  assert.match(run.text, /install 17 skills that make files/);
   for (const id of EXTENSION_IDS) assert.ok(fs.existsSync(path.join(skillsOf(root), id, RECEIPT)), id);
   assert.equal(fs.existsSync(offerOf(root)), false);
-  assert.doesNotMatch(run.text, /extensions install lit-pptx --yes/);
+  assert.doesNotMatch(run.text, /extensions install --all --yes/);
 });
 
 test("C on the real installer: Enter installs nothing, the no is remembered, and the next install asks ten questions", { skip: !python && "needs python3 pty" }, (t) => {
@@ -390,7 +430,7 @@ test("C on the real installer: Enter installs nothing, the no is remembered, and
   assert.equal(fs.existsSync(skillsOf(root)), false, "nothing installed");
   assert.equal(JSON.parse(fs.readFileSync(offerOf(root), "utf8")).declined, true);
   const flat = first.text.replace(/[│\s]+/g, " ");
-  assert.match(flat, /Add them later: ask Hermes for a deck, or run `[^`]*extensions install lit-pptx`/);
+  assert.match(flat, /Add them later: ask Hermes for a deck, or run `[^`]*extensions install --all`/);
   const second = onPty(root, enterThrough(10));
   assert.equal(second.status, 0, second.text.slice(-2000));
   assert.doesNotMatch(second.text, /LitFamily extensions \[y\/N\]/);

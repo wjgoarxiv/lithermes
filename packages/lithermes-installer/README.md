@@ -58,7 +58,7 @@ On Telegram, use `/lit_loop` and `/lit_plan`. A prompt without `lit` starts no w
 
 ## Extensions
 
-LitHermes's core is complete and works on its own. Ten skills that make files (decks, documents, sheets, figures, design and video covers) are LitFamily extensions, kept on the extension shelf [`wjgoarxiv-skills`](https://github.com/wjgoarxiv/wjgoarxiv-skills). Install the ones you use alongside LitHermes to get the full LitFamily experience. Ask `lit` for a deck: Hermes asks once, and after your yes it installs the skill and makes the deck. [The ten extensions, and installing by hand](https://github.com/wjgoarxiv/lithermes/blob/main/docs/skills.md#moved-to-wjgoarxiv-skills).
+LitHermes's core is complete and works on its own. Seventeen skills that make files (decks, documents, sheets, figures, design, video covers and 3D scenes) are LitFamily extensions, kept on the extension shelf [`wjgoarxiv-skills`](https://github.com/wjgoarxiv/wjgoarxiv-skills). Install the ones you use alongside LitHermes to get the full LitFamily experience. Ask `lit` for a deck: Hermes asks once, and after your yes it installs the skill and makes the deck. The 3D scenes are added with the pack question at the end of `install` (the default is No); rendering needs Blender, which the pack does not install. [The extensions, and installing by hand](https://github.com/wjgoarxiv/lithermes/blob/main/docs/skills.md#moved-to-wjgoarxiv-skills).
 
 ## Check, update, remove
 

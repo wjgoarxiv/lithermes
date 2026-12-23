@@ -5,7 +5,9 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const { test } = require("node:test");
 const { EXTENSION_FAMILIES, RECEIPT, cacheDir } = require("../src/lib/extensions");
-const { EXTENSION_IDS, SHELF_URL } = require("../src/lib/sessionNotices");
+const { EXTENSION_IDS, SHELF_URL, STUB_IDS } = require("../src/lib/sessionNotices");
+
+const THREE_D = ["3d-director", "3d-build", "3d-lookdev", "3d-assets", "3d-web", "3d-review", "3d-plant"];
 
 // `lithermes extensions <verb>` in a throwaway Hermes home, user home and cache folder. The source is a
 // small stand-in for a wjgoarxiv-skills clone; the real shelf is probed separately (see the B report).
@@ -422,8 +424,10 @@ test("help, doctor and the families table name the verbs and stay in step with t
   assert.match(help.stdout, /extensions list\|check\|install\|update\|remove\|prune-backups\|prune-versions \[<id>\.\.\.\]/);
   const contract = fs.readFileSync(path.join(pkg, "assets", "lithermes-plugin", "core_contract.py"), "utf8");
   const block = /MOVED_SKILL_FAMILIES = \{([^}]*)\}/.exec(contract)[1];
-  assert.deepEqual(Object.fromEntries([...block.matchAll(/"([a-z-]+)": "([a-z-]+)"/g)].map((m) => [m[1], m[2]])), EXTENSION_FAMILIES);
+  const stubFamilies = Object.fromEntries([...block.matchAll(/"([a-z-]+)": "([a-z-]+)"/g)].map((m) => [m[1], m[2]]));
+  assert.deepEqual(Object.fromEntries(Object.entries(EXTENSION_FAMILIES).filter(([id]) => STUB_IDS.includes(id))), stubFamilies);
   assert.deepEqual(Object.keys(EXTENSION_FAMILIES), EXTENSION_IDS);
+  assert.deepEqual(Object.entries(EXTENSION_FAMILIES).filter(([, family]) => family === "3dscenes").map(([id]) => id), THREE_D);
 
   const b = box();
   const env = { PATH: process.env.PATH, HOME: b.user, XDG_CACHE_HOME: b.cache, NO_COLOR: "1", LITHERMES_NO_UPDATE_CHECK: "1", LITHERMES_NO_AUTO_UPDATE: "1" };
@@ -431,7 +435,7 @@ test("help, doctor and the families table name the verbs and stay in step with t
   assert.equal(run(b, ["install", "lit-pptx", "--from", b.clone, "--yes"]).status, 0);
   const doctor = spawnSync(process.execPath, [bin, "doctor", "--offline", "--hermes-home", b.home], { cwd: b.root, encoding: "utf8", env });
   assert.match(doctor.stdout, /moved skill copy: lit-pptx at .* \(local skills; receipt: installed \d{4}-[\d-]+T[\d:]+Z from .*\); the lithermes:lit-pptx stub hands over to it/);
-  assert.match(doctor.stdout, /^extensions: 1 of 10 installed, check clean$/m);
+  assert.match(doctor.stdout, /^extensions: 1 of 17 installed, check clean$/m);
 });
 
 test("an upgrade's notice points at extensions check when the profile needs a hand", () => {
@@ -449,4 +453,75 @@ test("an upgrade's notice points at extensions check when the profile needs a ha
   assert.match(upgraded.stdout, /This profile has one thing to look at \(a second copy or a folder without a receipt\): npx --package @litfamily\/lithermes@latest -- lithermes extensions check/);
   assert.equal(JSON.parse(fs.readFileSync(path.join(b.home, "lithermes", "notices", "extensions.json"), "utf8")).extensionsCheck, 1);
   assert.ok(fs.existsSync(path.join(old, "SKILL.md")), "nothing changes on its own");
+});
+
+test("the 3D scenes family is in the pack: list shows 17, and ids without a stub install, update and remove cleanly", () => {
+  const b = box();
+  for (const id of THREE_D) writeVariant(b.clone, id, "v1");
+  assert.equal(EXTENSION_IDS.length, 17);
+  const list = run(b, ["list"]);
+  assert.equal(list.status, 0, list.text);
+  assert.equal(list.text.split("\n").filter((line) => /^ {2}\S+ \([a-z0-9-]+\):/.test(line)).length, 17, list.text);
+  assert.match(list.text, /3d-director \(3dscenes\): not installed/);
+  const json = JSON.parse(run(b, ["list", "--json"]).stdout);
+  assert.deepEqual(json.records.filter((record) => record.family === "3dscenes").map((record) => record.id), THREE_D);
+
+  const one = run(b, ["install", "3d-director", "--from", b.clone, "--yes"]);
+  assert.equal(one.status, 0, one.text);
+  const live = path.join(b.home, "skills", "3d-director");
+  assert.deepEqual(tree(live), [RECEIPT, "SKILL.md", "references/guide.md"]);
+  const receipt = JSON.parse(fs.readFileSync(path.join(live, RECEIPT), "utf8"));
+  assert.equal(receipt.family, "3dscenes");
+  assert.match(run(b, ["list"]).text, /3d-director \(3dscenes\): installed /);
+  assert.equal(run(b, ["check"]).status, 0, "no stub is expected for it");
+  assert.match(run(b, ["check"]).text, /clean/);
+  assert.deepEqual(backups(b), [], "nothing was moved aside: there was no stub folder to replace");
+
+  const current = run(b, ["update", "--from", b.clone, "--yes"]);
+  assert.equal(current.status, 0, current.text);
+  assert.match(current.text, /3d-director: current/);
+  writeVariant(b.clone, "3d-director", "v2");
+  const updated = run(b, ["update", "3d-director", "--from", b.clone, "--yes"]);
+  assert.match(updated.text, /3d-director: updated: /, updated.text);
+
+  const removed = run(b, ["remove", "3d-director", "--yes"]);
+  assert.equal(removed.status, 0, removed.text);
+  assert.equal(fs.existsSync(live), false);
+  assert.equal(backups(b).length, 2, "the update and the removal each moved a copy aside, and no stub was put back");
+  assert.equal(fs.existsSync(path.join(b.home, "skills", "3d-director")), false);
+
+  const family = run(b, ["install", "--family", "3dscenes", "--from", b.clone, "--yes"]);
+  assert.equal(family.status, 0, family.text);
+  for (const id of THREE_D) assert.ok(fs.existsSync(path.join(b.home, "skills", id, RECEIPT)), id);
+  assert.match(run(b, ["install", "--family", "posters"]).text, /families: [^)]*3dscenes/);
+});
+
+test("an install that names a 3D id fetches the shelf first when the cached clone is older than the 3D editions", { skip: spawnSync("git", ["--version"]).status !== 0 }, () => {
+  const b = box();
+  const git = (...args) => spawnSync("git", args, { cwd: b.clone, encoding: "utf8", env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" } });
+  const commit = (message) => assert.equal(git("-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-qam", message).status, 0);
+  writeVariant(b.clone, "lit-docx", "v1");
+  for (const args of [["init", "-q", "-b", "main"], ["add", "."], ["-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-qm", "ten"]]) assert.equal(git(...args).status, 0);
+  const env = { GIT_CONFIG_COUNT: "2", GIT_CONFIG_KEY_0: `url.file://${b.clone}.insteadOf`, GIT_CONFIG_VALUE_0: `${SHELF_URL}.git`, GIT_CONFIG_KEY_1: "protocol.file.allow", GIT_CONFIG_VALUE_1: "always" };
+  assert.equal(run(b, ["install", "lit-docx", "--yes"], { env }).status, 0);
+  const src = cacheDir({ XDG_CACHE_HOME: b.cache });
+  const head = () => spawnSync("git", ["-C", src, "rev-parse", "HEAD"], { encoding: "utf8" }).stdout;
+  const first = head();
+
+  writeVariant(b.clone, "3d-director", "v1");
+  assert.equal(git("add", ".").status, 0);
+  commit("3d");
+  const dry = run(b, ["install", "3d-director"], { env });
+  assert.equal(dry.status, 0, dry.text);
+  assert.match(dry.text, /3d-director: not in the cached copy yet; --yes fetches first and installs it/);
+  assert.equal(head(), first);
+  const unrelated = run(b, ["install", "lit-docx", "--yes"], { env });
+  assert.equal(unrelated.status, 0, unrelated.text);
+  assert.equal(head(), first, "an id the cached clone already holds needs no fetch");
+
+  const done = run(b, ["install", "3d-director", "--yes"], { env });
+  assert.equal(done.status, 0, done.text);
+  assert.notEqual(head(), first, "the cache was refreshed first");
+  assert.match(done.text, /refreshed from/);
+  assert.ok(fs.existsSync(path.join(b.home, "skills", "3d-director", RECEIPT)));
 });

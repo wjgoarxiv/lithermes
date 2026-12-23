@@ -99,7 +99,7 @@ Hermes sets two limits here. It gives a plugin no sure way to keep a run going o
 
 ## Extensions
 
-LitHermes's core is complete and works on its own. Ten skills that make files are LitFamily extensions, kept on the extension shelf [`wjgoarxiv-skills`](https://github.com/wjgoarxiv/wjgoarxiv-skills). Install the ones you use alongside LitHermes to get the full LitFamily experience. You don't have to set anything up: ask `lit` for a deck, Hermes asks once whether to install the skill, and after your yes it installs it and makes the deck.
+LitHermes's core is complete and works on its own. Seventeen skills that make files are LitFamily extensions, kept on the extension shelf [`wjgoarxiv-skills`](https://github.com/wjgoarxiv/wjgoarxiv-skills). Install the ones you use alongside LitHermes to get the full LitFamily experience. You don't have to set anything up: ask `lit` for a deck, Hermes asks once whether to install the skill, and after your yes it installs it and makes the deck.
 
 | For | Extensions |
 | --- | --- |
@@ -108,6 +108,9 @@ LitHermes's core is complete and works on its own. Ten skills that make files ar
 | Figures | `lit-diagram-drawer`, `lit-schematic`, `lit-scientific-visualization` |
 | Web pages, and checking them | `frontend-ui-ux`, `visual-qa` |
 | Short films and README covers | `lit-typographic-motion`, `readme-studio` |
+| 3D scenes | `3d-director`, `3d-build`, `3d-lookdev`, `3d-assets`, `3d-web`, `3d-review`, `3d-plant` |
+
+The 3D scenes have no request that makes Hermes ask: say yes to the pack question at the end of `install` (the default is No), or run `npx --package @litfamily/lithermes@latest -- lithermes extensions install --family 3dscenes`. Rendering needs Blender, which the pack does not install.
 
 [Installing by hand, updating and removing them](./docs/skills.md#moved-to-wjgoarxiv-skills)
 

@@ -73,16 +73,24 @@ Install LitHermes, the lit workflow plugin for Hermes Agent, on this machine.
    - Finish bell: no bell; --bell
    - Permission mode: none recorded; --permission-mode safe|balanced|yolo (Hermes takes it per run, for example hermes --yolo)
    - Auto handoff: unchanged, off at first; --auto-handoff PERCENT|off (the percent of the context at which a handoff note is written; 40 suits a default Hermes)
+   - Extension pack: 17 skills that make decks, documents, workbooks, figures, web interfaces, covers and films, and 3D
+     scenes, from github.com/wjgoarxiv/wjgoarxiv-skills (3D rendering needs Blender, which the pack does not install).
+     The default is No. No answer, or "keep every default", means No: install nothing and say nothing more about it.
+     install --yes is not a yes to the pack.
    A different route for a Hermes that already has one also needs --reconfigure-model.
    Icon font: the install adds SymbolsNerdFontMono-Regular.ttf and its licence to ~/Library/Fonts on macOS or
    ${XDG_DATA_HOME:-~/.local/share}/fonts on Linux, only when no icon font is here, and asks nothing. Windows gets
    no font. If the download fails, the install says so in one line and still finishes.
    Visible surface: the goal card in hermes --tui and the HUD card of the classic CLI, both on by default.
 4. Wait for my yes before you change anything. Use only the official npm package @litfamily/lithermes: add no
-   other source, clone no repository, copy no plugin files by hand, and do not approve hooks, trust or sign-in for me.
+   other source (the one exception is the extension pack, after my yes to it), clone no repository, copy no plugin
+   files by hand, and do not approve hooks, trust or sign-in for me.
 5. Install, with the flags for my other answers at the end:
    npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes
    The same line updates it later and keeps my saved choices.
+   Only if I said yes to the extension pack, and only after the install finished, run this (add the same
+   --hermes-home PATH as the install, if you gave one):
+   npx --yes --package @litfamily/lithermes@latest -- lithermes extensions install --all --yes
 6. Verify with:
    npx --yes --package @litfamily/lithermes@latest -- lithermes doctor --offline
    Report every line that is not PASS. "loaded plugin: PARTIAL" is expected offline, and model routes may show

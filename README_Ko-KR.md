@@ -99,7 +99,7 @@ Hermes에는 한계가 두 가지 있습니다. 턴이 끝난 뒤에도 실행�
 
 ## 확장
 
-LitHermes의 코어는 그 자체로 완성되어 있고, 혼자서도 제대로 돌아갑니다. 파일을 만드는 스킬 열 개는 LitFamily 확장이 되어 확장 선반 [`wjgoarxiv-skills`](https://github.com/wjgoarxiv/wjgoarxiv-skills)에 있습니다. 쓰는 것만 골라 LitHermes 옆에 설치하면 LitFamily를 온전히 쓸 수 있습니다. 미리 준비할 것은 없습니다. `lit`으로 발표자료를 부탁하면 Hermes가 설치할지 한 번 묻고, 예라고 하면 설치해서 발표자료까지 만듭니다.
+LitHermes의 코어는 그 자체로 완성되어 있고, 혼자서도 제대로 돌아갑니다. 파일을 만드는 스킬 열일곱 개는 LitFamily 확장이 되어 확장 선반 [`wjgoarxiv-skills`](https://github.com/wjgoarxiv/wjgoarxiv-skills)에 있습니다. 쓰는 것만 골라 LitHermes 옆에 설치하면 LitFamily를 온전히 쓸 수 있습니다. 미리 준비할 것은 없습니다. `lit`으로 발표자료를 부탁하면 Hermes가 설치할지 한 번 묻고, 예라고 하면 설치해서 발표자료까지 만듭니다.
 
 | 용도 | 확장 |
 | --- | --- |
@@ -108,6 +108,9 @@ LitHermes의 코어는 그 자체로 완성되어 있고, 혼자서도 제대로
 | 그림 | `lit-diagram-drawer`, `lit-schematic`, `lit-scientific-visualization` |
 | 웹 화면과 화면 점검 | `frontend-ui-ux`, `visual-qa` |
 | 짧은 영상과 README 커버 | `lit-typographic-motion`, `readme-studio` |
+| 3D 장면 | `3d-director`, `3d-build`, `3d-lookdev`, `3d-assets`, `3d-web`, `3d-review`, `3d-plant` |
+
+3D 장면 스킬은 Hermes가 먼저 묻는 요청이 없습니다. `install` 끝의 확장 묶음 질문(기본값은 아니오)에 예라고 하거나 `npx --package @litfamily/lithermes@latest -- lithermes extensions install --family 3dscenes`를 실행하세요. 렌더링에는 Blender가 필요하고, 묶음이 설치해 주지는 않습니다.
 
 [직접 설치하고, 업데이트하고, 빼는 방법](./docs/skills.ko.md#wjgoarxiv-skills로-옮겨-간-스킬)
 
