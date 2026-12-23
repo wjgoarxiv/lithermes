@@ -112,6 +112,16 @@ LitHermes's core is complete and works on its own. Seventeen skills that make fi
 
 The 3D scenes have no request that makes Hermes ask: say yes to the pack question at the end of `install` (the default is No), or run `npx --package @litfamily/lithermes@latest -- lithermes extensions install --family 3dscenes`. Rendering needs Blender, which the pack does not install.
 
+The two pictures below are pack examples; LitHermes itself does not draw them.
+
+**A drawing from `lit-schematic`,** with the equipment in its real shape: a tank, a pump, a heater and a stirred reactor on one P&ID.
+
+<p align="center"><img src="./docs/assets/showcase/pid-reactor-feed.webp" width="860" alt="Pack example: a P&amp;ID of a reactor feed train in black line work. Feed tank TK-101, pump P-101, heater E-101 and stirred reactor R-101 are drawn in front view, with control valves TV-201 and LV-101, relief valve PSV-101, instrument bubbles, a legend and a title block." /></p>
+
+**A 3D picture from `3d-plant`,** which built this gas hydrate lab rig from a P&ID of its own.
+
+<p align="center"><img src="./docs/assets/showcase/3d-lab-rig.webp" width="860" alt="Pack example: a photoreal render of a gas hydrate lab rig. A red gas cylinder stands beside a bench with a syringe pump, a gas chromatograph and a steel view cell in a glass water bath, and two black hoses join the bath to a chiller on the floor." /></p>
+
 [Installing by hand, updating and removing them](./docs/skills.md#moved-to-wjgoarxiv-skills)
 
 ## Check, update, remove

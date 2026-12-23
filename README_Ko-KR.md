@@ -112,6 +112,16 @@ LitHermes의 코어는 그 자체로 완성되어 있고, 혼자서도 제대로
 
 3D 장면 스킬은 Hermes가 먼저 묻는 요청이 없습니다. `install` 끝의 확장 묶음 질문(기본값은 아니오)에 예라고 하거나 `npx --package @litfamily/lithermes@latest -- lithermes extensions install --family 3dscenes`를 실행하세요. 렌더링에는 Blender가 필요하고, 묶음이 설치해 주지는 않습니다.
 
+아래 두 그림은 팩의 예시이고, LitHermes가 직접 그린 것은 아닙니다.
+
+**`lit-schematic`으로 그린 도면입니다.** 탱크, 펌프, 히터, 교반 반응기를 실제 생김새대로 P&ID 한 장에 담았습니다.
+
+<p align="center"><img src="./docs/assets/showcase/pid-reactor-feed.webp" width="860" alt="팩의 예시: 검은 선으로 그린 반응기 공급 라인 P&amp;ID. 공급 탱크 TK-101, 펌프 P-101, 히터 E-101, 교반 반응기 R-101을 정면에서 본 모습으로 그렸고, 제어 밸브 TV-201과 LV-101, 안전밸브 PSV-101, 계기 기호, 범례, 표제란이 있습니다." /></p>
+
+**`3d-plant`로 만든 3D 그림입니다.** 가스 하이드레이트 실험 장치의 P&ID를 읽어 3D로 옮겼습니다.
+
+<p align="center"><img src="./docs/assets/showcase/3d-lab-rig.webp" width="860" alt="팩의 예시: 가스 하이드레이트 실험 장치의 실사 렌더. 빨간 가스 실린더 옆 실험대에 시린지 펌프, 가스 크로마토그래프, 유리 수조에 담긴 강철 뷰 셀이 놓여 있고, 바닥의 칠러가 검은 호스 두 가닥으로 수조와 이어져 있습니다." /></p>
+
 [직접 설치하고, 업데이트하고, 빼는 방법](./docs/skills.ko.md#wjgoarxiv-skills로-옮겨-간-스킬)
 
 ## 점검, 업데이트, 삭제
