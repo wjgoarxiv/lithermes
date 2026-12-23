@@ -210,7 +210,8 @@ class Q05AddedComments(_HookCase):
 
     def test_python_hash_comment_and_no_verdict_words(self):
         self.edit("src/b.py", "# note\nx = 1\n")
-        block = self.context()
+        # The temporary workspace's random name can hold any word, so its path is not judged.
+        block = self.context().replace(str(self.ws), "")
         self.assertIn('"# note"', block)
         for word in ("good", "bad", "redundant", "remove"):
             self.assertNotIn(word, block.split("</lithermes-added-comments>")[0].split("Judge")[0].lower().replace("lithermes", ""))
