@@ -418,6 +418,8 @@ class LeftOutGuard(ZeroTouchCase):
         self.assertIsNone(self.term("rm plans/old/0.txt"), "one named file, as for a file over 5 MB")
         (self.ws / "plans" / "old" / "made-by-the-run").mkdir()
         self.assertIsNone(self.term("rm -rf plans/old/made-by-the-run"))
+        with patch.object(autopilot.snap, "birth_ms", return_value=None):
+            self.assertIsNotNone(self.term("rm -rf plans/old/made-by-the-run"), "not known when it was made")
         self.assertIsNone(self.term("rm -rf plans/small* docs/*.md"))
 
     def test_the_start_note_and_end_report_name_the_left_out_folders(self):

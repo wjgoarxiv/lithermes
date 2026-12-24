@@ -16,11 +16,13 @@ A restore deletes nothing: what it writes over, and with ``--exact`` what it tak
 
 from __future__ import annotations
 
+import ctypes
 import json
 import os
 import re
 import stat
 import subprocess
+import sys
 import time
 import unicodedata
 from pathlib import Path
@@ -318,8 +320,32 @@ def take_snapshot(root: Path | str, work_id: str, limits: dict[str, Any] | None 
             pass
 
 
-def _birth_ms(st: os.stat_result) -> float:
-    return getattr(st, "st_birthtime", 0) * 1000
+def _statx_birth_ms(path: Path | str) -> float | None:
+    """Linux keeps the time a file was made, but ``os.stat`` does not give it: this asks ``statx`` in the C library."""
+    try:
+        statx = ctypes.CDLL(None, use_errno=True).statx
+        found = ctypes.create_string_buffer(256)
+        at_fdcwd, no_follow, want_birth = -100, 0x100, 0x800
+        if statx(at_fdcwd, os.fsencode(path), no_follow, want_birth, found) != 0:
+            return None
+    except (AttributeError, OSError, TypeError, ValueError):
+        return None
+    if not int.from_bytes(found.raw[0:4], sys.byteorder) & want_birth:
+        return None
+    seconds = int.from_bytes(found.raw[80:88], sys.byteorder, signed=True)
+    nanos = int.from_bytes(found.raw[88:92], sys.byteorder)
+    return seconds * 1000 + nanos / 1e6
+
+
+def birth_ms(path: Path | str) -> float | None:
+    """When the file or folder at ``path`` was made, in ms; None when this system does not say."""
+    st = os.lstat(path)
+    born = getattr(st, "st_birthtime", None)
+    if born is not None:
+        return born * 1000
+    if os.name == "nt":
+        return st.st_ctime * 1000  # on Windows, before Python 3.12, this is the time it was made
+    return _statx_birth_ms(path) if sys.platform.startswith("linux") else None
 
 
 def restore_snapshot(root: Path | str, work_id: str, exact: bool = False) -> dict[str, Any]:
@@ -426,8 +452,8 @@ def restore_snapshot(root: Path | str, work_id: str, exact: bool = False) -> dic
                 rel = item["rel"]
                 if unicodedata.normalize("NFC", rel) in kept or id_of(rel) in kept_ids:
                     continue
-                st = stat_of(rel)
-                if rel in large or (st is not None and _birth_ms(st) < taken_at):
+                born = birth_ms(at(rel)) if stat_of(rel) else taken_at
+                if rel in large or born is None or born < taken_at:  # not known when: it stays
                     older.append(rel)
                     continue
                 set_aside(rel)

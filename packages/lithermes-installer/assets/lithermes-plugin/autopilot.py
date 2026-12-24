@@ -1796,9 +1796,10 @@ def _left_out_delete_rule(state: dict[str, Any], root: Path, command: str, folde
         if run_start is None:
             return False
         try:
-            return os.lstat(base_abs).st_birthtime * 1000 <= run_start
-        except (AttributeError, OSError):
+            born = snap.birth_ms(base_abs)
+        except OSError:
             return False
+        return born is None or born <= run_start  # not known when: taken as the user's
 
     for target in _delete_targets(command, folder, root):
         rel = rel_of(target)

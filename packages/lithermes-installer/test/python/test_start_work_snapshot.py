@@ -14,9 +14,11 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 import unicodedata
 import unittest
 from pathlib import Path
+from unittest import mock
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _ASSET_DIR = os.path.normpath(os.path.join(_HERE, "..", "..", "assets", "lithermes-plugin"))
@@ -83,6 +85,18 @@ class SnapshotCase(unittest.TestCase):
         done = snap.restore_snapshot(self.root, "work-big", exact=True)
         self.assertEqual(done["removed"], ["later.txt"])
         self.assertTrue((self.root / "plans" / "old" / "39.txt").exists())
+
+    def test_knows_when_a_file_was_made_and_keeps_one_it_cannot_tell(self):
+        # os.stat has no such time on Linux: `--exact` took nothing away there, and a left-out folder could be deleted.
+        before = time.time() * 1000
+        later = self.root / "later.txt"
+        later.write_text("new\n", encoding="utf-8")
+        self.assertLess(abs(snap.birth_ms(later) - before), 60_000)
+        self.assertTrue(snap.take_snapshot(self.root, "work-born", LIMITS)["ok"])
+        (self.root / "made.txt").write_text("new\n", encoding="utf-8")
+        with mock.patch.object(snap, "birth_ms", return_value=None):
+            done = snap.restore_snapshot(self.root, "work-born", exact=True)
+        self.assertEqual((done["removed"], done["kept_older"]), ([], ["made.txt"]))
 
     def test_a_file_over_the_size_limit_does_not_count_toward_the_total(self):
         (self.root / "docs" / "big.bin").write_bytes(b"x" * 4096)
