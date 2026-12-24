@@ -49,6 +49,7 @@ try:
     from . import autopilot_shell as sh
     from . import goal_pipeline as _goal_pipeline
     from . import park_ping
+    from . import plain_forms as plain
     from . import start_work_snapshot as snap
     from . import zero_touch as zt
     from .child_env import scrubbed_env
@@ -60,6 +61,7 @@ except (ImportError, ModuleNotFoundError):
     import autopilot_shell as sh
     import goal_pipeline as _goal_pipeline
     import park_ping
+    import plain_forms as plain
     import start_work_snapshot as snap
     import zero_touch as zt
     from child_env import scrubbed_env
@@ -202,6 +204,9 @@ def state_file(run_dir: Path) -> Path:
 
 MAX_STATE_BYTES = 1_000_000
 MAX_COMMAND_BYTES = 4096
+# The text rules outlast the host's hook time on a longer command, so a zero-touch run reads only its plain forms.
+TOO_LONG = "the command is too long"
+MAX_FORMS_SECONDS = 4.0
 # Refused in both modes, never parked, and checked again before `lit approve` / `lit approve x` runs a step.
 CREDENTIAL_REFUSAL = "it prints a credential (a token, a git credential or the environment)"
 
@@ -419,6 +424,112 @@ def _read_grants(state: dict[str, Any]) -> tuple[Path, ...]:
     return tuple(Path(grant) for grant in [*state.get("grants", []), *plan])
 
 
+MAX_NAMED_READS = 8
+_NAMED_PATH_RE = re.compile(r"(?<![^\s\"'`=:,])(?:([\"'`])((?:~/|/)[^\"'`\n]+)\1|((?:~/|/)(?:\\.|[^\s\\\"'`<>|])+))")
+_NOT_TO_READ_RE = re.compile(
+    r"\b(?:do|can|ca|may|must|should|need|wo)\s?n(?:o|['’])?t\b"
+    r"|\b(?:never|without|except|ignor\w*|avoid\w*|skip\w*|exclud\w*|omit\w*)\b"
+    r"|\b(?:all|every\w*|any\w*) but\b"
+    r"|지\s*(?:마|말)|(?:보|읽|열|건드리|쓰|하)지\s*않|안\s?(?:봐|보|읽|열)|말고|금지|빼고|제외|무시",
+    re.IGNORECASE,
+)
+_MAY_BE_SECRET_RE = re.compile(
+    r"token|secret|passw|credential|cookie|history|wallet|vault|private|service[-_]?account"
+    r"|(?:^|[-_.])auth(?:[-_.]|$)|(?:gpg|asc|kdbx?|ovpn|sqlite3?|db)$",
+    re.IGNORECASE,
+)
+_PARTICLE_RE = re.compile(
+    r"[)\]}>.,;:!?\"'`]*(?:을|를|은|는|이|가|의|와|과|도|만|로|으로|에|에서|에는|에도|부터|까지|랑|이랑|하고|이나|나|처럼|보고|읽고)[.,!?]*$"
+)
+_PASTED_RE = re.compile(r"<pasted_content\b[^>]*>[\s\S]*?(?:</pasted_content\b[^>]*>|$)")
+_LEFTOVER_CLOSE_RE = re.compile(r"</(?:pasted_content|system-reminder|task-notification|cross-session-message|teammate-message)\b")
+
+
+def _named_path(written: str, root: Path) -> str | None:
+    """One file a typed prompt names by its full path, or None: never a folder, a secret-named file,
+    a file behind a link into a host tool's own folder, or one under a hidden name of the home folder."""
+    typed = re.sub(r"^~(?=/)", str(Path.home()), written)
+    plain = re.sub(r"[)\]}>.,;:!?]+$", "", typed)
+    for candidate in (typed, plain, re.sub(r"(:\d+){1,2}$", "", plain), _PARTICLE_RE.sub("", plain)):
+        if len(candidate) < 2 or not os.path.exists(candidate):
+            continue
+        try:
+            target = os.path.realpath(candidate)
+            if not stat.S_ISREG(os.stat(target).st_mode):
+                continue
+        except OSError:
+            continue
+        if any(sh.protected_reason(Path(each)) or _MAY_BE_SECRET_RE.search(Path(each).name) for each in (candidate, target)):
+            return None
+        hidden_home = False
+        for home in sh.account_homes():
+            rel = Path(os.path.relpath(target, str(sh._real(home)))).as_posix()
+            if rel != ".." and not rel.startswith("../") and rel.split("/")[0].startswith("."):
+                hidden_home = True
+        if hidden_home:
+            return None
+        if os.path.islink(candidate):
+            folders = [home / ".hermes" for home in sh.account_homes()]
+            if os.environ.get("HERMES_HOME"):
+                folders.append(Path(os.environ["HERMES_HOME"]))
+            lexical = Path(candidate)
+            if not lexical.is_absolute():
+                lexical = root / lexical
+            if any(sh._inside(Path(target), sh._real(folder)) and not sh._inside(lexical, folder) for folder in folders):
+                return None
+        return target
+    return None
+
+
+def _record_named_reads(state: dict[str, Any], raw: str, root: Path) -> None:
+    """Keeps the paths a typed prompt names for this asking run (newest first, at most eight).
+
+    A paste is not the user's own words, also one that is never closed; a closing host mark left over
+    means one closed early, and such a prompt opens nothing. A prompt that forbids or leaves out
+    anything also opens nothing, wherever the word stands."""
+    if _zero_touch(state):
+        return
+    typed = _PASTED_RE.sub(" ", str(raw or ""))
+    if _LEFTOVER_CLOSE_RE.search(typed):
+        return
+    if _NOT_TO_READ_RE.search(_NAMED_PATH_RE.sub(" ", typed)):
+        return
+    named: list[str] = []
+    for match in list(_NAMED_PATH_RE.finditer(typed))[:64]:
+        written = match.group(2) or re.sub(r"\\(.)", r"\1", match.group(3) or "")
+        got = _named_path(written, root)
+        if got and got not in named:
+            named.append(got)
+    if named:
+        state["named_reads"] = list(dict.fromkeys([*named, *(state.get("named_reads") or [])]))[:MAX_NAMED_READS]
+
+
+def _named_reader_allowed(state: dict[str, Any], command: str, cwd: Path) -> bool:
+    """A plain reader chain over exactly the files the user named: that file, never a folder."""
+    named = {os.path.realpath(str(path)) for path in (state.get("named_reads") or [])}
+    if not named:
+        return False
+    segments, problem = sh.split_command(str(command or ""))
+    if problem or not segments:
+        return False
+    seen = False
+    for segment in segments:
+        words = sh.words_of(segment.text)
+        if not words or words[0] not in {"cat", "head", "tail", "wc"}:
+            return False
+        operands = [word for word in words[1:] if not word.startswith("-")]
+        if not operands:
+            return False
+        for word in operands:
+            if any(ch in word for ch in "*?[{") or "$" in word or "`" in word:
+                return False
+            target = sh.resolve_word(word, cwd)
+            if os.path.realpath(target) not in named or sh.protected_reason(target, reading=True):
+                return False
+            seen = True
+    return seen
+
+
 def parse_plan(text: str, worktree: Path) -> PlanInfo:
     info = PlanInfo()
     section = ""
@@ -497,6 +608,11 @@ def _choose_autonomy(state: dict[str, Any], root: Path, run_dir: Path) -> None:
     state["project_snapshot"] = taken
     if taken.get("ok"):
         state["autonomy"] = "zero-touch"
+        if _left_out_dirs(state):
+            state["autonomy_note"] = (
+                f"The project is too large for one restore point, so it {_left_out_text(state)}; "
+                "a change or a delete in there cannot be undone. This run refuses to delete those folders whole."
+            )
     else:
         state["autonomy_note"] = (
             f"There is no snapshot of the project ({str(taken.get('reason') or 'unknown reason')[:160]}), "
@@ -847,6 +963,8 @@ def start_display(state: dict[str, Any]) -> str:
             "of dangerous ones is refused and listed in one report when the run ends. "
             f"To undo the run's changes: `hermes lithermes restore {run_id}`."
         ]
+        if state.get("autonomy_note"):
+            lines.append(str(state["autonomy_note"]))
     else:
         lines = ["Autopilot: on. Risky steps are parked in one list for the end of the run."]
         if state.get("autonomy_note"):
@@ -1170,6 +1288,17 @@ def _park(run_dir: Path, state: dict[str, Any], session_id: str, entry: dict[str
         if same:
             existing["asked"] = int(existing.get("asked", 1)) + 1
             existing["last_seen"] = _now()
+            # Backlog 9.247: a step parked again after a file it names changed takes the new stamps and
+            # leaves the shown list, so it is shown once more before an answer runs it.
+            if kind != "boundary" and _changed_targets(existing):
+                existing["targets"] = _parked_targets(
+                    str(existing.get("command") or ""), Path(str(existing.get("cwd") or state.get("worktree") or "."))
+                )
+                snapshot = state.get("snapshot")
+                if isinstance(snapshot, dict):
+                    snapshot["steps"] = [s for s in snapshot.get("steps", []) if s.get("id") != existing.get("id")]
+                    state["snapshot_digest"] = snapshot_digest(snapshot)
+                    _DIGESTS[str(snapshot.get("id"))] = state["snapshot_digest"]
             _save(run_dir, state)
             return (
                 f"This call is already parked as {existing['id']} (asked {existing['asked']} times). "
@@ -1319,6 +1448,8 @@ def _guard_held(run_dir: Path, name: str, payload: dict[str, Any], session_id: s
                 reason = sh.protected_reason(path, reading=True)
                 if reason:
                     return _block(_refused_message(f"it reads {reason}"))
+                if name == "read_file" and not sh._inside(path, root) and _MAY_BE_SECRET_RE.search(path.name):
+                    return _block(_refused_message("it reads a file whose name says secret, token, password or credential"))
                 continue
             reason = sh.write_refusal(path, root, state_file=own_state)
             if not reason and sh._real(path) == sh._real(session_index_path()):
@@ -1411,6 +1542,8 @@ def _guard_terminal(run_dir: Path, state: dict[str, Any], root: Path, payload: d
         return _block(_refused_message(CREDENTIAL_REFUSAL))
     workdir = payload.get("workdir")
     cwd = Path(os.path.normpath(Path(str(workdir)).expanduser())) if workdir else Path.cwd()
+    if _named_reader_allowed(state, command, cwd):
+        return None
 
     def judge(folder: Path) -> Any:
         return sh.classify(
@@ -1549,10 +1682,201 @@ def _hidden_rule(state: dict[str, Any], root: Path, command: str, folder: Path, 
     )
 
 
+def _left_out_dirs(state: dict[str, Any]) -> list[str]:
+    """The folders of a project over the snapshot limits that the restore point does not hold, first by name."""
+    snap_shot = state.get("project_snapshot") or {}
+    seen: list[str] = []
+    for name in [*(snap_shot.get("left_out") or []), *(snap_shot.get("large_in") or [])]:
+        if name not in seen:
+            seen.append(str(name))
+    return seen
+
+
+def _left_out_text(state: dict[str, Any]) -> str:
+    dirs = _left_out_dirs(state)
+    snap_shot = state.get("project_snapshot") or {}
+    named = ", ".join(
+        code_span(str(name) if name else "the project folder")
+        if name in (snap_shot.get("left_out") or [])
+        else f"files over 5 MB in {code_span(str(name) if name else 'the project folder')}"
+        for name in dirs[:5]
+    )
+    more = f" and {len(dirs) - 5} more (listed in the run record)" if len(dirs) > 5 else ""
+    return f"leaves out {named}{more}"
+
+
+def _covers_rel(cover: str, inside: str) -> bool:
+    cover, inside = sh._fold(cover), sh._fold(inside)
+    if cover in {"", "."}:
+        return True
+    return inside == cover or inside.startswith(cover + "/")
+
+
+def _brace_expand(word: str) -> list[str]:
+    start = word.find("{")
+    if start < 0:
+        return [word]
+    end = word.find("}", start)
+    if end < 0 or "," not in word[start:end]:
+        return [word]
+    return [word[:start] + part + word[end + 1:] for part in word[start + 1:end].split(",")]
+
+
+def _delete_targets(command: str, folder: Path, root: Path) -> list[Path]:
+    """The paths a recursive delete in ``command`` takes, with each ``cd`` of the command followed."""
+    segments, problem = sh.split_command(command)
+    if problem or not segments:
+        segments = [sh.Segment(command, "")]
+    current = folder
+    targets: list[Path] = []
+    for segment in segments:
+        words = sh.words_of(segment.text) or segment.text.replace('"', "").replace("'", "").split()
+        while words and words[0].startswith("("):
+            words[0] = words[0].lstrip("(")
+            if words[0]:
+                break
+            words = words[1:]
+        if words:
+            words[-1] = words[-1].rstrip(")")
+        if not words or not words[0]:
+            continue
+        if words[0] == "cd" and len(words) == 2 and words[1] != "-":
+            current = sh.resolve_word(words[1], current)
+            continue
+        if words[0] == "rm":
+            flags = [w for w in words[1:] if w.startswith("-") and w != "--"]
+            recursive = any("r" in w.lstrip("-") or "R" in w.lstrip("-") for w in flags if not w.startswith("--")) or "--recursive" in flags
+            if recursive:
+                for word in words[1:]:
+                    if word == "--" or (word.startswith("-") and word != "-"):
+                        continue
+                    for expanded in _brace_expand(word):
+                        targets.append(sh.resolve_word(expanded, current))
+            continue
+        if words[0] == "find":
+            paths = []
+            for word in words[1:]:
+                if word.startswith("-") or word in {"(", ")"}:
+                    break
+                paths.append(word)
+            deleting = "-delete" in words or any(
+                word == "-exec" and index + 1 < len(words) and Path(words[index + 1]).name == "rm"
+                for index, word in enumerate(words)
+            )
+            if deleting:
+                for word in paths or ["."]:
+                    targets.append(sh.resolve_word(word, current))
+    return targets
+
+
+def _left_out_delete_rule(state: dict[str, Any], root: Path, command: str, folder: Path) -> str | None:
+    """A recursive delete no restore would undo: of a left-out folder (or one holding it, or a glob
+    that can match it), of its large files' folder, or of something in a left-out folder that was
+    there before the run. A folder the run made itself inside one may be deleted."""
+    dirs = _left_out_dirs(state)
+    if not dirs:
+        return None
+    import fnmatch as _fnmatch
+
+    snap_shot = state.get("project_snapshot") or {}
+    left_out = [str(name) for name in (snap_shot.get("left_out") or [])]
+    run_start = _run_start_ms(state)
+
+    def rel_of(path: Path) -> str | None:
+        try:
+            rel = sh._real(path)
+            base = sh._real(root)
+            if not (str(rel) == str(base) or str(rel).startswith(str(base) + os.sep)):
+                return None
+            return Path(os.path.relpath(rel, base)).as_posix()
+        except (OSError, ValueError):
+            return None
+
+    def older_than_run(base_abs: Path) -> bool:
+        if run_start is None:
+            return False
+        try:
+            return os.lstat(base_abs).st_birthtime * 1000 <= run_start
+        except (AttributeError, OSError):
+            return False
+
+    for target in _delete_targets(command, folder, root):
+        rel = rel_of(target)
+        if rel is None and _inside_root(target, root):
+            try:
+                rel = target.relative_to(root).as_posix()
+            except ValueError:
+                continue
+        if rel is None:
+            continue
+        spell = sh._real(target)
+        rel = rel_of(spell) or rel
+        parts = rel.split("/") if rel not in {"", "."} else []
+        glob_at = next((i for i, part in enumerate(parts) if any(ch in part for ch in "*?[{")), -1)
+        base_rel = "/".join(parts[:glob_at]) if glob_at > 0 else ("." if glob_at == 0 else rel)
+        base_abs = root.joinpath(*base_rel.split("/")) if base_rel not in {"", "."} else root
+
+        def takes(name: str) -> bool:
+            if glob_at < 0:
+                return _covers_rel(rel, name)
+            if name == "" or not _covers_rel(base_rel, name) or base_rel == name:
+                return False
+            rest = name[len(base_rel) + 1:] if base_rel != "." else name
+            first = rest.split("/")[0]
+            pattern = parts[glob_at]
+            return any(ch in pattern for ch in "[{") or _fnmatch.fnmatchcase(sh._fold(first), sh._fold(pattern))
+
+        if any(takes(name) for name in dirs):
+            return zt.RULE["uncovered"]
+        if any(_covers_rel(name, base_rel) and older_than_run(base_abs) for name in left_out):
+            return zt.RULE["uncovered"]
+    return None
+
+
+def _inside_root(path: Path, root: Path) -> bool:
+    try:
+        rel = Path(os.path.relpath(sh._real(path), sh._real(root))).as_posix()
+    except (OSError, ValueError):
+        return False
+    return rel == "." or not rel.startswith("../")
+
+
 def _zero_rule(
     run_dir: Path, state: dict[str, Any], root: Path, command: str, folder: Path, session_id: str, *, alternate: bool = False
 ) -> str | None:
-    """The denylist rule a terminal command breaks when judged from ``folder``, or None when it may run."""
+    """The denylist rule a terminal command breaks when judged from ``folder``, or None when it may run. A command the
+    rules refuse as typed is judged once more in its plain forms, when `plain_forms` understood all of it."""
+
+    def judge(text: str) -> str | None:
+        for reading in (text, *plain.other_readings(text)):
+            rule = _typed_rule(run_dir, state, root, reading, folder, session_id, alternate=alternate) or zt.left_folder_rule(
+                reading, str(folder), writable=_writable_for(state, root), protected=zt.inside_protected
+            )
+            if rule:
+                return rule
+        return None
+
+    too_long = len(command.encode("utf-8", "replace")) > MAX_COMMAND_BYTES
+    rule = TOO_LONG if too_long else judge(command)
+    if rule is None:
+        return None
+    until = time.monotonic() + MAX_FORMS_SECONDS
+    forms = plain.plain_forms(command, folder)
+    if forms is None:
+        return rule
+    for form in forms:
+        if time.monotonic() > until or judge(form):
+            return rule
+    return None
+
+
+def _typed_rule(
+    run_dir: Path, state: dict[str, Any], root: Path, command: str, folder: Path, session_id: str, *, alternate: bool = False
+) -> str | None:
+    """The rule one spelling of a command breaks, read as it stands."""
+    rule = _left_out_delete_rule(state, root, command, folder)
+    if rule:
+        return rule
     rule = zt.denied_by_text(command) or _hidden_rule(state, root, command, folder, alternate=alternate)
     if rule:
         return rule
@@ -1577,9 +1901,6 @@ def _zero_rule(
 
 def _zero_terminal(run_dir: Path, state: dict[str, Any], root: Path, payload: dict[str, Any], session_id: str):
     command = str(payload.get("command") or "")
-    # The cap comes before every text rule: on a very long command the rules outlast the host's hook time.
-    if len(command.encode("utf-8", "replace")) > MAX_COMMAND_BYTES:
-        return _block(_refused_message(f"the command is longer than {MAX_COMMAND_BYTES} bytes; split it into shorter calls"))
     workdir = payload.get("workdir")
     cwd = Path(os.path.normpath(Path(str(workdir)).expanduser())) if workdir else Path.cwd()
     if f"{command}\x00{cwd}" in state.get("denied", []):
@@ -1589,6 +1910,8 @@ def _zero_terminal(run_dir: Path, state: dict[str, Any], root: Path, payload: di
     folders = [cwd] + ([shell_dir] if shell_dir is not None and str(shell_dir) != str(cwd) else [])
     for at, folder in enumerate(folders):
         rule = _zero_rule(run_dir, state, root, command, folder, session_id, alternate=at > 0)
+        if rule == TOO_LONG:
+            return _block(_refused_message(f"the command is longer than {MAX_COMMAND_BYTES} bytes; split it into shorter calls"))
         if rule:
             return _skip(run_dir, state, command, cwd, rule, "terminal")
     _note_shell_dir(session_id, command, shell_dir or cwd, workdir=bool(workdir))
@@ -1775,7 +2098,9 @@ def inbox(state: dict[str, Any], info: PlanInfo, *, stuck: Row | None = None) ->
             )
     state["snapshot"] = {
         "id": f"list-{secrets.token_hex(4)}",
-        "steps": [{key: step[key] for key in ("id", "command", "cwd", "tier")} for step in runnable],
+        "steps": [
+            {**{key: step[key] for key in ("id", "command", "cwd", "tier")}, "refs": _refs_of(step)} for step in runnable
+        ],
         "boundaries": [item["id"] for item in boundaries],
         # Every step parked from here on has an id at or past this number: it came after the list.
         "next_id": int(state.get("next_id", 1)),
@@ -1837,9 +2162,12 @@ def restore_line(state: dict[str, Any]) -> str:
     if not (state.get("project_snapshot") or {}).get("ok"):
         return ""
     run_id = Path(str(state.get("run_dir") or "run")).name
+    left = f" The restore point {_left_out_text(state)}." if _left_out_dirs(state) else ""
     return (
         "To put the project back as it was when the run started, run this in the project folder: "
-        f"`hermes lithermes restore {run_id}` (add `--exact` to also remove files made since)."
+        f"`hermes lithermes restore {run_id}` (add `--exact` to also remove files made since). "
+        "What it writes over or takes away is kept in `.hermes/lithermes/restored-over/`."
+        + left
     )
 
 
@@ -2026,7 +2354,7 @@ def close_if_done(state: dict[str, Any]) -> str:
     check = _cached_check(state, info, plan_key(info, state))
     if check["status"] not in {"pass", "none"}:
         return ""
-    if state.get("boundaries") or any(s.get("outward", True) for s in state.get("steps", [])):
+    if state.get("boundaries") or any(_step_holds_open(s) for s in state.get("steps", [])):
         return ""
     return _complete(state, info, check)
 
@@ -2064,7 +2392,7 @@ def decide(state: dict[str, Any], reply: Any = None) -> Decision:
         # run closes and the check is handed to the user.
         handed_over = status in {"not-allowlisted", "timeout"} and state.get("check_handed") == key
         if status in {"pass", "none"} or handed_over:
-            outward = [s for s in state.get("steps", []) if s.get("outward", True)]
+            outward = [s for s in state.get("steps", []) if _step_holds_open(s)]
             if not outward and not state.get("boundaries"):
                 return Decision("done", _complete(state, info, check) + closed)
             if state.get("spoken") == key:
@@ -2375,6 +2703,7 @@ def _prompt_turn(session_id: Any, user_message: Any) -> tuple[bool, str]:
             return False, ""
         state["prompt_seq"] = int(state.get("prompt_seq", 0)) + 1
         state["last_active"] = _now()
+        _record_named_reads(state, raw, Path(str(state.get("worktree") or ".")))
         handled, context, display = _approval_words(run_dir, state, raw)
         if handled:
             untaken = state.pop("untaken", False)
@@ -2752,6 +3081,116 @@ def _snapshot_tampered(state: dict[str, Any]) -> bool:
     return expected is None or snapshot_digest(snapshot) != expected
 
 
+def _refs_of(step: dict[str, Any]) -> str | None:
+    """What a parked ``git push`` or ``git tag`` would send or mark, as a digest of the branches, tags and
+    HEAD it reads; None for any other step, whose code or files may have changed since it was shown."""
+    command = str(step.get("command") or "")
+    folder = Path(str(step.get("cwd") or "."))
+    segments, problem = sh.split_command(command)
+    if problem or not segments:
+        return None
+    folder = Path(os.path.normpath(folder))
+    read: list[str] = []
+    for segment in segments:
+        words = sh.words_of(segment.text)
+        if not words:
+            return None
+        if words[0] == "cd" and len(words) == 2:
+            folder = sh.resolve_word(words[1], folder)
+            continue
+        rest = list(words)
+        if rest[:1] == ["git"]:
+            rest = rest[1:]
+            if rest[:1] == ["-C"] and len(rest) >= 3:
+                folder = sh.resolve_word(rest[1], folder)
+                rest = rest[2:]
+            elif rest[:1] == ["-C"]:
+                return None
+        else:
+            return None
+        if not rest or rest[0] not in {"push", "tag"}:
+            return None
+        if any(any(ch in word for ch in ";|&$`\\()<>") or "\n" in word for word in rest[1:]):
+            return None
+        if not folder.is_dir():
+            return None
+        for args in (
+            ["for-each-ref", "refs/heads", "refs/tags"],
+            ["config", "--get-regexp", r"^(remote|url|branch|push)\."],
+            ["rev-parse", "HEAD"],
+            ["rev-parse", "--symbolic-full-name", "HEAD"],
+        ):
+            try:
+                done = subprocess.run(
+                    ["git", *args], cwd=folder, env=scrubbed_env(), capture_output=True, text=True, timeout=5, errors="replace"
+                )
+            except (OSError, subprocess.TimeoutExpired):
+                return None
+            if done.returncode != 0 and not (args[0] == "config" and done.returncode == 1):
+                return None
+            read.append(done.stdout)
+    if not read:
+        return None
+    return hashlib.sha256("\0".join(read).encode("utf-8", "replace")).hexdigest()[:12]
+
+
+def _old_list_still_valid(state: dict[str, Any], snapshot: dict[str, Any], tier: str) -> bool:
+    """Backlog 9.246: an old list counts only when it is exactly the queue and every step in it is a push
+    or a tag whose branches, tags, HEAD and remote settings are as they were when it was shown."""
+    shown = [entry for entry in snapshot.get("steps", []) if entry.get("tier") == tier]
+    if not shown:
+        return False
+    owner = str(state.get("session_id") or "")
+    queue = [
+        step for step in state.get("steps", [])
+        if step.get("tier") == tier and not step.get("held") and (not step.get("session") or step.get("session") == owner)
+    ]
+    if sorted(step["id"] for step in queue) != sorted(entry["id"] for entry in shown):
+        return False
+    by_id = {entry["id"]: entry for entry in shown}
+    return all(
+        by_id[step["id"]].get("refs") and by_id[step["id"]]["refs"] == _refs_of(step) and not _changed_targets(step)
+        for step in queue
+    )
+
+
+def _remote_read_only(command: str) -> bool:
+    """A plain remote read: ``git fetch`` without a refspec or ``--upload-pack``, or a registry view."""
+    segments, problem = sh.split_command(str(command or ""))
+    if problem or not segments:
+        return False
+    for segment in segments:
+        words = sh.words_of(segment.text)
+        if not words:
+            return False
+        if words[0] == "git":
+            rest = words[1:]
+            if rest[:1] == ["-C"] and len(rest) >= 3:
+                rest = rest[2:]
+            if not rest or rest[0] != "fetch":
+                return False
+            if any(word == "--upload-pack" or word.startswith("--upload-pack=") or ":" in word
+                   or not re.fullmatch(r"[\w./@^~=-]+", word) for word in rest[1:]):
+                return False
+        elif words[0] in {"npm", "pnpm", "yarn"}:
+            if len(words) < 2 or words[1] not in {"view", "info", "show"}:
+                return False
+            if any(not re.fullmatch(r"[\w./@:^~=-]+", word) for word in words[2:]):
+                return False
+        else:
+            return False
+    return True
+
+
+def _step_holds_open(step: dict[str, Any]) -> bool:
+    """Backlog 9.255: a step no answer can run, and a plain remote read, do not hold a finished run open."""
+    if step.get("held"):
+        return False
+    if _remote_read_only(str(step.get("command") or "")):
+        return False
+    return bool(step.get("outward", True))
+
+
 def _list_old(snapshot: dict[str, Any]) -> bool:
     try:
         shown = datetime.fromisoformat(str(snapshot.get("shown_at") or ""))
@@ -2803,11 +3242,12 @@ def _approve(run_dir: Path, state: dict[str, Any], tier: str) -> tuple[str, str]
         _event(state, "approve_redrawn", tier=tier, newer=[s["id"] for s in newer])
         message = "\n".join([head, *lines, inbox(state, info)])
         return _relay("Nothing ran: the parked list changed, so it was drawn for the user again. Carry on with the plan."), message
-    if _list_old(snapshot):
-        # A list shown more than LIST_FRESH ago is not what the user has in mind now: it is drawn again, not run.
+    if _list_old(snapshot) and not _old_list_still_valid(state, snapshot, tier):
+        # A list shown more than LIST_FRESH ago is not what the user has in mind now: it is drawn again, not run,
+        # unless it is still the queue and every step in it is a push or a tag nothing changed (backlog 9.246).
         head = (
             f"LitHermes start-work ran nothing: the list you saw is more than {int(LIST_FRESH.total_seconds() // 60)} "
-            "minutes old. This is the list as it is now; answer it to run its steps."
+            "minutes old and something in it changed. This is the list as it is now; answer it to run its steps."
         )
         _event(state, "approve_redrawn", tier=tier, reason="old")
         message = "\n".join([head, *lines, inbox(state, info)])

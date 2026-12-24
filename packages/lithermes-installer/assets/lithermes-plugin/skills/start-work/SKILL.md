@@ -375,7 +375,10 @@ parked is dropped unrun as stale and named with its file. A file an approved
 step itself changed does not make a later step stale. A step that fails stays
 parked and holds back only the later steps parked in the same turn; steps parked
 in other turns still run. An answer to a list shown more than 30 minutes ago runs
-nothing and draws the list again; the next answer runs it. A parked step not tried
+nothing and draws the list again, unless it is still exactly the queue and every
+step in it is a `git push` or a `git tag` whose branches, tags, HEAD and remote
+settings are unchanged; then one answer runs it. A step parked again after a file
+it names changed leaves the shown list and is shown once more before it runs. A parked step not tried
 again for 12 hours drops off the list (path boundaries stay), so a retry after
 that parks it afresh. After an answer,
 LitHermes opens its result with "ran N of M listed [tier] steps" and names each

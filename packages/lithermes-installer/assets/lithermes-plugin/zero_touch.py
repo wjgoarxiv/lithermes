@@ -34,6 +34,16 @@ try:
 except (ImportError, ModuleNotFoundError):
     from core_runtime import assert_within_isolation, get_hermes_home  # type: ignore
 
+try:
+    from . import started_commands as _started
+except (ImportError, ModuleNotFoundError):
+    import started_commands as _started  # type: ignore
+
+try:
+    from . import plain_forms as _plain
+except (ImportError, ModuleNotFoundError):
+    import plain_forms as _plain  # type: ignore
+
 MODES = ("zero-touch", "ask")
 ENV_NAME = "LITHERMES_AUTONOMY"
 CONFIG_NAME = "config.json"
@@ -117,6 +127,7 @@ RULE = {
     "secret": "b: secret or settings",
     "protected": "c: .git or the state folder",
     "outside": "c: outside the project",
+    "uncovered": "c: a folder the restore point leaves out",
     "download": "d: download piped into a shell",
     "sudo": "d: sudo",
     "expanded": "a: a program or verb built from shell expansion",
@@ -246,6 +257,7 @@ def _git_only_reads(words: list[str]) -> bool:
         return (
             bool(rest) and rest[0] in _CONFIG_READ and all(word in _CONFIG_READ_FLAGS for word in flags)
             and not any(not word or "$" in word or _CONFIG_SECRET.search(word) for word in rest)
+            and len(rest) - len(flags) < 2
         )
     return False
 
@@ -743,6 +755,19 @@ def denied_unread(
     return None
 
 
+def left_folder_rule(
+    command: str, cwd: str, *, writable: Callable[[str], bool], protected: Callable[[str], bool], home: str | None = None,
+) -> str | None:
+    """Rule (c) for a command whose `cd` may not have run (`cd nope && make; cd ..; rm -rf other`): refused when it can
+    write and one of the folders it may then stand in is not the run's to write."""
+    entered = _plain.folders_entered(command, cwd, home or os.path.expanduser("~"), _can_write)
+    if not entered or not _can_write(command):
+        return None
+    if any(protected(folder) for folder in entered):
+        return RULE["protected"]
+    return None if all(writable(folder) for folder in entered) else RULE["outside"]
+
+
 _OPEN_STATE_FOLDERS = frozenset({"scratch", "evidence", "drafts"})
 
 
@@ -1159,13 +1184,15 @@ class _Ctx:
     home: str = ""
     stack: list = field(default_factory=list)
     fds: dict = field(default_factory=dict)  # fd number -> word it was opened from in this command (`3<file`)
+    script_bytes: int = 0  # script text read for this one call, capped by _MAX_CALL_SCRIPT_BYTES
 
     def copy(self) -> "_Ctx":
-        return _Ctx(self.cwd, self.root, self.alternate, self.start_ms, self.roots, self.files, self.only_secret, self.path_check, self.writes, self.home, list(self.stack), dict(self.fds))
+        return _Ctx(self.cwd, self.root, self.alternate, self.start_ms, self.roots, self.files, self.only_secret, self.path_check, self.writes, self.home, list(self.stack), dict(self.fds), self.script_bytes)
 
 
 _MAX_DEPTH = 6
 _MAX_SCRIPT_BYTES = 1024 * 1024
+_MAX_CALL_SCRIPT_BYTES = 800_000
 _ASSIGN_WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\+?=")
 _SHELL_NAMES = frozenset({"sh", "bash", "zsh", "dash", "ksh", "ash", "fish", "csh", "tcsh", "rbash"})
 _SHELL_VALUE_FLAGS = frozenset({"-O", "+O", "-o", "+o", "--rcfile", "--init-file"})
@@ -1638,6 +1665,10 @@ def _file_state(word: _Word, ctx: _Ctx) -> tuple[str, Any, Path | None]:
     key = str(path)
     if key in ctx.writes:
         text = ctx.writes[key]
+        if text is not None:
+            ctx.script_bytes += len(text.encode("utf-8", "replace"))
+            if ctx.script_bytes > _MAX_CALL_SCRIPT_BYTES:
+                return "unresolved", None, path
         return ("text", text, path) if text is not None else ("unresolved", None, path)
     if not ctx.files:
         return "skip", None, path
@@ -1647,6 +1678,12 @@ def _file_state(word: _Word, ctx: _Ctx) -> tuple[str, Any, Path | None]:
         return "skip", None, path
     if path.is_dir():
         return "skip", None, path
+    try:
+        ctx.script_bytes += min(os.lstat(path).st_size, _MAX_SCRIPT_BYTES)
+    except OSError:
+        pass
+    if ctx.script_bytes > _MAX_CALL_SCRIPT_BYTES:
+        return "unresolved", None, path
     text, regular = _regular_text(path)
     if not regular:
         return "unresolved", None, path
@@ -1676,10 +1713,11 @@ def _kind_of(path: Path | None, text: str, default: str) -> str:
     return default
 
 
-def _judge_file_text(text: str, kind: str, ctx: _Ctx, depth: int) -> str | None:
+def _judge_file_text(text: str, kind: str, ctx: _Ctx, depth: int, path: Path | None = None) -> str | None:
     if kind == "shell":
         return denied_by_text(text) or _judge_text(text, ctx, depth + 1)
-    return _code_rules(text, ctx)
+    runner = _runner_for(kind, path, text)
+    return _code_rules(text, ctx, depth, runner=runner, file=str(path) if path else None)
 
 
 def _script_rule(word: _Word, kind: str, ctx: _Ctx, depth: int) -> str | None:
@@ -1689,7 +1727,7 @@ def _script_rule(word: _Word, kind: str, ctx: _Ctx, depth: int) -> str | None:
         return RULE["unresolved"]
     if state == "skip" or text is None:
         return None
-    return _judge_file_text(text, _kind_of(path, text, kind), ctx, depth)
+    return _judge_file_text(text, _kind_of(path, text, kind), ctx, depth, path)
 
 
 # --- code the run carries or wrote ----------------------------------------------------------------------
@@ -1713,18 +1751,98 @@ def _secret_literal(text: str, ctx: _Ctx) -> bool:
     return bool(_SECRET_FILE.search(candidate))
 
 
-def _code_rules(code: str, ctx: _Ctx) -> str | None:
-    """Rule (a)/(b)/(c) for interpreter code (inline, piped or in a script the run wrote): the text rules, a credential
-    printed, a secret file named, a secret-looking variable read, and a recursive delete outside the project."""
+def _env_loads(name: str, value) -> bool:
+    """Whether setting `name` to `value` makes a program load or run something else."""
+    if re.fullmatch(r"env", name or "", re.IGNORECASE):
+        return False
+    if isinstance(value, str) and "$UNKNOWN" in value:
+        if name in ("PATH", "NODE_OPTIONS"):
+            return True
+        return _assignment_rule(name, "", expands=True) is not None
+    if name == "NODE_OPTIONS":
+        return _assignment_rule(name, value if isinstance(value, str) else "", expands=not isinstance(value, str)) is not None
+    if name == "PATH":
+        return True
+    return bool(_PROGRAM_VARS.match(name or ""))
+
+
+_HOME_RC_NAMES = frozenset({".bashrc", ".bash_profile", ".bash_login", ".zshrc", ".zprofile", ".zshenv", ".zlogin", ".profile"})
+_SECRET_DIRS = frozenset({".ssh", ".aws", ".gnupg", ".kube", ".docker"})
+
+
+def _judge_start(command: str, ctx: _Ctx, depth: int) -> str | None:
+    """One started program judged as if typed: the text rules, the path rules, and one more script level for a runner."""
+    folder = None
+    rest = command
+    if command.startswith("cd "):
+        first, _, tail = command.partition("\n")
+        folder = first[3:].strip().strip('"')
+        rest = tail
+        joined = f"cd {folder} && {rest}"
+    else:
+        joined = command
+    rule = _verb_in(rest) or denied_by_text(rest)
+    if rule:
+        return rule
+    words = rest.split()
+    first = words[0].rsplit("/", 1)[-1] if words else ""
+    if first in {"curl", "wget", "scp", "rsync", "sftp"} and any("$UNKNOWN" in word for word in words):
+        return RULE["forbidden"]
+    if ctx.path_check is not None:
+        rule = ctx.path_check(joined)
+        if rule:
+            return rule
+    else:
+        rule = denied_unread(
+            rest, str(ctx.cwd),
+            secret=lambda path: _secret_literal(path, ctx) or Path(path).name in _HOME_RC_NAMES or any(part in _SECRET_DIRS for part in Path(path).parts),
+            writable=lambda path: ctx.root is None or not _outside_roots(Path(path), ctx), protected=inside_protected,
+        )
+        if rule:
+            return rule
+    if depth < _MAX_DEPTH and ctx.files:
+        return _judge_text(joined, ctx, depth + 1)
+    return None
+
+
+def _runner_for(kind: str, path: Path | None, text: str) -> str | None:
+    first = text.split("\n", 1)[0].lower()
+    if "python" in first and first.startswith("#!"):
+        return "python3"
+    if any(word in first for word in ("node", "deno", "tsx", "ts-node", "bun")) and first.startswith("#!"):
+        return "node"
+    suffix = path.suffix.lower() if path else ""
+    if suffix == ".py":
+        return "python3"
+    if suffix in {".js", ".mjs", ".cjs", ".ts", ".mts"}:
+        return "node"
+    if kind == "python":
+        return "python3"
+    if kind == "javascript":
+        return "node"
+    return None
+
+
+def _code_rules(code: str, ctx: _Ctx, depth: int = 0, runner: str | None = None, file: str | None = None) -> str | None:
+    """Rule (a)/(b)/(c) for interpreter code. A script the run wrote (``file``) is judged by the programs it starts, each
+    as if typed, and one that cannot be read is refused. Code on the command line meets the text rules as well."""
+    if file is not None and runner is not None:
+        return _script_code_rule(code, ctx, depth, runner, file) or _code_credential_rule(code)
     rule = code_rule(code)
     if rule:
         return rule
-    if _CRED_IN_CODE.search(code):
-        return RULE["secret"]
-    for found in _CODE_SECRET_ENV.finditer(code):
-        name = next((group for group in found.groups() if group), "")
-        if name and _SECRET_NAME.search(name):
-            return RULE["secret"]
+    if file is not None and _LAUNCH.search(code):
+        return RULE["written"]  # a script in a language the reader does not know starts something
+    if runner is not None:
+        if runner == "python3" and _plain.looks_up_hidden(code):
+            return RULE["expanded"]
+        for start_command in _starts_of(code, ctx, runner, None) or []:
+            rule = _judge_start(start_command, ctx, depth)
+            if rule:
+                return rule
+    rule = _code_credential_rule(code)
+    if rule:
+        return rule
     literals = [a or b for a, b in _CODE_STRING.findall(code)]
     if any(literal and _secret_literal(literal, ctx) for literal in literals):
         return RULE["secret"]
@@ -1735,6 +1853,46 @@ def _code_rules(code: str, ctx: _Ctx) -> str | None:
                 if path is None or _outside_roots(path, ctx):
                     return RULE["outside"]
     return None
+
+
+def _starts_of(code: str, ctx: _Ctx, runner: str, file: str | None) -> list[str] | None:
+    return _started.started_commands(
+        code, runner, file=file, cwd=str(ctx.cwd) if ctx.cwd else None, loads=_env_loads, secret=lambda path: _secret_literal(path, ctx),
+    )
+
+
+def _script_code_rule(code: str, ctx: _Ctx, depth: int, runner: str, file: str) -> str | None:
+    if re.search(r"\b(?:print|console\.(?:log|error|warn)|puts|pp)\s*\(\s*(?:os\.environ|process\.env)(?!\s*(?:\.get\s*\(|\[|\.\w))", code):
+        return RULE["secret"]
+    started = None if runner == "python3" and _plain.looks_up_hidden(code) else _starts_of(code, ctx, runner, file)
+    if started is None:
+        return RULE["written"]
+    return next((rule for rule in (_judge_start(command, ctx, depth) for command in started) if rule), None)
+
+
+def _code_credential_rule(code: str) -> str | None:
+    if _CRED_IN_CODE.search(code):
+        return RULE["secret"]
+    for found in _CODE_SECRET_ENV.finditer(code):
+        name = next((group for group in found.groups() if group), "")
+        if name and _SECRET_NAME.search(name):
+            return RULE["secret"]
+    return None
+
+
+def _runner_name(name: str) -> str | None:
+    """The language the started-commands reader knows a program by, or None."""
+    return "python3" if _PY_NAME.fullmatch(name) else "node" if name in _NODE_NAMES else None
+
+
+def _heredoc_runners(segs: list) -> list:
+    """What runs each here-doc body of a command, in order: the language the reader knows, or None."""
+    runners = []
+    for seg in segs:
+        names = [_runner_name(_base(word.text)) for word in seg.words]
+        found = next((name for name in names if name), None)
+        runners += [found for operator, _ in seg.redirs if re.fullmatch(r"\d*<<-?", operator)]
+    return runners
 
 
 def _body_rule(body: str, ctx: _Ctx, depth: int) -> str | None:
@@ -1819,7 +1977,8 @@ def _stdin_rule(seg: _Seg, prev: _Seg | None, kind: str, ctx: _Ctx, depth: int) 
         return RULE["unresolved"]
     if not text:
         return None
-    return _body_rule(text, ctx, depth) if kind == "shell" else _code_rules(text, ctx)
+    runner = next((found for found in (_runner_name(_base(word.text)) for word in seg.words) if found), None)
+    return _body_rule(text, ctx, depth) if kind == "shell" else _code_rules(text, ctx, depth, runner=runner)
 
 
 def _secret_var_word(word: _Word) -> bool:
@@ -1878,10 +2037,29 @@ def _writes_of(segs: list, bodies: list, ctx: _Ctx) -> int | None:
         args = rest[1:] if rest else []
         literal = _literal_args(args)
         heredoc_body = None
+        heredoc_feeder = None
         for operator, _target in seg.redirs:
             if re.fullmatch(r"\d*<<-?", operator) and body_at < len(bodies):
-                heredoc_body = bodies[body_at][1]
+                heredoc_feeder, heredoc_body = bodies[body_at]
                 body_at += 1
+        if heredoc_feeder == "code" and heredoc_body is not None and re.search(r"open\([^)]*['\"][wax]|writeFile|appendFile|write_text|write_bytes|\.write\(", heredoc_body):
+            assigns = {found.group(1): found.group(3) for found in re.finditer(r"(?m)^\s*(\w+)\s*=\s*(['\"])([^'\"]+)\2", heredoc_body)}
+            found_targets = []
+            for found in re.finditer(r"(?:open|writeFileSync|appendFileSync)\(\s*(?:(['\"])([^'\"]+)\1|(\w+))", heredoc_body):
+                lit = found.group(2) or assigns.get(found.group(3) or "")
+                if lit:
+                    found_targets.append(lit)
+            for found in re.finditer(r"Path\(\s*(?:(['\"])([^'\"]+)\1|(\w+))\s*\)\s*\.\s*write_(?:text|bytes)", heredoc_body):
+                lit = found.group(2) or assigns.get(found.group(3) or "")
+                if lit:
+                    found_targets.append(lit)
+            if found_targets:
+                for lit in found_targets:
+                    target_path = _rpath(local, lit)
+                    if target_path is not None:
+                        ctx.writes[str(target_path)] = None
+            else:
+                unknown_at = index if unknown_at is None else unknown_at
         text: str | None = None
         if heredoc_body is not None:
             text = heredoc_body
@@ -1934,6 +2112,11 @@ def _writes_of(segs: list, bodies: list, ctx: _Ctx) -> int | None:
                     path = _rpath(local, arg)
                     if path is not None and os.path.splitext(arg)[1]:
                         targets.append((path, None))
+        elif name in {"tar", "unzip", "7z", "7zz", "bsdtar", "jar"} and literal is not None and any(
+            re.fullmatch(r"-[A-Za-z]*x[A-Za-z]*", arg) or arg in {"x", "--extract"} or (at == 0 and re.fullmatch(r"[A-Za-z]*x[A-Za-z]*", arg))
+            for at, arg in enumerate(literal)
+        ):
+            unknown_at = index if unknown_at is None else unknown_at
         elif name in {"curl", "wget"} and literal is not None:
             for at, arg in enumerate(literal):
                 if arg in {"-o", "-O", "--output"} and at + 1 < len(literal):
@@ -1956,14 +2139,17 @@ def _judge_text(text: str, ctx: _Ctx, depth: int) -> str | None:
     if depth > _MAX_DEPTH:
         return RULE["unresolved"]
     plain, bodies = _split_heredocs(text)
-    for feeder, body in bodies:
-        rule = _body_rule(body, ctx, depth) if feeder == "shell" else _code_rules(body, ctx) if feeder == "code" else None
+    tokens = _lex(plain)
+    segs = _segments(tokens) if tokens is not None else []
+    runners = _heredoc_runners(segs)
+    if len(runners) != len(bodies):
+        runners = [None] * len(bodies)
+    for (feeder, body), runner in zip(bodies, runners):
+        rule = _body_rule(body, ctx, depth) if feeder == "shell" else _code_rules(body, ctx, depth, runner=runner) if feeder == "code" else None
         if rule and (not ctx.only_secret or rule == RULE["secret"]):
             return rule
-    tokens = _lex(plain)
     if tokens is None:
         return RULE["unresolved"]
-    segs = _segments(tokens)
     if not segs:
         return None
     local = ctx.copy()
@@ -2119,6 +2305,11 @@ def _judge_segment(seg: _Seg, prev: _Seg | None, ctx: _Ctx, depth: int, after_un
     runner = _manager_name(name) or name in _SHELL_NAMES or name in _NODE_NAMES or name in _OTHER_RUNNERS or bool(_PY_NAME.fullmatch(name)) or name in {"source", ".", "make", "gmake"}
     if after_unknown_write and runner:
         return RULE["written"]
+    if after_unknown_write or ctx.writes:
+        # `awk` and `sed` can start a program too, and this command wrote a file it may be.
+        texts = " ".join(word.text for word in args)
+        if (name in _AWKS and _AWK_LAUNCH.search(texts)) or (name in _SEDS and _SED_EXEC.search(texts)):
+            return RULE["written"]
     return None
 
 
@@ -2445,13 +2636,13 @@ def _operand_rules(operands: list, kind: str, ctx: _Ctx, depth: int) -> str | No
     return None
 
 
-def _code_word_rule(word: _Word | None, ctx: _Ctx) -> str | None:
+def _code_word_rule(word: _Word | None, ctx: _Ctx, runner: str | None = None) -> str | None:
     if word is None:
         return None
     body = _word_body(word)
     if body is None:
         return RULE["expanded"]
-    return _code_rules(body, ctx)
+    return _code_rules(body, ctx, runner=_runner_name(runner or ""))
 
 
 def _parse_python(args: list) -> dict:
@@ -2476,9 +2667,11 @@ def _parse_python(args: list) -> dict:
             break
         if text == "-m":
             out["module"] = args[i + 1].text if i + 1 < len(args) else None
+            out["operands"] = args[i + 2:]
             break
         if text.startswith("-m") and not text.startswith("--"):
             out["module"] = text[2:]
+            out["operands"] = args[i + 1:]
             break
         if text in _PY_VALUE:
             i += 2
@@ -2567,9 +2760,13 @@ def _runner_rule(name: str, args: list, assigns: list, seg: _Seg, prev: _Seg | N
     if _PY_NAME.fullmatch(name):
         parsed = _parse_python(args)
         if parsed["inline"] is not None:
-            return _code_word_rule(parsed["inline"], ctx)
+            return _code_word_rule(parsed["inline"], ctx, runner=name)
         if parsed["module"]:
-            return _module_rule(parsed["module"], assigns, ctx, depth)
+            rule = _module_rule(parsed["module"], assigns, ctx, depth)
+            if rule:
+                return rule
+            # `python -m pytest test_x.py`: the files named after the module run as scripts.
+            return _operand_rules([w for w in parsed["operands"] if w.text.endswith(".py")], "code", ctx, depth)
         operands = parsed["operands"]
         if operands:
             return _operand_rules(operands if parsed["unknown"] else operands[:1], "code", ctx, depth)
@@ -2603,7 +2800,7 @@ def _runner_rule(name: str, args: list, assigns: list, seg: _Seg, prev: _Seg | N
         if sub == "publish":
             return RULE["forbidden"]
         if sub == "eval":
-            return _code_word_rule(operands[1] if len(operands) > 1 else None, ctx)
+            return _code_word_rule(operands[1] if len(operands) > 1 else None, ctx, runner=name)
         if sub in {"run", "test"}:
             return _operand_rules(operands[1:] if flagged_unknown or sub == "test" else operands[1:2], "code", ctx, depth)
         return None
@@ -2612,7 +2809,7 @@ def _runner_rule(name: str, args: list, assigns: list, seg: _Seg, prev: _Seg | N
         if isinstance(parsed, str):
             return parsed
         if parsed["inline"] is not None:
-            return _code_word_rule(parsed["inline"], ctx)
+            return _code_word_rule(parsed["inline"], ctx, runner=name)
         if parsed["check"] and not parsed["unknown"]:
             return None
         operands = parsed["operands"]
@@ -2625,7 +2822,7 @@ def _runner_rule(name: str, args: list, assigns: list, seg: _Seg, prev: _Seg | N
     if isinstance(parsed, str):
         return parsed
     if parsed["inline"] is not None:
-        return _code_word_rule(parsed["inline"], ctx)
+        return _code_word_rule(parsed["inline"], ctx, runner=name)
     operands = parsed["operands"]
     if operands:
         return _operand_rules(operands if parsed["unknown"] else operands[:1], "code", ctx, depth)
@@ -2768,20 +2965,28 @@ def _manager_rule(name: str, args: list, assigns: list, ctx: _Ctx, depth: int) -
 def _shell_rule(args: list, seg: _Seg, prev: _Seg | None, ctx: _Ctx, depth: int) -> str | None:
     i = 0
     code = False
+    noexec = interactive = False
     while i < len(args):
         text = args[i].text
         if text == "--":
             i += 1
             break
         if text in _SHELL_VALUE_FLAGS:
+            if text in {"-o", "+o"} and i + 1 < len(args) and args[i + 1].text == "noexec":
+                noexec = text == "-o"
             i += 2
             continue
         if text.startswith("--"):
             if text.split("=", 1)[0] in _SHELL_LONG:
+                if text.split("=", 1)[0] == "--noexec":
+                    noexec = True
                 i += 1
                 continue
             return RULE["unresolved"]
         if len(text) > 1 and text[0] in "-+":
+            interactive = interactive or (text[0] == "-" and "i" in text[1:])
+            if "n" in text[1:]:
+                noexec = text[0] == "-"
             if text[0] == "-" and "c" in text[1:]:
                 code = True
                 i += 1
@@ -2791,6 +2996,8 @@ def _shell_rule(args: list, seg: _Seg, prev: _Seg | None, ctx: _Ctx, depth: int)
             i += 1
             continue
         break
+    if noexec and not interactive:
+        return None  # `-n` only parses the script; an interactive shell ignores it
     if code:
         if i >= len(args):
             return None
@@ -2979,6 +3186,6 @@ def hidden_code_rule(code: str, cwd: str | Path, root: str | Path, *, roots: tup
     """The interpreter-code checks of ``hidden_rule`` for code that is not a command line (the `execute_code` tool)."""
     ctx = _Ctx(Path(cwd), Path(root), False, None, tuple(Path(item) for item in roots), False, False, None, {}, os.path.expanduser("~"))
     try:
-        return _code_rules(str(code or ""), ctx)
+        return _code_rules(str(code or ""), ctx, runner="python3")
     except Exception:  # noqa: BLE001 - unreadable code is refused
         return RULE["unresolved"]

@@ -2505,5 +2505,161 @@ class ParkedListHygiene(AutopilotCase):
         self.assertEqual(self.commands(), ["node fail.mjs --a1", "node ok.mjs --a2", "node fail.mjs --b2"])
 
 
+class AskingListGuards(AutopilotCase):
+    """Backlog 9.246, 9.247 and 9.255 (plans/2026-12-24-quieter-guard-siblings.md, I)."""
+
+    def _waiting(self):
+        rows = ["- [x] 1. first row", "- [ ] 2. second row", "  BLOCKED: needs the list"]
+        self.write_plan(plan_text(rows))
+        self.start()
+
+    def _repo(self):
+        git = lambda *args: subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", *args], cwd=self.ws, check=True, capture_output=True, text=True)
+        git("init", "-q", "-b", "main")
+        git("add", "-A")
+        git("commit", "-q", "-m", "base")
+        return git
+
+    def _tags(self):
+        return subprocess.run(["git", "tag", "-l"], cwd=self.ws, capture_output=True, text=True).stdout.strip()
+
+    def _age_list(self, minutes=45):
+        later = autopilot.utc_now() + timedelta(minutes=minutes)
+        return patch.object(autopilot, "utc_now", return_value=later)
+
+    def test_an_old_list_still_runs_when_it_is_only_a_tag_and_nothing_changed(self):
+        git = self._repo()
+        self._waiting()
+        self.term("git tag v9")
+        self.end()
+        with self._age_list():
+            self.prompt("lit approve x")
+        self.assertEqual(self._tags(), "v9", "nothing changed, so one answer is enough")
+
+    def test_an_old_list_is_shown_again_when_its_tag_would_mark_a_newer_commit(self):
+        git = self._repo()
+        self._waiting()
+        self.term("git tag v9")
+        self.end()
+        git("commit", "-q", "--allow-empty", "-m", "more")
+        with self._age_list():
+            self.prompt("lit approve x")
+        self.assertEqual(self._tags(), "")
+        self.prompt("lit approve x")
+        self.assertEqual(self._tags(), "v9")
+
+    def test_an_old_list_is_shown_again_when_a_push_remote_changed(self):
+        git = self._repo()
+        git("remote", "add", "origin", str(self.ws.parent / "one.git"))
+        self._waiting()
+        self.term("git tag v9")
+        self.end()
+        git("remote", "set-url", "origin", str(self.ws.parent / "two.git"))
+        with self._age_list():
+            self.prompt("lit approve x")
+        self.assertEqual(self._tags(), "")
+
+    def test_an_old_list_with_a_code_step_is_shown_again_instead_of_run(self):
+        self._waiting()
+        self.term("touch made.txt && node check.mjs")
+        self.end()
+        with self._age_list():
+            self.prompt("lit approve x")
+            self.prompt("lit approve")
+        self.assertFalse((self.ws / "made.txt").exists())
+
+    def test_a_step_parked_again_after_its_file_changed_is_shown_once_more_then_runs(self):
+        self._waiting()
+        self.term(f"{KEEP_B}touch first.txt")
+        self.end()
+        (self.ws / "src" / "a.mjs").write_text("export const a = 2;\n", encoding="utf-8")
+        self.term(f"{KEEP_B}touch first.txt")
+        self.prompt("lit approve")
+        self.assertFalse((self.ws / "first.txt").exists(), "the user has not seen the changed step")
+        self.prompt("lit approve")
+        self.assertTrue((self.ws / "first.txt").exists())
+
+    def test_a_held_step_does_not_hold_a_finished_run_open(self):
+        self._waiting()
+        blocked = self.term("cat $V0/a")
+        self.assertIsNotNone(blocked)
+        self.assertTrue(self.state()["steps"][0].get("held"))
+        self.write_plan(plan_text(ROWS_DONE))
+        line = self.end()
+        self.assertIn("is complete", line)
+        self.assertEqual(self.state()["status"], "completed")
+
+    def test_a_plain_fetch_does_not_hold_a_finished_run_open(self):
+        git = self._repo()
+        git("remote", "add", "origin", str(self.ws.parent / "one.git"))
+        self._waiting()
+        self.term("git fetch")
+        self.write_plan(plan_text(ROWS_DONE))
+        line = self.end()
+        self.assertIn("is complete", line)
+        self.assertEqual(self.state()["status"], "completed")
+
+
+class NamedReads(AutopilotCase):
+    """Backlog 9.249: one file the user names by its full path may be read for the run."""
+
+    def setUp(self):
+        super().setUp()
+        self.named_dir = self.ws.parent / "named"
+        self.named_dir.mkdir()
+
+    def _file(self, name):
+        path = self.named_dir / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("text\n", encoding="utf-8")
+        return path
+
+    def _read(self, path):
+        return autopilot.guard("read_file", {"path": str(path)}, self.sid)
+
+    def _cat(self, path):
+        return self.term(f"cat {path}")
+
+    def test_a_named_file_may_be_read_and_nothing_else(self):
+        self.start()
+        asked = self._file("asked.md")
+        other = self._file("other.md")
+        pasted = self._file("pasted.md")
+        secret = self._file("server.key")
+        self.prompt(
+            f'look at {asked} and {secret} '
+            f'<pasted_content id="1">see {pasted}</pasted_content id="1">'
+        )
+        self.assertIsNone(self._cat(asked))
+        self.assertIsNone(self._read(asked))
+        recorded = self.state().get("named_reads", [])
+        self.assertIn(os.path.realpath(asked), recorded)
+        self.assertNotIn(os.path.realpath(other), recorded)
+        self.assertNotIn(os.path.realpath(pasted), recorded)
+        self.assertIsNotNone(self._cat(secret))
+        self.assertNotIn(os.path.realpath(self.named_dir), recorded, "a folder is never opened by naming it")
+        self.assertIsNotNone(self.term(f"rm -rf {self.named_dir}"))
+        self.assertIsNotNone(self.term(f"rm {asked}"))
+
+    def test_a_forbidding_word_opens_nothing_and_newest_eight_are_kept(self):
+        self.start()
+        files = [self._file(f"f{at}.md") for at in range(10)]
+        forbidden = self._file("forbidden.md")
+        self.prompt(f"Never open {forbidden}")
+        self.assertEqual([p for p in self.state().get("named_reads", []) if "forbidden" in p], [])
+        for path in files:
+            self.prompt(f"read {path}")
+        kept = self.state().get("named_reads", [])
+        self.assertEqual(len(kept), 8)
+        self.assertEqual(kept[0], str(files[-1].resolve()) if hasattr(files[-1], "resolve") else str(files[-1]))
+
+    def test_a_secret_named_file_is_never_opened_by_naming_it(self):
+        self.start()
+        for name in ("token.txt", ".env", "credentials.json"):
+            path = self._file(name)
+            self.prompt(f"read {path}")
+            self.assertNotIn(str(path), self.state().get("named_reads", []), name)
+
+
 if __name__ == "__main__":
     unittest.main()

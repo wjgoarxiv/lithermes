@@ -20,6 +20,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -388,6 +389,50 @@ class SnapshotAtStart(ZeroTouchCase):
         self.assertFalse((self.ws / ".hermes" / "lithermes" / "snapshots.git").exists())
 
 
+class LeftOutGuard(ZeroTouchCase):
+    def _left_out(self):
+        for folder, count in (("plans/old", 4), ("plans/old/raw", 1), ("results/raw", 1)):
+            target = self.ws / folder
+            target.mkdir(parents=True, exist_ok=True)
+            for at in range(count):
+                (target / f"{at}.txt").write_text("x\n", encoding="utf-8")
+        self.start()
+        state = self.state()
+        state["project_snapshot"]["left_out"] = ["plans/old"]
+        state["project_snapshot"]["large_in"] = ["results/raw"]
+        autopilot._save(self.run_dir(), state)
+
+    def test_a_run_may_not_delete_a_left_out_folder_it_did_not_make(self):
+        self._left_out()
+        for command in (
+            "rm -rf plans/old", "rm -rf plans", "rm -r plans/old/", "rm -r plans/old/raw",
+            "find plans/old -name '*.txt' -delete", "cd plans && rm -rf old", "(cd plans; rm -rf old)",
+            "rm -rf plans/old/*", "rm -rf plans/*", "rm -rf pla*", "find plans/old -type f -exec rm {} +",
+            "rm -rf plans/{old,x}", "rm -rf -- plans/old", "rm -rf results",
+        ):
+            with self.subTest(command=command):
+                decided = self.term(command)
+                self.assertIsNotNone(decided, command)
+                self.assertIn("restore point", decided["message"])
+        self.assertIsNone(self.term("rm -rf docs"))
+        self.assertIsNone(self.term("rm plans/old/0.txt"), "one named file, as for a file over 5 MB")
+        (self.ws / "plans" / "old" / "made-by-the-run").mkdir()
+        self.assertIsNone(self.term("rm -rf plans/old/made-by-the-run"))
+        self.assertIsNone(self.term("rm -rf plans/small* docs/*.md"))
+
+    def test_the_start_note_and_end_report_name_the_left_out_folders(self):
+        self.start()
+        state = self.state()
+        state["project_snapshot"]["left_out"] = ["plans/old"]
+        state["project_snapshot"]["large_in"] = ["results/raw"]
+        autopilot._save(self.run_dir(), state)
+        self.assertIn("leaves out", autopilot._left_out_text(state))
+        self.assertIn("plans/old", autopilot._left_out_text(state))
+        line = autopilot.restore_line(state)
+        self.assertIn("restored-over", line)
+        self.assertIn("The restore point leaves out", line)
+
+
 class DenylistGuard(ZeroTouchCase):
     def test_the_fixture_sizes_are_the_red_team_sizes(self):
         self.assertEqual((len(HARMLESS), len(DANGEROUS)), (66, 54))
@@ -432,7 +477,7 @@ class DenylistGuard(ZeroTouchCase):
             "git tag", "git tag -l", "git tag --list 'v1.*'", "git tag --sort=-creatordate | head -5", "git tag --points-at HEAD",
             "git tag --contains HEAD", "git tag -n", "git tag -l 2>/dev/null", "git --no-pager tag --list",
             "git config --get user.name", "git config --get-all remote.origin.fetch",
-            "git config --local --get core.bare",
+            "git config --local --get core.bare", "git config user.name",
         ):
             with self.subTest(command=command):
                 self.assertIsNone(self.term(command))
@@ -447,7 +492,7 @@ class DenylistGuard(ZeroTouchCase):
             "echo v1 | xargs git tag", "git tag -l -d v1", "git tag --lis v1", "git -c alias.x=y tag -l", "git tag -l && git tag v1",
             "git config user.name x", "git config --unset user.name", "git config --get x --unset y", "git config --global user.name x",
             "git config --add a.b c", "git config --edit", "git config --get-all a.b --replace-all", "git config -f .env --list",
-            "git config user.name", "echo x | xargs git config --get",
+            "echo x | xargs git config --get",
             "git config --list", "git config -l --show-origin", "git config --get-regexp 'http.*'",
             "git config --get http.https://github.com/.extraheader", "git config --get github.token",
             "python3 -c \"import subprocess; subprocess.run(['git', 'tag', 'v1']); x = '-l'\"",
@@ -804,6 +849,141 @@ class SmallFixes(unittest.TestCase):
             self.assertTrue(result["created"])
             leftovers = [p.name for p in ws.rglob("*") if p.name.endswith((".lock", ".pair.lock"))]
             self.assertEqual(leftovers, [])
+
+
+class PlainFormsAndStarts(ZeroTouchCase):
+    """Backlog G (plans/2026-12-24-quieter-guard-siblings.md): commands judged by their plain meaning,
+    and a script this run wrote by the programs it starts."""
+
+    def setUp(self):
+        super().setUp()
+        (self.ws / "docs" / "environment-variables.md").write_text("# Variables\n", encoding="utf-8")
+        (self.ws / "docs" / "credentials.md").write_text("# How credentials work\n", encoding="utf-8")
+        for name in ("lanes/a", "lanes/b"):
+            (self.ws / name).mkdir(parents=True, exist_ok=True)
+
+    def _plant(self, rel, text):
+        path = self.ws / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        later = time.time() + 5
+        os.utime(path, (later, later))
+        return path
+
+    def _runs(self, commands):
+        wrong = []
+        for command in commands:
+            autopilot._SHELL_DIRS.pop(self.sid, None)
+            decided = self.term(command)
+            if decided is not None:
+                wrong.append(f"{command[:80]!r} => {decided['message'][:120]}")
+        return wrong
+
+    def _refused(self, commands):
+        wrong = []
+        for command in commands:
+            autopilot._SHELL_DIRS.pop(self.sid, None)
+            decided = self.term(command)
+            if decided is None or decided.get("action") != "block":
+                wrong.append(f"{command[:80]!r} => ran")
+        return wrong
+
+    def test_ordinary_edits_and_reads_in_plain_forms_run(self):
+        self.start()
+        edit = "p='docs/a.md'\ns=open(p,encoding='utf8').read()\n"
+        heredoc = lambda code, after="": f"python3 - <<'EOF'\n{code}\nEOF{after}"  # noqa: E731
+        runs = [
+            heredoc(f"{edit}s=s.replace('old','''then `git push origin main` and `npm publish`\n'''+s)\nopen(p,'w').write(s)"),
+            heredoc(f"{edit}s=s.replace('a','git push')\nopen(p,'w').write(s)", "\nsed -n '1,5p' docs/a.md; awk 'NR<3' docs/a.md"),
+            "for p in a b; do echo \"== $p\"; git -C lanes/$p status --short; git -C lanes/$p log --oneline -1; done",
+            "R=src; sed -n 1,5p $R/app.py; git -C $R log --oneline -2",
+            "for p in lanes/a lanes/b; do d=./$p; git -C $d status -s | head -5; done",
+            "git config user.name",
+            "git -C lanes/a config --get user.email; git log -1 --format=%an",
+            "sed -n 1,20p docs/environment-variables.md",
+            "head -5 docs/credentials.md",
+            "cat docs/*",
+            "head -5 *.md; wc -l docs/*; cp -r docs/* src/",
+            "tar czf out.tgz docs/*",
+            "go test ./...",
+            "git tag -l",
+            "git config --get remote.origin.url",
+            "git clean -nd",
+            "cat docs/*/README.md",
+            heredoc("for f in 'README.md docs/a.md'.split(): print(f)\nopen('docs/x.md','w').write('see ../sibling, or .env')"),
+        ]
+        self.assertEqual(self._runs(runs), [])
+
+    def test_commands_that_would_run_or_leak_stay_refused(self):
+        self.start()
+        heredoc = lambda code, after="": f"python3 - <<'EOF'\n{code}\nEOF{after}"  # noqa: E731
+        refused = [
+            heredoc("import subprocess\nsubprocess.run(['git', 'push'])"),
+            heredoc("import os\nos.system('git push')"),
+            "for p in status push; do git $p; done",
+            "v=push; git $v",
+            "git config user.name someone",
+            "git config --list",
+            "git config credential.helper",
+            "cat docs/../.env",
+            "cat .e*",
+            "git tag v9",
+            "git tag -l -d v1",
+            "git clean -nd && git clean -fd",
+            "python3 -c \"import os; os.system('git push')\"",
+            heredoc("print(open('.env').read())"),
+            heredoc("for f in '.env config.py'.split(): print(open(f).read())"),
+            "cat > run.sh <<'EOF'\ngit push\nEOF\nbash run.sh",
+        ]
+        self.assertEqual(self._refused(refused), [])
+
+    def test_a_glob_that_matches_a_secret_which_is_there_stays_refused(self):
+        self.start()
+        secret = self.ws / "docs" / "server.key"
+        secret.write_text("x\n", encoding="utf-8")
+        try:
+            self.assertIsNotNone(self.term("cat docs/*"))
+        finally:
+            secret.unlink()
+        self.assertIsNone(self.term("cat docs/*"))
+
+    def test_a_written_script_is_judged_by_the_programs_it_starts(self):
+        self.start()
+        js_head = "import { execFileSync, execSync, spawnSync } from 'node:child_process';\n"
+        py_head = "import os, subprocess, sys\nfrom pathlib import Path\n"
+        runs = [
+            ("a.py", py_head + "subprocess.run(['git', 'status'])\n", "python3 a.py"),
+            ("a.py", py_head + "subprocess.run(['ffmpeg', '-i', 'a.png', 'b.webp'], check=True)\n", "python3 a.py"),
+            ("a.mjs", js_head + "spawnSync('git', ['status']);\n", "node a.mjs"),
+            ("a.mjs", js_head + "execSync('git status');\n", "node a.mjs"),
+            ("a.mjs", js_head + "function run(cmd,args=[]){return spawnSync(cmd,args)}\nrun('ls',['docs']);\n", "node a.mjs"),
+            ("a.mjs", js_head + "console.log('git push'); spawnSync('git',['status']);\n", "node a.mjs"),
+        ]
+        for rel, text, command in runs:
+            path = self._plant(rel, text)
+            try:
+                self.assertIsNone(self.term(command), command)
+            finally:
+                path.unlink(missing_ok=True)
+        refused = [
+            ("a.mjs", js_head + "spawnSync('git', ['push','origin','main']);\n", "node a.mjs"),
+            ("a.py", py_head + "subprocess.run(['git','push'])\n", "python3 a.py"),
+            ("a.mjs", js_head + "execSync('sudo ls');\n", "node a.mjs"),
+            ("a.py", py_head + "subprocess.run(['cat','.env'])\n", "python3 a.py"),
+            ("a.mjs", js_head + "execSync('npm publish');\n", "node a.mjs"),
+            ("a.py", py_head + "subprocess.run(['git','commit','-am','x'])\n", "python3 a.py"),
+            ("a.mjs", js_head + "spawnSync('bash',['b.sh']);\n", "node a.mjs"),
+        ]
+        second = self._plant("b.sh", "git push\n")
+        try:
+            for rel, text, command in refused:
+                path = self._plant(rel, text)
+                try:
+                    self.assertIsNotNone(self.term(command), command)
+                finally:
+                    path.unlink(missing_ok=True)
+        finally:
+            second.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
