@@ -15,11 +15,13 @@ try:
     from . import suggestions
     from .core_contract import MOVED_SKILL_FAMILIES
     from .core_routing import bare_lit_modes, detect_lit_mode
+    from .now_view import ask_kind
 except (ImportError, ModuleNotFoundError):
     import skill_plan as _skill_plan  # type: ignore
     import suggestions  # type: ignore
     from core_contract import MOVED_SKILL_FAMILIES  # type: ignore
     from core_routing import bare_lit_modes, detect_lit_mode  # type: ignore
+    from now_view import ask_kind  # type: ignore
 
 SHOWN = 80
 USAGE = 'Usage: hermes lithermes why "<prompt>"'
@@ -35,6 +37,16 @@ def report(prompt: str) -> tuple[str, int]:
     if not str(prompt or "").strip():
         return USAGE, 2
     lines = [f"prompt: {shown_prompt(prompt)}"]
+    now_ask = ask_kind(prompt)
+    if now_ask:
+        lines += [
+            "route: lit-adhd (lit now view)",
+            "rule: " + ("the whole prompt asks where things stand or what to do now" if now_ask == "question"
+                        else "`lit now` with nothing but such a question or words about language or form after it"),
+            "runner-up: none",
+            "skill plan: none",
+        ]
+        return "\n".join(lines), 0
     route = detect_lit_mode(prompt)
     if route is None:
         fired = suggestions.fired(prompt) if suggestions.eligible(prompt) else []

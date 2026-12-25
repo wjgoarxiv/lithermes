@@ -376,12 +376,12 @@
     },
     "lit-adhd": {
       "skillMd": {
-        "bytes": 34730,
-        "sha256": "cf7de2b5439f15da13cde5be74972af383d2ee8c929e384799b8f151bf67e1fe"
+        "bytes": 35053,
+        "sha256": "b66f97d7eb9d3cc0acec6417471de620f11546bbd8e9ced6f5bfbde6299dcb83"
       },
-      "files": 18,
-      "bytes": 256111,
-      "sha256": "9414947aea1dd7bcd4ab5e9a93e18834eaf7ab5bb7a30b25d9622ab417323f2a"
+      "files": 19,
+      "bytes": 259803,
+      "sha256": "77c38258126857988011f17515baff94c70cf82d279ff03af75d521838786972"
     },
     "lit-brainstorm": {
       "skillMd": {
@@ -756,6 +756,8 @@
     "assets/lithermes-plugin/litgoal/testguard.py",
     "assets/lithermes-plugin/litgoal/tools.py",
     "assets/lithermes-plugin/litgoal/unknowns.py",
+    "assets/lithermes-plugin/now_question.py",
+    "assets/lithermes-plugin/now_view.py",
     "assets/lithermes-plugin/output-styles/asd-ste100-ko.md",
     "assets/lithermes-plugin/output-styles/asd-ste100.md",
     "assets/lithermes-plugin/output-styles/eli5-ko.md",
@@ -888,6 +890,7 @@
     "assets/lithermes-plugin/skills/lit-adhd/SKILL.md",
     "assets/lithermes-plugin/skills/lit-adhd/references/brief-contract.md",
     "assets/lithermes-plugin/skills/lit-adhd/references/card-examples.md",
+    "assets/lithermes-plugin/skills/lit-adhd/references/now.md",
     "assets/lithermes-plugin/skills/lit-adhd/references/recap.md",
     "assets/lithermes-plugin/skills/lit-adhd/references/status-taxonomy.md",
     "assets/lithermes-plugin/skills/lit-adhd/scripts/adhd.mjs",

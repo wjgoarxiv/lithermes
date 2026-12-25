@@ -1,6 +1,6 @@
 ---
 name: lit-adhd
-description: "Six-line verdict across sessions: one action and what to type; detail board; recap view. Alias lit-rewind."
+description: "`lit now`: where things stand, what to do. Six-line verdict across sessions; board; recap. Alias lit-rewind."
 goal: never
 ---
 
@@ -42,6 +42,7 @@ verdicts: [PASS, FAIL, BLOCKED]
 | here | `--here`, `여기만`, `this folder only` | Pass `--here`; the card format stays the same. |
 | detail | `lit adhd 자세히`, `lit adhd detail`, `details`, `--detail` | Run `--json --detail` instead of `--verdict`; show `board.text`, then `board.detailText` (the five-part per-session brief) under it. |
 | recap | `lit adhd recap [session]`, `/lit-adhd recap`; old words `lit recap`, `recap`, `litrecap`, `리캡`, `/lit-recap` | Follow `references/recap.md`: the journey map from `--recap --format md`, printed exactly; `--brief` or a session id uses the route's digest. An old word adds one moved line, said once. |
+| now | `lit now`, `lit 지금`, `lit 현황`, `/lit-now`, or a plain question that is the whole prompt ("What should I do now?", "현재 상황은?") | A session with work answers about itself from `references/now.md`, without this body; a fresh one shows the `--verdict` card. The prompt hook decides and says which. |
 | degraded | The collector exits non-zero or is not found | Say `BLOCKED: lit-adhd collector unavailable (<reason>)` and stop. Never rebuild the brief from memory. |
 
 ## #contract.procedure

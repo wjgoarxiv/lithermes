@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-12-24T16:37:26.185Z",
+  "syncedAt": "2026-12-25T04:27:34.093Z",
   "source": "bundled-payload",
-  "sourceHash": "9c3fbece218bb5399b0ba6f7bf331e232ad81af12ff7d73ba02628bda2d7449d",
+  "sourceHash": "fd60efcebdb4744cea912bb68307685ee9771a91d6a0af2344dd737d49cc84e0",
   "files": [
     {
       "path": "NOTICE.md",
@@ -9,11 +9,11 @@
     },
     {
       "path": "README.md",
-      "sha256": "06929fbb6d6f37a017d7514702c7c8d06e0e89188789760a176395db6ff2edfa"
+      "sha256": "96c3dfebcc8aa810c80495b3cb3acc55fed829d9da3e6e73ab191edd5a2f7656"
     },
     {
       "path": "__init__.py",
-      "sha256": "1b97fdd24aa0150cb93981e111f9cf26bce9c121f5ae6786b2d473dc9a035331"
+      "sha256": "62d76a52e317f5113b7e3788b2fb37c943632668e2f479038f74023391065dfc"
     },
     {
       "path": "adhd_stack.py",
@@ -53,7 +53,7 @@
     },
     {
       "path": "core.py",
-      "sha256": "6477975382e3e352f9772a9124a220bda5a269505b3f3f494e7012a2fd7e14fa"
+      "sha256": "2ead72298db07b3fea287b78ace3845cda685432fa5a76cb2f946ae1397e8900"
     },
     {
       "path": "core_commands.py",
@@ -125,7 +125,7 @@
     },
     {
       "path": "diagnostics.py",
-      "sha256": "95d4270c7e6d71dfc3c30fb260e9233ec7c99d37dc4107b13881278845a6dfcd"
+      "sha256": "e5ea57994d88333d00bbef70b83018db3b6b744c6c799d4433052d76d6dd5e58"
     },
     {
       "path": "followup.py",
@@ -252,6 +252,14 @@
       "sha256": "60d5bb418a32049291ea8bf3378acb6bbbecf01b77b3d4a04cd9bc5b93501a7a"
     },
     {
+      "path": "now_question.py",
+      "sha256": "5533d6b48ea91a7c9505aef6c4b2e0899fa7c55007f164e2ad8c6b210d8836c5"
+    },
+    {
+      "path": "now_view.py",
+      "sha256": "48c04bef28491a329bd5c7f210d2f02983d250750b9beac32ef874bf62170855"
+    },
+    {
       "path": "output-styles/asd-ste100-ko.md",
       "sha256": "d81f450bdf033266b9c64ffae59eae4d3d314c341c6be2d93c2ceb61d9e8dd31"
     },
@@ -329,7 +337,7 @@
     },
     {
       "path": "route_why.py",
-      "sha256": "7e853bd1152a0ade547055478715e8e9d77021ab7b2f59ff4ba7f2aa52f16cfd"
+      "sha256": "8642c843ecb4fe9b378d0c286f6725b10cf5176aa63dbf65a257520a666ebb72"
     },
     {
       "path": "rules/__init__.py",
@@ -765,7 +773,7 @@
     },
     {
       "path": "skills/lit-adhd/SKILL.md",
-      "sha256": "cf7de2b5439f15da13cde5be74972af383d2ee8c929e384799b8f151bf67e1fe"
+      "sha256": "b66f97d7eb9d3cc0acec6417471de620f11546bbd8e9ced6f5bfbde6299dcb83"
     },
     {
       "path": "skills/lit-adhd/references/brief-contract.md",
@@ -774,6 +782,10 @@
     {
       "path": "skills/lit-adhd/references/card-examples.md",
       "sha256": "7873e958263887c9c47b264098c99b286b8b3cf72238129508438674cee70e4a"
+    },
+    {
+      "path": "skills/lit-adhd/references/now.md",
+      "sha256": "d42b8b3373b374652d451969127917467069222510c3ca472719b51e728da44c"
     },
     {
       "path": "skills/lit-adhd/references/recap.md",

@@ -45,7 +45,7 @@ lit fix the date parsing bug in src/dates.py, with a test
 
 The reply opens with `🔥 LIT IGNITED · litwork 🔥`. When your project has a test command, Hermes first offers to make "the tests pass and this is done" the goal, and you answer `yes` or `no`. Then it writes a test that fails, fixes the bug, runs the test again, and tells you what it checked and what it could not.
 
-To stop a turn, interrupt Hermes the way you always do. A plan run also listens to `lit pause`, `lit resume` and `lit cancel`. When you stop for the day, type `/lit-handoff`, and the result and the next step go into `HANDOFF.md`. Next time, open Hermes in the same project: a bare `lit` picks up the unfinished goal, and `lit adhd recap` shows you where you were.
+To stop a turn, interrupt Hermes the way you always do. A plan run also listens to `lit pause`, `lit resume` and `lit cancel`. When you stop for the day, type `/lit-handoff`, and the result and the next step go into `HANDOFF.md`. Next time, open Hermes in the same project: a bare `lit` picks up the unfinished goal. Whenever you lose the thread, type `lit now`: it tells you where things stand and what you have to do.
 
 A request without `lit` starts none of this.
 
@@ -63,7 +63,7 @@ Most days `lit <task>` is all you need. For a bigger job, go one step at a time;
 | Have work reviewed | `/review-work` | Five reviewers read the change separately, problems first |
 | Research a question | `lit research <question>` | An answer with its sources |
 | Stop for now | `/lit-handoff` | The result and the next step, saved to a file |
-| Come back | `lit adhd`, `lit adhd recap` | The one thing to do now, or the whole map |
+| See where things stand | `lit now` | What is done, what is running, and what you do now. In a new session, a card of your recent sessions |
 
 On a Telegram gateway, the plan and loop commands are `/lit_plan` and `/lit_loop`. [All 42 skills, with pictures](./docs/skills.md) · [every command and setting](./docs/reference.md#commands-and-settings)
 
@@ -83,7 +83,7 @@ Every picture here is drawn by LitHermes's own code, from made-up projects.
 
 <p align="center"><img src="./docs/assets/showcase/ap-end-report.webp" width="860" alt="The end report of a plan run: rows done, a blocked row, the refused commands listed as skipped steps to run by hand, and the restore command." /></p>
 
-**When you come back,** `lit adhd recap` draws the road so far: the plans you finished, what is running, what waits for you, how far the goal still is, and one next step.
+**When you want the whole map,** `lit adhd recap` draws the road so far: the plans you finished, what is running, what waits for you, how far the goal still is, and one next step.
 
 <p align="center"><img src="./docs/assets/showcase/recap-en.webp" width="860" alt="The lit adhd recap map for a made-up project: three finished plans by date, one open plan at four of seven rows, one question waiting, two of three goals passed, and the next step to type." /></p>
 

@@ -95,7 +95,9 @@ LitHermes의 목표에는 기준이 있고, 기준마다 서명된 테스트 실
 
 ### 쉬었다 돌아오면
 
-`lit adhd`는 Hermes 세션과 계획, git 기록을 읽어 여섯 줄로 답합니다. 카드는 기본이 한국어이고, `--en`을 붙이거나 "영어로"라고 쓰면 영어로 나옵니다. `lit adhd 자세히`(또는 `lit adhd detail`)는 보드를 엽니다.
+`lit now`를 입력하세요. 하던 일이 있는 세션이면 무엇이 끝났고 무엇이 돌아가는지, 지금 내가 할 일은 무엇인지 알려 주고, 돌아가던 일은 그대로 이어집니다. 새 세션이면 아래 카드를 보여 줍니다. "현재 상황은?"이나 "내가 뭐하면 돼?"만 보내도 `lit` 없이 같은 답이 나옵니다.
+
+`lit adhd`는 언제나 카드를 보여 줍니다. Hermes 세션과 계획, git 기록을 읽어 여섯 줄로 답합니다. 카드는 기본이 한국어이고, `--en`을 붙이거나 "영어로"라고 쓰면 영어로 나옵니다. `lit adhd 자세히`(또는 `lit adhd detail`)는 보드를 엽니다.
 
 <table>
 <tr><td width="50%" valign="top"><img src="./assets/showcase/adhd-verdict-ko.webp" width="400" alt="lit adhd 입력과 한국어 판정 카드: 지금 할 일 하나, 입력할 것, 이유, 다음에 기다리는 것." /><br /><b>lit adhd</b><br /><sub>지금 할 일 하나, 입력할 것, 그 이유, 그 뒤에 기다리는 것.</sub></td><td width="50%" valign="top"><img src="./assets/showcase/adhd-verdict-en.webp" width="400" alt="lit adhd --en 입력과 같은 판정 카드의 영어판." /><br /><b>lit adhd --en</b><br /><sub>--en을 붙이면 같은 카드가 영어로 나옵니다.</sub></td></tr>
@@ -145,6 +147,7 @@ LitHermes는 스킬 42개(코어 스킬 32개와 확장 스텁 10개)와 그 슬
 | `ultra-brainstorm <질문>` | 아이디어 자식을 몇 개 띄울지 비용과 함께 한 번 묻고, 싼 `delegate_task` 자식 수백 개를 돌려 판정한 상위 목록 |
 | `lit team 마이그레이션을 나눠서 해줘` | 이 세션이 팀장이 되어 조각을 나눠 주고, 지켜보고, 합치고, 다시 확인한 뒤 한 번 보고합니다. 팀원은 커밋하지 않습니다 |
 | `lit hijack https://example.com/post 내 lit-humanizer 스킬에` | 읽은 기법을 라이선스 확인 뒤 내 스킬로 다시 만들고, 같은 프롬프트로 차이를 증명합니다 |
+| `lit now` | 이 세션의 지금 상황과 내가 할 일(없을 수도 있습니다). 새 세션에서는 `lit adhd` 카드 |
 | `lit adhd` | 최근 세션을 읽어 지금 할 일 하나와 칠 입력을 알려 주는 읽기 전용 여섯 줄 카드. `lit adhd recap`은 계획·실행·나를 기다리는 것을 한 장의 여정 지도로 그립니다 |
 
 위의 모든 경로는 Telegram이나 Discord 같은 Hermes gateway에서도 동작해서, 책상에서 계획을 시작하고 휴대폰으로 확인할 수 있습니다. gateway는 다시 시작해야 새로 설치하거나 업데이트한 플러그인을 불러오고, 실행 중인 gateway가 마지막 설치보다 오래됐으면 `lithermes doctor`가 알려 줍니다.

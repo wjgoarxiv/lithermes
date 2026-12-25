@@ -92,8 +92,8 @@ LitHermes에서 부를 수 있는 모든 스킬과 그 스킬을 시작하는 �
 </tr>
 <tr>
 <td></td>
-<td><code>lit-adhd</code><br /><sub><code>lit adhd</code> · <code>/lit-adhd</code></sub></td>
-<td>최근 세션들이 어디까지 왔는지 여섯 줄 카드로 보여 줍니다. 지난번에 본 뒤 바뀐 것, 지금 할 일 하나와 그대로 칠 입력, 이유, 그다음 기다리는 것, 기록을 얼마나 읽었는지가 나옵니다. push나 보류된 단계는 늘 질문으로 남깁니다. <code>lit adhd 자세히</code>나 <code>--detail</code>이면 전체 보드를, <code>lit adhd recap</code>이면 계획·실행·기다리는 것을 그린 여정 지도를(<code>recap &lt;세션&gt;</code>은 세션 하나의 리캡을) 보여 줍니다. 읽기 전용입니다.</td>
+<td><code>lit-adhd</code><br /><sub><code>lit now</code> · <code>lit adhd</code> · <code>/lit-adhd</code></sub></td>
+<td><code>lit now</code>는 이 세션의 지금 상황과 내가 할 일을 알려 줍니다. <code>lit adhd</code>와 새 세션의 <code>lit now</code>는 최근 세션들이 어디까지 왔는지 여섯 줄 카드로 보여 줍니다. 지난번에 본 뒤 바뀐 것, 지금 할 일 하나와 그대로 칠 입력, 이유, 그다음 기다리는 것, 기록을 얼마나 읽었는지가 나옵니다. push나 보류된 단계는 늘 질문으로 남깁니다. <code>lit adhd 자세히</code>나 <code>--detail</code>이면 전체 보드를, <code>lit adhd recap</code>이면 계획·실행·기다리는 것을 그린 여정 지도를(<code>recap &lt;세션&gt;</code>은 세션 하나의 리캡을) 보여 줍니다. 읽기 전용입니다.</td>
 </tr>
 <tr>
 <td><img src="./assets/skills/browser-drive.webp" width="240" alt="브라우저 드라이버를 먼저 확인한 뒤 실제 페이지를 조작합니다. 드라이버가 없으면 그렇다고 말합니다." /></td>
@@ -231,6 +231,8 @@ lit hijack https://example.com/post 내 lit-humanizer 스킬에
 
 ### 어디까지 했더라?
 
+일하던 중에 흐름을 놓쳤다면 `lit now`를 입력하거나 "내가 뭐하면 돼?"라고 물어보세요. 이 세션이 어디까지 왔는지, 지금 무슨 일이 돌아가는지, 내가 할 일이 무엇인지 알려 줍니다. 할 일이 없으면 없다고 말합니다. 읽기만 하므로 돌아가던 일은 계속되고, 답을 기다리던 질문도 그대로 남습니다. 새 세션에서는 아래 카드가 나옵니다.
+
 창을 여러 개 오간 하루 끝에 `lit adhd`(또는 `lit rewind`)를 입력하면, 이 저장소의 최근 Hermes 세션과 계획, 핸드오프, git 기록을 읽어 여섯 줄로 답합니다. 지금 상황, 지금 할 일 하나와 그대로 입력할 말, 그 이유, 그 뒤에 기다리는 것입니다. 카드는 기본이 한국어이고 `--en`을 붙이면 영어로 나옵니다. `lit adhd recap`은 여정 지도를 그립니다(`lit adhd recap en`이나 `ko`로 언어를 고르고, `recap` 뒤의 세션 id는 그 세션을 엽니다). 날짜순으로 끝난 계획, 지금 돌아가는 것, 나를 기다리는 것, 북극성까지 남은 거리, 다음 한 걸음이 한 화면에 나옵니다. `lit adhd 자세히`는 보드를 엽니다. 🎯 지금 할 일과 그대로 입력할 말, 📊 끝남·진행 중·나를 기다림·남음 개수와 전체 진행 막대, 🏁 계획별 진행, ✅ 최근 끝낸 일, ⬜ 남은 일, 🔔 답을 기다리는 세션이나 커밋 안 된 변경, 일주일 넘게 멈춘 계획 같은 알림이 차례로 나옵니다. 셋 다 아무것도 바꾸지 않습니다. 제안한 다음 단계가 마음에 들면 2시간 안에 `go`라고 답하세요. 다른 세션이 아직 일하고 있으면 먼저 기다리라고 알려 줍니다. 보드 아래에는 세션별 브리핑이 함께 나옵니다. [카드, 보드, 지도 그림](./reference.ko.md#쉬었다-돌아오면).
 
 ### gateway로, 휴대폰에서
@@ -262,6 +264,7 @@ lit hijack https://example.com/post 내 lit-humanizer 스킬에
 | `/lit-docx <brief>` | `wjgoarxiv-skills`의 LitFamily 확장입니다. 설치되어 있지 않으면 한 번 묻고, 예라고 하면 설치해 하던 일을 이어 갑니다. |
 | `/lit-xlsx <brief>` | `wjgoarxiv-skills`의 LitFamily 확장입니다. 설치되어 있지 않으면 한 번 묻고, 예라고 하면 설치해 하던 일을 이어 갑니다. |
 | `/lit-hijack <brief>` | 공개 노하우를 클린룸으로 포팅합니다. 출처 기록·라이선스 게이트·명세·빌드·검증을 거칩니다. |
+| `/lit-now [언어나 형식]` | 이 세션의 지금 상황과 내가 할 일을 알려 줍니다. 새 세션에서는 `/lit-adhd` 카드가 나옵니다. `lit now`와 같습니다. 읽기 전용입니다. |
 | `/lit-adhd [recap [세션]] [--here] [--since 7d] [--max 12] [--detail] [--en]` | 최근 세션을 여섯 줄 카드로 보여 주고 지금 할 일 하나를 정합니다. `--detail`이면 KPI 보드와 세션별 브리핑을, `recap`이면 계획·실행·기다리는 것을 그린 여정 지도를, `recap <세션>`이면 세션 하나의 리캡을 보여 줍니다(`/lit-recap`도 같음). 읽기 전용입니다. |
 | `/lit-typographic-motion <brief>` | `wjgoarxiv-skills`의 LitFamily 확장입니다. 설치되어 있지 않으면 한 번 묻고, 예라고 하면 설치해 하던 일을 이어 갑니다. |
 

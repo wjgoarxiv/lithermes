@@ -129,6 +129,11 @@ CLI/plugin name, not the npm package name.
   `lit hijacking`, `lit 하이재킹`, `lit 하이잭`) load the installed hijack skill.
   Published know-how enters only through capture with provenance, a licence gate,
   a source-free spec and a parity proof.
+- `lit now` (also `lit 지금`, `lit 현황`, `/lit-now`) is a read-only view of lit-adhd: where this session
+  stands and what the user has to do. `now_question.py` reads the whole prompt, so a plain question such as
+  `What should I do now?` or `현재 상황은?` gets it without `lit`. `now_view.py` looks at the history Hermes
+  hands to `pre_llm_call`: a session with work answers from `skills/lit-adhd/references/now.md`, a fresh one
+  shows the `lit adhd` card. A waiting approval stays open and a running plan goes on.
 - `/lit-adhd [--here] [--since 7d] [--max 12] [--detail]` and the exact `lit-adhd` route
   (also `lit adhd`, `lit rewind`, `lit-rewind`) load the installed adhd skill. Its collector
   draws a KPI board (do this now, at a glance, milestones, done lately, still to do, don't

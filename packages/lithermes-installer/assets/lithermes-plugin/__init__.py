@@ -82,6 +82,7 @@ _NATIVE_COMMANDS = frozenset(
         "lit-xlsx",
         "lit-hijack",
         "lit-adhd",
+        "lit-now",
         "ultra-brainstorm",
         "lit-team",
         "lit-typographic-motion",
@@ -165,7 +166,7 @@ PORTED_SKILLS = [
     ),
     (
         "lit-adhd",
-        "Where things stand across sessions, one next step; a six-line verdict card; detail keeps the board; recap view.",
+        "`lit now`: where things stand and what to do; a six-line verdict card across sessions; detail keeps the board; recap view.",
     ),
     (
         "lit-typographic-motion",
@@ -512,6 +513,9 @@ def _plan_check_applies(kwargs: dict[str, Any]) -> bool:
     if platform == "cron" or core.is_delegate_child_platform(platform):
         return False
     session_id = str(kwargs.get("session_id") or "")
+    if core._now_view.is_status_turn(session_id):
+        # The plan, or the interview behind it, still waits for its real answer.
+        return False
     if autopilot.run_for_session(session_id) is not None:
         core._skill_plan.forget(session_id)
         return False
@@ -697,6 +701,8 @@ def _pre_llm_call(**kwargs: Any) -> dict[str, str] | None:
     if core.is_delegate_child_platform(str(kwargs.get("platform") or "")):
         core.release_browser_drive_state(kwargs.get("session_id"))
         return None
+    status_ask = bool(core._now_view.ask_kind(kwargs.get("user_message"), kwargs.get("platform")))
+    core._now_view.note_turn(session_id, status_ask)
     quality_gates.new_prompt(session_id)
     litgoal_hook.note_prompt(session_id, kwargs.get("user_message"))
     tui_card.note_prompt(session_id, kwargs.get("user_message"))
@@ -708,6 +714,9 @@ def _pre_llm_call(**kwargs: Any) -> dict[str, str] | None:
         return {"context": f"{whole}\n\n{run_context}" if run_context else whole}
     if run_context:
         return _with_run_context(_pre_llm_call_routes(kwargs), run_context)
+    if status_ask:
+        # No suggestion, and a line owed to the user's work keeps for the next ordinary prompt.
+        return _pre_llm_call_routes(kwargs)
     result = _append_context(
         _pre_llm_call_routes(kwargs), _suggestion_block(str(kwargs.get("user_message") or ""), session_id)
     )
@@ -801,7 +810,8 @@ def _compose_turn(kwargs: dict[str, Any], *, settled: str | None = None) -> dict
         )
     _note_goal_resume_first_turn(kwargs, workspace)
     base = core.pre_llm_call(**kwargs)
-    resume_block = core._lit_reentry.take_context(_goal_resume_session(kwargs))
+    status_turn = core._now_view.is_status_turn(kwargs.get("session_id"))
+    resume_block = "" if status_turn else core._lit_reentry.take_context(_goal_resume_session(kwargs))
     if resume_block:
         post_edit = f"{resume_block}\n\n{post_edit}" if post_edit else resume_block
     activation = bounded_work.consume_activation_message(
@@ -860,7 +870,7 @@ def _setup_lithermes_cli(parser) -> None:
         "slash commands: /lit /lit-loop /lit-plan /litgoal /review-work /review-plan /start-work /deep-interview "
         "/lit-humanizer (legacy aliases: /lit-korean /text-naturalization /text-neutralization "
         "/korean-ai-slop-remover) /lit-recap (alias of /lit-adhd recap) "
-        "/lit-handoff /lit-accept-tests /lit-scientific-visualization /lit-diagram-drawer /lit-schematic /lit-pptx /lit-docx /lit-xlsx /lit-hijack /lit-adhd /ultra-brainstorm /lit-team /lit-typographic-motion\n"
+        "/lit-handoff /lit-accept-tests /lit-scientific-visualization /lit-diagram-drawer /lit-schematic /lit-pptx /lit-docx /lit-xlsx /lit-hijack /lit-now /lit-adhd /ultra-brainstorm /lit-team /lit-typographic-motion\n"
         f"skills: {len(PORTED_SKILLS)} lithermes:* skills — `hermes lithermes status` lists them\n"
         "contract schema: lithermes_llm_contract/v1 headings include #contract.activation, "
         "#contract.inputs, #contract.outputs, #contract.evidence, and #contract.hard_stops\n"
@@ -1180,6 +1190,8 @@ def _pre_verify(**kwargs: Any) -> dict[str, str] | None:
     try:
         if str(kwargs.get("platform") or "").strip().lower() == "cron":
             return None
+        if core._now_view.is_status_turn(sid):
+            return quality_gates.verify_nudge(sid)
         # A lit-plan turn may not end with its plan file still the stamped template.
         unfilled = core._lit_reentry.fill_hold(kwargs.get("session_id"), kwargs.get("final_response"))
         if unfilled is not None:
@@ -1577,6 +1589,12 @@ def register(ctx) -> None:
         _command_handler(ctx, core.command_lit_hijack, "lit-hijack"),
         description="Port published know-how into your own skill, clean-room",
         args_hint="<urls or files> [into <target>]",
+    )
+    ctx.register_command(
+        "lit-now",
+        _command_handler(ctx, core.command_lit_now, "lit-now"),
+        description="Where this session stands and what you do now; in a new session, the card of recent sessions",
+        args_hint="[in English | 한국어로 | ASCII]",
     )
     ctx.register_command(
         "lit-adhd",

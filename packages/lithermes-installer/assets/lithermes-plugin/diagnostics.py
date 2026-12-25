@@ -67,7 +67,7 @@ SLASH_COMMANDS = (
     "lit-scientific-visualization",
     "lit-diagram-drawer",
     "lit-schematic",
-    "lit-pptx", "lit-docx", "lit-xlsx", "lit-hijack", "lit-adhd", "ultra-brainstorm", "lit-team", "lit-typographic-motion",
+    "lit-pptx", "lit-docx", "lit-xlsx", "lit-hijack", "lit-adhd", "lit-now", "ultra-brainstorm", "lit-team", "lit-typographic-motion",
     "lit-evidence",
 )
 GOAL_TOOLS = (

@@ -131,6 +131,13 @@ except (ImportError, ModuleNotFoundError):
     import adhd_stack as _adhd_stack
 
 try:
+    from . import now_view as _now_view
+    from .now_view import command_lit_now
+except (ImportError, ModuleNotFoundError):
+    import now_view as _now_view
+    from now_view import command_lit_now
+
+try:
     from . import autopilot as _autopilot
 except (ImportError, ModuleNotFoundError):
     import autopilot as _autopilot
@@ -390,6 +397,9 @@ def consume_rules_context(**kwargs: Any) -> str:
 
 def _lit_session(session_id: str, message: str) -> bool:
     """`lit` has fired in this session, this prompt included; a session without it gets no lit-only context."""
+    if _now_view.ask_kind(message):
+        # `lit now` works on nothing, so the lit rules wait for the first `lit` prompt that does.
+        return _rules.lit_fired(session_id)
     if "<lithermes-run-context>" in message or detect_lit_mode(message) is not None:
         _rules.note_lit(session_id)
         return True
@@ -1851,6 +1861,10 @@ def pre_llm_call(**kwargs: Any) -> dict[str, str] | None:
     _note_turn_start(str(kwargs.get("session_id") or ""))
     if is_host_notice(message):
         return None
+    now_ask = _now_view.ask_kind(kwargs.get("user_message"), kwargs.get("platform"))
+    if now_ask:
+        # Before the goal questions: asking where things stand answers none of them, and it takes no skill plan.
+        return _route_pre_llm_call(**kwargs, now_ask=now_ask)
     consent_note, goal_note = goal_status_lines(**kwargs)
     if consent_note:
         return {"context": consent_note}
@@ -2185,6 +2199,22 @@ def _route_pre_llm_call(**kwargs: Any) -> dict[str, str] | None:
     _PENDING_DISCIPLINE.pop(session_id, None)
     _PENDING_BLOCK.pop(session_id, None)
     _PENDING_GOAL_ROW.pop(session_id, None)
+    # `lit now`, /lit-now or the plain question: a read-only answer. No run, stack frame or active mode is touched.
+    now_ask = str(kwargs.get("now_ask") or "")
+    if now_ask:
+        if now_ask != "question":
+            record_event(
+                "litwork_trigger",
+                session_id=session_id,
+                platform=str(kwargs.get("platform") or ""),
+                mode="lit-adhd",
+            )
+        if now_ask == "route" and session_id:
+            # /lit-now drew its banner when it was typed; a plain question has none.
+            _PENDING_IGNITE.add(session_id)
+            _PENDING_DISCIPLINE[session_id] = _now_view.ROUTE
+            _evict_pending_browser_state()
+        return {"context": _now_view.context(now_ask, user_message, session_id, kwargs.get("conversation_history"))}
     # /litgoal & /lit-plan carry a legacy bind-goal marker. It remains a bounded
     # route envelope only; native /goal is user-managed and never mutated here.
     bind_obj = _extract_bind_goal(user_message)

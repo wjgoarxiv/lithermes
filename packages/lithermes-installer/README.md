@@ -50,7 +50,8 @@ The reply opens with a `🔥 **LIT IGNITED · <discipline>** 🔥` line. In `her
 | `yes` to that plan, or `/start-work <plan file>` | The whole plan run without questions, then one report |
 | `/review-work` | Five reviewers read the change separately |
 | `/lit-handoff` | The result and the next step, saved to a file |
-| `lit adhd`, `lit adhd recap` | The one thing to do now, or the map of your plans |
+| `lit now` | Where things stand and what you do now; in a new session, a card of your recent sessions |
+| `lit adhd recap` | The map of your plans |
 
 A plan run saves a restore point first and skips what it must not do for you, such as a push or a publish. Its report lists them, with the command that puts your files back. [How a run works](https://github.com/wjgoarxiv/lithermes/blob/main/docs/reference.md#a-plan-runs-without-asking-questions) · [all 42 skills](https://github.com/wjgoarxiv/lithermes/blob/main/docs/skills.md)
 
