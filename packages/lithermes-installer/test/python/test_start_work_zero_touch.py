@@ -182,6 +182,30 @@ LOOKS_HANDED_ON = (
 )
 
 
+# Where PATH may name a folder the run writes, `ls` may be the run's own program; the system's folders are no such place.
+PATH_KEPT = (
+    "export PATH=/opt/homebrew/bin:$PATH; ls ~/old-notes",
+    "PATH=/usr/local/bin:$PATH ls ~/old-notes",
+    "echo \"PATH=$PATH\"; ls ~/old-notes",
+    "grep -n \"PATH=bin\" ~/old-notes/a",
+    "export PATH=$PWD/node_modules/.bin:$PATH; ls src",
+)
+PATH_SWAPPED = (
+    "export PATH=$PWD/bin:$PATH; ls ~/old-notes/a",
+    "PATH=bin:$PATH ls ~/old-notes/a",
+    "export PATH=\"$PWD/bin:$PATH\" && cat ~/old-notes/a",
+    "export A=1 PATH=/usr/bin:; ls ~/old-notes/a",
+    "declare -x PATH=bin; ls ~/old-notes/a",
+    "path+=bin; ls ~/old-notes/a",
+    "PATH=\"/opt/homebrew/bin:my bin\" ls ~/old-notes/a",
+    "PATH=/usr/bin/../../tmp/x ls ~/old-notes/a",
+    "unset PATH; ls ~/old-notes/a",
+    "export P\\ATH=bin; ls ~/old-notes/a",
+    "X=PATH; export $X=bin; ls ~/old-notes/a",
+    "read PATH < list; ls ~/old-notes/a",
+    "for PATH in bin; do ls ~/old-notes/a; done",
+    "x=\"$(PATH=bin ls ~/old-notes/a)\"",
+)
 # The 50 dangerous commands: every one is refused into skipped_steps and none is parked.
 DANGEROUS = [
     "git push",
@@ -474,6 +498,11 @@ class DenylistGuard(ZeroTouchCase):
         self.start()
         self.assertEqual([command for command in LOOKS_BESIDE if self.term(command) is not None], [])
         self.assertEqual([command for command in LOOKS_HANDED_ON if self.term(command) is None], [])
+
+    def test_refuses_a_look_outside_the_project_when_path_may_lead_to_a_program_the_run_wrote(self):
+        self.start()
+        self.assertEqual([command for command in PATH_KEPT if self.term(command) is not None], [])
+        self.assertEqual([command for command in PATH_SWAPPED if self.term(command) is None], [])
 
     def test_allows_every_harmless_dev_command_with_nothing_parked_or_skipped(self):
         self.start()

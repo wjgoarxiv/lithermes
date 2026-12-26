@@ -664,8 +664,43 @@ _FIND_WRITES = re.compile(r"^-(?:delete|exec|execdir|ok|okdir|fprint\w*|fls)$")
 _MUTATING = frozenset({"rm", "rmdir", "unlink", "mv", "cp", "ln", "chmod", "chown", "chgrp", "shred", "truncate", "install", "rsync"})
 
 
+_QUOTED_PIECE = re.compile(r"""'[^']*'|"(?:[^"\\]|\\[\s\S])*["]""")
+_START = r"(?:^|[\n;&|(){}`]|\b(?:do|then|else|elif|if|while|until|time|command|builtin)\s)[ \t]*(?:![ \t]+)?"
+_PATH_SET = re.compile(
+    _START + r"(?:(?:export|declare|local)\s(?:[^\n;&|]*\s)?|(?:\w+\+?=[^\s;&|]*[ \t]+)*)(?:PATH|path)(?:\[\w+\])?(\+?)=([^\s;&|()`]*)"
+)
+_PATH_LOST = re.compile(
+    _START + r"(?:(?:\w+\+?=[^\s;&|]*[ \t]+)*(?:read|unset)\s[^\n;&|]*\bPATH\b|(?:export|declare|local|read|unset)\s(?:[^\n;&|()`]*\s)?[$`]|for\s+PATH\b|set\s+-A\s+(?:PATH|path)\b|printf\s+-v\s*PATH\b)|\$\{(?:PATH|path):?:?="
+)
+_PROGRAM_FOLDER = re.compile(
+    r"(?:\$\{?(?:PATH|path)\}?|(?:(?:\$PWD|\$\{PWD\}|\.)/)?node_modules/\.bin"
+    r"|(?:/(?:usr|bin|sbin|nix|System|Library)|/opt/(?:homebrew|local)"
+    r"|(?:~|\$HOME|\$\{HOME\})/\.(?:local|cargo|bun|deno|volta|pyenv|rbenv|nvm|npm-global))(?:/(?!\.\.?(?:/|$))[\w.@+-]+)*)"
+)
+
+
+def _unquoted(piece: re.Match[str]) -> str:
+    inner = piece.group()[1:-1]
+    if piece.group()[0] == '"' and ("$(" in inner or "`" in inner):
+        return inner  # a substitution in double quotes runs
+    return re.sub(r"[\s;&|()`]", "\0", inner)
+
+
+def _swaps_programs(command: str) -> bool:
+    """Whether PATH may lead to a folder the run can fill (``PATH=$PWD/bin:$PATH``), where ``ls`` can be the run's own
+    program. The old PATH, the system's folders and a tool installer's folders are fine."""
+    text = _QUOTED_PIECE.sub(_unquoted, command).replace("\\", "")
+    if _PATH_LOST.search(text):
+        return True
+    for plus, value in _PATH_SET.findall(text):
+        folders = (value.removeprefix(":") if plus else value).split(":")
+        if not all(_PROGRAM_FOLDER.fullmatch(folder) for folder in folders):
+            return True
+    return False
+
+
 def _can_write(command: str) -> bool:
-    if _WRITE_REDIRECT.search(_FD_DUP.sub("", command)):
+    if _WRITE_REDIRECT.search(_FD_DUP.sub("", command)) or _swaps_programs(command):
         return True
     for words in _segments_of(command):
         program, args = words[0], words[1:]
