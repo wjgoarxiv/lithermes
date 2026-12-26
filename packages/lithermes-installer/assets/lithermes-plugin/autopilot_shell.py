@@ -39,8 +39,10 @@ from pathlib import Path
 
 try:
     from .child_env import scrubbed_env
+    from .plain_forms import drives_spelled
 except ImportError:
     from child_env import scrubbed_env  # type: ignore
+    from plain_forms import drives_spelled  # type: ignore
 
 CASE_FOLD = sys.platform in {"darwin", "win32"}
 
@@ -420,7 +422,7 @@ def resolve_word(word: str, cwd: Path) -> Path:
     expanded = _expand_user(word)
     if expanded is not None:
         return Path(os.path.normpath(expanded))
-    path = Path(word)
+    path = Path(drives_spelled(word))
     if not path.is_absolute():
         path = cwd / path
     return Path(os.path.normpath(path))

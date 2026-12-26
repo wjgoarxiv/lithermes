@@ -65,7 +65,13 @@ def run_id(prefix: str = "run") -> str:
     return f"{prefix}-{utc_now().strftime('%Y%m%dT%H%M%SZ')}-{uuid.uuid4().hex[:8]}"
 
 
+# On Windows a backslash outside quotes is part of a path (`--worktree C:\x`), unless it stands before a space or a quote.
+_WINDOWS_BACKSLASH = re.compile(r"""("(?:[^"\\]|\\.)*"|'[^']*')|\\(?=[^\s"']|$)""", re.DOTALL)
+
+
 def parse_args(raw_args: str) -> CommandArgs:
+    if os.name == "nt":
+        raw_args = _WINDOWS_BACKSLASH.sub(lambda found: found[1] or "\\\\", raw_args or "")
     try:
         tokens = shlex.split(raw_args or "")
     except ValueError as exc:

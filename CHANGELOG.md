@@ -4,6 +4,12 @@ All notable changes to LitHermes are documented here. Older entries are kept as
 neutral summaries so release history remains useful without carrying retired
 identity or source-provenance tokens in tracked files.
 
+## [Unreleased]
+
+- On Windows, `/start-work <plan> --worktree C:\x\y` works. The backslashes were dropped, so no run could start with that option.
+- On Windows, a run without questions now reads a script the run wrote also when it carries a known program's name (`bin/npm`), when `PATH` leads to it by name, and when it is called by its whole path in any spelling, Git Bash's `/c/...` included. Before, a push or publish inside such a script could pass there.
+- A run without questions no longer refuses harmless commands such as `own/make all` as "outside the project" when the project's folder name holds a space or `~`, such as `my app`.
+
 ## [1.1.19] - 2026-12-26
 
 - `lit plan` now asks what a new command that writes, replaces or deletes could destroy, including the program's own data file when it is given as the target, and the plan has a check that tries it. Plan review sends a plan back when this is missing. A backup or an option you did not ask for is offered to you, not planned.

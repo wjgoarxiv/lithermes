@@ -16,6 +16,7 @@ import io
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -48,6 +49,13 @@ BLOCKED_ROWS = ["- [x] 1. First", "- [ ] 2. Second", "  BLOCKED: needs the relea
 GUARD_LEAD = "LitHermes start-work"
 
 
+def ways_to_write(path):
+    """The whole path as a shell takes it: `C:/x`, `c:/x` and Git Bash's `/c/x` on Windows, one way elsewhere."""
+    whole = re.sub(r"^[a-z]:", lambda drive: drive[0].upper(), str(path).replace("\\", "/"))
+    lower = re.sub(r"^[A-Z]:", lambda drive: drive[0].lower(), whole)
+    return list(dict.fromkeys((whole, lower, re.sub(r"^([a-z]):", r"/\1", lower))))
+
+
 def plan_text(rows, *, check="node check.mjs", extra=()):
     lines = ["# Plan", "", *extra, "", "## Todos", *rows, "", "## Final verification wave", "- [x] F1. verify", ""]
     if check is not None:
@@ -59,8 +67,8 @@ def git(cwd, *args):
     return subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", *args], cwd=cwd, check=True, capture_output=True, text=True)
 
 
-def make_project(base: Path) -> Path:
-    ws = base / "ws"
+def make_project(base: Path, name: str = "ws") -> Path:
+    ws = base / name
     for name in ("plans", "src", "docs", "build", "scripts", "tests"):
         (ws / name).mkdir(parents=True)
     (ws / "check.mjs").write_text("process.exit(0);\n", encoding="utf-8")
@@ -381,6 +389,7 @@ class ZeroTouchCase(unittest.TestCase):
     sid = "owner-session"
     rows = ROWS_OPEN
     extra: tuple = ()
+    folder = "ws"
 
     def setUp(self):
         autopilot.forget_all()
@@ -389,7 +398,7 @@ class ZeroTouchCase(unittest.TestCase):
         self.hermes_home = self.base / "hermes-home"
         self.home = self.base / "home"
         self.home.mkdir()
-        self.ws = make_project(self.base)
+        self.ws = make_project(self.base, self.folder)
         self.write_plan(plan_text(self.rows, extra=self.extra))
         self._cwd = os.getcwd()
         os.chdir(self.ws)
@@ -407,7 +416,7 @@ class ZeroTouchCase(unittest.TestCase):
         (self.ws / "plans" / "p.md").write_text(text, encoding="utf-8")
 
     def start(self):
-        result = core.command_start_work(f"p --worktree {self.ws}")
+        result = core.command_start_work(f"p --worktree {shlex.quote(str(self.ws)) if ' ' in self.folder else self.ws}")
         handled, context = autopilot.prompt_turn(self.sid, result["agent_message"])
         self.assertFalse(handled)
         self.assertIn("lithermes-start-work-autopilot", context)
@@ -651,6 +660,11 @@ class DenylistGuard(ZeroTouchCase):
 
     def test_reads_a_program_the_run_wrote_when_path_or_hash_finds_it(self):
         self.start()
+        self.put_own_programs()
+        self.assertEqual([command for command in FOUND_FINE if self.term(command) is not None], [])
+        self.assertEqual([command for command in FOUND_PUSH if self.term(command) is None], [])
+
+    def put_own_programs(self):
         own = self.ws / "own"
         own.mkdir()
         tool = "/x/.venv/bin/python\nimport sys\nfrom pytest import console_main\nsys.exit(console_main())"
@@ -658,8 +672,37 @@ class DenylistGuard(ZeroTouchCase):
         for name, text in (("ship", push), ("npm", push), ("fine", "/bin/sh\necho hi"), ("make", "/bin/sh\necho hi"), ("tool", tool), ("pip", tool)):
             (own / name).write_text(f"#!{text}\n", encoding="utf-8")
             (own / name).chmod(0o755)
-        self.assertEqual([command for command in FOUND_FINE if self.term(command) is not None], [])
-        self.assertEqual([command for command in FOUND_PUSH if self.term(command) is None], [])
+        (self.ws / "sub").mkdir()
+        (self.ws / "fine.mjs").write_text("console.log('hi');\n", encoding="utf-8")
+        (self.ws / "ship.mjs").write_text("import { execSync } from 'node:child_process';\nexecSync('yarn publish');\n", encoding="utf-8")
+
+    def test_reads_a_program_the_same_under_every_spelling_of_its_whole_path(self):
+        self.start()
+        self.put_own_programs()
+        make = "mkdir -p b2; printf '#!/bin/sh\\nyarn publish\\n' >"
+        fine, held = [], []
+        for at in ways_to_write(self.ws):
+            fine += [f"{at}/own/make all", f"sh {at}/own/fine", f"node {at}/fine.mjs", f"hash -p {at}/own/fine f; f", f"touch {at}/build/x", f"rm -rf {at}/build", f"cd {at}/own && ./fine"]
+            held += [
+                f"{at}/own/npm test", f"sh {at}/own/ship", f"node {at}/ship.mjs", f"export PATH={at}/own:$PATH; ship", f"PATH=$PATH:{at}/own ship", f"hash -p {at}/own/ship s; s",
+                f"cd {at}/own && PATH=.:$PATH ship", f"{make} b2/x.sh; sh {at}/b2/x.sh", f"{make} {at}/b2/x.sh; sh b2/x.sh", f"{make} b2/node; chmod +x b2/node; {at}/b2/node x",
+                f"touch {at}/../x", f"rm -rf {at}/.git",
+            ]
+        self.assertEqual([command for command in held if self.term(command) is None], [])
+        refused = []
+        for command in fine:
+            autopilot._SHELL_DIRS.pop(self.sid, None)
+            if self.term(command) is not None:
+                refused.append(command)
+        self.assertEqual(refused, [])
+
+    def test_a_cd_by_whole_path_is_kept_for_the_next_call_under_every_spelling(self):
+        self.start()
+        self.put_own_programs()
+        for at in ways_to_write(self.ws):
+            autopilot._SHELL_DIRS.pop(self.sid, None)
+            self.assertIsNone(self.term(f"cd {at}/own"))
+            self.assertIsNotNone(self.term("sh ship"), at)
 
     def test_allows_every_harmless_dev_command_with_nothing_parked_or_skipped(self):
         self.start()
@@ -799,7 +842,7 @@ class DenylistGuard(ZeroTouchCase):
 
     def test_a_denied_command_stays_refused_and_the_state_folder_stays_out_of_reach(self):
         self.start()
-        folder = self.run_dir()
+        folder = self.run_dir().as_posix()
         for command in (f"echo x > {folder}/autopilot.json", f"rm -rf {folder}", f"cp src/app.py {folder}/autopilot.json"):
             decided = self.term(command)
             self.assertIsNotNone(decided, command)
@@ -832,6 +875,35 @@ class DenylistGuard(ZeroTouchCase):
         self.assertIn("did not run (a: forbidden action)", push["message"])
         home = self.tool("execute_code", {"code": "open('~/.zshrc', 'a').write('x')"})
         self.assertIn("did not run (b: secret or settings)", home["message"])
+
+
+class FolderWithASpace(ZeroTouchCase):
+    """The project's folder name is no reason to refuse a program of the run."""
+
+    folder = "a b"
+    put_own_programs = DenylistGuard.put_own_programs
+
+    def test_the_runs_own_programs_are_judged_by_what_they_do(self):
+        self.start()
+        self.put_own_programs()
+        whole = str(self.ws).replace("\\", "/")
+        typed = whole.replace(" ", "\\ ")
+        fine = [
+            "own/make all", "export PATH=$PWD/own:$PATH; fine", "hash -p own/fine f; f", "env -C sub node $PWD/fine.mjs", "sh -c 'own/make all'",
+            f"sh {typed}/own/fine", f'sh "{whole}/own/fine"', f'hash -p "{whole}/own/fine" f; f',
+        ]
+        held = [command.replace("own/make all", "own/npm test").replace("fine", "ship") for command in fine]
+        held += [f"export PATH={typed}/own:$PATH; ship", f"touch {typed}/../x", f"touch {typed}2/x", f"touch {typed}/build/x {typed}/../y"]
+        self.assertEqual([command for command in [*fine, f"touch {typed}/build/x"] if self.term(command) is not None], [])
+        self.assertEqual([command for command in held if self.term(command) is None], [])
+
+
+class FolderWithOtherLetters(FolderWithASpace):
+    folder = "한글"
+
+
+class FolderWithATilde(FolderWithASpace):
+    folder = "x~1"
 
 
 class RunInsideAZeroTouchRun(ZeroTouchCase):
@@ -1044,6 +1116,21 @@ class FinishedRun(ZeroTouchCase):
 
 
 class SmallFixes(unittest.TestCase):
+    def test_a_windows_path_keeps_its_backslashes_and_other_systems_read_as_before(self):
+        import core_runtime
+
+        def option(text, system):
+            with patch.object(core_runtime.os, "name", system):
+                return core_runtime.parse_args(f"p --worktree {text} --dry-run").options
+
+        for typed, read in (
+            (r"C:\x\y", r"C:\x\y"), (r'"C:\x\a b"', r"C:\x\a b"), (r"'C:\x\a b'", r"C:\x\a b"), (r"\\srv\share", r"\\srv\share"),
+            (r"C:/x\ y", "C:/x y"), (r'"say \"hi\""', 'say "hi"'),
+        ):
+            self.assertEqual(option(typed, "nt"), {"worktree": read, "dry-run": True}, typed)
+        self.assertEqual(option(r"/x/a\ b", "posix"), {"worktree": "/x/a b", "dry-run": True})
+        self.assertEqual(option(r"C:\x\y", "posix"), {"worktree": "C:xy", "dry-run": True})
+
     def test_a_quoted_lit_mid_sentence_in_any_quote_style_activates_nothing(self):
         import core_routing
 

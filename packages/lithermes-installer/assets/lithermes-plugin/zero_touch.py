@@ -737,7 +737,11 @@ def _can_write(command: str) -> bool:
 
 _DEVICES = re.compile(r"^/dev/(?:null|stdout|stderr|tty|fd/\d+)$")
 _URL = re.compile(r"[a-z][\w+.-]*://\S*", re.IGNORECASE)
-_PATH_SPLIT = re.compile(r"[\s'\"=,:<>{}\[\]@]+")
+# The `:` of `C:/x` ends no word, or `cd C:/x` would move to a folder `C`.
+_PATH_SPLIT = re.compile(
+    r"[\s'\"=,<>{}\[\]@]+|:(?!/)|(?<!^[A-Z])(?<![\s'\"=,:<>{}\[\]@][A-Z]):" if _plain.ON_WINDOWS else r"[\s'\"=,:<>{}\[\]@]+"
+)
+_FROM_TOP = re.compile(r"((?:[A-Z]:)?/)[^/]+" if _plain.ON_WINDOWS else r"(/)[^/]+")
 _SYSTEM_PROGRAM = re.compile(r"^/(?:usr|bin|sbin|opt|nix|System)/")
 _PATHY_NAME = re.compile(r"^id_|\.pem$|\.key$|^\.env")
 
@@ -754,12 +758,13 @@ def _resolve(here: str, word: str) -> str:
     return os.path.normpath(os.path.join(here, word))
 
 
-def _path_words(command: str, cwd: str, home: str) -> list[str]:
+def _path_words(command: str, cwd: str, home: str, held: _plain.HeldFolders) -> list[str]:
     words: list[str] = []
     here = cwd
     for segment in _segments_of(_URL.sub(" ", command)):
         # `${HOME}` is read as `$HOME` first: the split below breaks words at `{` and `}`.
         tokens = [token for word in segment for token in _PATH_SPLIT.split(word.replace("${HOME}", "$HOME")) if token]
+        tokens = [held.path(token) for token in tokens]
         if not tokens:
             continue
         base = here
@@ -777,7 +782,8 @@ def _path_words(command: str, cwd: str, home: str) -> list[str]:
                 continue
             if _DEVICES.match(expanded) or expanded.startswith("-"):
                 continue
-            if expanded.startswith("/") and not re.fullmatch(r"/+", expanded) and not os.path.exists("/" + expanded.split("/")[1]):
+            top = _FROM_TOP.match(expanded)
+            if top and not os.path.exists(top[0]):
                 continue
             pathy = expanded.startswith(("/", ".")) or "/" in expanded or bool(_PATHY_NAME.search(expanded))
             if pathy:
@@ -868,13 +874,15 @@ def denied_unread(
 ) -> str | None:
     """Rules (b) and (c) for a command the classifier cannot read: every path-like word is checked for secrets, and in a
     command that can write, a word inside ``.git`` or the state folder, or outside the writable roots, refuses it."""
-    read = _without_path_line(_with_code_names(command))
-    paths = _path_words(read, cwd, home or os.path.expanduser("~"))
+    command = _plain.drives_spelled(command)
+    held, home = _plain.HeldFolders(cwd), _plain.placed(home or os.path.expanduser("~"))
+    read = _without_path_line(held.hold(_with_code_names(command)))
+    paths = _path_words(read, cwd, home, held)
     if any(secret(path) for path in paths):
         return RULE["secret"]
     if not _can_write(command):
         return None
-    targets = _path_words(_without_looks(read), cwd, home or os.path.expanduser("~"))
+    targets = _path_words(_without_looks(read), cwd, home, held)
     if any(protected(path) for path in targets):
         return RULE["protected"]
     if any(not writable(path) for path in targets):
@@ -1603,7 +1611,7 @@ def _rpath(ctx: _Ctx, text: str) -> Path | None:
         return Path(os.path.normpath(str(base) + text[1:]))
     if text.startswith("~"):
         return None
-    path = Path(text)
+    path = Path(_plain.drives_spelled(text))
     if path.is_absolute():
         return Path(os.path.normpath(path))
     if ctx.cwd is None:

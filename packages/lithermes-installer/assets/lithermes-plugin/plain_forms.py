@@ -1287,6 +1287,73 @@ def folders_entered(command: str, folder: str, home: str, can_write: Callable[[s
     return walk.entered
 
 
+# --- one name per place ---------------------------------------------------------------------------
+#
+# Windows writes one path several ways: `C:\x` (Python), `/c/x` (Git Bash and its `pwd`), `C:/x`, `c:/x`. Paths are
+# compared as `C:/x`. `/tmp/x`, `/dev/null` and `/proc/...` name no drive and are left alone.
+
+ON_WINDOWS = os.name == "nt"
+_DRIVE_START = re.compile(r"""(?:^|(?<=[\s;&|()<>"'`=:,{@]))(?:/([A-Za-z])(?=/)|([a-z]):(?=[\\/]))""")
+# In a PATH the `:` of `C:/x` belongs to its folder.
+_PATH_COLON = re.compile(r"(?<!^[A-Za-z])(?<!:[A-Za-z]):|:(?!/)" if ON_WINDOWS else ":")
+
+
+def placed(folder: str, path: str = "") -> str:
+    """The whole path of ``path`` seen from ``folder``, as paths are compared here."""
+    at = os.path.normpath(os.path.join(folder, path))
+    return re.sub("^[a-z](?=:)", lambda letter: letter[0].upper(), at.replace("\\", "/")) if ON_WINDOWS else at
+
+
+def drives_spelled(command: str) -> str:
+    """The command with ``/c/x`` and ``c:/x`` written as ``C:/x`` on Windows."""
+    return _DRIVE_START.sub(lambda found: f"{(found[1] or found[2]).upper()}:", command) if ON_WINDOWS else command
+
+
+_TO_ESCAPE = r"[^\w./@+:~-]"
+
+
+class HeldFolders:
+    """The project may be a folder like ``/x/a b``, and the word readers cut words at a space. So such a folder is held as
+    one character: ``hold`` finds it as a command writes it, ``written`` and ``path`` put the written name or the
+    folder back."""
+
+    def __init__(self, *folders: str):
+        special = set()
+        for folder in folders:
+            at = placed(folder)
+            while os.path.dirname(at) != at:
+                if re.search(_TO_ESCAPE, os.path.basename(at)):
+                    special.add(at)
+                at = os.path.dirname(at)
+        self.held = []
+        for at in sorted(special, key=len, reverse=True):
+            self._add(at, re.sub(_TO_ESCAPE, r"\\\g<0>", at), "", r"\s;&|),<>'")
+            self._add(at, re.sub(r'["$`\\]', r"\\\g<0>", at), '"', '"')
+            if "'" not in at:
+                self._add(at, at, "'", "'")
+
+    def _add(self, folder: str, text: str, quote: str, ends: str) -> None:
+        found = re.compile(rf"(?:^|(?<=[\s;&|(=:,<>])){quote}{re.escape(text)}(?=[/:{ends}]|$)")
+        self.held.append((chr(0xE000 + len(self.held)), folder, text, found, quote))
+
+    def hold(self, command: str) -> str:
+        for mark, *_ in self.held:
+            command = command.replace(mark, "?")
+        for mark, _, _, found, quote in self.held:
+            command = found.sub(quote + mark, command)
+        return command
+
+    def written(self, command: str) -> str:
+        for mark, _, text, *_ in self.held:
+            command = command.replace(mark, text)
+        return command
+
+    def path(self, word: str) -> str:
+        for mark, folder, *_ in self.held:
+            word = word.replace(mark, folder)
+        return word
+
+
 # `PATH=$PWD/bin:$PATH ship` and `hash -p bin/ship s; s` run `bin/ship`.
 _PATH_VALUE = re.compile(
     r"(?<![\w$])(?:PATH|path)(?:\[\w+\])?\+?=(?:\(([^)]*)\)|([^\s;&|()]*))|\bfor[ \t]+(?:PATH|path)[ \t]+in[ \t]+([^;\n]*)"
@@ -1318,6 +1385,8 @@ def with_program_files(command: str, folder: str, root: str) -> str | None:
     the rules that read a script by its path; None when no name leads to one."""
     if len(command) > MAX_READ:
         return None
+    held = HeldFolders(root, folder)
+    command = held.hold(command)
     words = re.split(r"[\s;&|()<>\"'`]+", command)
     if not re.search(r"PATH|\bpath\b|\bhash\b|\bBASH_CMDS\b|\bcommands\[", command) and not any(
         "/" in word and _KNOWN_NAME.fullmatch(word.rpartition("/")[2]) for word in words
@@ -1338,12 +1407,13 @@ def with_program_files(command: str, folder: str, root: str) -> str | None:
             text = re.sub(r"\$\{?(\w+)\}?", lambda found: values.get(found[1], found[0]), text)
         text = re.sub(r"^\$PWD(?=/|$)", ".", text.replace("\0", " "))
         text = re.sub(r"^(?:~|\$\{?HOME\}?)(?=/|$)", lambda _: os.path.expanduser("~"), text)
-        return [] if "$" in text else [os.path.normpath(os.path.join(one, text)) for one in folders]
+        return [] if "$" in text else [placed(one, held.path(text)) for one in folders]
 
     for target in re.findall(r"\b(?:cd|pushd)[ \t]+([^\s;&|()]+)", typed):
         if len(folders) < 16:
             folders += places(target)
-    own = (folder, root, tempfile.gettempdir(), "/tmp", "/private/tmp", "/var/folders", "/private/var/folders")
+    tops = (folder, root, tempfile.gettempdir(), "/tmp", "/private/tmp", "/var/folders", "/private/var/folders")
+    own = [placed(folder, top) for top in tops]
 
     def fills(path: str) -> bool:
         return any(path == top or path.startswith(f"{top}/") for top in own)
@@ -1352,7 +1422,7 @@ def with_program_files(command: str, folder: str, root: str) -> str | None:
     # Quotes keep a folder with a space whole; without them the line inside `sh -c "..."` is read too.
     for text in (bare(re.sub(r"'[^']*'|\"[^\"]*\"", lambda piece: re.sub(r"\s", "\0", piece[0]), command)), typed):
         for found in _PATH_VALUE.finditer(text):
-            entries = found[2].split(":") if found[2] is not None else (found[1] or found[3] or ".").split()
+            entries = _PATH_COLON.split(found[2]) if found[2] is not None else (found[1] or found[3] or ".").split()
             for at in [place for entry in entries for place in places(entry)]:
                 if len(searched) >= 32 or at in searched or at.endswith("/node_modules/.bin"):
                     continue
@@ -1373,7 +1443,7 @@ def with_program_files(command: str, folder: str, root: str) -> str | None:
 
     def run(path: str) -> str:
         # With its interpreter in front, a file named `npm` is read as a script too. A compiled program stays as it is.
-        file = re.sub(r"[^\w./@+:-]", lambda odd: f"\\{odd[0]}", path)
+        file = re.sub(_TO_ESCAPE, r"\\\g<0>", path)
         head = b""
         if os.path.exists(path):  # else made by this command
             if not os.path.isfile(path):
@@ -1409,7 +1479,7 @@ def with_program_files(command: str, folder: str, root: str) -> str | None:
         return found[0] if path is None else f"{found[1]}{found[2]}{run(path)}"
 
     result = _PROGRAM_PLACE.sub(called, named)
-    return None if result == command else result
+    return None if result == command else held.written(result)
 
 
 _PWD_OPEN = re.compile(r"(^|[\s;&|(])\$(?:PWD|\{PWD\})(?=/)")
@@ -1426,7 +1496,7 @@ def from_here(command: str, cwd: str) -> str:
     elsewhere = _PWD_ELSEWHERE.search(command)
     if elsewhere and re.search(r"\b(?:cd|pushd|popd)\b", command):
         return command
-    folder = cwd if elsewhere else "."
+    folder = placed(cwd) if elsewhere else "."
 
     def spelled(text: str, unsafe: str) -> str:
         return _PWD_OPEN.sub(lambda found: found[1] + re.sub(unsafe, r"\\\g<0>", folder), text)
@@ -1437,7 +1507,7 @@ def from_here(command: str, cwd: str) -> str:
         if text[0] == "'" or (text[0] == '"' and not opens):
             return text  # a single-quoted `$PWD` is text
         if text[0] != '"':
-            return spelled(text, r"[^\w./@+:-]") if opens else text[0] + spelled(text[1:], r"[^\w./@+:-]")
+            return spelled(text, _TO_ESCAPE) if opens else text[0] + spelled(text[1:], _TO_ESCAPE)
         return '"' + (spelled("$PWD/", r'["$`\\]')[:-1] if inner is None else spelled(inner, r'["$`\\]')) + '"'
 
     return _PWD_PIECE.sub(piece, command)

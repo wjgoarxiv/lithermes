@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-12-26T14:31:29.171Z",
+  "syncedAt": "2026-12-26T17:01:58.279Z",
   "source": "bundled-payload",
-  "sourceHash": "2aae8fdbbdbd03d0384cd48dc119d22710598c85ae583266df236683e3868f13",
+  "sourceHash": "9c6648e1e71358a39588c9524482e81ff982251ca65790d2a54b87bc8c8df3db",
   "files": [
     {
       "path": "NOTICE.md",
@@ -33,11 +33,11 @@
     },
     {
       "path": "autopilot.py",
-      "sha256": "2fc5a6f7837bbfea777397e9e32de378ce717845bc841629afca8e07018b5d81"
+      "sha256": "b35cfad7b2d20a0dd52db4c4c23d491a8096b2b06edc79168b898ff0bea81678"
     },
     {
       "path": "autopilot_shell.py",
-      "sha256": "7298ac984ba08ead87c2fcde6576fafced9f257542eeca73f3dcc6172d8f481f"
+      "sha256": "26acff1d68199d1db86d6ed7d65e609444a6d937af6b693db74b456501feaaf0"
     },
     {
       "path": "bounded_work.py",
@@ -89,7 +89,7 @@
     },
     {
       "path": "core_runtime.py",
-      "sha256": "2e45b20383596d080688bd588e8cb2974a7b637aa9324aa413c234a648903e7f"
+      "sha256": "198a249d2c710cd2982c459df9c641055935f934b2091cd432b91fdbc1612634"
     },
     {
       "path": "core_workflow_commands.py",
@@ -277,7 +277,7 @@
     },
     {
       "path": "plain_forms.py",
-      "sha256": "aad48780f41bd10c742ad7612ebb5dfcea19c9055c38e59fec8d74d9094ca104"
+      "sha256": "7e7e29b3a4ed0f778196a848b59af63150ad0919e774bd92ad3bb8e4492b5cd9"
     },
     {
       "path": "plugin.yaml",
@@ -1793,7 +1793,7 @@
     },
     {
       "path": "zero_touch.py",
-      "sha256": "1965923990b9ae3a5cf6b969f493eaece1bbbe1388ae1ba9d6bc3cad04fa4a73"
+      "sha256": "80cf04e442121bae7ae62efb570753bb9258e92544b15b44fb789af65f19c096"
     }
   ]
 }
