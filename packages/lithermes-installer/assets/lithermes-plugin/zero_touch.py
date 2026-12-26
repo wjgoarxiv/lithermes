@@ -2325,6 +2325,11 @@ def _judge_segment(seg: _Seg, prev: _Seg | None, ctx: _Ctx, depth: int, after_un
             rule = _path_assign_rule(_value_of(word), ctx)
         if rule:
             return rule
+    # A substitution runs what it holds: `x=$(bin/ship)`. What cannot be read there stays with the rules below.
+    for body in [body for word in seg.words for body in word.subs]:
+        rule = _judge_text(body, ctx, depth + 1) if body else None
+        if rule and rule not in {RULE["unresolved"], RULE["expanded"]}:
+            return rule
     if not rest:
         return None
     program = rest[0]

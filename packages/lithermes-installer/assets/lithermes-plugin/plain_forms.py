@@ -18,6 +18,7 @@ import fnmatch
 import itertools
 import os
 import re
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
@@ -1284,3 +1285,91 @@ def folders_entered(command: str, folder: str, home: str, can_write: Callable[[s
         # What was entered up to there still counts.
         return walk.entered
     return walk.entered
+
+
+# `PATH=$PWD/bin:$PATH ship` and `hash -p bin/ship s; s` run `bin/ship`.
+_PATH_VALUE = re.compile(
+    r"(?<![\w$])(?:PATH|path)(?:\[\w+\])?\+?=(?:\(([^)]*)\)|([^\s;&|()]*))|\bfor[ \t]+(?:PATH|path)[ \t]+in[ \t]+([^;\n]*)"
+    r"|\bunset[ \t][^;&|\n]{0,200}\bPATH\b"
+)
+_HASHED = re.compile(
+    r"\bhash[ \t]+(?:-[a-z]+[ \t]+)*?-p[ \t]+(\S+)[ \t]+([^\s;&|()]+)"
+    r"|(?:\bhash[ \t]+(?:-[a-z]+[ \t]+)*|\b(?:BASH_CMDS|commands)\[)([\w.+-]+)\]?=([^\s;&|()]+)"
+)
+_BARE_NAME = re.compile(r"(?<![\w./$~{=:@%+\\-])\w[\w.+@-]*(?![\w./=({-])")
+
+
+def with_program_files(command: str, folder: str, root: str) -> str | None:
+    """The command with the file in place of each program name that PATH or `hash` leads to a file the run can fill, for
+    the rules that read a script by its path; None when no name leads to one."""
+    if len(command) > MAX_READ or not re.search(r"PATH|\bpath\b|\bhash\b|\bBASH_CMDS\b|\bcommands\[", command):
+        return None
+
+    def bare(text: str) -> str:
+        return re.sub(r"[\"'\\]", "", re.sub(r"\$\{PWD\}|\$\(pwd(?: -[LP])?\)|`pwd`", "$PWD", text))
+
+    typed = bare(command)
+    values = {name: value for name, value in re.findall(r"(?<![\w$])([A-Za-z_]\w*)=([^\s;&|()]*)", typed) if name.lower() != "path"}
+    folders = [folder]
+
+    def places(text: str) -> list[str]:
+        for _ in range(3):
+            if len(text) > 4096:
+                return []
+            text = re.sub(r"\$\{?(\w+)\}?", lambda found: values.get(found[1], found[0]), text)
+        text = re.sub(r"^\$PWD(?=/|$)", ".", text.replace("\0", " "))
+        text = re.sub(r"^(?:~|\$\{?HOME\}?)(?=/|$)", lambda _: os.path.expanduser("~"), text)
+        return [] if "$" in text else [os.path.normpath(os.path.join(one, text)) for one in folders]
+
+    for target in re.findall(r"\b(?:cd|pushd)[ \t]+([^\s;&|()]+)", typed):
+        if len(folders) < 16:
+            folders += places(target)
+    own = (folder, root, tempfile.gettempdir(), "/tmp", "/private/tmp", "/var/folders", "/private/var/folders")
+    searched: dict[str, set[str]] = {}
+    # Quotes keep a folder with a space whole; without them the line inside `sh -c "..."` is read too.
+    for text in (bare(re.sub(r"'[^']*'|\"[^\"]*\"", lambda piece: re.sub(r"\s", "\0", piece[0]), command)), typed):
+        for found in _PATH_VALUE.finditer(text):
+            entries = found[2].split(":") if found[2] is not None else (found[1] or found[3] or ".").split()
+            for at in [place for entry in entries for place in places(entry)]:
+                if len(searched) >= 32 or at in searched or at.endswith("/node_modules/.bin"):
+                    continue
+                if not any(at == top or at.startswith(f"{top}/") for top in own):
+                    continue
+                try:
+                    with os.scandir(at) as items:
+                        searched[at] = {item.name for item in items if not item.is_dir()}
+                except OSError:  # made by this command, or not there
+                    searched[at] = set()
+    tied: dict[str, str] = {}
+    for file, word, key, target in _HASHED.findall(typed):
+        at = places(file or target)
+        if at:
+            tied[word or key] = next((one for one in at if os.path.exists(one)), at[0])
+    if not searched and not tied:
+        return None
+    # A file this command makes is not there yet.
+    made = {place for word in re.split(r"[\s;&|()<>]+", typed) if "/" in word for place in places(word)}
+
+    def file_of(found: re.Match) -> str:
+        word = found[0]
+        path = tied.get(word) or next((f"{at}/{word}" for at, names in searched.items() if word in names or f"{at}/{word}" in made), None)
+        if path is None:
+            return word
+        # With its interpreter in front, a file named `npm` is read as a script too. A compiled program stays as it is.
+        file = re.sub(r"[^\w./@+:-]", lambda odd: f"\\{odd[0]}", path)
+        head = b""
+        if os.path.exists(path):  # else made by this command
+            if not os.path.isfile(path):
+                return file
+            try:
+                with open(path, "rb") as opened:
+                    head = opened.read(4096)
+            except OSError:
+                return file
+        if b"\0" in head:
+            return file
+        by = re.match(rb"#![^\n]*\b(python|node|ruby|perl)", head)
+        return f"{by[1].decode().replace('python', 'python3') if by else 'sh'} {file}"
+
+    named = _BARE_NAME.sub(file_of, command)
+    return None if named == command else named

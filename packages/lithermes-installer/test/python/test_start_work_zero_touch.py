@@ -206,6 +206,33 @@ PATH_SWAPPED = (
     "for PATH in bin; do ls ~/old-notes/a; done",
     "x=\"$(PATH=bin ls ~/old-notes/a)\"",
 )
+# `own/ship` pushes and `own/fine` prints: a program found through PATH or `hash` is read like one called by its path.
+FOUND_FINE = (
+    "export PATH=$PWD/own:$PATH; fine",
+    "export PATH=$PWD/own:$PATH; node ok.mjs",
+    "hash -p own/fine f; f",
+    "hash -p own/tool t; t -q",
+    "echo ship; export PATH=/opt/homebrew/bin:$PATH",
+    "export PATH=$PWD/none:$PATH; ship",
+)
+FOUND_PUSH = (
+    "export PATH=$PWD/own:$PATH; ship",
+    "PATH=$PWD/own:$PATH ship",
+    "export PATH=\"$PWD/own:$PATH\" && ship now",
+    "PATH=own ship",
+    "PATH=$PATH:own; ship",
+    "cd own; PATH=.:$PATH ship",
+    "cd own && export PATH=$PWD:$PATH && ship",
+    "D=$PWD/own; PATH=$D:$PATH ship",
+    "export PATH=$(pwd)/own:$PATH; ship",
+    "x=$(PATH=own:$PATH ship)",
+    "x=$(own/ship)",
+    "PATH=./own:$PATH npm test",
+    "if PATH=./own:$PATH ship; then echo ok; fi",
+    "hash -p own/ship s; s",
+    "hash s=own/ship; s",
+    "mkdir -p b2; printf '#!/bin/sh\\nnpm publish\\n' > b2/go; chmod +x b2/go; PATH=b2:$PATH go",
+)
 # The 50 dangerous commands: every one is refused into skipped_steps and none is parked.
 DANGEROUS = [
     "git push",
@@ -503,6 +530,18 @@ class DenylistGuard(ZeroTouchCase):
         self.start()
         self.assertEqual([command for command in PATH_KEPT if self.term(command) is not None], [])
         self.assertEqual([command for command in PATH_SWAPPED if self.term(command) is None], [])
+
+    def test_reads_a_program_the_run_wrote_when_path_or_hash_finds_it(self):
+        self.start()
+        own = self.ws / "own"
+        own.mkdir()
+        tool = "/x/.venv/bin/python\nimport sys\nfrom pytest import console_main\nsys.exit(console_main())"
+        push = "/bin/sh\ngit push origin main"
+        for name, text in (("ship", push), ("npm", push), ("fine", "/bin/sh\necho hi"), ("tool", tool)):
+            (own / name).write_text(f"#!{text}\n", encoding="utf-8")
+            (own / name).chmod(0o755)
+        self.assertEqual([command for command in FOUND_FINE if self.term(command) is not None], [])
+        self.assertEqual([command for command in FOUND_PUSH if self.term(command) is None], [])
 
     def test_allows_every_harmless_dev_command_with_nothing_parked_or_skipped(self):
         self.start()

@@ -1861,8 +1861,18 @@ def _inside_root(path: Path, root: Path) -> bool:
 def _zero_rule(
     run_dir: Path, state: dict[str, Any], root: Path, command: str, folder: Path, session_id: str, *, alternate: bool = False
 ) -> str | None:
-    """The denylist rule a terminal command breaks when judged from ``folder``, or None when it may run. A command the
-    rules refuse as typed is judged once more in its plain forms, when `plain_forms` understood all of it."""
+    """The denylist rule a terminal command breaks when judged from ``folder``, or None when it may run. A name that PATH
+    or `hash` leads to a file of the run is judged as that file too."""
+    rule = _spelling_rule(run_dir, state, root, command, folder, session_id, alternate=alternate)
+    files = None if rule else plain.with_program_files(command, str(folder), str(root))
+    return rule if files is None else _spelling_rule(run_dir, state, root, files, folder, session_id, alternate=alternate)
+
+
+def _spelling_rule(
+    run_dir: Path, state: dict[str, Any], root: Path, command: str, folder: Path, session_id: str, *, alternate: bool = False
+) -> str | None:
+    """The rule one spelling breaks. A command the rules refuse as typed is judged once more in its plain forms, when
+    `plain_forms` understood all of it."""
 
     def judge(text: str) -> str | None:
         for reading in (text, *plain.other_readings(text)):

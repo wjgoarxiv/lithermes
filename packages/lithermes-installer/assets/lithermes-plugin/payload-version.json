@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-12-26T11:08:23.044Z",
+  "syncedAt": "2026-12-26T12:41:44.420Z",
   "source": "bundled-payload",
-  "sourceHash": "3c4bcc41bdcd893d882bc19e06f37bbfe5dceda29eef2b809ed74c570cbf0e9d",
+  "sourceHash": "c9ddeaa292068c08c4db20bd447c0537734a51def32ea43ba22be3918c3e3899",
   "files": [
     {
       "path": "NOTICE.md",
@@ -33,7 +33,7 @@
     },
     {
       "path": "autopilot.py",
-      "sha256": "1c6687ac6a8fdf47f75d0fcb6e7bc97ae76b4b27f2d207d87b8b793b2455f033"
+      "sha256": "8e4fe9e5a8457cac9c48db4f01a43f0b7947a6cb5315991b2195024dd58fd6a5"
     },
     {
       "path": "autopilot_shell.py",
@@ -277,7 +277,7 @@
     },
     {
       "path": "plain_forms.py",
-      "sha256": "44411be339b5cf0d0521792ef129ec352a266a8eb092262531b40de952cbefcd"
+      "sha256": "95ac0c84b5b87b0bfd1dc1e19ab896511ef9f22ed1e6e5faa2646893b03d0acf"
     },
     {
       "path": "plugin.yaml",
@@ -1793,7 +1793,7 @@
     },
     {
       "path": "zero_touch.py",
-      "sha256": "ccf5a6b4790af7b6f7c880db55f24c3b8800992a35b1f8bec043d9f6612a2964"
+      "sha256": "13a6d78488e43dbb2643ceb307c0402179ad716c0d784f3e00fe1104eb3906c6"
     }
   ]
 }
