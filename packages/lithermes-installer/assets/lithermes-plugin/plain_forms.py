@@ -1410,3 +1410,34 @@ def with_program_files(command: str, folder: str, root: str) -> str | None:
 
     result = _PROGRAM_PLACE.sub(called, named)
     return None if result == command else result
+
+
+_PWD_OPEN = re.compile(r"(^|[\s;&|(])\$(?:PWD|\{PWD\})(?=/)")
+_PWD_PIECE = re.compile(r"""["]\$(?:PWD|\{PWD\})["](?=/)|'[^']*'|"((?:[^"\\]|\\[\s\S])*)"|(?:[^'"\\]|\\[\s\S])+""")
+_PWD_ELSEWHERE = re.compile(r"(?<!\S)-C|--(?:chdir|directory|cwd|prefix)\b|execdir|\bchdir\b")
+
+
+def from_here(command: str, cwd: str) -> str:
+    """The shell keeps PWD on the folder it stands in, so ``$PWD/x`` is ``./x``, which every rule can follow. Beside a step
+    that runs from another folder than the shell's (``env -C``) it is the whole path. A command that names PWD itself
+    stays as typed."""
+    if "PWD" not in command or re.search(r"(?<![$\w{])PWD\b", command):
+        return command
+    elsewhere = _PWD_ELSEWHERE.search(command)
+    if elsewhere and re.search(r"\b(?:cd|pushd|popd)\b", command):
+        return command
+    folder = cwd if elsewhere else "."
+
+    def spelled(text: str, unsafe: str) -> str:
+        return _PWD_OPEN.sub(lambda found: found[1] + re.sub(unsafe, r"\\\g<0>", folder), text)
+
+    def piece(found: re.Match) -> str:
+        text, inner = found[0], found[1]
+        opens = found.start() == 0 or command[found.start() - 1] in " \t\n;&|("
+        if text[0] == "'" or (text[0] == '"' and not opens):
+            return text  # a single-quoted `$PWD` is text
+        if text[0] != '"':
+            return spelled(text, r"[^\w./@+:-]") if opens else text[0] + spelled(text[1:], r"[^\w./@+:-]")
+        return '"' + (spelled("$PWD/", r'["$`\\]')[:-1] if inner is None else spelled(inner, r'["$`\\]')) + '"'
+
+    return _PWD_PIECE.sub(piece, command)

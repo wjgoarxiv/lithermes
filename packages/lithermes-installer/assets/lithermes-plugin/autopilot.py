@@ -1863,6 +1863,7 @@ def _zero_rule(
 ) -> str | None:
     """The denylist rule a terminal command breaks when judged from ``folder``, or None when it may run. A name that PATH
     or `hash` leads to a file of the run is judged as that file too."""
+    command = plain.from_here(command, str(folder))
     rule = _spelling_rule(run_dir, state, root, command, folder, session_id, alternate=alternate)
     files = None if rule else plain.with_program_files(command, str(folder), str(root))
     return rule if files is None else _spelling_rule(run_dir, state, root, files, folder, session_id, alternate=alternate)

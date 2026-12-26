@@ -699,6 +699,26 @@ def _swaps_programs(command: str) -> bool:
     return False
 
 
+_PATH_LINE = re.compile(
+    r"""(^|[\n;&|(){}])[ \t]*(?:export[ \t]+)?PATH=((?:"[^"\n]*"|'[^'\n]*'|[^\s;&|()<>"'`])+)(?=[ \t]*(?:$|[\n;&|]))"""
+)
+
+
+def _without_path_line(command: str) -> str:
+    """The command without its ``export PATH="/opt/homebrew/bin:$PATH"`` steps, which write to no folder. A folder that is
+    not a program folder (in a hidden home folder: not its ``bin`` or ``shims``) keeps its step, and a command that names PATH again (or zsh's ``$path``) is returned whole."""
+    def dropped(step: re.Match[str]) -> str:
+        folders = re.sub(r"[\"']", "", step[2]).split(":")
+        fixed = all(
+            _PROGRAM_FOLDER.fullmatch(folder) and (not re.match(r"[~$].*/\.", folder) or re.search(r"[/.](?:bin|shims)$", folder))
+            for folder in folders
+        )
+        return f"{step[1]} : " if fixed else step[0]
+
+    rest = _PATH_LINE.sub(dropped, command)
+    return command if re.search(r"\bPATH\b|\$(?:\{[^}]*|\S*)path\b", rest) else rest
+
+
 def _can_write(command: str) -> bool:
     if _WRITE_REDIRECT.search(_FD_DUP.sub("", command)) or _swaps_programs(command):
         return True
@@ -822,18 +842,39 @@ def _without_looks(command: str) -> str:
     return "".join(kept)
 
 
+_INLINE_CODE = re.compile(
+    r"""((?:^|[\s;&|(])(?:\S*/)?(?:python[\d.]*|node|nodejs|deno|bun|ruby|perl|php|osascript|lua)(?:\s+[^\s;&|'"]+){0,8}?"""
+    r"""\s+(?:-[A-Za-z]*[cepr]|--eval|--print|eval)[\s=]*\$?)('[^']*'|"(?:[^"\\]|\\[\s\S])*")"""
+)
+_CODE_NAME = re.compile(r"""(^|[\n;(|&`'"{])([ \t]*[A-Za-z_]\w*\+?)=(?!=)""")
+
+
+def _with_code_names(command: str) -> str:
+    """The command with each name a script sets apart from its value. `_path_words` drops a leading ``NAME=value`` as the
+    shell's own, and a script handed to an interpreter may keep a path in one (``p='/x/a.md'``)."""
+    def apart(script: str) -> str:
+        return _CODE_NAME.sub(r"\1\2 = ", script)
+
+    text = _INLINE_CODE.sub(lambda found: found[1] + apart(found[2]), command)
+    for feeder, body in _split_heredocs(text)[1]:
+        if feeder == "code" and "=" in body:
+            text = text.replace(body, apart(body))
+    return text
+
+
 def denied_unread(
     command: str, cwd: str, *, secret: Callable[[str], bool], writable: Callable[[str], bool],
     protected: Callable[[str], bool], home: str | None = None,
 ) -> str | None:
     """Rules (b) and (c) for a command the classifier cannot read: every path-like word is checked for secrets, and in a
     command that can write, a word inside ``.git`` or the state folder, or outside the writable roots, refuses it."""
-    paths = _path_words(command, cwd, home or os.path.expanduser("~"))
+    read = _without_path_line(_with_code_names(command))
+    paths = _path_words(read, cwd, home or os.path.expanduser("~"))
     if any(secret(path) for path in paths):
         return RULE["secret"]
     if not _can_write(command):
         return None
-    targets = _path_words(_without_looks(command), cwd, home or os.path.expanduser("~"))
+    targets = _path_words(_without_looks(read), cwd, home or os.path.expanduser("~"))
     if any(protected(path) for path in targets):
         return RULE["protected"]
     if any(not writable(path) for path in targets):
@@ -2100,6 +2141,8 @@ def _assignment_rule(name: str, value: str, expands: bool) -> str | None:
 def _path_assign_rule(value: str, ctx: _Ctx) -> str | None:
     """`PATH=` that puts a relative, empty or project folder first lets a file the run wrote stand in for a program."""
     for entry in value.split(":"):
+        if entry in {"node_modules/.bin", "./node_modules/.bin"}:
+            continue  # the package manager fills it, as with `$PWD/node_modules/.bin`
         if entry in {"", "."} or not entry.startswith(("/", "$", "~")):
             return RULE["preload"]
         if entry.startswith("/") and ctx.root is not None and covers(_real(ctx.root), _real(entry)):

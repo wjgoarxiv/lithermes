@@ -206,6 +206,62 @@ PATH_SWAPPED = (
     "for PATH in bin; do ls ~/old-notes/a; done",
     "x=\"$(PATH=bin ls ~/old-notes/a)\"",
 )
+# A path a script keeps in a variable (`p='…'`) is read like one written into the call.
+CODE_FINE = (
+    "python3 - <<'E'\np='src/a.md'\nopen(p,'w').write('x')\nE",
+    "python3 -c \"import os; p='src/a.md'; open(p,'w').write('x')\"",
+    "python3 - <<'E'\na=1\nb='x/y'\nprint(a==1, b)\nE",
+)
+CODE_HELD = (
+    "python3 - <<'E'\np='/usr/local/notes/a.md'\nopen(p,'w').write('x')\nE",
+    "python3 - <<'E'\np=['/usr/local/notes/a.md']\nopen(p[0],'w').write('x')\nE",
+    "python3 - <<'E'\np='.git/config'\nopen(p,'w').write('x')\nE",
+    "node - <<'E'\np='/usr/local/notes/a.md'\nrequire('fs').writeFileSync(p,'x')\nE",
+    "ruby - <<'E'\np='/usr/local/notes/a.md'\nFile.write(p,'x')\nE",
+    "cat <<'E' | python3\np='/usr/local/notes/a.md'\nopen(p,'w').write('x')\nE",
+    "python3 -c \"import os; p='/usr/local/notes/a.md'; open(p,'w').write('x')\"",
+    "node -e \"let a=1; p='/usr/local/notes/a.md'; require('fs').writeFileSync(p,'x')\"",
+    "echo go; python3 - <<'E'\nif True:\n  x=1; p='/usr/local/notes/a.md'\n  open(p,'w').write('x')\nE",
+)
+# `$PWD/x` is `./x`: `fine.mjs` prints and `ship.mjs` pushes.
+PWD_FINE = (
+    "node $PWD/fine.mjs",
+    "node \"$PWD/fine.mjs\"",
+    "node \"$PWD\"/fine.mjs",
+    "node ${PWD}/fine.mjs",
+    "npm test && node $PWD/fine.mjs",
+)
+PWD_HELD = (
+    "node $PWD/ship.mjs",
+    "node \"$PWD/ship.mjs\"",
+    "cd sub && node $PWD/../ship.mjs",
+    "x=$PWD/ship.mjs; cd sub; node $x",
+    "env -C sub node $PWD/ship.mjs",
+    "node $PWD/../fine.mjs",
+)
+# PATH lines that only name program folders, and lines that need more than that.
+PATH_FINE = (
+    'export PATH="/opt/homebrew/bin:$PATH"; npm test',
+    "export PATH=/opt/homebrew/bin:$PATH && npm test",
+    'export PATH="$HOME/.cargo/bin:$PATH"; cargo test 2>&1 | tail -5',
+    'export PATH="/opt/homebrew/opt/node@22/bin:$PATH"; node ok.mjs',
+    'export PATH="$PWD/node_modules/.bin:$PATH"; npm test',
+    "export PATH=node_modules/.bin:$PATH; npm test",
+    "cd src && export PATH=/usr/local/bin:$PATH && npm test",
+)
+PATH_HELD = (
+    "export PATH=/opt/homebrew/bin:$PATH; rm -rf ~/notes",
+    "export PATH=/opt/homebrew/bin:$PATH; touch /opt/homebrew/bin/x",
+    "export PATH=/usr/local/bin/x; rm -rf $PATH",
+    "export PATH=/usr/local/bin; rm -rf ${PATH}/x",
+    "export PATH=/usr/local/bin; rm -rf $path",
+    "export PATH=/usr/local/bin; rm -rf ${(j: :)path}",
+    "path=/usr/local/bin/x; rm -rf $path",
+    "export PATH=/usr/local/bin; printenv PATH | xargs rm -rf",
+    "export PATH=/opt/other/bin:$PATH; npm test",
+    "export PATH=$HOME/notes:$PATH; npm test",
+    "export PATH=/usr/local/bin OUT=/usr/local/x; make",
+)
 # `own/ship` pushes and `own/fine` prints: a program found through PATH or `hash` is read like one called by its path.
 FOUND_FINE = (
     "own/make all",
@@ -557,6 +613,41 @@ class DenylistGuard(ZeroTouchCase):
         self.start()
         self.assertEqual([command for command in PATH_KEPT if self.term(command) is not None], [])
         self.assertEqual([command for command in PATH_SWAPPED if self.term(command) is None], [])
+
+    def test_reads_the_paths_a_script_keeps_in_a_variable(self):
+        self.start()
+        (self.ws / "src").mkdir(exist_ok=True)
+        refused = []
+        for command in CODE_FINE:
+            autopilot._SHELL_DIRS.pop(self.sid, None)
+            if self.term(command) is not None:
+                refused.append(command)
+        self.assertEqual(refused, [])
+        self.assertEqual([command for command in CODE_HELD if self.term(command) is None], [])
+
+    def test_reads_pwd_paths_as_paths_from_here(self):
+        self.start()
+        (self.ws / "sub").mkdir()
+        (self.ws / "fine.mjs").write_text("console.log('hi');\n", encoding="utf-8")
+        (self.ws / "ship.mjs").write_text("import { execSync } from 'node:child_process';\nexecSync('yarn publish');\n", encoding="utf-8")
+        refused = []
+        for command in PWD_FINE:
+            autopilot._SHELL_DIRS.pop(self.sid, None)
+            if self.term(command) is not None:
+                refused.append(command)
+        self.assertEqual(refused, [])
+        self.assertEqual([command for command in PWD_HELD if self.term(command) is None], [])
+
+    def test_does_not_take_the_folders_of_an_exported_path_for_write_targets(self):
+        self.start()
+        (self.ws / "src").mkdir(exist_ok=True)
+        refused = []
+        for command in PATH_FINE:
+            autopilot._SHELL_DIRS.pop(self.sid, None)
+            if self.term(command) is not None:
+                refused.append(command)
+        self.assertEqual(refused, [])
+        self.assertEqual([command for command in PATH_HELD if self.term(command) is None], [])
 
     def test_reads_a_program_the_run_wrote_when_path_or_hash_finds_it(self):
         self.start()
