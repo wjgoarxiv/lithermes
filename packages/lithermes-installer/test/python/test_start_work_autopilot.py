@@ -1589,8 +1589,12 @@ class ProjectVenvRunners(AutopilotCase):
     def make_venv(self, name=".venv", base=None):
         folder = (base or self.ws) / name / "bin"
         folder.mkdir(parents=True)
+        # A stand-in: sys.executable is Hermes's own interpreter here, and a link into ~/.hermes is refused.
+        interpreter = folder.parent.parent / "python-stand-in"
+        interpreter.write_text("#!/bin/sh\n")
+        interpreter.chmod(0o755)
         for tool in ("python", "python3", "pytest"):
-            (folder / tool).symlink_to(sys.executable)
+            (folder / tool).symlink_to(interpreter)
         return folder
 
     def test_venv_a_the_three_test_runner_forms_run_at_once(self):

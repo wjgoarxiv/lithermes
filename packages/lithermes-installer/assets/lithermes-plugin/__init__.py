@@ -72,7 +72,6 @@ _NATIVE_COMMANDS = frozenset(
         "review-plan",
         "start-work",
         "deep-interview",
-        "lit-recap",
         "lit-handoff",
         "lit-scientific-visualization",
         "lit-diagram-drawer",
@@ -83,6 +82,7 @@ _NATIVE_COMMANDS = frozenset(
         "lit-hijack",
         "lit-adhd",
         "lit-now",
+        "lit-rewind",
         "ultra-brainstorm",
         "lit-team",
         "lit-typographic-motion",
@@ -166,7 +166,7 @@ PORTED_SKILLS = [
     ),
     (
         "lit-adhd",
-        "`lit now`: where things stand and what to do; a six-line verdict card across sessions; detail keeps the board; recap view.",
+        "`lit now`: where things stand and what to do; a six-line verdict card across sessions; detail opens the board.",
     ),
     (
         "lit-typographic-motion",
@@ -869,8 +869,8 @@ def _setup_lithermes_cli(parser) -> None:
     parser.epilog = (
         "slash commands: /lit /lit-loop /lit-plan /litgoal /review-work /review-plan /start-work /deep-interview "
         "/lit-humanizer (legacy aliases: /lit-korean /text-naturalization /text-neutralization "
-        "/korean-ai-slop-remover) /lit-recap (alias of /lit-adhd recap) "
-        "/lit-handoff /lit-accept-tests /lit-scientific-visualization /lit-diagram-drawer /lit-schematic /lit-pptx /lit-docx /lit-xlsx /lit-hijack /lit-now /lit-adhd /ultra-brainstorm /lit-team /lit-typographic-motion\n"
+        "/korean-ai-slop-remover) "
+        "/lit-handoff /lit-accept-tests /lit-scientific-visualization /lit-diagram-drawer /lit-schematic /lit-pptx /lit-docx /lit-xlsx /lit-hijack /lit-now (also /lit-adhd, /lit-rewind) /ultra-brainstorm /lit-team /lit-typographic-motion\n"
         f"skills: {len(PORTED_SKILLS)} lithermes:* skills — `hermes lithermes status` lists them\n"
         "contract schema: lithermes_llm_contract/v1 headings include #contract.activation, "
         "#contract.inputs, #contract.outputs, #contract.evidence, and #contract.hard_stops\n"
@@ -1548,12 +1548,6 @@ def register(ctx) -> None:
         args_hint="[--quick|--standard|--deep] <idea>",
     )
     ctx.register_command(
-        "lit-recap",
-        _command_handler(ctx, lambda raw: core.command_lit_recap(raw, moved=True), "lit-adhd"),
-        description="Alias: lit-recap moved into lit-adhd; opens the read-only recap view (/lit-adhd recap)",
-        args_hint="[--brief] [--en] [--worktree PATH]",
-    )
-    ctx.register_command(
         "lit-handoff",
         _command_handler(ctx, handoff.command_lit_handoff),
         description="Create or update a verified LitHermes continuation handoff, or set the automatic handoff",
@@ -1590,24 +1584,14 @@ def register(ctx) -> None:
         description="Port published know-how into your own skill, clean-room",
         args_hint="<urls or files> [into <target>]",
     )
-    ctx.register_command(
-        "lit-now",
-        _command_handler(ctx, core.command_lit_now, "lit-now"),
-        description="Where this session stands and what you do now; in a new session, the card of recent sessions",
-        args_hint="[in English | 한국어로 | ASCII]",
-    )
-    ctx.register_command(
-        "lit-adhd",
-        _command_handler(ctx, core.command_lit_adhd, "lit-adhd"),
-        description="Six-line verdict card across sessions; --detail for the board, recap for the recap view",
-        args_hint="[recap [session]] [--here] [--since 7d] [--max 12] [--detail] [--en]",
-    )
-    ctx.register_command(
-        "lit-rewind",
-        _command_handler(ctx, lambda raw: core.command_lit_adhd(raw, route="/lit-rewind"), "lit-adhd"),
-        description="Cross-session brief with gauges and one next step (alias of lit-adhd)",
-        args_hint="[--here] [--since 7d] [--max 12]",
-    )
+    for name in ("lit-now", "lit-adhd", "lit-rewind"):
+        ctx.register_command(
+            name,
+            _command_handler(ctx, core.command_lit_now, "lit-now"),
+            description="Where things stand and what you do now; in a new session, the card of recent sessions"
+            + ("" if name == "lit-now" else " (same as lit-now)"),
+            args_hint="[detail] [--here] [--since 7d] [--max 12] [in English | 한국어로]",
+        )
     ctx.register_command(
         "ultra-brainstorm",
         _command_handler(ctx, core.command_ultra_brainstorm, "ultra-brainstorm"),

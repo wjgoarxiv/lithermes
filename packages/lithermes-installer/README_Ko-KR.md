@@ -51,7 +51,7 @@ lit src/dates.py의 날짜 파싱 버그를 테스트와 함께 고쳐줘
 | `/review-work` | 검토자 다섯이 변경을 따로 읽습니다 |
 | `/lit-handoff` | 결과와 다음 할 일을 파일로 저장 |
 | `lit now` | 지금 상황과 내가 할 일. 새 세션에서는 최근 세션들을 모은 카드 |
-| `lit adhd recap` | 계획 전체의 지도 |
+| `lit now 자세히` | 최근 세션들의 전체 보드 |
 
 계획 실행은 되돌릴 지점을 먼저 저장하고, push나 배포, 비밀 읽기처럼 대신 하면 안 되는 단계는 건너뜁니다. 그 목록과 되돌리는 명령은 보고에 나옵니다. [실행이 움직이는 방식](https://github.com/wjgoarxiv/lithermes/blob/main/docs/reference.ko.md#계획은-질문-없이-끝까지-실행됩니다) · [스킬 42개 전체](https://github.com/wjgoarxiv/lithermes/blob/main/docs/skills.ko.md)
 

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -76,6 +77,37 @@ class DelegateBatchIntentTelemetry(unittest.TestCase):
         self.assertEqual(events[0]["mode"], "review-work")
         self.assertEqual(events[0]["lanes"], [lane for lane, _ in core.REVIEW_LANES])
         self.assertIn("/delegate_batches/", events[0]["artifact_dir"])
+
+    def test_review_lanes_and_skill_share_one_severity_scale(self):
+        skill = Path(_ASSET_DIR, "skills", "review-work", "SKILL.md").read_text(encoding="utf-8")
+        body = skill.split("### Severity\n", 1)[1].split("\n## ", 1)[0]
+        rows = dict(re.findall(r"^\| `([A-Z]+)` \| (.+?) \|", body, re.MULTILINE))
+        self.assertEqual(["CRITICAL", "MAJOR", "MINOR", "NITPICK"], list(rows))
+        self.assertIn("user data lost or damaged", rows["CRITICAL"])
+        self.assertIn("full severity,\nmarked `known`", body)
+        with tempfile.TemporaryDirectory(prefix="lh-workspace-") as workspace:
+            message = core.command_review_work(f"work --worktree {workspace} --base HEAD~1")["agent_message"]
+        dispatch = message.split("Each lane returns:", 1)[0]
+        self.assertIn("CRITICAL = user data lost or damaged", dispatch)
+        self.assertIn("named keeps its severity, marked `known`", dispatch)
+        for lane in ("code-quality", "security"):
+            brief = next(line for line in dispatch.splitlines() if line.startswith(f"- lane[{lane}]"))
+            self.assertIn("/".join(rows), brief)
+            self.assertIn("lost user data is CRITICAL, also when already known", brief)
+        self.assertNotIn("CRITICAL/HIGH", message)
+
+    def test_plan_and_plan_review_ask_what_a_new_write_can_destroy(self):
+        plan = Path(_ASSET_DIR, "skills", "lit-plan", "SKILL.md").read_text(encoding="utf-8")
+        section = plan.split("### Data A New Write Can Destroy\n", 1)[1].split("\n### ", 1)[0]
+        for text in ("the program's own data file", "through a link", "verification tries the first case", "Do not plan a backup"):
+            self.assertIn(text, section)
+        for text in ("(5) a new write, replace or delete", "each new write, replace or delete says what user data it can destroy"):
+            self.assertIn(text, plan.split("## Phase 5", 1)[1])
+        with tempfile.TemporaryDirectory(prefix="lh-workspace-") as workspace:
+            message = core.command_review_work(f"plan plans/x.md --worktree {workspace}")["agent_message"]
+        lane = next(line for line in message.splitlines() if line.startswith("- lane[failure-decision-cleanup]"))
+        self.assertIn("what user data it can destroy, the program's own data file as its target included", lane)
+        self.assertIn("else ITERATE", lane)
 
     def test_subagent_stop_is_observer_only_redacted_and_tolerates_logging_failure(self):
         ret = core.subagent_stop(

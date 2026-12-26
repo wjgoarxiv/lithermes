@@ -57,6 +57,44 @@ test("explicit force keeps the documented replacement override", (t) => {
   assert.equal(fs.existsSync(path.join(dest, "plugin.yaml")), true);
 });
 
+const RETIRED_FILES = ["core_recap_command.py", "skills/lit-adhd/references/recap.md"];
+
+function withRetiredFiles(t) {
+  const setup = fixture(t);
+  const receipt = JSON.parse(fs.readFileSync(manifestPath(setup.home), "utf8"));
+  for (const relative of RETIRED_FILES) {
+    const file = path.join(setup.dest, relative);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, "shipped by the last release\n");
+    receipt.files.push({ path: relative, sha256: sha256(file) });
+  }
+  fs.writeFileSync(manifestPath(setup.home), JSON.stringify(receipt));
+  return setup;
+}
+
+test("an update removes the retired recap files of the last release", (t) => {
+  const { home, dest, flags } = withRetiredFiles(t);
+  installLitHermes(flags);
+  const recorded = JSON.parse(fs.readFileSync(manifestPath(home), "utf8")).files.map((file) => file.path);
+  for (const relative of RETIRED_FILES) {
+    assert.equal(fs.existsSync(path.join(dest, relative)), false, relative);
+    assert.equal(recorded.includes(relative), false, relative);
+  }
+});
+
+test("an update keeps a retired recap file the user changed, and --force copies it first", (t) => {
+  const { home, dest, flags } = withRetiredFiles(t);
+  const mine = path.join(dest, RETIRED_FILES[1]);
+  fs.writeFileSync(mine, "my own notes\n");
+  assert.throws(() => installLitHermes(flags), (error) => error.exitCode === 5);
+  assert.equal(fs.readFileSync(mine, "utf8"), "my own notes\n");
+  installLitHermes({ ...flags, force: true });
+  assert.equal(fs.existsSync(mine), false);
+  const kept = path.join(home, "lithermes", "replaced-files");
+  const [copy] = fs.readdirSync(kept);
+  assert.equal(fs.readFileSync(path.join(kept, copy, RETIRED_FILES[1]), "utf8"), "my own notes\n");
+});
+
 test("uninstall preserves modified managed files", (t) => {
   const { owned, flags } = fixture(t);
   fs.writeFileSync(owned, "user modification\n");

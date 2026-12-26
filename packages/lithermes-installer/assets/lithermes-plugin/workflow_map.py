@@ -34,7 +34,7 @@ STAGE_DIR = "workflow-stage"
 # research reply would show an unrelated workflow.
 WORKFLOW_ROUTES = frozenset({
     "litwork", "lit-loop", "lit-plan", "start-work", "litgoal", "review-work",
-    "deep-interview", "lit-team", "lit-adhd recap",
+    "deep-interview", "lit-team",
 })
 
 

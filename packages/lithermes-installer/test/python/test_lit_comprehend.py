@@ -135,9 +135,9 @@ class LitComprehendSkillContent(unittest.TestCase):
                       "verify-explainer", "data-src", "citations", "--en", "--md"):
             self.assertIn(term, content, f"Missing domain term: {term}")
 
-    def test_skill_md_mentions_lit_recap_distinction(self):
+    def test_skill_md_mentions_the_status_answer_distinction(self):
         content = Path(SKILL_MD).read_text(encoding="utf-8")
-        self.assertIn("lit-recap", content)
+        self.assertIn("distinct from `lit now`", content)
 
     def test_skill_md_mentions_output_path(self):
         content = Path(SKILL_MD).read_text(encoding="utf-8")

@@ -135,7 +135,6 @@ class ReaderFacingNativeRoutes(unittest.TestCase):
             ("litwork-plan", f'audit mode: alias route --worktree "{workspace}"'),
             ("litgoal", f'audit mode: goal route --worktree "{workspace}"'),
             ("deep-interview", f'audit mode: clarify route --worktree "{workspace}"'),
-            ("lit-recap", f'audit mode: --brief --worktree "{workspace}"'),
             ("lit-scientific-visualization", "audit mode: plot the route"),
             ("lit-korean", "audit mode: 문장을 다듬어 주세요"),
             ("text-naturalization", "audit mode: 문장을 자연스럽게 바꿔 주세요"),
@@ -155,15 +154,6 @@ class ReaderFacingNativeRoutes(unittest.TestCase):
                     ),
                     1,
                 )
-
-    def test_native_recap_defaults_to_exactly_one_reader_contract(self) -> None:
-        result = self.ctx.command_handlers["lit-recap"]("--brief")
-        context = result["agent_message"]
-        self.assertEqual(
-            context.count("<lithermes-reader-facing-communication>"), 1
-        )
-        self.assertIn("selected_mode: reader", context)
-        self.assertIn("mode_authority: default_or_rejected", context)
 
 
 if __name__ == "__main__":

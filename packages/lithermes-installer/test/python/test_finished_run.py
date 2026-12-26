@@ -1,4 +1,4 @@
-"""A start-work run whose recorded plan is fully ticked is finished, never work in progress."""
+"""A start-work run whose recorded plan is fully ticked is finished: nothing offers to resume it."""
 
 from __future__ import annotations
 
@@ -13,7 +13,6 @@ _ASSET_DIR = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", ".."
 if _ASSET_DIR not in sys.path:
     sys.path.insert(0, _ASSET_DIR)
 
-import core_recap_state  # noqa: E402
 import lit_reentry  # noqa: E402
 
 
@@ -37,24 +36,9 @@ class FinishedRun(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def test_plan_a_ticked_while_plan_b_open_reads_finished(self):
+    def test_plan_a_ticked_while_plan_b_open_is_not_resumable(self):
         _run(self.ws, "run-a", "plans/a.md")
-        digest = core_recap_state.read_recap_digest(self.ws)
-        self.assertEqual([item for item in digest.in_progress if "run-a" in item], [])
-        self.assertTrue(any("run-a" in item and "finished" in item for item in digest.completed), digest.completed)
         self.assertIsNone(lit_reentry._resumable_work(self.ws))
-
-    def test_an_open_recorded_plan_stays_in_progress(self):
-        _run(self.ws, "run-b", "plans/b.md")
-        digest = core_recap_state.read_recap_digest(self.ws)
-        self.assertTrue(any("run-b" in item for item in digest.in_progress), digest.in_progress)
-
-    def test_old_record_without_a_plan_guesses_from_the_folder(self):
-        _run(self.ws, "run-old", None)
-        self.assertTrue(any("run-old" in item for item in core_recap_state.read_recap_digest(self.ws).in_progress))
-        (self.ws / "plans" / "b.md").write_text("# B\n\n## Todos\n- [x] 1. Open step\n", encoding="utf-8")
-        digest = core_recap_state.read_recap_digest(self.ws)
-        self.assertEqual([item for item in digest.in_progress if "run-old" in item], [])
 
 
 if __name__ == "__main__":

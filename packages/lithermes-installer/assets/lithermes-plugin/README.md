@@ -129,26 +129,22 @@ CLI/plugin name, not the npm package name.
   `lit hijacking`, `lit 하이재킹`, `lit 하이잭`) load the installed hijack skill.
   Published know-how enters only through capture with provenance, a licence gate,
   a source-free spec and a parity proof.
-- `lit now` (also `lit 지금`, `lit 현황`, `/lit-now`) is a read-only view of lit-adhd: where this session
-  stands and what the user has to do. `now_question.py` reads the whole prompt, so a plain question such as
-  `What should I do now?` or `현재 상황은?` gets it without `lit`. `now_view.py` looks at the history Hermes
-  hands to `pre_llm_call`: a session with work answers from `skills/lit-adhd/references/now.md`, a fresh one
-  shows the `lit adhd` card. A waiting approval stays open and a running plan goes on.
-- `/lit-adhd [--here] [--since 7d] [--max 12] [--detail]` and the exact `lit-adhd` route
-  (also `lit adhd`, `lit rewind`, `lit-rewind`) load the installed adhd skill. Its collector
-  draws a KPI board (do this now, at a glance, milestones, done lately, still to do, don't
-  forget) that the reply shows as given; `--detail` (`lit adhd 자세히`) adds the per-session brief.
-  One collector run reads the session store read-only and prints the
-  cross-session brief; a bare `go` continues the offered step within 2 hours.
+- `lit now` says where things stand and what the user has to do; read-only. `lit adhd` is the same, and so are
+  `lit 지금`, `lit 현황`, `lit 어디까지`, `lit rewind` and the commands `/lit-now`, `/lit-adhd`, `/lit-rewind`.
+  `now_question.py` holds the one matcher: a status word fires only when nothing but a detail word, `--here`,
+  `--since`, `--max`, a language, a form or the question itself follows; anything else is an ordinary `lit` task. A
+  plain question such as `What should I do now?` or `현재 상황은?` works without `lit`. `now_view.py` looks at the
+  history Hermes hands to `pre_llm_call`: a session with work answers from `skills/lit-adhd/references/now.md`, a
+  fresh one shows the six-line card. `lit now detail` shows the board (do this now, at a glance, milestones, done
+  lately, still to do, don't forget) and the per-session brief from any session. One collector run reads the session
+  store read-only; a bare `go` continues the offered step within 2 hours. A waiting approval stays open and a running
+  plan goes on.
 - The `pre_llm_call` hook injects an Litwork directive when the user says
   a standalone `lit` or `litwork`. It also routes `lit plan`, `lit review`,
   `lit research`, `lit goal`, and durable `lit workflow` / `lit kanban` / `lit team`
   intents to the matching Hermes-native contract. Bare `lit-crucible`, `litresearch`,
     and `lit-init` inject the matching bundled `SKILL.md` body into
     the natural route, while `lit start work` remains a visible BLOCKED handoff to `/start-work`.
-  `lit adhd recap [session]` (and the old `lit recap`, `recap`, `litrecap`, `리캡`) opens the
-  read-only recap view of lit-adhd from `skills/lit-adhd/references/recap.md`: the journey map the
-  collector draws with `--recap` (a session id or `--brief` keeps the digest views).
   Kanban routes are setup/proposal guidance for Hermes Kanban profile lanes.
   `lit team` does not claim a literal native team mode: this session leads, hands slices
   to `delegate_task` batches (herdr panes, git worktrees or Kanban when they fit),
@@ -449,7 +445,7 @@ npm --prefix packages/lithermes-installer run sync-plugin -- --in-place
   uses A/B checks, and keeps a claim/source/confidence/uncertainty graph. The
   acquisition procedure loads from `lithermes:litresearch` through `skill_view`.
 - `lit-crucible`, `lit-init`, `ultra-brainstorm`, `lit-handoff`,
-  `lit-scientific-visualization`, `lit-diagram-drawer`, `lit-schematic`, `lit-hijack`, and `lit-adhd`: bounded bare or exact natural routes load the bundled
+  `lit-scientific-visualization`, `lit-diagram-drawer`, `lit-schematic`, and `lit-hijack`: bounded bare or exact natural routes load the bundled
   skill body for the matching explicit skill; they do not fall back to generic
   Litwork.
 - `lit goal`: litgoal sets and keeps the finish line; lit-loop and start-work run toward it.

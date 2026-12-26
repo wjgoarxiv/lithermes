@@ -23,10 +23,6 @@ try:
     from .core_contract import _post_edit_skill_names, _skill_body, _skill_body_block
     from .core_plans import *
     from .core_plans import _CRITERION_PATTERN
-    from .core_recap_command import *
-    from .core_recap_command import _recap_render_options, _recap_safe_value
-    from .core_recap_state import *
-    from .core_recap_state import _recap_item, _recap_run_completions, _recap_tech_kind
     from .core_review import *
     from .core_review import _run_git
     from .core_routing import *
@@ -52,10 +48,6 @@ except (ImportError, ModuleNotFoundError):
     from core_contract import _post_edit_skill_names, _skill_body, _skill_body_block
     from core_plans import *
     from core_plans import _CRITERION_PATTERN
-    from core_recap_command import *
-    from core_recap_command import _recap_render_options, _recap_safe_value
-    from core_recap_state import *
-    from core_recap_state import _recap_item, _recap_run_completions, _recap_tech_kind
     from core_review import *
     from core_review import _run_git
     from core_routing import *
@@ -155,8 +147,6 @@ except (ImportError, ModuleNotFoundError):
 # plugin register surface intentionally inspect it directly.
 _PENDING_IGNITE: set[str] = set()
 _PENDING_DISCIPLINE: dict[str, str] = {}
-# Sessions whose pending lit-adhd reply is the recap view, which keeps the workflow map row.
-_PENDING_RECAP_VIEW: set[str] = set()
 _PENDING_BLOCK: dict[str, str] = {}
 # The lit-loop goal question the hook asked this turn; it is drawn under the reply, once.
 _PENDING_GOAL_ROW: dict[str, tuple[str, Path]] = {}
@@ -866,7 +856,6 @@ def _evict_pending_browser_state() -> None:
         stale = next(iter(_PENDING_IGNITE))
         _PENDING_IGNITE.discard(stale)
         _PENDING_DISCIPLINE.pop(stale, None)
-        _PENDING_RECAP_VIEW.discard(stale)
     while len(_PENDING_BLOCK) > _MAX_BROWSER_DRIVE_SESSIONS:
         _PENDING_BLOCK.pop(next(iter(_PENDING_BLOCK)), None)
     while len(_PENDING_GOAL_ROW) > _MAX_BROWSER_DRIVE_SESSIONS:
@@ -1900,7 +1889,7 @@ def pre_llm_call(**kwargs: Any) -> dict[str, str] | None:
 def route_ladder_line(message: str) -> str:
     """The `Route:` line of a typed `lit` prompt on a work route, or "" (single, plain or another route)."""
     visible = strip_markdown_code(message, preserve_offsets=True)
-    if not LIT_PATTERN.search(visible) or detect_recap(message) is not None:
+    if not LIT_PATTERN.search(visible):
         return ""
     route = detect_lit_mode(message)
     if route is None or route.blocked or route.mode not in _route_ladder.LADDER_MODES:
@@ -2130,7 +2119,7 @@ _HOST_CONTEXT_CAP = 4096
 def skill_plan_for(message: str, hatch: Any = None) -> Any:
     """The skill plan of one prompt, or None when it is the primary alone."""
     visible = strip_markdown_code(message, preserve_offsets=True)
-    if not LIT_PATTERN.search(visible) or detect_recap(message) is not None:
+    if not LIT_PATTERN.search(visible):
         return None
     route = detect_lit_mode(message)
     if route is None or route.blocked:
@@ -2199,7 +2188,7 @@ def _route_pre_llm_call(**kwargs: Any) -> dict[str, str] | None:
     _PENDING_DISCIPLINE.pop(session_id, None)
     _PENDING_BLOCK.pop(session_id, None)
     _PENDING_GOAL_ROW.pop(session_id, None)
-    # `lit now`, /lit-now or the plain question: a read-only answer. No run, stack frame or active mode is touched.
+    # A status word (`lit now`, `lit adhd`), its command or the plain question: a read-only answer. No run, stack frame or active mode is touched.
     now_ask = str(kwargs.get("now_ask") or "")
     if now_ask:
         if now_ask != "question":
@@ -2234,7 +2223,7 @@ def _route_pre_llm_call(**kwargs: Any) -> dict[str, str] | None:
         except Exception:
             note = (
                 "The user typed `go` but the next-step record could not be read. "
-                "Offer `lit adhd` for a fresh brief instead of inventing a step."
+                "Offer `lit now` for a fresh brief instead of inventing a step."
             )
         try:
             hint = go_hint(workspace, session_id)
@@ -2245,23 +2234,6 @@ def _route_pre_llm_call(**kwargs: Any) -> dict[str, str] | None:
     # exists, so skip re-injecting context without touching native /goal state.
     if "<lithermes-run-context>" in user_message:
         return None
-    # The read-only recap view of lit-adhd runs FIRST so `lit adhd recap` (and the old
-    # `lit recap` words) never fall through to the run-writing litwork path. It never
-    # binds a goal or writes run state.
-    recap_args = detect_recap(user_message)
-    if recap_args is not None:
-        record_event(
-            "litwork_trigger",
-            session_id=session_id,
-            platform=str(kwargs.get("platform") or ""),
-            mode="lit-adhd",
-        )
-        if session_id:
-            _PENDING_IGNITE.add(session_id)
-            _PENDING_DISCIPLINE[session_id] = "lit-adhd"
-            _PENDING_RECAP_VIEW.add(session_id)
-            _evict_pending_browser_state()
-        return {"context": command_lit_recap(recap_args, moved=recap_alias_used(user_message))["agent_message"]}
     route = detect_lit_mode(user_message)
     if route is None:
         return None
@@ -2411,8 +2383,6 @@ def transform_llm_output(**kwargs: Any) -> str | None:
     session_id = str(kwargs.get("session_id") or "")
     block = _PENDING_BLOCK.pop(session_id, "")
     route = _PENDING_DISCIPLINE.pop(session_id, "litwork")
-    map_route = "lit-adhd recap" if session_id in _PENDING_RECAP_VIEW else route
-    _PENDING_RECAP_VIEW.discard(session_id)
     pending = session_id in _PENDING_IGNITE
     _PENDING_IGNITE.discard(session_id)
     if not pending and not block:
@@ -2423,7 +2393,7 @@ def transform_llm_output(**kwargs: Any) -> str | None:
     return acknowledge_reply(
         route,
         response,
-        workflow=workflow_row(map_route, locate_workspace(session_id=session_id, task_id=kwargs.get("task_id")), session_id),
+        workflow=workflow_row(route, locate_workspace(session_id=session_id, task_id=kwargs.get("task_id")), session_id),
     )
 
 

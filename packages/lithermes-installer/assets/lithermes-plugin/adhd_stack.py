@@ -4,8 +4,8 @@ The prompt hook records each lit route activation as a frame in one guarded JSON
 workspace (``.hermes/lithermes/adhd/stack.json``) so a later brief in another session can see
 which disciplines are active. Hermes has a single chat lane per session and nothing can pause
 a discipline, so a session holds at most one active frame: pushing a new skill finishes the
-previous active frame, and there are no pause/resume transitions. lit-adhd and its recap view are
-read-only disciplines and never push a frame, so a brief in the middle of a lit-loop leaves
+previous active frame, and there are no pause/resume transitions. lit-adhd is a
+read-only discipline and never pushes a frame, so a brief in the middle of a lit-loop leaves
 the loop exactly where it was.
 
 A bare ``go`` (also ``lit go``, ``ㄱㄱ``, ``고``, ``진행``, as the whole prompt) continues the
@@ -265,7 +265,7 @@ def go_note(workspace: Path | str, session_id: Any, *, now: float | None = None)
     if record is None:
         return (
             "The user typed `go` with no brief on record: no next-step record exists for this "
-            "session. Offer `lit adhd` for a cross-session brief instead of inventing a step."
+            "session. Offer `lit now` for a cross-session brief instead of inventing a step."
         )
     try:
         at = _stamp(str(record.get("at", "")))
@@ -275,7 +275,7 @@ def go_note(workspace: Path | str, session_id: Any, *, now: float | None = None)
     except (ValueError, OverflowError, TypeError):
         return (
             "The user typed `go` but the brief's next-step record is older than 2 hours: it "
-            "has expired. Offer `lit adhd` for a fresh brief instead of continuing the old step."
+            "has expired. Offer `lit now` for a fresh brief instead of continuing the old step."
         )
     kind = str(record.get("kind", "none")).replace("-", " ")
     target = record.get("target") or {}
@@ -296,13 +296,13 @@ def go_note(workspace: Path | str, session_id: Any, *, now: float | None = None)
         return (
             f"The user typed `go` while {count}other lane(s) of this repo were still at work when "
             "the brief ran: start nothing. Say that `go` waits until those lanes finish, and offer "
-            "`lit adhd` for a fresh brief once they have."
+            "`lit now` for a fresh brief once they have."
         )
     if record.get("kind") == "continue-work" and not _run_still_owned(workspace, target, session_id):
         return (
             f"The user typed `go`, but the brief's step no longer holds: run {detail or 'unknown'} "
             "is no longer active or no longer owned by this session. Say so and start nothing; "
-            "offer `lit adhd` for a fresh brief."
+            "offer `lit now` for a fresh brief."
         )
     if record.get("kind") == "approve-boundary":
         return (

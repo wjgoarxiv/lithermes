@@ -8,13 +8,29 @@ const { spawnSync } = require("node:child_process");
 const packageRoot = path.resolve(__dirname, "..");
 const pythonDir = path.join(packageRoot, "test", "python");
 
+// Newer Hermes installs put a shell script on PATH that hands over to `<hermes-agent>/.hermes/bin/hermes`;
+// the interpreter with Hermes's own packages is `<hermes-agent>/venv/bin/python`.
+function hermesVenvPython(launcherPath, launcher) {
+  const target = launcher.match(/^exec\s+["']?(\/[^"'\s]+)/m);
+  let dir = path.dirname(target ? target[1] : fs.realpathSync(launcherPath));
+  for (;;) {
+    const python = path.join(dir, "venv", "bin", "python");
+    if (fs.existsSync(python)) return python;
+    const parent = path.dirname(dir);
+    if (parent === dir) return null;
+    dir = parent;
+  }
+}
+
 function hermesInterpreter(env = process.env) {
   for (const entry of (env.PATH || "").split(path.delimiter)) {
     const hermes = path.join(entry, "hermes");
     if (!fs.existsSync(hermes)) continue;
-    const firstLine = fs.readFileSync(hermes, "utf8").split(/\r?\n/, 1)[0];
+    const launcher = fs.readFileSync(hermes, "utf8");
+    const firstLine = launcher.split(/\r?\n/, 1)[0];
     if (!firstLine.startsWith("#!/")) return null;
     const candidate = firstLine.slice(2).trim();
+    if (/\/(?:ba|da|z)?sh$/.test(candidate)) return hermesVenvPython(hermes, launcher);
     return candidate.includes(" ") ? null : candidate;
   }
   return null;
@@ -161,4 +177,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { probeInterpreter, resolvePython, runPythonTests };
+module.exports = { hermesInterpreter, probeInterpreter, resolvePython, runPythonTests };

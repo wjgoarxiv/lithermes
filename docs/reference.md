@@ -97,16 +97,12 @@ A goal in LitHermes has criteria, and "done" waits until each has a signed test 
 
 Type `lit now`. In a session with work it tells you what is done, what is running and what you do now, and running work goes on afterwards. In a new session it shows the card below. "What should I do now?" or "현재 상황은?" as the whole message does the same without `lit`.
 
-`lit adhd` always shows the card: it reads your Hermes sessions, plans and git history and answers in six lines. The card is in Korean by default; add `--en` (or write "in English") for English. `lit adhd detail` opens the board.
+`lit adhd` is the same thing under another name. The card reads your Hermes sessions, plans and git history and answers in six lines, in the language you are answered in; add `--en` (or write "in English") for English. `lit now detail` opens the full board from any session, and `--here`, `--since 7d` or `--max 5` after `lit now` opens the card from any session.
 
 <table>
-<tr><td width="50%" valign="top"><img src="./assets/showcase/adhd-verdict-en.webp" width="400" alt="The prompt lit adhd --en and the English verdict card: the one thing to do now, what to type, why, and what waits." /><br /><b>lit adhd --en</b><br /><sub>The one thing to do now, what to type, why, and what waits behind it.</sub></td><td width="50%" valign="top"><img src="./assets/showcase/adhd-verdict-ko.webp" width="400" alt="The prompt lit adhd and the same verdict card in Korean." /><br /><b>lit adhd</b><br /><sub>Without a flag the card is in Korean.</sub></td></tr>
+<tr><td width="50%" valign="top"><img src="./assets/showcase/adhd-verdict-en.webp" width="400" alt="The prompt lit adhd --en and the English verdict card: the one thing to do now, what to type, why, and what waits." /><br /><b>lit adhd --en</b><br /><sub>The one thing to do now, what to type, why, and what waits behind it.</sub></td><td width="50%" valign="top"><img src="./assets/showcase/adhd-verdict-ko.webp" width="400" alt="The prompt lit adhd and the same verdict card in Korean." /><br /><b>lit adhd</b><br /><sub>The same card in Korean.</sub></td></tr>
 <tr><td width="50%" valign="top"><img src="./assets/showcase/adhd-board.webp" width="400" alt="Terminal showing lit adhd detail --en and the board: do this now, at a glance, milestones, done lately, still to do, don't forget and the roadmap." /><br /><b>lit adhd detail --en</b><br /><sub>Milestones, what is left, what not to forget, plan gauges.</sub></td><td width="50%" valign="top"></td></tr>
 </table>
-
-**The journey map.** `lit adhd recap` reads your plans, runs and handoffs and draws one screen: the plans you finished by date, what runs now, what waits on you, how far the north star is, and one next step. It reads only and writes no file. The picture is drawn for a made-up project.
-
-<p align="center"><img src="./assets/showcase/recap-en.webp" width="820" alt="The lit adhd recap journey map for the made-up project csv-tools: three finished plans on a dated route, one open plan, one question waiting, two of three north-star bars passed and one next step." /></p>
 
 ## A plan runs without asking questions
 
@@ -147,8 +143,8 @@ LitHermes installs 42 skills (32 core skills and the ten extension stubs), their
 | `ultra-brainstorm <ask>` | One question about how many idea children to launch, with the cost, then hundreds of cheap `delegate_task` children and a judged top list |
 | `lit team split the migration across workers` | This session leads: it hands out slices, watches them, merges, re-checks and reports once; members never commit |
 | `lit hijack https://example.com/post into my lit-humanizer skill` | A technique you read about, licence-checked, rebuilt in your skill and proven on the same prompt |
-| `lit now` | Where this session stands and what you do now, which may be nothing; in a new session, the `lit adhd` card |
-| `lit adhd` | A read-only six-line card of recent sessions: the one thing to do now and what to type; `lit adhd recap` draws the journey map of your plans, what runs and what waits on you |
+| `lit now` | Where this session stands and what you do now, which may be nothing; in a new session, a read-only six-line card of your recent sessions. `lit adhd` is the same |
+| `lit now detail` | The full board: what is done, what is left, each plan's progress and what not to forget |
 
 Every route also works through a Hermes gateway such as Telegram or Discord, so you can start a plan at your desk and check on it from a phone. A gateway loads a new or updated plugin only when it restarts, and `lithermes doctor` tells you when the running one is older than your last install.
 

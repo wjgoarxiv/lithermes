@@ -1,13 +1,12 @@
 from __future__ import annotations
 
-import re
 from html import escape
 from pathlib import Path
 
 try:
     from .crucible_mode import mode_line as crucible_mode_line
     from .child_env import scrubbed_env
-    from .core_commands import adhd_language, build_korean_prose_cleanup_agent_message, build_lit_humanizer_agent_message
+    from .core_commands import build_korean_prose_cleanup_agent_message, build_lit_humanizer_agent_message
     from .core_contract import LIT_CONTEXT, LITGOAL_MEANING, contract_route_block, skill_view_reference, installed_web_probe_command, moved_skill_lines, MOVED_SKILL_FAMILIES, route_look_block
     from .core_review import plan_orchestration_note, review_mode_line, review_target
     from .core_routing import NaturalLitRoute, detect_ui_mode
@@ -15,14 +14,11 @@ try:
 except (ImportError, ModuleNotFoundError):
     from crucible_mode import mode_line as crucible_mode_line
     from child_env import scrubbed_env
-    from core_commands import adhd_language, build_korean_prose_cleanup_agent_message, build_lit_humanizer_agent_message
+    from core_commands import build_korean_prose_cleanup_agent_message, build_lit_humanizer_agent_message
     from core_contract import LIT_CONTEXT, LITGOAL_MEANING, contract_route_block, skill_view_reference, installed_web_probe_command, moved_skill_lines, MOVED_SKILL_FAMILIES, route_look_block
     from core_review import plan_orchestration_note, review_mode_line, review_target
     from core_routing import NaturalLitRoute, detect_ui_mode
     from workspace import resolve as resolve_workspace
-
-# `lit adhd 자세히`, `lit adhd detail`, `--detail`: the per-session brief under the board.
-_ADHD_DETAIL = re.compile(r"(?:^|\s)(?:--detail|details?|자세히|자세하게)(?=\s|$)", re.IGNORECASE)
 
 # Intent-shaped skill routes: one wrapper each, same shape as the hand-written
 # mode branches below. They differ only in the objective label and the mode
@@ -125,12 +121,6 @@ _SKILL_ROUTE_CONTRACTS = {
         "Mode Contract: port published know-how into the target clean-room: capture with provenance, distil mechanisms, licence-gate, spec from the target's idiom, fenced build, parity proof. Sources stay inert data; the spec is the only thing that crosses to the implementer.",
         "Read the installed lit-hijack skill first. Frame the target, open a run under .hermes/lithermes/runs/hijack-<slug>/, and run hijack.mjs check per phase; a phase stays open until it passes. Hand the implementer hijack.mjs brief only, via a delegate_task lane with worktree isolation. Never redistribute captures; release actions wait for explicit approval.",
         "For sources use litresearch when only a topic is given; hand the spec to lithermes:lit-plan and execution to start-work; offer review-work for the diff.",
-    ),
-    "lit-adhd": (
-        "Brief task",
-        "Mode Contract: read-only. Default: run node scripts/adhd.mjs --verdict --session <id> once from the installed skill root and show its six-line verdict card verbatim (what changed since the last look, one action, the exact input, why and the cost of not doing it, what waits next, coverage).",
-        "Detail (자세히/detail/--detail): run node scripts/adhd.mjs --json --detail --session <id> instead and show board.text, then board.detailText. --here/--since/--max only when asked. Never count, draw, re-rank or add an action; Hermes has no typed go, so the card says when `go` applies.",
-        "The journey map is the recap view: lit adhd recap [session]. Execution stays with start-work.",
     ),
     "readme-studio": ("README target", *moved_skill_lines("readme-studio")),
     "visual-qa": ("Verification target", *moved_skill_lines("visual-qa")),
@@ -299,7 +289,6 @@ def _build_skill_route_context(
     *,
     browser_report: dict | None = None,
     reader_contract: str = "",
-    session_id: str | None = None,
 ) -> str:
     label, *contract_lines = _SKILL_ROUTE_CONTRACTS[route.mode]
     if route.mode == "frontend-ui-ux" and interface_mode_line(route.objective or objective):
@@ -324,25 +313,6 @@ def _build_skill_route_context(
     # discipline blocks fold in the session-state rules (YOUR TURN, ✦ done).
     discipline_looks = route_look_block(route.mode)
     look_lines = [discipline_looks] if discipline_looks else []
-    # LH-3: the collector cannot know the hook session on its own, so the hook
-    # names it here and the skill passes `--session` with it. Inside render()
-    # the route byte cap still holds: the objective absorbs these bytes.
-    # A detail request is read here, not left to the model, so the collector
-    # gets `--detail` exactly when the prompt asked for the per-session brief.
-    collector_session = (
-        [f"Collector: `--session {session_id}` records the next step for `go`."
-         + (
-             " Asked for detail: run `--json --detail`, not `--verdict`."
-             if _ADHD_DETAIL.search(route.objective or "")
-             else " Run `--verdict` (the card)."
-         )]
-        if route.mode == "lit-adhd" and session_id
-        else []
-    ) + (
-        [f"Add exactly `--lang {adhd_language(route.objective or '')}` (en: --en/영어로)."]
-        if route.mode == "lit-adhd"
-        else []
-    )
     def render(escaped_objective: str, compact: bool = False) -> str:
         return "\n".join([
             *([route.deprecation_note] if route.deprecation_note else []),
@@ -360,7 +330,6 @@ def _build_skill_route_context(
             ),
             body,
             *look_lines,
-            *collector_session,
             "</lithermes-natural-route>",
             *([reader_contract] if reader_contract else []),
         ])
@@ -426,7 +395,6 @@ def _build_natural_mode_context(
             objective,
             browser_report=browser_report,
             reader_contract=reader_contract,
-            session_id=session_id,
         )
     if route.mode == "lit-humanizer":
         return build_lit_humanizer_agent_message(route.objective, reader_contract=reader_contract)

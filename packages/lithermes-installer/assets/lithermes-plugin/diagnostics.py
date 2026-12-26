@@ -63,11 +63,11 @@ SLASH_COMMANDS = (
     "lit", "lit-loop", "lit-plan", "litgoal", "review-work", "start-work",
     "deep-interview", "litwork-loop", "litwork-plan",
     *KOREAN_PROSE_COMMANDS, *KOREAN_PROSE_ALIASES,
-    "lit-recap", "lit-handoff",
+    "lit-handoff",
     "lit-scientific-visualization",
     "lit-diagram-drawer",
     "lit-schematic",
-    "lit-pptx", "lit-docx", "lit-xlsx", "lit-hijack", "lit-adhd", "lit-now", "ultra-brainstorm", "lit-team", "lit-typographic-motion",
+    "lit-pptx", "lit-docx", "lit-xlsx", "lit-hijack", "lit-now", "lit-adhd", "lit-rewind", "ultra-brainstorm", "lit-team", "lit-typographic-motion",
     "lit-evidence",
 )
 GOAL_TOOLS = (

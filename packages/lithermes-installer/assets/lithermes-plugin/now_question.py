@@ -3,12 +3,15 @@
 "현재 상황은?", "내가 뭐하면 돼?", "What's next?". The prompt is cut into sentences, and each one must be made of the
 parts below and nothing else, with at least one question among them. One word left over ("현재 상황 표를 README에
 넣어줘") makes it a task. The raw prompt is read on purpose: a quote mark, a backtick or a host tag is left over too.
+
+The status words after `lit` (`now`, `adhd`, `rewind`, `어디까지` and the rest) are read here as well, all by one matcher.
 """
 
 from __future__ import annotations
 
 import re
 import unicodedata
+from typing import NamedTuple
 
 MAX_LENGTH = 160
 
@@ -72,7 +75,22 @@ _PARTS = [
 _TELLS = re.compile(_TELL)
 _SENTENCE = re.compile(r"([^?？!.,…~\n\r]+)([?？!.,…~\n\r ]*)")
 _LATIN = re.compile(r"[a-z0-9]{2}")
-_NOW_ROUTE = re.compile(r"\s*lit\s+(?:now|지금|현황)(?:은|는)?(?![a-z0-9_-])(.*)", re.IGNORECASE | re.DOTALL)
+# Every status word. They are names of one thing, so nothing after this line knows which one was typed.
+_STATUS_WORD = re.compile(
+    r"\s*(?:\$?lit\s+(?:(?:lit-)?(?:now|adhd|rewind)|(?:지금|현황)(?:은|는)?"
+    r"|어디까지(?:야|\s*(?:진행\s*)?(?:했|됐|되었|왔)(?:어요?|나요?|니|지|더라|습니까)?)?)"
+    r"|\$?lit-(?:now|adhd|rewind))(?=[\s?？!.,…~]|$)(?!\.[a-z0-9_])(.*)",
+    re.IGNORECASE | re.DOTALL,
+)
+_END = r"(?=[\s?？!.,…~]|$)"
+_CARD_OPTION = re.compile(rf"(?:^|(?<=\s))--(?:here|since\s+[1-9]\d{{0,3}}[dhm]|max\s+\d{{1,2}}){_END}", re.IGNORECASE)
+_DETAIL = re.compile(
+    rf"(?:^|(?<=\s))(?:--detail|(?:in |with )?details?|per[ -]session|자세히|자세하게|상세(?:히|하게)?|세션별(?:로)?){_END}",
+    re.IGNORECASE,
+)
+_LANGUAGE_OPTION = re.compile(rf"(?:^|(?<=\s))--(?:lang\s+)?(?:en|ko){_END}", re.IGNORECASE)
+_ENGLISH = re.compile(r"--(?:lang\s+)?en\b|\benglish\b|\ben-us\b|영어", re.IGNORECASE)
+_KOREAN = re.compile(r"--(?:lang\s+)?ko\b|\bkorean\b|\bko-kr\b|[ㄱ-ㅎ가-힣]", re.IGNORECASE)
 
 
 def _kinds(words: str) -> list[str] | None:
@@ -122,9 +140,35 @@ def is_status_question(prompt: object) -> bool:
     return any(set(kinds) != {"form"} for kinds, _ in sentences)
 
 
-def is_now_route(prompt: object) -> bool:
-    """``lit now``, ``lit 지금`` or ``lit 현황`` as the whole prompt; only such a question or form words may follow."""
+class StatusView(NamedTuple):
+    """What the words after a status word ask for."""
+
+    detail: bool = False
+    options: tuple[str, ...] = ()  # the card's own options, checked, ready for the collector
+
+
+def read_view(words: str) -> StatusView | None:
+    """The view these words ask for; None when anything is left besides options, detail, language, form or the question."""
+    options = tuple(" ".join(found.split()).lower() for found in _CARD_OPTION.findall(words))
+    rest, details = _DETAIL.subn(" ", _LANGUAGE_OPTION.sub(" ", _CARD_OPTION.sub(" ", words)))
+    return None if _read(rest) is None else StatusView(bool(details), options)
+
+
+def status_view(prompt: object) -> StatusView | None:
+    """The view of a whole prompt that is a status word and nothing but such words after it; None for any other prompt."""
     if not isinstance(prompt, str) or len(prompt) > MAX_LENGTH:
-        return False
-    route = _NOW_ROUTE.fullmatch(prompt)
-    return route is not None and _read(route.group(1)) is not None
+        return None
+    word = _STATUS_WORD.fullmatch(prompt)
+    return read_view(word.group(1)) if word else None
+
+
+def language(words: str) -> str:
+    """``en`` or ``ko`` when these words show the language to answer in, else "" (a bare `lit now`, an option)."""
+    if _ENGLISH.search(words):
+        return "en"
+    if _KOREAN.search(words):
+        return "ko"
+    word = _STATUS_WORD.fullmatch(words)
+    rest = _DETAIL.sub(" ", _CARD_OPTION.sub(" ", word.group(1) if word else words))
+    asked = any(set(kinds) != {"form"} for kinds, _ in _read(rest) or ())
+    return "en" if asked else ""

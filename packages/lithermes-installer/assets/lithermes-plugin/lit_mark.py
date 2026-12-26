@@ -120,14 +120,9 @@ def probe_line(route: str) -> str:
 # is label/marker text only; NO_COLOR and reduced motion hold by construction.
 # Blocks are plain text with inline-code markers, so the natural router (which
 # only matches whole words at message start, outside code spans) stays inert.
-_LOOK_DISCIPLINES = {"lit-adhd": "rewind", "lit-rewind": "rewind", "review-work": "lanes"}
+_LOOK_DISCIPLINES = {"review-work": "lanes"}
 
 _LOOK_BLOCKS = {
-    "rewind": (
-        "Look: REWIND <<. The board opens with `REWIND <<` on its own line "
-        "(the collector draws its icons and bars). A wait opens with `YOUR TURN` "
-        "(plain text); done closes once with `✦ done`."
-    ),
     "lanes": (
         "Look: review-work lanes. One strip: `[lane[goal] ✓]` `✓` only for a lane whose report is PASS, "
         "`[lane[goal] ·]` for a lane whose report is FAIL, BLOCKED, dead or unreported; "

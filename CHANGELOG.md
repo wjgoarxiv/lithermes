@@ -4,6 +4,14 @@ All notable changes to LitHermes are documented here. Older entries are kept as
 neutral summaries so release history remains useful without carrying retired
 identity or source-provenance tokens in tracked files.
 
+## [Unreleased]
+
+- `lit plan` now asks what a new command that writes, replaces or deletes could destroy, including the program's own data file when it is given as the target, and the plan has a check that tries it. Plan review sends a plan back when this is missing. A backup or an option you did not ask for is offered to you, not planned.
+- `lit review` now says what its severity levels mean, and all five review lanes use the same four. Lost user data is always the highest one. A problem you or the author already knew about stays on the list at its full severity, marked `known`, until the code prevents it or you say to leave it.
+- `lit now` and `lit adhd` are now the same thing, and so are `lit rewind`, `lit 지금`, `lit 현황`, the new `lit 어디까지` and their slash commands. In a session with work you get where it stands and what you do now; in a new session, the six-line card of your recent sessions. `lit now detail` (or `자세히`) opens the full board from any session, and `--here`, `--since` or `--max` opens the card. Anything else after the word makes it an ordinary task, so `lit adhd fix the login bug` now fixes the bug. Without a language in your message, the card uses the one you are answered in; it used to be Korean.
+- `lit recap` and `/lit-recap` are gone, with the map they drew. Type `lit now` instead of `lit recap`.
+- The security audit counts a threat as accepted only when you said so. A risk Hermes would tolerate stays open and is listed for you.
+
 ## [1.1.18] - 2026-12-25
 
 - `lit now` (or `lit 지금`, `lit 현황`, `/lit-now`) says where this session stands: the stages, what is happening, and what you have to do, which may be nothing. In a new session it shows the `lit adhd` card of your recent sessions instead. A plain question such as "What should I do now?" or "현재 상황은?" gets the same answer without `lit`, when it is the whole message. It only reads: running work goes on, and a question waiting for your answer stays open. `lit adhd` and `lit recap` work as before.

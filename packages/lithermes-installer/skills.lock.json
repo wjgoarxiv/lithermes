@@ -326,8 +326,8 @@
         "sha256": "515807611300006a24f18c51e835c51cea101a4772304553796add06cb1b4835"
       },
       "files": 30,
-      "bytes": 191897,
-      "sha256": "44504fe253ed02a495f8e43e58480da63e6c8f37cc1aad85de7c5b50b38ea223"
+      "bytes": 192396,
+      "sha256": "f66537ad2a4a364b370fb0ca7f1c54c385e8b9abb3a70878bd8d453e2ddd1883"
     },
     "browser-drive": {
       "skillMd": {
@@ -376,12 +376,12 @@
     },
     "lit-adhd": {
       "skillMd": {
-        "bytes": 35053,
-        "sha256": "b66f97d7eb9d3cc0acec6417471de620f11546bbd8e9ced6f5bfbde6299dcb83"
+        "bytes": 33424,
+        "sha256": "3cdb562ff6e2440c93a6974591718a1755465223c8d0b890efd5c76b7dd641ef"
       },
-      "files": 19,
-      "bytes": 259803,
-      "sha256": "77c38258126857988011f17515baff94c70cf82d279ff03af75d521838786972"
+      "files": 15,
+      "bytes": 178220,
+      "sha256": "3767b08ef8651f6ba4c94f4c1707baf3731c870b3ace777ca637a1cdc87c2760"
     },
     "lit-brainstorm": {
       "skillMd": {
@@ -430,12 +430,12 @@
     },
     "lit-comprehend": {
       "skillMd": {
-        "bytes": 11706,
-        "sha256": "1b0b26e707835484a7d03071e3aeaec9f3324a852e4469354896a4f44ac302b1"
+        "bytes": 11677,
+        "sha256": "d053e24f571bfc7f7b36287b429b25e63ca63c534765c0be4fe1b79dfab51706"
       },
       "files": 5,
-      "bytes": 40247,
-      "sha256": "1c16b1b246509635d16ef692d79a9d69eddbfdb8960b74339d8568ae7ff1e426"
+      "bytes": 40218,
+      "sha256": "ceeffc961e77b8100525ed026452f212c394f0586d169766811a284972c3cc79"
     },
     "lit-crucible": {
       "skillMd": {
@@ -502,12 +502,12 @@
     },
     "lit-plan": {
       "skillMd": {
-        "bytes": 35259,
-        "sha256": "678f30452398ef9f319554d10bcf33a99e34e12b0c7430c7f2319ced80f2ee22"
+        "bytes": 36303,
+        "sha256": "a0bbb5251c913934d050fbf82da3c3458504d43d99d1b5def39a6b652d2597f2"
       },
       "files": 1,
-      "bytes": 35259,
-      "sha256": "0b1cd1b47772b8477758e4222a294d72c4d4b9534296aa1bb0977b11d0c80fdd"
+      "bytes": 36303,
+      "sha256": "e2e9677973711cdc408a6d1a35b9ae995ca85604b0b4fa000b4ae1290f7a51a6"
     },
     "lit-pptx": {
       "skillMd": {
@@ -628,12 +628,12 @@
     },
     "review-work": {
       "skillMd": {
-        "bytes": 20675,
-        "sha256": "e11d6072f00ce978210e46ca049b7936c326fa3a39e32af2362c5d287641d10f"
+        "bytes": 22125,
+        "sha256": "5cda3a9b02574a7499257a12d3404f892b602fc0dee5dbf8eb3990a0a6cbd0de"
       },
       "files": 1,
-      "bytes": 20675,
-      "sha256": "b5ef42dce05a3a668453952586bf0c5500b2b5fd627f9c6a1523a85a1baae17d"
+      "bytes": 22125,
+      "sha256": "fb3eaf3d9d0c075b89cac18082db853ca22f242479f5fac29719e0fe78541eb2"
     },
     "rules": {
       "skillMd": {
@@ -712,8 +712,6 @@
     "assets/lithermes-plugin/core_contract.py",
     "assets/lithermes-plugin/core_plans.py",
     "assets/lithermes-plugin/core_reader_args.py",
-    "assets/lithermes-plugin/core_recap_command.py",
-    "assets/lithermes-plugin/core_recap_state.py",
     "assets/lithermes-plugin/core_review.py",
     "assets/lithermes-plugin/core_routing.py",
     "assets/lithermes-plugin/core_runs.py",
@@ -891,16 +889,12 @@
     "assets/lithermes-plugin/skills/lit-adhd/references/brief-contract.md",
     "assets/lithermes-plugin/skills/lit-adhd/references/card-examples.md",
     "assets/lithermes-plugin/skills/lit-adhd/references/now.md",
-    "assets/lithermes-plugin/skills/lit-adhd/references/recap.md",
     "assets/lithermes-plugin/skills/lit-adhd/references/status-taxonomy.md",
     "assets/lithermes-plugin/skills/lit-adhd/scripts/adhd.mjs",
     "assets/lithermes-plugin/skills/lit-adhd/scripts/lib/board.mjs",
     "assets/lithermes-plugin/skills/lit-adhd/scripts/lib/collect.mjs",
     "assets/lithermes-plugin/skills/lit-adhd/scripts/lib/gauge.mjs",
     "assets/lithermes-plugin/skills/lit-adhd/scripts/lib/hermes-sessions.mjs",
-    "assets/lithermes-plugin/skills/lit-adhd/scripts/lib/journey-render.mjs",
-    "assets/lithermes-plugin/skills/lit-adhd/scripts/lib/journey-words.mjs",
-    "assets/lithermes-plugin/skills/lit-adhd/scripts/lib/journey.mjs",
     "assets/lithermes-plugin/skills/lit-adhd/scripts/lib/next-step.mjs",
     "assets/lithermes-plugin/skills/lit-adhd/scripts/lib/plan-task-rows.mjs",
     "assets/lithermes-plugin/skills/lit-adhd/scripts/lib/redact.mjs",

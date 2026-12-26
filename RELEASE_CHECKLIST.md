@@ -43,13 +43,12 @@ Re-sync only if bundled plugin files changed.
 This checklist covers the 1.1.18 release.
 
 - [ ] The LIT skins carry 32 fire words plus the work words; a shipped skin is refreshed on install or update and a skin with edited words is kept (`test/skins-full.test.js`, `test/ignition-skin.test.js`, `test/skin-identity.test.js`). Both READMEs play the new demo film.
-- [ ] `lithermes update --yes` asks nothing and leaves the extension pack out (`test/extension-yes-no.test.js`); a closed plan sets no north star in `lit adhd recap`; both READMEs are short and the details are in `docs/reference.md`.
-- [ ] `lit adhd recap` draws the journey map from the collector (`node scripts/adhd.mjs --recap`; `--format md`, `--glyphs ascii`, `--lang ko|en`, colour only on a terminal) and writes nothing (`test/lit-adhd-journey.test.js`, `test_lit_recap.py`); `--brief` and a session id keep the digest views.
+- [ ] `lithermes update --yes` asks nothing and leaves the extension pack out (`test/extension-yes-no.test.js`); both READMEs are short and the details are in `docs/reference.md`.
 - [ ] The LIT card pill and the TUI widget name the loaded plugin version, a quoted or listed `lit` result line does not route, and a `WAITING-ON-USER` reply ends the continuation (`test_hud_fix.py`, `test_tui_card.py`, `test_reported_lit_lines.py`, `test_start_work_waiting_reply.py`).
 - [ ] The ten moved skills (`lit-pptx`, `lit-docx`, `lit-xlsx`, `lit-diagram-drawer`, `lit-schematic`, `lit-scientific-visualization`, `frontend-ui-ux`, `visual-qa`, `lit-typographic-motion`, `readme-studio`) ship as same-name stubs that name `variants/lithermes/<id>` in `wjgoarxiv-skills` and give the five install lines (check, move any old copy aside into `extension-backups/`, copy into the emptied folder, receipt) that the extension tests run in bash and zsh; every command, bare `lit` route, post-edit hand-off and doctor entry still reaches them, and `frontend-ui-ux` keeps the interface probe.
 - [ ] `lithermes extensions list|check|install|update|remove|prune-backups` works in a scratch Hermes home (`test/extensions-cli.test.js`): every write verb is a dry run without `--yes`, an old folder moves into `extension-backups/`, a same-name skill elsewhere stops the install, `remove` refuses a folder without a receipt, and a missing git or network stops before any change. The stubs, both notices, the READMEs, `docs/skills*.md`, help and doctor name the verbs.
 - [ ] The Office runtime, `lithermes motion-runtime`, the motion pre-warm and their doctor lines are gone, and no README or linked docs page still promises them.
-- [ ] `lit adhd` opens on the KPI board; bounded work parks out-of-grant calls instead of pausing, `lit approve` / `lit deny` / `lit cancel` work as whole prompts, and secrets and Hermes settings are refused outright under bounded work.
+- [ ] Bounded work parks out-of-grant calls instead of pausing, `lit approve` / `lit deny` / `lit cancel` work as whole prompts, and secrets and Hermes settings are refused outright under bounded work.
 - [ ] `skills.lock.json` carries the stub budgets and the pack list, and `check:lock` passes.
 - [ ] `lithermes extensions update` reports `current` and rewrites only the receipt's `source` when the same files come from a new path, a dry run never fetches, and installing over an older copy replaces it whole instead of merging.
 - [ ] Both READMEs read as short landing pages (tables, one install line, one first task); the moved walkthroughs are in `docs/install*.md`, `docs/skills*.md` and `docs/how-it-works*.md`.
@@ -58,7 +57,7 @@ This checklist covers the 1.1.18 release.
 - [ ] A `lit` prompt that fits more than one skill names a skill plan of at most three (`test_skill_plan.py`), and `lit +x +y` forces it.
 - [ ] `ultra-brainstorm` asks for the agent count with a cost range before any launch, reads the reply through `launch-answer.mjs`, and `lit-team` runs the team from this session.
 - [ ] An approved plan with a `Done when` block asks once to set a goal, only a same-session `yes` arms it, and the turn-end check stays advisory (`test_goal_pipeline.py`).
-- [ ] `lit adhd` shows the verdict card, `lit adhd detail` the board, and `lit recap` / `litrecap` open the recap view (the journey map) with the moved note; the `lit-recap` skill is gone from the payload and the lock.
+- [ ] `lit now`, `lit adhd`, `lit 어디까지` and `lit rewind` give one answer: five parts in a session with work, the card in a new one, the board with `detail` / `자세히` from any session, and an ordinary task when other words follow. The old map command is gone from the payload, the commands and the lock (`test_lit_now.py`, `test/lit-adhd.test.js`).
 - [ ] Every goal question carries the `▶ Answer:` guide right under it (`yes` / `edit` / `no`, or `yes` / `no` for a work-only or lit-loop question) ending in `Type the word alone.`, while the question lines and the accepted answers stay unchanged (`test_goal_answer_guide.py`).
 - [ ] Both READMEs and both npm pages open with the plain pitch and the "Two ways to use it" section.
 - [ ] `lithermes install`, `doctor` and `--help` show the synthwave mark on a terminal and only the plain line and version in a pipe; the classic truecolor HUD card shows the sunset LIT pill and, with room, the still sunset (`test/synthwave-mark.test.js`, `test_gate_surfaces.py`, `test_tui_card.py`).
@@ -243,13 +242,6 @@ This is a local release candidate only; no publish, tag, or push is performed.
 - [ ] Release notes identify the two HUMAN-ONLY publication policies: the local
   source-only guard with npm repacking, and the stronger Linux descriptor-sealed
   exact-artifact workflow that requires `NPM_TOKEN`.
-
-### 0.8.38 factual release scope
-
-- [ ] Release notes identify the `lit-recap` source-precedence rule: when the durable
-  ledger and the live session disagree, current session and repo facts take
-  precedence, and the recap must surface the conflict and mark the ledger entry
-  stale rather than presenting durable state as current.
 
 ### 0.8.37 factual release scope
 

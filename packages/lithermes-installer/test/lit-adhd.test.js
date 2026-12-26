@@ -169,7 +169,7 @@ test("ended sessions fold to a table and a missing step becomes a suggestion", {
   }
 });
 
-test("the skill body carries its contracts and the recap view that replaced lit-recap", () => {
+test("the skill body carries its contracts and names every status word", () => {
   const text = fs.readFileSync(path.join(SKILL, "SKILL.md"), "utf8");
   assert.ok(text.split(/\s+/u).length >= 1000, "dense body");
   for (const heading of ["## When this applies", "## Inputs and state", "## Procedure", "## Hermes tools and approvals", "## Evidence", "## Stop and report", "## Pitfalls"]) {
@@ -187,10 +187,10 @@ test("the skill body carries its contracts and the recap view that replaced lit-
   }
   const description = /^description: "(.*)"$/mu.exec(text)[1];
   assert.ok(Buffer.byteLength(description) <= 110, `catalog description ${Buffer.byteLength(description)} B fits the budget`);
-  assert.match(text, /lit adhd recap \[session\]/u, "names the recap view");
-  const recap = fs.readFileSync(path.join(SKILL, "references", "recap.md"), "utf8");
-  assert.match(recap, /lit-recap moved into lit-adhd/u, "the recap view keeps the moved note for the old words");
-  assert.equal(fs.existsSync(path.join(SKILL, "..", "lit-recap")), false, "the lit-recap skill is folded in");
+  for (const word of ["`lit now`", "`lit adhd`", "`lit rewind`", "`lit 어디까지`", "references/now.md"]) assert.ok(text.includes(word), word);
+  for (const file of fs.readdirSync(SKILL, { recursive: true }).filter((name) => /\.(?:md|mjs)$/u.test(name))) {
+    assert.doesNotMatch(fs.readFileSync(path.join(SKILL, file), "utf8"), /recap|journey/iu, `${file} names no recap view`);
+  }
 });
 
 test("redaction masks quoted-JSON secrets and short secret-like env values", async () => {
@@ -766,5 +766,92 @@ test("a herdr agent in this herdr workspace but working in another repo is never
   } finally {
     fs.rmSync(ws, { recursive: true, force: true });
     fs.rmSync(foreign, { recursive: true, force: true });
+  }
+});
+
+const DAY = 86_400_000;
+const planText = (title, rows, extra = "") => `# ${title}\n\n${extra}## Todos\n\n${rows.join("\n")}\n`;
+function planWs(plans) {
+  const ws = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "adhd-plans-")));
+  fs.mkdirSync(path.join(ws, "plans"));
+  for (const [name, text, ageMs = 0] of plans) {
+    const file = path.join(ws, "plans", name);
+    fs.writeFileSync(file, text);
+    fs.utimesSync(file, new Date(Date.now() - ageMs), new Date(Date.now() - ageMs));
+  }
+  return ws;
+}
+
+test("a plan whose Status line says dropped is not open work: no roadmap row, no stale reminder, no next step", async () => {
+  const rows = ["- [x] 1. One", "- [ ] 2. Two", "- [ ] 3. Three"];
+  for (const [word, ageMs] of [["dropped (maintainer)", DAY], ["superseded by plans/other.md", DAY], ["Cancelled", 9 * DAY]]) {
+    const ws = planWs([["zeta.md", planText("Zeta gold mode", rows, `**Status:** ${word}\n\n`), ageMs]]);
+    try {
+      const { data, text } = await collectWith(ws);
+      assert.deepEqual(data.roadmap.plans, [], word);
+      assert.deepEqual(data.stalePlans, [], word);
+      assert.equal(data.next.kind, "none", word);
+      assert.doesNotMatch(text, /Zeta/u, word);
+    } finally {
+      fs.rmSync(ws, { recursive: true, force: true });
+    }
+  }
+  // The word counts in a `Status:` line only, and not inside a code fence.
+  const open = planWs([["open.md", planText("Open", rows, "Status: open; the dropped idea is in the notes\n\n```\nStatus: dropped\n```\n\n")]]);
+  try {
+    assert.equal((await collectWith(open)).data.roadmap.plans.length, 1);
+  } finally {
+    fs.rmSync(open, { recursive: true, force: true });
+  }
+});
+
+test("a scaffold plan nobody filled in is not a plan: placeholder rows and identical rows count nowhere", async () => {
+  const ws = planWs([
+    ["scaffold.md", planText("Scaffold", ["- [ ] 1. <task title>", "- [ ] 2. <another task>", "- [x] 3. Done one"])],
+    ["same.md", planText("Same rows", ["- [ ] 1. TODO", "- [ ] 1. TODO", "- [ ] 1. TODO"])],
+    // A `<version>` in inline code is the plan's own text, so this one still counts.
+    ["delta.md", planText("Delta", ["- [ ] 1. Show `v<version>` in the HUD", "- [ ] 2. Two"])],
+  ]);
+  try {
+    assert.deepEqual((await collectWith(ws)).data.roadmap.plans.map((item) => item.plan), ["plans/delta.md"]);
+  } finally {
+    fs.rmSync(ws, { recursive: true, force: true });
+  }
+});
+
+test("a finished litgoal is not an open roadmap row; an open one still is", async () => {
+  const ws = planWs([]);
+  const goal = (status) => {
+    const file = path.join(ws, ".hermes", "lithermes", "litgoal", "goals.json");
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ goals: [{ status, objective: "Old goal", criteria: [{ id: "c1", description: "Evidence", status: "pending" }] }] }));
+  };
+  try {
+    goal("complete");
+    assert.equal((await collectWith(ws)).data.roadmap.progress.total, null);
+    goal("active");
+    assert.equal((await collectWith(ws)).data.roadmap.progress.total, 1);
+  } finally {
+    fs.rmSync(ws, { recursive: true, force: true });
+  }
+});
+
+test("emoji-presentation glyphs such as ⏳ ✅ ⭐ count as two columns, as terminals draw them", async () => {
+  const { displayWidth } = await import("../assets/lithermes-plugin/skills/lit-adhd/scripts/lib/gauge.mjs");
+  for (const glyph of ["⏳", "✅", "❌", "⭐", "⚪", "🔵", "🟡", "🔥"]) assert.equal(displayWidth(glyph), 2, glyph);
+  for (const glyph of ["✓", "●", "○", "◐", "★", "━", "█"]) assert.equal(displayWidth(glyph), 1, glyph);
+});
+
+test("the recap view is gone: its flags are unknown and the brief carries nothing of it", async () => {
+  const ws = planWs([["a.md", planText("A", ["- [ ] 1. One", "- [ ] 2. Two"], "Summary-ko: 가\n\n")]]);
+  try {
+    for (const args of [["--recap"], ["--verdict", "--format", "md"], ["--glyphs", "ascii"]]) {
+      assert.equal(runCLI(args, { cwd: ws, env: baseEnv({}) }).status, 64, args.join(" "));
+    }
+    const { data } = await collectWith(ws);
+    assert.equal("journey" in data, false);
+    assert.equal("summaryKo" in data.roadmap.plans[0], false);
+  } finally {
+    fs.rmSync(ws, { recursive: true, force: true });
   }
 });

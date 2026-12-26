@@ -40,9 +40,10 @@ def report(prompt: str) -> tuple[str, int]:
     now_ask = ask_kind(prompt)
     if now_ask:
         lines += [
-            "route: lit-adhd (lit now view)",
+            "route: lit-now (skill lit-adhd, read-only)",
             "rule: " + ("the whole prompt asks where things stand or what to do now" if now_ask == "question"
-                        else "`lit now` with nothing but such a question or words about language or form after it"),
+                        else "a status word (`lit now`, `lit adhd`) with nothing but such a question, a detail word, an option or words about "
+                        "language or form after it"),
             "runner-up: none",
             "skill plan: none",
         ]

@@ -447,6 +447,22 @@ the branch selected by each result, and where execution stops for user input.
 For a one-path trivial change, say `none` instead of inventing branches. Include
 rollback or cleanup action when a failed attempt can leave state behind.
 
+### Data A New Write Can Destroy
+
+When a todo adds a way to write, replace or delete something, even in a trivial
+change, it names what the user could lose and what the program does in each case:
+
+- the target is the program's own data file, given by its usual path, by another
+  path, or through a link;
+- the target already exists;
+- the write stops halfway.
+
+The todo's verification tries the first case and shows the data is still there.
+A force option may replace an ordinary file, never the program's own data. If the
+request is to delete data, the todo and the approval question say what is lost
+and whether it can be undone. Do not plan a backup, a question or an option that
+nobody asked for; offer it in the approval question.
+
 ### Final Verification Wave
 
 Retain only the final gates needed to falsify this plan's DoneClaim. Typical
@@ -502,7 +518,7 @@ Before declaring the plan ready, run two read-only passes. Both are
 
 ```
 delegate_task(tasks: [{
-  goal: "Pre-plan gap-analysis. Read the plan draft below and return a verdict of CLEAR or GAPS-FOUND. Find: (1) internal contradictions between sections, (2) ambiguous or missing constraints that would block execution, (3) execution risks not acknowledged in the risk rating, (4) topology gaps — todos that cannot start because a dependency is missing or circular. For each gap found, cite the plan section and propose a minimal fix. Do not propose new features. Return verdict on its own line as the last line.",
+  goal: "Pre-plan gap-analysis. Read the plan draft below and return a verdict of CLEAR or GAPS-FOUND. Find: (1) internal contradictions between sections, (2) ambiguous or missing constraints that would block execution, (3) execution risks not acknowledged in the risk rating, (4) topology gaps — todos that cannot start because a dependency is missing or circular, (5) a new write, replace or delete with no word on what user data it can destroy, the program's own data file as its target included. For each gap found, cite the plan section and propose a minimal fix. Do not propose new features. Return verdict on its own line as the last line.",
   context: "<paste plan markdown here>"
 }])
 ```
@@ -515,7 +531,7 @@ substantially — in that case, surface the delta to the user first.
 
 ```
 delegate_task(tasks: [{
-  goal: "Plan review. Read the plan draft below and return PASS, ITERATE, or NEEDS-CONTEXT. Check: (1) one bounded objective and explicit non-goals; (2) referenced paths and dependencies are real; (3) each atomic checklist item has action, output, verification, acceptance evidence, and no hidden precondition; (4) unknowns are resolved or gated; (5) failure, decision, and cleanup branches are complete where relevant; (6) the DoneClaim is falsifiable. Use ITERATE only for bounded plan-text fixes. Use NEEDS-CONTEXT when a user decision or unavailable fact prevents an honest plan. Never implement.",
+  goal: "Plan review. Read the plan draft below and return PASS, ITERATE, or NEEDS-CONTEXT. Check: (1) one bounded objective and explicit non-goals; (2) referenced paths and dependencies are real; (3) each atomic checklist item has action, output, verification, acceptance evidence, and no hidden precondition; (4) unknowns are resolved or gated; (5) failure, decision, and cleanup branches are complete where relevant, and each new write, replace or delete says what user data it can destroy, the program's own data file as its target included, with a check that tries it (if not, ITERATE); (6) the DoneClaim is falsifiable. Use ITERATE only for bounded plan-text fixes. Use NEEDS-CONTEXT when a user decision or unavailable fact prevents an honest plan. Never implement.",
   context: "<paste plan markdown here>"
 }])
 ```

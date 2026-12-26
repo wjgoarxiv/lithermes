@@ -4,7 +4,7 @@ const assert = require("node:assert");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { resolvePython, runPythonTests } = require("../scripts/test-python.js");
+const { hermesInterpreter, resolvePython, runPythonTests } = require("../scripts/test-python.js");
 
 function assertPythonSuitePassed(result) {
   assert.equal(result.status, 0, `python plugin tests failed:\n${result.output}`);
@@ -121,6 +121,27 @@ process.exit(2);
   assert.equal(failed.status, 1);
   assert.equal(fs.existsSync(failed.sandbox), false, "failed Python gate must remove its sandbox");
   assert.throws(() => assertPythonSuitePassed(failed), /python plugin tests failed/);
+});
+
+test("a hermes launcher that is a shell script leads to Hermes's own interpreter", (t) => {
+  if (process.platform === "win32") {
+    t.skip("the launcher fixture is a POSIX shell script");
+    return;
+  }
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "lithermes-hermes-launcher.")));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const agent = path.join(root, "hermes-agent");
+  const bin = path.join(root, "bin");
+  const venvPython = path.join(agent, "venv", "bin", "python");
+  for (const dir of [bin, path.join(agent, ".hermes", "bin"), path.dirname(venvPython)]) fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(bin, "hermes"), `#!/bin/sh\nexec ${path.join(agent, ".hermes", "bin", "hermes")} "$@"\n`);
+
+  assert.equal(hermesInterpreter({ PATH: bin }), null, "without a venv there is no Hermes interpreter, and /bin/sh is none");
+  fs.writeFileSync(venvPython, "");
+  assert.equal(hermesInterpreter({ PATH: bin }), venvPython);
+
+  fs.writeFileSync(path.join(bin, "hermes"), `#!${venvPython}\nimport sys\n`);
+  assert.equal(hermesInterpreter({ PATH: bin }), venvPython, "a Python launcher still names its own interpreter");
 });
 
 test("the release checklist distinguishes pinned CI bootstrap from local import-based Python selection", () => {

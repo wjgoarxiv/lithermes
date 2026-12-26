@@ -63,7 +63,7 @@ Most days `lit <task>` is all you need. For a bigger job, go one step at a time;
 | Have work reviewed | `/review-work` | Five reviewers read the change separately, problems first |
 | Research a question | `lit research <question>` | An answer with its sources |
 | Stop for now | `/lit-handoff` | The result and the next step, saved to a file |
-| See where things stand | `lit now` | What is done, what is running, and what you do now. In a new session, a card of your recent sessions |
+| See where things stand | `lit now` | What is done, what is running, and what you do now. In a new session, a card of your recent sessions. `lit adhd` is the same |
 
 On a Telegram gateway, the plan and loop commands are `/lit_plan` and `/lit_loop`. [All 42 skills, with pictures](./docs/skills.md) · [every command and setting](./docs/reference.md#commands-and-settings)
 
@@ -82,10 +82,6 @@ Every picture here is drawn by LitHermes's own code, from made-up projects.
 **When a plan finishes,** you get one report: what is done, what is blocked and why, what was skipped, and the line that puts your files back.
 
 <p align="center"><img src="./docs/assets/showcase/ap-end-report.webp" width="860" alt="The end report of a plan run: rows done, a blocked row, the refused commands listed as skipped steps to run by hand, and the restore command." /></p>
-
-**When you want the whole map,** `lit adhd recap` draws the road so far: the plans you finished, what is running, what waits for you, how far the goal still is, and one next step.
-
-<p align="center"><img src="./docs/assets/showcase/recap-en.webp" width="860" alt="The lit adhd recap map for a made-up project: three finished plans by date, one open plan at four of seven rows, one question waiting, two of three goals passed, and the next step to type." /></p>
 
 [More screens](./docs/reference.md#more-screens) · [a tour from the first run, with a short film](./docs/tour.md)
 

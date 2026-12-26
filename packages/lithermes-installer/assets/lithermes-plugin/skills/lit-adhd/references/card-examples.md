@@ -127,7 +127,7 @@ stay optional:
 - 🅿️ "README refresh" 실행에 보류된 단계 2개 → 선택: lit approve 또는 lit deny
 ```
 
-## Detail view (`lit adhd 자세히`, `lit adhd detail`, `--detail`)
+## Detail view (`lit now 자세히`, `lit now detail`, `--detail`)
 
 The per-session brief below is what `board.detailText` holds; it is shown under the board only
 when the user asks for detail. Both examples render the same collector JSON. Gauges, ids, titles and names are copied from it

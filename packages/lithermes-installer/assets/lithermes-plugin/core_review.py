@@ -112,7 +112,7 @@ PLAN_REVIEW_LANES = [
     ("dependencies-gates", "Dependencies and unknown gates — real prerequisites, acyclic ordering, resolved or gated unknowns, startable first-wave items. Verdict PASS/ITERATE/NEEDS-CONTEXT."),
     ("atomic-checklist", "Atomic checklist — every item has one action, one output, one verification, references, dependencies, and a binary acceptance result. Verdict PASS/ITERATE/NEEDS-CONTEXT."),
     ("acceptance-evidence", "Acceptance and evidence — success criteria map to exact artifacts and commands; negative and boundary evidence fits the risk. Verdict PASS/ITERATE/NEEDS-CONTEXT."),
-    ("failure-decision-cleanup", "Failure, decision and cleanup — alternative outcomes do not assume the preferred path; stop, rollback, cleanup and DoneClaim conditions are explicit. Verdict PASS/ITERATE/NEEDS-CONTEXT."),
+    ("failure-decision-cleanup", "Failure, decision and cleanup — alternative outcomes do not assume the preferred path; stop, rollback, cleanup and DoneClaim conditions are explicit; each new write, replace or delete says what user data it can destroy, the program's own data file as its target included, and a check tries it, else ITERATE. Verdict PASS/ITERATE/NEEDS-CONTEXT."),
     ("orchestration", "Orchestration — who runs each row: `Orchestration: single lane`, or the Dependency matrix plus the seven ## Orchestration parts, a fallback per delegated row, Hermes executors only; start from the plan_orchestration_issues line. A missing part is ITERATE. Verdict PASS/ITERATE/NEEDS-CONTEXT."),
 ]
 
@@ -203,11 +203,19 @@ def pick_review_mode(
     return "ask", "no plan and no changed files found"
 
 
+# The same scale and rule as "### Severity" in the review-work skill; children see only what the packet carries.
+SEVERITY_RULE = (
+    "Severity: CRITICAL = user data lost or damaged, a security hole, or a crash or wrong result on the main path; "
+    "MAJOR = a requirement not met, or trouble soon; MINOR = a real defect with little harm; NITPICK = taste. "
+    "An open CRITICAL or MAJOR finding is a FAIL. A problem the author, plan or user already named keeps its severity, "
+    "marked `known`, until the code prevents it or the user said to leave it."
+)
+
 REVIEW_LANES = [
     ("goal", "Goal & constraint verification — does the diff achieve the stated goal within every constraint; flag missed requirements, over-engineering, edge cases. Verdict PASS/FAIL/BLOCKED + confidence."),
     ("qa", "QA by execution — brainstorm 15+ scenarios (happy/boundary/error/regression), then actually run the app/surface and capture evidence; tests alone are insufficient. Verdict PASS/FAIL/BLOCKED with per-scenario results."),
-    ("code-quality", "Code quality — staff-engineer review across correctness, patterns, naming, error handling, types, perf, tests, API design. Severity CRITICAL/MAJOR/MINOR/NITPICK. Verdict PASS/FAIL/BLOCKED."),
-    ("security", "Security/safety (supplementary) — input validation, authz, secrets, data exposure, deps/CVEs, path/file ops, destructive actions. Severity CRITICAL/HIGH/MEDIUM/LOW. Verdict PASS/FAIL/BLOCKED."),
+    ("code-quality", "Code quality — staff-engineer review across correctness, patterns, naming, error handling, types, perf, tests, API design, user data a new write or delete can destroy. Severity CRITICAL/MAJOR/MINOR/NITPICK; lost user data is CRITICAL, also when already known. Verdict PASS/FAIL/BLOCKED."),
+    ("security", "Security/safety (supplementary) — input validation, authz, secrets, data exposure, deps/CVEs, path/file ops, destructive actions. Severity CRITICAL/MAJOR/MINOR/NITPICK; a security hole or lost user data is CRITICAL, also when already known. Verdict PASS/FAIL/BLOCKED."),
     ("context", "Context/docs/package readiness — git history, issues/PRs, docs, changelog/release checklist, package dry-run/payload guard, cleanup receipts, TODO/warnings the diff may have missed. Verdict PASS/FAIL/BLOCKED + discovered context."),
 ]
 
@@ -350,11 +358,13 @@ def command_review_work(raw_args: str) -> dict[str, str]:
         files_block,
         "",
         "Dispatch ALL FIVE lanes IN ONE delegate_task call — pass a `tasks` array of 5 entries,",
-        "each {goal: <lane brief>, context: <diff + changed files>}; top-level dispatch returns",
+        "each {goal: <lane brief>, context: <diff + changed files + the Severity line below>}; top-level dispatch returns",
         "immediately; per-child re-entry receipts then arrive as separate messages:",
         *lane_lines,
         "",
-        "Each lane returns: verdict (PASS|FAIL|BLOCKED), confidence, and findings with file:line.",
+        SEVERITY_RULE,
+        "",
+        "Each lane returns: verdict (PASS|FAIL|BLOCKED), confidence, and findings with severity and file:line.",
         "Do not synthesize in the dispatching turn. The parent tracks and merges each receipt; there is no combined wait.",
         "Decide batch completion only after all five lanes are returned, failed, timed out, or unavailable; then dedupe findings. Gate is ALL-OR-NOTHING:",
         "ANY lane FAIL or BLOCKED => REVIEW FAILED (list blocking issues, prioritised by severity);",

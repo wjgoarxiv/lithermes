@@ -131,7 +131,7 @@ class StartThroughThePromptHook(unittest.TestCase):
     """
 
     def setUp(self):
-        from test_lit_recap import _load_plugin_package
+        from plugin_register_test_support import _load_plugin_package
 
         self.pkg = _load_plugin_package()
         self.ap = self.pkg.autopilot

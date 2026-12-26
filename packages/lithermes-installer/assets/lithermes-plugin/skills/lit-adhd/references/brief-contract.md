@@ -8,7 +8,7 @@ buckets, ten-cell bars, the caps of four milestone rows, five done items, seven 
 and five reminders, the empty-state lines, the 44-line ceiling) live in the skill's "The KPI
 board" section and are enforced by `test/lit-adhd-board.test.js`. Everything below describes
 the detail view, `board.detailText`, which the collector renders under the board only with
-`--detail` (`lit adhd 자세히`, `lit adhd detail`). Its rules are unchanged.
+`--detail` (`lit now 자세히`, `lit now detail`). Its rules are unchanged.
 
 ## The detail brief
 

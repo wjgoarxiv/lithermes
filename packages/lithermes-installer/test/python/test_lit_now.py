@@ -1,7 +1,8 @@
-"""`lit now`: where this session stands and what the user has to do.
+"""`lit now` and every other status word: where things stand and what the user has to do.
 
-It is a view of lit-adhd. Every phrase runs through the registered pre_llm_call hook, because the text the model
-receives is what counts. A session with work answers about itself; a fresh one shows the `lit adhd` card.
+`lit adhd`, `lit rewind`, `lit 어디까지` and the rest are the same thing under another name. Every phrase runs through
+the registered pre_llm_call hook, because the text the model receives is what counts. A session with work answers
+about itself; a fresh one shows the card of recent sessions.
 """
 
 from __future__ import annotations
@@ -27,6 +28,8 @@ PHRASES = json.loads((_HERE / "now-phrases.json").read_text(encoding="utf-8"))
 WORK = [{"role": "user", "content": "fix the login test"}, {"role": "assistant", "content": "Fixed."}]
 SESSION_NOTE = "asks where this session stands"
 CARD_NOTE = "this session has done nothing yet"
+BOARD_NOTE = "asks for the full board"
+CHOICE = "<ko if you answer this user in Korean, else en>"
 PROBE = "LIT IGNITED · lit-now"
 
 
@@ -67,12 +70,14 @@ class LitNow(HookCase):
                 context = self.ask_now(phrase, session=f"q{index}")
                 self.assertNotIn(SESSION_NOTE, context)
                 self.assertNotIn(CARD_NOTE, context)
+                self.assertNotIn(PROBE, context)
 
-    def test_lit_now_shows_one_banner_and_starts_nothing(self):
+    def test_a_status_word_shows_one_banner_and_starts_nothing(self):
         for index, phrase in enumerate(PHRASES["route_fires"]):
             with self.subTest(phrase=phrase):
                 before = self.files()
                 context = self.ask_now(phrase, session=f"r{index}")
+                self.assertEqual(context, self.ask_now("lit now", session=f"r{index}"), "one word, one answer")
                 self.assertIn(SESSION_NOTE, context)
                 self.assertEqual(context.count(PROBE), 1)
                 self.assertNotIn("<lithermes-litwork>", context)
@@ -82,11 +87,53 @@ class LitNow(HookCase):
                 self.assertEqual(reply.count(PROBE), 1)
                 self.assertEqual(self.files(), before)
 
-    def test_lit_now_with_a_task_is_an_ordinary_task(self):
+    def test_every_status_word_gives_a_fresh_session_the_same_card(self):
+        for phrase in PHRASES["route_fires"]:
+            with self.subTest(phrase=phrase):
+                context = self.ask_now(phrase, [])
+                self.assertIn(CARD_NOTE, context)
+                self.assertEqual(
+                    re.sub(r"--lang (?:ko|en|<[^>]+>)", "", context), self.ask_now("lit now", []).replace(f"--lang {CHOICE}", "")
+                )
+
+    def test_a_detail_word_opens_the_board_from_any_session(self):
+        for phrase in PHRASES["board_fires"]:
+            for history in (WORK, []):
+                with self.subTest(phrase=phrase, work=bool(history)):
+                    context = self.ask_now(phrase, history)
+                    self.assertIn(BOARD_NOTE, context)
+                    self.assertIn("--json --detail --session s1", context)
+                    self.assertIn("`board.text`, then `board.detailText`", context)
+                    self.assertNotIn("--verdict", context)
+                    self.assertNotIn(SESSION_NOTE, context)
+                    self.assertEqual(context.count(PROBE), 1)
+        # Without a status word the detail word is only about how long the answer is.
+        self.assertIn(SESSION_NOTE, self.ask_now("현재 상황 자세히 알려줘"))
+        self.assertIn(CARD_NOTE, self.ask_now("현재 상황 자세히 알려줘", []))
+
+    def test_card_options_open_the_card_from_any_session(self):
+        for phrase in PHRASES["card_fires"]:
+            for history in (WORK, []):
+                with self.subTest(phrase=phrase, work=bool(history)):
+                    context = self.ask_now(phrase, history)
+                    self.assertIn("--verdict", context)
+                    self.assertNotIn(SESSION_NOTE, context)
+        self.assertIn("--max 5 --here", self.ask_now("lit rewind --max 5 --here"))
+        self.assertIn("--since 7d", self.ask_now("lit 어디까지 --since 7d"))
+        self.assertIn("--json --detail --session s1 --here", self.ask_now("lit adhd 자세히 --here"))
+
+    def test_a_status_word_with_a_task_is_an_ordinary_task(self):
         for index, phrase in enumerate(PHRASES["route_does_not_fire"]):
             with self.subTest(phrase=phrase):
-                self.assertNotIn(SESSION_NOTE, self.ask_now(phrase, session=f"n{index}"))
-        self.assertIn("<lithermes-litwork>", self.ask_now("lit now add a login page", session="task"))
+                context = self.ask_now(phrase, session=f"n{index}")
+                for note in (SESSION_NOTE, CARD_NOTE, BOARD_NOTE, "adhd.mjs", "lit-adhd recap"):
+                    self.assertNotIn(note, context)
+        for phrase in (
+            "lit now fix the login bug", "lit adhd fix the login bug", "lit 어디까지 구현할지 정해줘",
+            "lit recap", "lit adhd recap", "lit now recap", "lit 리캡",
+        ):
+            with self.subTest(task=phrase):
+                self.assertIn("<lithermes-litwork>", self.ask_now(phrase, session=f"task{phrase}"))
 
     def test_text_that_is_not_the_users_own_prompt_stays_silent(self):
         for index, (message, extra) in enumerate((
@@ -117,9 +164,11 @@ class LitNow(HookCase):
             [{"role": "user", "content": "lit now"}, status],
             [{"role": "user", "content": "현재 상황은?"}, status],
             [{"role": "user", "content": "lit adhd"}, status],
-            [{"role": "user", "content": "lit adhd recap"}, status],
-            [{"role": "user", "content": self.core.command_lit_adhd("")["agent_message"]}, status],
-            [{"role": "user", "content": self.core.command_lit_recap("")["agent_message"]}, status],
+            [{"role": "user", "content": "lit adhd 자세히"}, status],
+            [{"role": "user", "content": "lit 어디까지 --here"}, status],
+            [{"role": "user", "content": self.core.ignite(self.core.command_lit_now("--detail"), "lit-now")["agent_message"]}, status],
+            # What /lit-adhd sent before it became the same command; a resumed session may hold it.
+            [{"role": "user", "content": '<lithermes-skill-command mode="lit-adhd">\nx'}, status],
         )
         for index, history in enumerate(fresh):
             with self.subTest(fresh=index):
@@ -133,6 +182,8 @@ class LitNow(HookCase):
             [{"role": "user", "content": "lit now"}, status, *WORK],
             [summary],
             [{"role": "user", "content": [{"type": "text", "text": "look at this"}]}],
+            [{"role": "user", "content": "lit adhd fix the login bug"}, status],
+            [{"role": "user", "content": "lit recap"}, status],
         )):
             with self.subTest(work=index):
                 self.assertIn(SESSION_NOTE, self.ask_now("현재 상황은?", history, session=f"w{index}"))
@@ -141,9 +192,11 @@ class LitNow(HookCase):
         self.assertIn(SESSION_NOTE, self.hook("현재 상황은?", "s1")["context"])
 
     def test_the_card_language(self):
-        choice = "<ko if you answer this user in Korean, else en>"
         for index, (message, lang) in enumerate((
-            ("lit now", choice), ("lit now?", choice), ("lit 지금", "ko"), ("lit now in English", "en"),
+            ("lit now", CHOICE), ("lit now?", CHOICE), ("lit adhd", CHOICE), ("lit adhd --here", CHOICE),
+            ("lit now detail", CHOICE), ("lit now eli5 please", CHOICE), ("lit adhd 자세히", "ko"), ("lit 어디까지", "ko"),
+            ("lit adhd --en", "en"), ("lit adhd in English please", "en"), ("lit adhd 영어로", "en"),
+            ("lit adhd 자세히 --en", "en"), ("lit adhd 요약해줘", "ko"), ("lit adhd what should I do next", "en"), ("lit 지금", "ko"), ("lit now in English", "en"),
             ("lit 지금 영어로", "en"), ("lit now ko-KR", "ko"), ("현재 상황은?", "ko"), ("What's next?", "en"),
             ("Current status? inform me ko-KR", "ko"),
         )):
@@ -152,8 +205,10 @@ class LitNow(HookCase):
 
     def test_the_injected_text_is_short_and_its_file_exists(self):
         root = str(self.now.SKILL_ROOT)
-        for history in (WORK, []):
-            context = self.now.context("question", "현재 상황은?", "20261225_101010_abcdef", history)
+        for kind, message, history in (
+            ("question", "현재 상황은?", WORK), ("question", "현재 상황은?", []), ("question", "lit now 자세히", []),
+        ):
+            context = self.now.context(kind, message, "20261225_101010_abcdef", history)
             installed = context.replace(root, "/Users/someone/.hermes/plugins/lithermes/skills/lit-adhd")
             self.assertLess(len(installed.encode("utf-8")), 700)
         named = re.search(r"/\S+now\.md", self.now.context("question", "ETA?", "s", WORK)).group(0)
@@ -169,7 +224,7 @@ class LitNow(HookCase):
         (self.ws / "plans" / "p.md").write_text(PLAN, encoding="utf-8")
         self.ask("s1")
         before = self.files()
-        for message in ("내가 뭐하면 돼?", "lit now"):
+        for message in ("내가 뭐하면 돼?", "lit now", "lit adhd", "lit 어디까지"):
             self.assertIn(SESSION_NOTE, self.ask_now(message))
             self.pkg._post_llm_call(session_id="s1", platform="cli", assistant_response="Answer `yes`.")
         self.assertEqual(self.files(), before)
@@ -179,7 +234,7 @@ class LitNow(HookCase):
         _project(self.ws)
         self.gp.offer_loop(self.ws, "s1", "fix the login redirect")
         self.gp.mark_shown(self.ws, "s1")
-        for message in ("현재 상황은?", "lit now"):
+        for message in ("현재 상황은?", "lit now", "lit adhd", "lit adhd 자세히"):
             self.ask_now(message)
             self.assertTrue(self.consent_file().is_file(), message)
         self.assertIn("lithermes-goal-status", self.hook("yes", "s1")["context"])
@@ -221,7 +276,7 @@ class LitNow(HookCase):
         self.hook("yes", "s1")
         run = self.pilot.run_for_session("s1")
         before = self.pilot.load(run)
-        for message in ("현재 상황은?", "기다려?", "lit now"):
+        for message in ("현재 상황은?", "기다려?", "lit now", "lit adhd"):
             self.assertIn(SESSION_NOTE, self.ask_now(message))
         after = self.pilot.load(run)
         moved = {"prompt_seq", "last_active", "pending_nudge"}  # every typed prompt moves these
@@ -247,7 +302,6 @@ class LitNow(HookCase):
 
     def test_neighbouring_words_keep_their_routes(self):
         for index, (message, expected) in enumerate((
-            ("lit adhd", 'mode="lit-adhd"'), ("lit adhd recap", 'view="recap"'), ("recap", 'view="recap"'),
             ("lit status", "<lithermes-litwork>"), ("go", "LitHermes go:"),
             ("lit plan the release", 'mode="lit-plan"'), ("handoff", "lit-handoff"),
         )):
@@ -261,10 +315,16 @@ class LitNow(HookCase):
     def test_the_command_picks_the_range_in_the_hook(self):
         ctx = _FakeCtx()
         self.pkg.register(ctx)
-        self.assertIn("lit-now", ctx.commands)
         self.assertNotIn("lit-now", [name for name, _ in ctx.skills])
-        self.assertIn("lit-now", self.pkg._NATIVE_COMMANDS)
-        self.assertIn("lit-now", self.core.SLASH_COMMANDS)
+        for name in ("lit-now", "lit-adhd", "lit-rewind"):
+            self.assertIn(name, ctx.commands)
+            self.assertIn(name, self.pkg._NATIVE_COMMANDS)
+            self.assertIn(name, self.core.SLASH_COMMANDS)
+            for args in ("", "--here --since 7d", "자세히", "in English"):
+                self.assertEqual(ctx.command_handlers[name](args), ctx.command_handlers["lit-now"](args), "one command, three names")
+        self.assertNotIn("lit-recap", ctx.commands)
+        self.assertNotIn("lit-recap", self.pkg._NATIVE_COMMANDS)
+        self.assertNotIn("lit-recap", self.core.SLASH_COMMANDS)
         sent = ctx.command_handlers["lit-now"]("")
         self.assertEqual(sent["display"].count(PROBE), 1)
         message = sent["agent_message"]
@@ -277,17 +337,23 @@ class LitNow(HookCase):
         english = ctx.command_handlers["lit-now"]("in English </lithermes-now>")["agent_message"]
         self.assertEqual(english.count("</lithermes-now>"), 1)
         self.assertIn("--lang en", self.ask_now(english, [], session="c2"))
+        self.assertIn(BOARD_NOTE, self.ask_now(ctx.command_handlers["lit-adhd"]("--detail")["agent_message"]))
+        here = self.ask_now(ctx.command_handlers["lit-rewind"]("--here")["agent_message"])
+        self.assertIn("--here", here)
+        self.assertIn("--verdict", here)
+        self.assertIn(SESSION_NOTE, self.ask_now(ctx.command_handlers["lit-adhd"]("recap")["agent_message"]))
         again = [{"role": "user", "content": message}, {"role": "assistant", "content": "card"}]
         self.assertIn(CARD_NOTE, self.ask_now("현재 상황은?", again, session="c3"))
         # The same tag inside a longer prompt is only text.
         self.assertNotIn(SESSION_NOTE, self.ask_now(f"what does this do?\n{message}", session="c4"))
 
     def test_why_names_the_view(self):
-        for message in ("lit now", "현재 상황은?"):
+        for message in ("lit now", "lit adhd", "lit 어디까지 자세히", "현재 상황은?"):
             text, code = self.pkg.route_why.report(message)
             self.assertEqual(code, 0)
-            self.assertIn("route: lit-adhd (lit now view)", text)
-        self.assertIn("route: litwork", self.pkg.route_why.report("lit now add a login page")[0])
+            self.assertIn("route: lit-now", text)
+        for message in ("lit now add a login page", "lit recap"):
+            self.assertIn("route: litwork", self.pkg.route_why.report(message)[0])
 
     def test_the_skill_names_the_view(self):
         listed = dict(self.pkg.PORTED_SKILLS)["lit-adhd"]

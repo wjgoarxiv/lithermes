@@ -63,7 +63,7 @@ lit src/dates.py의 날짜 파싱 버그를 테스트와 함께 고쳐줘
 | 작업 검토받기 | `/review-work` | 검토자 다섯이 따로 읽고 문제부터 말합니다 |
 | 조사하기 | `lit research <질문>` | 출처가 붙은 답 |
 | 오늘은 여기까지 | `/lit-handoff` | 결과와 다음 할 일을 파일로 저장 |
-| 지금 상황 보기 | `lit now` | 끝난 일, 돌아가는 일, 지금 내가 할 일. 새 세션에서는 최근 세션들을 모은 카드 |
+| 지금 상황 보기 | `lit now` | 끝난 일, 돌아가는 일, 지금 내가 할 일. 새 세션에서는 최근 세션들을 모은 카드. `lit adhd`도 같습니다 |
 
 Telegram gateway에서는 계획과 루프 명령이 `/lit_plan`, `/lit_loop`입니다. [그림이 붙은 스킬 42개](./docs/skills.ko.md) · [모든 명령과 설정](./docs/reference.ko.md#명령과-설정)
 
@@ -82,10 +82,6 @@ Telegram gateway에서는 계획과 루프 명령이 `/lit_plan`, `/lit_loop`입
 **계획이 끝나면** 보고 하나가 나옵니다. 끝낸 일, 막힌 일과 그 이유, 건너뛴 단계, 파일을 되돌리는 명령이 들어 있습니다.
 
 <p align="center"><img src="./docs/assets/showcase/ap-end-report.webp" width="860" alt="계획 실행의 종료 보고서: 끝난 행, 막힌 행, 직접 실행하라고 남긴 거절된 명령 목록, 되돌리는 명령." /></p>
-
-**전체 지도가 보고 싶을 때는** `lit adhd recap`이 지나온 길을 그려 줍니다. 끝낸 계획, 지금 돌아가는 것, 나를 기다리는 것, 목표까지 남은 거리, 다음 한 걸음이 한 화면에 있습니다.
-
-<p align="center"><img src="./docs/assets/showcase/recap-ko.webp" width="860" alt="지어낸 프로젝트의 lit adhd recap 지도: 날짜순으로 끝난 계획 셋, 일곱 줄 중 네 줄을 끝낸 열린 계획, 기다리는 질문 하나, 세 기준 중 둘 통과, 입력할 다음 한 걸음." /></p>
 
 [화면 더 보기](./docs/reference.ko.md#화면-더-보기) · [첫 실행부터 따라가는 둘러보기와 짧은 영상](./docs/tour.ko.md)
 

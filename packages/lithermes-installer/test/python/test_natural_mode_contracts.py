@@ -52,8 +52,8 @@ class NaturalModeContracts(NaturalRoutingCase):
         self.assertIn("Lead with the delivered result and the user-visible changes", context)
         self.assertNotIn("final cleanup or detector check", context)
 
-    def test_natural_recap_has_one_default_reader_contract(self):
-        out = self._hook("lit-recap --brief", session="recap-reader-contract")
+    def test_natural_research_has_one_default_reader_contract(self):
+        out = self._hook("litresearch compare sources", session="research-reader-contract")
         self.assertIsInstance(out, dict)
         context = out["context"]
         self.assertEqual(
@@ -66,7 +66,7 @@ class NaturalModeContracts(NaturalRoutingCase):
             event_log.resolve().is_relative_to(Path(self.isolated_root.name).resolve())
         )
         self.assertIn(
-            '"session_id": "recap-reader-contract"',
+            '"session_id": "research-reader-contract"',
             event_log.read_text(encoding="utf-8"),
         )
 
@@ -83,7 +83,6 @@ class NaturalModeContracts(NaturalRoutingCase):
             ("lit-init", "lithermes:lit-init"),
             ("lit goal ship one objective", "checkable criteria"),
             ("litgoal ship one objective", "checkable criteria"),
-            ("lit-recap --brief", "lit-recap"),
         ]
         for message, expected in cases:
             with self.subTest(message=message):

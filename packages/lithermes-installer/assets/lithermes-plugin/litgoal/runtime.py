@@ -628,7 +628,7 @@ def quality_gate(
     workspace: Path, goal_id: str | None = None, *, session_id: str = "", persist: bool = False,
     now: fingerprint.Current | None = None,
 ) -> dict[str, Any]:
-    """Evaluate the gate. The default is read-only (recap, dashboard, CLI): it neither raises
+    """Evaluate the gate. The default is read-only (dashboard, CLI): it neither raises
     test-weakening blockers nor rewrites gate.json. In-session callers pass `persist=True`."""
     state = store.load_or_create(workspace, session_id)
     goal = state.goal_by_id(goal_id) if goal_id else state.active_goal()

@@ -129,8 +129,6 @@ _BARE_SKILL_PREFIXES = (
     ("lit-docx", "lit-docx"),
     ("lit-xlsx", "lit-xlsx"),
     ("lit-hijack", "lit-hijack"),
-    ("lit-adhd", "lit-adhd"),
-    ("lit-rewind", "lit-adhd"),
     ("lit-typographic-motion", "lit-typographic-motion"),
     ("readme-studio", "readme-studio"),
     ("visual-qa", "visual-qa"),
@@ -194,10 +192,6 @@ _LIT_SKILL_SUFFIXES = (
     ("lit-hijack", "lit-hijack"),
     ("hijack", "lit-hijack"),
     ("hijacking", "lit-hijack"),
-    ("lit-adhd", "lit-adhd"),
-    ("lit-rewind", "lit-adhd"),
-    ("adhd", "lit-adhd"),
-    ("rewind", "lit-adhd"),
     # Korean hijack words are safe here: the user already typed `lit`, and neither
     # opens an ordinary sentence without it.
     ("하이재킹", "lit-hijack"),
@@ -1089,12 +1083,6 @@ def detect_lit_mode(message: str) -> NaturalLitRoute | None:
             rest = _after_mode_word(after, word)
             if rest is not None:
                 return NaturalLitRoute(mode="lit-hijack", objective=_clamp_task(rest), visible_message=visible)
-        # ADHD words sit ahead of plan/review/research the same way: "lit adhd
-        # this plan" is a brief over the plan, it does not plan.
-        for word in ("lit-adhd", "lit-rewind", "adhd", "rewind"):
-            rest = _after_mode_word(after, word)
-            if rest is not None:
-                return NaturalLitRoute(mode="lit-adhd", objective=_clamp_task(rest), visible_message=visible)
         # "lit plan review <plan>" reviews the plan; without `review` right after it, `plan` plans.
         plan_review = _PLAN_REVIEW_LEAD.match(after)
         if plan_review is not None:

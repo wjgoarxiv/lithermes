@@ -340,10 +340,10 @@ test("the CLI prints the board by default and the old brief only on request", ()
 test("the skill tells the model to show the board as given and keeps the detail view on request", () => {
   const text = fs.readFileSync(path.join(SKILL, "SKILL.md"), "utf8");
   assert.match(text, /board\.text/u);
-  assert.match(text, /--lang ko/u);
+  assert.match(text, /--lang <ko\|en>/u);
   assert.match(text, /--detail/u);
-  assert.match(text, /lit adhd 자세히/u);
-  assert.match(text, /lit adhd detail/u);
+  assert.match(text, /lit now 자세히/u);
+  assert.match(text, /lit now detail/u);
   for (const heading of KO_HEADINGS) assert.ok(text.includes(heading.replace(/^## /u, "")), heading);
   const examples = fs.readFileSync(path.join(SKILL, "references", "card-examples.md"), "utf8");
   assert.match(examples, /## 🎯 지금 할 일/u);

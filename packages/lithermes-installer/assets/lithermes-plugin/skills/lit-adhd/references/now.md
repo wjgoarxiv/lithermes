@@ -1,5 +1,7 @@
 # `lit now`: where this session stands and what the user has to do
 
+`lit adhd`, `lit rewind`, `lit 어디까지` and the plain question ask the same thing.
+
 The user looked away. In ten seconds they want to know where this session is and whether anything waits for them.
 
 Read-only. Start, write, approve, push, pause and end nothing. The question answers no approval that is still open, and
@@ -8,7 +10,7 @@ it is no reason to stop: when work was running, go on with it after the answer, 
 Take the facts from this conversation, the ticked rows of the plan file that is running, `delegate_task` children and
 background commands still at work, and steps waiting for approval. Check what is cheap to check instead of remembering
 it, with at most two quick read-only checks. Speak about this session only. If it turns out to have done nothing yet,
-say so in one line, name `lit adhd` for the other sessions, and leave the parts below out.
+say so in one line, name `lit now detail` for the other sessions, and leave the parts below out.
 
 ## The answer: five parts, at most about 25 lines, in the user's language
 

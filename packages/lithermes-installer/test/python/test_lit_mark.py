@@ -205,7 +205,7 @@ process.stdout.write(JSON.stringify({
             self.assertIn(f"`🔥 **LIT IGNITED · {route}** 🔥`", context)
 
     def test_model_probe_instruction_is_inert_to_natural_routing(self):
-        for route in ("lit-humanizer", "lit-korean", "lit-recap", "deep-interview", "lit-handoff"):
+        for route in ("lit-humanizer", "lit-korean", "lit-now", "deep-interview", "lit-handoff"):
             self.assertIsNone(self.pkg.core.detect_lit_mode(self.mark.probe_contract(route)))
 
     def test_native_markdown_keeps_micro_rows_and_model_probe_separate(self):
@@ -280,17 +280,11 @@ class LitLooks(unittest.TestCase):
         cls.mark = importlib.import_module(f"{cls.pkg.__name__}.lit_mark")
 
     def test_look_registry_maps_skills_to_looks(self):
-        self.assertEqual(self.mark.lookOf("lit-adhd"), "rewind")
-        self.assertEqual(self.mark.lookOf("lit-rewind"), "rewind")
         self.assertEqual(self.mark.lookOf("review-work"), "lanes")
-        for discipline in ("lit-plan", "lit-loop", "litwork", "lit-humanizer", "browser-drive"):
+        for discipline in ("lit-now", "lit-plan", "lit-loop", "litwork", "lit-humanizer", "browser-drive"):
             self.assertIsNone(self.mark.lookOf(discipline))
 
     def test_look_blocks_carry_labels_markers_and_host_limits(self):
-        rewind = self.mark.look_block("rewind")
-        self.assertIn("REWIND <<", rewind)
-        self.assertIn("YOUR TURN", rewind)
-        self.assertIn("✦ done", rewind)
         lanes = self.mark.look_block("lanes")
         self.assertIn("[lane[goal] ✓]", lanes)
         self.assertIn("[lane[goal] ·]", lanes)
@@ -315,14 +309,12 @@ class LitLooks(unittest.TestCase):
         self.assertNotIn("`✓` for a lane with a verdict", skill)
 
     def test_look_blocks_are_plain_text_and_route_inert(self):
-        blocks = [self.mark.look_block(name) for name in ("rewind", "lanes", "waiting", "done")]
+        blocks = [self.mark.look_block(name) for name in ("lanes", "waiting", "done")]
         for block in blocks:
             self.assertNotIn("\x1b", block)
             self.assertIsNone(self.pkg.core.detect_lit_mode(block))
 
     def test_route_look_block_fails_open(self):
-        self.assertIn('name="rewind"', self.mark.route_look_block("lit-adhd"))
-        self.assertIn('name="rewind"', self.mark.route_look_block("lit-rewind"))
         self.assertIn('name="lanes"', self.mark.route_look_block("review-work"))
         self.assertEqual(self.mark.route_look_block("lit-plan"), "")
         self.assertEqual(self.mark.route_look_block("bad\nname"), "")
@@ -345,18 +337,12 @@ class LitLooks(unittest.TestCase):
     def test_slash_routes_with_looks_select_them_and_plain_routes_do_not(self):
         ctx = _FakeCtx()
         self.pkg.register(ctx)
-        for command in ("lit-adhd", "lit-rewind", "review-work"):
-            with self.subTest(command=command):
-                args = "work --base HEAD~1" if command == "review-work" else "--here"
-                result = ctx.command_handlers[command](args)
-                message = result["agent_message"]
-                self.assertIn("<lithermes-look", message)
-                self.assertIn("YOUR TURN", message)
-                self.assertIn("✦ done", message)
-        adhd = ctx.command_handlers["lit-adhd"]("--here")["agent_message"]
-        self.assertIn('name="rewind"', adhd)
-        self.assertIn("REWIND <<", adhd)
         review = ctx.command_handlers["review-work"]("work --base HEAD~1")["agent_message"]
+        self.assertIn("<lithermes-look", review)
+        self.assertIn("YOUR TURN", review)
+        self.assertIn("✦ done", review)
         self.assertIn('name="lanes"', review)
+        for command in ("lit-now", "lit-adhd", "lit-rewind"):
+            self.assertNotIn("<lithermes-look", ctx.command_handlers[command]("--here")["agent_message"])
         plain = self.pkg.core.ignite({"display": "d", "agent_message": "m"}, "lit-plan")
         self.assertNotIn("<lithermes-look", plain["agent_message"])
