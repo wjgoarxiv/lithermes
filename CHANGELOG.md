@@ -4,7 +4,7 @@ All notable changes to LitHermes are documented here. Older entries are kept as
 neutral summaries so release history remains useful without carrying retired
 identity or source-provenance tokens in tracked files.
 
-## [Unreleased]
+## [1.1.19] - 2026-12-26
 
 - `lit plan` now asks what a new command that writes, replaces or deletes could destroy, including the program's own data file when it is given as the target, and the plan has a check that tries it. Plan review sends a plan back when this is missing. A backup or an option you did not ask for is offered to you, not planned.
 - `lit review` now says what its severity levels mean, and all five review lanes use the same four. Lost user data is always the highest one. A problem you or the author already knew about stays on the list at its full severity, marked `known`, until the code prevents it or you say to leave it.
