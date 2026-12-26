@@ -2021,7 +2021,8 @@ def _producer_text(prev: _Seg | None, ctx: _Ctx) -> str | None:
     if args is None:
         return None
     if name in {"echo", "printf"}:
-        return " ".join(arg for arg in args if not (name == "echo" and arg in {"-n", "-e", "-E"}))
+        text = " ".join(arg for arg in args if not (name == "echo" and arg in {"-n", "-e", "-E"}))
+        return _decode_ansi_c(text) if name == "printf" else text
     if name == "cat" and args and ctx.files:
         texts = []
         for arg in args:
@@ -2155,6 +2156,7 @@ def _writes_of(segs: list, bodies: list, ctx: _Ctx) -> int | None:
                     text = target.text + "\n"
         if text is None and name in {"echo", "printf"} and literal is not None:
             text = " ".join(arg for arg in literal if not (name == "echo" and arg in {"-n", "-e", "-E"}))
+            text = _decode_ansi_c(text) if name == "printf" else text
         if text is None and seg.before in {"|", "|&"} and index > 0 and name in {"tee", "cat"}:
             text = _producer_text(segs[index - 1], local)
         targets: list[tuple[Path, str | None]] = []

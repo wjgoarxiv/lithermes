@@ -1298,11 +1298,30 @@ _HASHED = re.compile(
 )
 _BARE_NAME = re.compile(r"(?<![\w./$~{=:@%+\\-])\w[\w.+@-]*(?![\w./=({-])")
 
+_KNOWN_NAME = re.compile(
+    r"(?:ba|z|da|k|fi|tc|c|a)?sh|pwsh|env|node|nodejs|bun|bunx|deno|tsx|ts-node|npm|npx|pnpm|pnpx|yarn|corepack"
+    r"|python[\d.]*|pypy[\d.]*|pytest|pip[\d.]*|pipx|uv|uvx|poetry|ruby|gem|bundle|rake|perl|php|composer|lua|R|Rscript"
+    r"|osascript|swift|java|go|cargo|make|gmake|cmake|ninja|just|[gmn]?awk|g?sed|jq|yq|git|gh|glab|docker|kubectl|find"
+    r"|fd|rg|grep|xargs|tee|cat|ls|cp|mv|rm|ln|dd|tar|zip|unzip|install|open|curl|wget|ssh|scp|rsync|vim?|nvim|tmux"
+    r"|screen|watch|parallel|time|timeout|nice|nohup|sudo|echo|printf|test|true|false|sort|head|tail|diff|patch|chmod"
+    r"|mkdir|touch"
+)
+_PROGRAM_PLACE = re.compile(
+    r"""(^|[;&|(){}`!"'\n]|[ \t]-exec(?:dir)?(?=[ \t]))((?:[ \t]*(?:if|then|elif|else|while|until|do|time|exec|command|builtin|env|nohup|nice|timeout|xargs|-[\w-]+|\d\w*"""
+    r"""|[A-Za-z_]\w*=(?:"[^"\n]*"|'[^'\n]*'|[^\s;&|(){}<>"'`])*)(?=[ \t]))*[ \t]*)"""
+    r"""((?:"[^"\n]*"|'[^'\n]*'|[^\s;&|(){}<>"'`])+)"""
+)
+
 
 def with_program_files(command: str, folder: str, root: str) -> str | None:
     """The command with the file in place of each program name that PATH or `hash` leads to a file the run can fill, for
     the rules that read a script by its path; None when no name leads to one."""
-    if len(command) > MAX_READ or not re.search(r"PATH|\bpath\b|\bhash\b|\bBASH_CMDS\b|\bcommands\[", command):
+    if len(command) > MAX_READ:
+        return None
+    words = re.split(r"[\s;&|()<>\"'`]+", command)
+    if not re.search(r"PATH|\bpath\b|\bhash\b|\bBASH_CMDS\b|\bcommands\[", command) and not any(
+        "/" in word and _KNOWN_NAME.fullmatch(word.rpartition("/")[2]) for word in words
+    ):
         return None
 
     def bare(text: str) -> str:
@@ -1325,6 +1344,10 @@ def with_program_files(command: str, folder: str, root: str) -> str | None:
         if len(folders) < 16:
             folders += places(target)
     own = (folder, root, tempfile.gettempdir(), "/tmp", "/private/tmp", "/var/folders", "/private/var/folders")
+
+    def fills(path: str) -> bool:
+        return any(path == top or path.startswith(f"{top}/") for top in own)
+
     searched: dict[str, set[str]] = {}
     # Quotes keep a folder with a space whole; without them the line inside `sh -c "..."` is read too.
     for text in (bare(re.sub(r"'[^']*'|\"[^\"]*\"", lambda piece: re.sub(r"\s", "\0", piece[0]), command)), typed):
@@ -1333,7 +1356,7 @@ def with_program_files(command: str, folder: str, root: str) -> str | None:
             for at in [place for entry in entries for place in places(entry)]:
                 if len(searched) >= 32 or at in searched or at.endswith("/node_modules/.bin"):
                     continue
-                if not any(at == top or at.startswith(f"{top}/") for top in own):
+                if not fills(at):
                     continue
                 try:
                     with os.scandir(at) as items:
@@ -1345,16 +1368,10 @@ def with_program_files(command: str, folder: str, root: str) -> str | None:
         at = places(file or target)
         if at:
             tied[word or key] = next((one for one in at if os.path.exists(one)), at[0])
-    if not searched and not tied:
-        return None
     # A file this command makes is not there yet.
     made = {place for word in re.split(r"[\s;&|()<>]+", typed) if "/" in word for place in places(word)}
 
-    def file_of(found: re.Match) -> str:
-        word = found[0]
-        path = tied.get(word) or next((f"{at}/{word}" for at, names in searched.items() if word in names or f"{at}/{word}" in made), None)
-        if path is None:
-            return word
+    def run(path: str) -> str:
         # With its interpreter in front, a file named `npm` is read as a script too. A compiled program stays as it is.
         file = re.sub(r"[^\w./@+:-]", lambda odd: f"\\{odd[0]}", path)
         head = b""
@@ -1371,5 +1388,25 @@ def with_program_files(command: str, folder: str, root: str) -> str | None:
         by = re.match(rb"#![^\n]*\b(python|node|ruby|perl)", head)
         return f"{by[1].decode().replace('python', 'python3') if by else 'sh'} {file}"
 
-    named = _BARE_NAME.sub(file_of, command)
-    return None if named == command else named
+    def file_of(found: re.Match) -> str:
+        word = found[0]
+        path = tied.get(word) or next((f"{at}/{word}" for at, names in searched.items() if word in names or f"{at}/{word}" in made), None)
+        if path is None:
+            return word
+        return run(path)
+
+    named = _BARE_NAME.sub(file_of, command) if searched or tied else command
+    # `own/npm test` runs `own/npm` and nothing of npm. A file not there yet counts when this command writes it.
+    others = re.split(r"[\s;&|()<>,]+", bare(_PROGRAM_PLACE.sub(lambda found: found[1] + found[2], named)))
+    written = {place for word in others if _KNOWN_NAME.fullmatch(word.rpartition("/")[2]) for place in places(word)}
+
+    def called(found: re.Match) -> str:
+        plain = bare(found[3])
+        if "/" not in plain or not _KNOWN_NAME.fullmatch(plain.rpartition("/")[2]):
+            return found[0]
+        at = [path for path in places(plain) if fills(path) and "/node_modules/.bin/" not in path]
+        path = next((one for one in at if os.path.exists(one)), None) or next((one for one in at if one in written), None)
+        return found[0] if path is None else f"{found[1]}{found[2]}{run(path)}"
+
+    result = _PROGRAM_PLACE.sub(called, named)
+    return None if result == command else result
