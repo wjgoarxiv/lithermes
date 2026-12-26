@@ -328,6 +328,25 @@ class SnapshotCase(unittest.TestCase):
         self.assertEqual(len(refs), 5)
         self.assertNotIn("refs/runs/r1", refs)
 
+    def test_a_clock_that_ran_ahead_does_not_cost_the_snapshots_taken_after_it(self):
+        def refs(kind):
+            listing = git(self.root, "for-each-ref", "--format=%(refname:lstrip=2)", store=self.root / snap.SNAPSHOT_STORE).stdout
+            return [name for name in listing.split() if name.startswith(kind)]
+
+        def take(*ids):
+            for id_ in ids:
+                self.assertTrue(snap.take_snapshot(self.root, id_)["ok"], id_)
+
+        real = time.time
+        with mock.patch.object(snap.time, "time", lambda: real() + 86_400):
+            take("early1", "early2", "early3", "early4", "early5")
+        take("late1", "late2")
+        self.assertEqual(refs("early"), ["early1", "early2", "early3", "early4", "early5"])
+        self.assertEqual(refs("late"), ["late1", "late2"])
+        self.assertTrue(snap.restore_snapshot(self.root, "late1")["ok"])
+        take("late3", "late4", "late5", "late6")
+        self.assertEqual(refs("late"), ["late2", "late3", "late4", "late5", "late6"])
+
 
 if __name__ == "__main__":
     unittest.main()

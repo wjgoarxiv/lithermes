@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-12-26T08:56:27.173Z",
+  "syncedAt": "2026-12-26T10:06:04.651Z",
   "source": "bundled-payload",
-  "sourceHash": "d48fc10d707058ef9084b896a8a7dc9888ee60c1ec658837f6c5e07b5bfc917e",
+  "sourceHash": "47b56375be841d258af2dd0748fc40ed68d631cdbea11a9004cc1a7f5e40ffba",
   "files": [
     {
       "path": "NOTICE.md",
@@ -1729,7 +1729,7 @@
     },
     {
       "path": "start_work_snapshot.py",
-      "sha256": "94c527edf6fea6e6397bc7b724d12dadb72eebff36a93a03f36738fd6a6b1b1d"
+      "sha256": "60363c3a49b6d766aa4e282eaed04b8befb2d0035d4ea578619c6029f97a1e28"
     },
     {
       "path": "started_commands.py",
@@ -1793,7 +1793,7 @@
     },
     {
       "path": "zero_touch.py",
-      "sha256": "03f0ac6326202b060bf2b226933a52d18dc09c04673a5c12342a45d9036c48f9"
+      "sha256": "65bcedc4647d6133f3b4c11745a619f2018d0f9337ac17d5927adaafd88cd8b6"
     }
   ]
 }

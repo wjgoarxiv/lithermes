@@ -228,7 +228,9 @@ def _check_state_folder(root: Path) -> None:
             raise SnapshotError("the state folder is a symlink or not a folder")
 
 
-def _prune(git, keep: int) -> None:
+def _prune(git, keep: int, taken: int) -> None:
+    """Drops all but the newest ``keep``. Those dated after ``taken``, the snapshot just made, are from a clock that ran
+    ahead: they are counted on their own, or the new snapshot would be dropped at once."""
     runs = []
     listing = git("for-each-ref", "--format=%(refname) %(contents:subject)", "refs/runs/", "refs/partial/")
     for line in listing.splitlines():
@@ -237,7 +239,9 @@ def _prune(git, keep: int) -> None:
         ref, _, subject = line.partition(" ")
         found = re.search(r"at (\d+)", subject)
         runs.append((int(found.group(1)) if found else 0, ref))
-    for _, ref in sorted(runs, reverse=True)[keep:]:
+    runs.sort(reverse=True)
+    ahead = [run for run in runs if run[0] > taken]
+    for _, ref in ahead[keep:] + runs[len(ahead) + keep:]:
         git("update-ref", "-d", ref)
 
 
@@ -298,7 +302,7 @@ def take_snapshot(root: Path | str, work_id: str, limits: dict[str, Any] | None 
         ref = f"refs/{kind}/{work_id}"
         git("update-ref", ref, commit)
         git("update-ref", "-d", f"refs/{other}/{work_id}")
-        _prune(git, limits["keep"])
+        _prune(git, limits["keep"], taken)
         kept = [item for item in _files_in(project) if outside(item["rel"])]
         nbytes = sum(item["size"] for item in kept)
         large_in: list = []

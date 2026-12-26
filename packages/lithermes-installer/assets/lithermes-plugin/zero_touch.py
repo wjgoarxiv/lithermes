@@ -737,6 +737,56 @@ def _path_words(command: str, cwd: str, home: str) -> list[str]:
 _HOME_ASSIGN = re.compile(r"(?:^|[\s;&|(])[A-Za-z_]\w*=[\"']?((?:\$HOME|\$\{HOME\}|~)(?:/[^\s;&|()\"'`]*)?)")
 
 
+_SHELL_TOKEN = re.compile(
+    r"""'[^']*'|"(?:[^"\\`$]|\\[\s\S]|\$\{\w+\}|\$(?![({]))*"|\d?>&\d|&>|&&|\|\||\|&|\$\{\w+\}|\$(?![({'"])|<(?![<(])"""
+    r"""|(?<=[^\s;&|])#|[^'"\\`(){}#$<]"""
+)
+_LOOK = re.compile(r"(?:/(?:usr/)?bin/)?(?:ls|cat|head|tail|wc|stat|du|grep)(?=\s|$)")
+_LEAD = re.compile(r"^\s*(?:(?:command|builtin)\s+(?:-\w+\s+)*|\w+\+?=\S*\s+)*")
+_CHANGES_SHELL = re.compile(
+    r"(?:\S*[\0$]|\w*aliases\[|functions\[|(?:alias|hash|enable|autoload|eval|source|exec|trap|function|coproc|declare|typeset"
+    r"|local|for|while|until|if|case|select|repeat|do|then|else|elif|fi|done|esac|time|!|\.)(?=\s|$))"
+)
+_TO_NULL = re.compile(r"[\d&]?>>?\s*/dev/null(?![^\s|])")
+_NAMES_GO_ON = re.compile(r"\$_(?!\w)|\$\{_\}|(?<![$\w{])(?:PATH\b|path\+?=)")
+
+
+def _only_looks(bare: str) -> bool:
+    return not re.search(r"[<>]", _TO_NULL.sub("", bare)) and all(_LOOK.match(part.strip()) for part in bare.split("|"))
+
+
+def _without_looks(command: str) -> str:
+    """The command with every statement that only looks (``ls ~/notes``, ``cat a.md | head``) made a no-op: beside a step
+    that may write, what it names is still not written. Unchanged when a later step could take the names up (a
+    substitution, a group, a loop, a here-doc, ``$_``) or when ``ls`` may mean something else by then."""
+    if _NAMES_GO_ON.search(command):
+        return command
+    kept: list[str] = []
+    text = bare = ""
+    at = 0
+    while at <= len(command):
+        found = _SHELL_TOKEN.match(command, at)
+        if found is None and at < len(command):
+            return command
+        token = found.group() if found else ""
+        # A line that ends in a pipe goes on in the next one.
+        if token in ("", "&&", "||", ";", "&") or (token == "\n" and not bare.rstrip().endswith("|")):
+            if _CHANGES_SHELL.match(_LEAD.sub("", bare)):
+                return command
+            kept += [" : " if _only_looks(bare) else text, token]
+            text = bare = ""
+        else:
+            text += token
+            if token[0] in "'\"":
+                bare += "\0"  # one mark, so an operator inside quotes is text
+            elif re.fullmatch(r"\d?>&\d", token):
+                bare += " "
+            else:
+                bare += "|" if token == "|&" else token
+        at += len(token) or 1
+    return "".join(kept)
+
+
 def denied_unread(
     command: str, cwd: str, *, secret: Callable[[str], bool], writable: Callable[[str], bool],
     protected: Callable[[str], bool], home: str | None = None,
@@ -748,9 +798,10 @@ def denied_unread(
         return RULE["secret"]
     if not _can_write(command):
         return None
-    if any(protected(path) for path in paths):
+    targets = _path_words(_without_looks(command), cwd, home or os.path.expanduser("~"))
+    if any(protected(path) for path in targets):
         return RULE["protected"]
-    if any(not writable(path) for path in paths):
+    if any(not writable(path) for path in targets):
         return RULE["outside"]
     return None
 

@@ -12,6 +12,8 @@ identity or source-provenance tokens in tracked files.
 - `lit recap` and `/lit-recap` are gone, with the map they drew. Type `lit now` instead of `lit recap`.
 - The security audit counts a threat as accepted only when you said so. A risk Hermes would tolerate stays open and is listed for you.
 - When the computer's clock is set back during a run without questions, the guard no longer takes a script the run has just written for an old one: from then on it reads every script the run starts. Before, a `git push` inside such a script could pass.
+- The restore point a run takes at its start stays when older ones carry a later time, from a clock that ran ahead and was put right. Before, with five such older ones, the new one was deleted at once and the run still said it had one.
+- A run without questions no longer refuses a command only because one of its steps lists or reads something outside the project (`npm test; ls ..`). It still refuses when another step could use the names from that list, and secret files stay closed.
 
 ## [1.1.18] - 2026-12-25
 
