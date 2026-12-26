@@ -11,6 +11,7 @@ identity or source-provenance tokens in tracked files.
 - `lit now` and `lit adhd` are now the same thing, and so are `lit rewind`, `lit 지금`, `lit 현황`, the new `lit 어디까지` and their slash commands. In a session with work you get where it stands and what you do now; in a new session, the six-line card of your recent sessions. `lit now detail` (or `자세히`) opens the full board from any session, and `--here`, `--since` or `--max` opens the card. Anything else after the word makes it an ordinary task, so `lit adhd fix the login bug` now fixes the bug. Without a language in your message, the card uses the one you are answered in; it used to be Korean.
 - `lit recap` and `/lit-recap` are gone, with the map they drew. Type `lit now` instead of `lit recap`.
 - The security audit counts a threat as accepted only when you said so. A risk Hermes would tolerate stays open and is listed for you.
+- When the computer's clock is set back during a run without questions, the guard no longer takes a script the run has just written for an old one: from then on it reads every script the run starts. Before, a `git push` inside such a script could pass.
 
 ## [1.1.18] - 2026-12-25
 

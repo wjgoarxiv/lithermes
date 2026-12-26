@@ -1416,6 +1416,7 @@ def _guard_held(run_dir: Path, name: str, payload: dict[str, Any], session_id: s
             )
         if state.get("status") != "active":
             return None
+        _note_clock(run_dir, state)
         owner = str(state.get("session_id") or "")
         helpers = state.get("helpers") if isinstance(state.get("helpers"), dict) else {}
         if session_id and owner == session_id:
@@ -1654,7 +1655,10 @@ def _writable_for(state: dict[str, Any], root: Path):
 
 
 def _run_start_ms(state: dict[str, Any]) -> float | None:
-    """When the run started, in epoch milliseconds: a file changed after it is one the run wrote. None when no record says."""
+    """When the run started, in epoch milliseconds: a file changed after it is one the run wrote. None, so that no file
+    counts as older than the run, when no record says or the clock was set back since."""
+    if state.get("clock_back"):
+        return None
     value = state.get("run_started_ms")
     if isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0:
         return float(value)
@@ -1669,6 +1673,20 @@ def _run_start_ms(state: dict[str, Any]) -> float | None:
             if moment is not None:
                 return moment.timestamp() * 1000
     return None
+
+
+def _note_clock(run_dir: Path, state: dict[str, Any]) -> None:
+    """A clock that stands before the run's start was set back since: what the run writes can then look older than the run.
+    Every guarded call looks, file tools too, because the file gets its time right after the call. The state keeps it, so
+    it still holds when the clock has passed the start again."""
+    start = _run_start_ms(state)
+    if start is None or time.time() * 1000 >= start:
+        return
+    state["clock_back"] = True
+    try:
+        _save(run_dir, state)
+    except OSError:
+        pass  # this call is judged without file ages all the same, and the next one that sees the clock behind tries again
 
 
 def _hidden_rule(state: dict[str, Any], root: Path, command: str, folder: Path, *, alternate: bool = False) -> str | None:
@@ -1793,13 +1811,11 @@ def _left_out_delete_rule(state: dict[str, Any], root: Path, command: str, folde
             return None
 
     def older_than_run(base_abs: Path) -> bool:
-        if run_start is None:
-            return False
         try:
             born = snap.birth_ms(base_abs)
         except OSError:
             return False
-        return born is None or born <= run_start  # not known when: taken as the user's
+        return run_start is None or born is None or born <= run_start  # not known when: taken as the user's
 
     for target in _delete_targets(command, folder, root):
         rel = rel_of(target)
