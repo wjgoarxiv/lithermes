@@ -15,7 +15,7 @@ const {
   revalidateModelConfigPlan,
   writeConfig,
 } = require("./config");
-const { copyTree, inspectStateLock, reclaimStateLock, removeEmptyDirs, removeHostBytecode, sha256, writeFileAtomic } = require("./files");
+const { copyTree, inspectStateLock, reclaimStateLock, removeEmptyDirs, removeHostBytecode, sameEntry, sha256, writeFileAtomic } = require("./files");
 const { assertStateParent, assertPluginParent, defaultHermesHome, defaultHermesRepo, detectHermesRuntimeRepo, detectHermesVersion, ensureHermesHome, inspectHermesHostCapabilities, LitHermesError } = require("./hermesDiscovery");
 const { compareStableSemver } = require("./updateNotifier");
 const { NOT_PROBED_HOST_VERSION } = require("./modelConfigBoundary");
@@ -97,7 +97,7 @@ function withLock(hermesHome, fn, expectedState) {
     try {
       checkState();
       const current = fs.lstatSync(lock, { throwIfNoEntry: false });
-      if (current?.isFile() && lockStat && current.dev === lockStat.dev && current.ino === lockStat.ino) fs.unlinkSync(lock);
+      if (current?.isFile() && sameEntry(current, lockStat)) fs.unlinkSync(lock);
     } catch {
       // A moved state directory retains its lock for manual recovery.
     }
@@ -113,7 +113,7 @@ function loadManifest(hermesHome) {
   const fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0) | (fs.constants.O_NONBLOCK || 0));
   try {
     const opened = fs.fstatSync(fd);
-    if (!opened.isFile() || opened.dev !== before.dev || opened.ino !== before.ino) throw new LitHermesError(`Replaced install manifest at ${file}.`, 5);
+    if (!opened.isFile() || !sameEntry(opened, before)) throw new LitHermesError(`Replaced install manifest at ${file}.`, 5);
     assertStateParent(hermesHome, state);
     const text = fs.readFileSync(fd, "utf8");
     assertStateParent(hermesHome, state);
@@ -311,13 +311,13 @@ function snapshotLegacySkill(root) {
         let bytes;
         try {
           const opened = fs.fstatSync(fd);
-          if (!opened.isFile() || opened.dev !== before.dev || opened.ino !== before.ino) {
+          if (!opened.isFile() || !sameEntry(opened, before)) {
             throw new LitHermesError(`Legacy skill file was replaced during inspection at ${file}; refusing migration.`, 5);
           }
           bytes = fs.readFileSync(fd);
           const afterOpen = fs.fstatSync(fd);
           const afterPath = fs.lstatSync(file);
-          if (!afterOpen.isFile() || afterOpen.dev !== before.dev || afterOpen.ino !== before.ino
+          if (!afterOpen.isFile() || !sameEntry(afterOpen, before)
             || afterOpen.size !== before.size || afterPath.dev !== before.dev || afterPath.ino !== before.ino) {
             throw new LitHermesError(`Legacy skill changed during inspection at ${file}; refusing migration.`, 5);
           }

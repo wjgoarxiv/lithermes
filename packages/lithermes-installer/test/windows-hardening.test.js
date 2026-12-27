@@ -211,3 +211,29 @@ test("the interface probe drives the browser through spawnBrowserTool and sends 
   // cmd.exe refuses a double quote in an argument, and a script can outgrow one argument.
   assert.doesNotMatch(source, /run\('eval',/u);
 });
+
+test("the install record is read when lstat gives device 0 and fstat the real one, as Node 22.15 does on Windows", () => {
+  const { sameEntry } = require("../src/lib/files");
+  assert.equal(sameEntry({ dev: 0, ino: 5 }, { dev: 9, ino: 5 }, "win32"), true);
+  assert.equal(sameEntry({ dev: 9n, ino: 5n }, { dev: 0n, ino: 5n }, "win32"), true);
+  assert.equal(sameEntry({ dev: 0, ino: 5 }, { dev: 9, ino: 6 }, "win32"), false);
+  assert.equal(sameEntry({ dev: 8, ino: 5 }, { dev: 9, ino: 5 }, "win32"), false);
+  assert.equal(sameEntry({ dev: 0, ino: 5 }, { dev: 9, ino: 5 }, "linux"), false);
+  assert.equal(sameEntry(undefined, { dev: 9, ino: 5 }, "win32"), false);
+
+  const { loadManifest, manifestPath } = require("../src/lib/install");
+  const home = tmp("lithermes-device-");
+  fs.mkdirSync(path.dirname(manifestPath(home)), { recursive: true });
+  fs.writeFileSync(manifestPath(home), '{"version":"1.2.3"}');
+  const real = fs.lstatSync;
+  const platform = Object.getOwnPropertyDescriptor(process, "platform");
+  fs.lstatSync = (...args) => { const stat = real(...args); if (stat) stat.dev = typeof stat.dev === "bigint" ? 0n : 0; return stat; };
+  try {
+    assert.throws(() => loadManifest(home), /Replaced install manifest/, "elsewhere the device still counts");
+    Object.defineProperty(process, "platform", { ...platform, value: "win32" });
+    assert.deepEqual(loadManifest(home), { version: "1.2.3" });
+  } finally {
+    Object.defineProperty(process, "platform", platform);
+    fs.lstatSync = real;
+  }
+});

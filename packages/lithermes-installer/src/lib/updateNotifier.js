@@ -4,7 +4,7 @@ const https = require("node:https");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const { spawn, spawnSync } = require("node:child_process");
-const { inspectStateLock, reclaimStateLock, STATE_LOCK_MAX_HOLD_MS, writeFileAtomic } = require("./files");
+const { inspectStateLock, reclaimStateLock, sameEntry, STATE_LOCK_MAX_HOLD_MS, writeFileAtomic } = require("./files");
 const { describeSpawnFailure, prepareSpawn } = require("./hostExec");
 const { defaultHermesHome } = require("./hermesDiscovery");
 const { readNotice, writeNotice } = require("./sessionNotices");
@@ -85,7 +85,7 @@ function readUpdateCache(cachePath, { readFileSync = fs.readFileSync, now = Date
     if (!before?.isFile()) return null;
     fd = fs.openSync(cachePath, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0) | (fs.constants.O_NONBLOCK || 0));
     const opened = fs.fstatSync(fd);
-    if (!opened.isFile() || opened.dev !== before.dev || opened.ino !== before.ino) return null;
+    if (!opened.isFile() || !sameEntry(opened, before)) return null;
     assertStateParent(home, state);
     const text = readFileSync(fd, "utf8");
     assertStateParent(home, state);
@@ -283,7 +283,7 @@ function createOwnedLock(lockPath, owner, now, {
     try {
       checkState();
       const current = fs.lstatSync(lockPath, { throwIfNoEntry: false });
-      if (current?.isFile() && opened && current.dev === opened.dev && current.ino === opened.ino) unlinkSync(lockPath);
+      if (current?.isFile() && sameEntry(current, opened)) unlinkSync(lockPath);
     } catch {
       // Callers fail closed if the incomplete lock cannot be removed.
     }
@@ -303,7 +303,7 @@ function readOwnedLock(lockPath, {
     if (before && !before.isFile()) return null;
     fd = openSync(lockPath, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0));
     const stat = fstatSync(fd);
-    if (!stat.isFile() || (before && (before.dev !== stat.dev || before.ino !== stat.ino))) throw new Error("Replaced update lock");
+    if (!stat.isFile() || (before && !sameEntry(before, stat))) throw new Error("Replaced update lock");
     const text = String(readFileSync(fd, "utf8"));
     let value = null;
     try {
@@ -805,7 +805,7 @@ function acquireAutoUpdateLock(lockPath, now = Date.now, checkState) {
         try {
           checkState();
           const current = fs.lstatSync(lockPath, { throwIfNoEntry: false });
-          if (current?.isFile() && identity && current.dev === identity.dev && current.ino === identity.ino) fs.unlinkSync(lockPath);
+          if (current?.isFile() && sameEntry(current, identity)) fs.unlinkSync(lockPath);
         } catch {}
         try { fs.closeSync(fd); } catch {}
       }
@@ -850,7 +850,7 @@ function releaseAutoUpdateLock(lockPath, lock, checkState) {
     const current = readOwnedLock(lockPath);
     const identity = fs.lstatSync(lockPath, { throwIfNoEntry: false });
     if (current?.owner === lock.owner && identity?.isFile()
-      && identity.dev === lock.identity.dev && identity.ino === lock.identity.ino) fs.unlinkSync(lockPath);
+      && sameEntry(identity, lock.identity)) fs.unlinkSync(lockPath);
   } catch {} finally {
     try { if (lock.fd !== undefined) fs.closeSync(lock.fd); } catch {}
   }

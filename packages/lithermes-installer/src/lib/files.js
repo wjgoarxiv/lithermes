@@ -166,6 +166,15 @@ function inspectStateLock(lockPath, { pid = null, nowMs = Date.now() } = {}) {
   return { pid: owner, ageMs, stale, stat, label: owner === null ? `no owner record, ${age}` : `pid ${owner}, ${age}` };
 }
 
+/**
+ * Whether two stats name one file or folder. Node 22.15 on Windows gives device 0 from lstat and the
+ * volume's number from fstat, so a 0 there is no difference.
+ */
+function sameEntry(left, right, platform = process.platform) {
+  if (!left || !right || left.ino !== right.ino) return false;
+  return left.dev === right.dev || (platform === "win32" && (Number(left.dev) === 0 || Number(right.dev) === 0));
+}
+
 // Atomically move a stale lock aside. False when the path was replaced after it was inspected.
 function reclaimStateLock(lockPath, inspected) {
   const tombstone = `${lockPath}.stale-${crypto.randomBytes(8).toString("hex")}`;
@@ -196,6 +205,7 @@ module.exports = {
   STATE_LOCK_MAX_HOLD_MS,
   removeEmptyDirs,
   removeHostBytecode,
+  sameEntry,
   sha256,
   writeFileAtomic,
 };

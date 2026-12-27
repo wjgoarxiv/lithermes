@@ -1,6 +1,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { parseDocument } = require("yaml");
+const { sameEntry } = require("./files");
 
 const DEFAULT_MAX_CAPTURED_FILE_BYTES = 1024 * 1024;
 const DEFAULT_MAX_CAPTURED_TOTAL_BYTES = 4 * 1024 * 1024;
@@ -36,8 +37,7 @@ function statIdentity(stat) {
 }
 
 function sameIdentity(left, right) {
-  return left?.dev === right?.dev
-    && left?.ino === right?.ino
+  return sameEntry(left, right)
     && left?.mode === right?.mode
     && left?.size === right?.size
     && left?.ctimeNs === right?.ctimeNs
@@ -93,8 +93,7 @@ function openAncestors(root, file, capture) {
       );
       const descriptorStat = fs.fstatSync(descriptor, { bigint: true });
       if (!descriptorStat.isDirectory()
-        || before.dev !== descriptorStat.dev
-        || before.ino !== descriptorStat.ino) {
+        || !sameEntry(before, descriptorStat)) {
         fs.closeSync(descriptor);
         throw new Error("ancestor-identity-changed");
       }
