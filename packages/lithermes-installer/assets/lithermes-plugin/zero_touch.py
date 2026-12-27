@@ -1320,9 +1320,10 @@ class _Ctx:
     stack: list = field(default_factory=list)
     fds: dict = field(default_factory=dict)  # fd number -> word it was opened from in this command (`3<file`)
     script_bytes: int = 0  # script text read for this one call, capped by _MAX_CALL_SCRIPT_BYTES
+    renamed: list = field(default_factory=list)  # (new path, old path) of what `ln` names and of folders `cp` and `mv` place, oldest first
 
     def copy(self) -> "_Ctx":
-        return _Ctx(self.cwd, self.root, self.alternate, self.start_ms, self.roots, self.files, self.only_secret, self.path_check, self.writes, self.home, list(self.stack), dict(self.fds), self.script_bytes)
+        return _Ctx(self.cwd, self.root, self.alternate, self.start_ms, self.roots, self.files, self.only_secret, self.path_check, self.writes, self.home, list(self.stack), dict(self.fds), self.script_bytes, self.renamed)
 
 
 _MAX_DEPTH = 6
@@ -1789,6 +1790,14 @@ def _stored_before_run(path: Path, ctx: _Ctx) -> bool:
     return _loose_object_before(objects, fmt, oid, ctx.start_ms, device) or _packed_before(objects, oid, ctx.start_ms, device)
 
 
+def _came_from(path: Path, ctx: _Ctx) -> Path:
+    """Where the file at ``path`` comes from when this command made that path: the newest rename first, each at most once."""
+    for made, source in reversed(ctx.renamed):
+        if path == made or made in path.parents:
+            path = source / path.relative_to(made)
+    return path
+
+
 def _file_state(word: _Word, ctx: _Ctx) -> tuple[str, Any, Path | None]:
     """How a file operand reads: ("skip", None, path) when the run did not write it or it does not exist,
     ("text", text, path) when its text is known and the run wrote it, ("unresolved", None, path) otherwise."""
@@ -1797,6 +1806,7 @@ def _file_state(word: _Word, ctx: _Ctx) -> tuple[str, Any, Path | None]:
     path = _rpath(ctx, word.text)
     if path is None:
         return "unresolved", None, None
+    path = _came_from(path, ctx)
     key = str(path)
     if key in ctx.writes:
         text = ctx.writes[key]
@@ -2226,8 +2236,15 @@ def _writes_of(segs: list, bodies: list, ctx: _Ctx) -> int | None:
                         targets.append((path, text))
         elif name in {"cp", "mv", "install", "rsync", "ln", "ditto"} and literal is not None:
             operands = [arg for arg in literal if not _flag(arg)]
+            into = next((literal[at + 1] for at, arg in enumerate(literal[:-1]) if re.fullmatch(r"-[A-Za-z]*t|--target-directory", arg)), None)
+            if into is not None and into in operands:
+                operands.remove(into)
+                operands.append(into)
+            elif name == "ln" and len(operands) == 1:
+                operands.append(".")
             if len(operands) >= 2:
                 destination = _rpath(local, operands[-1])
+                symbolic = name == "ln" and any(re.fullmatch(r"-[A-Za-z]*s[A-Za-z]*|--symbolic", arg) for arg in literal)
                 for source in operands[:-1]:
                     src = _rpath(local, source)
                     dest = destination
@@ -2235,10 +2252,13 @@ def _writes_of(segs: list, bodies: list, ctx: _Ctx) -> int | None:
                         dest = dest / _base(source)
                     if dest is None:
                         continue
-                    if name == "ln" and "-s" in literal and src is not None and not Path(source).is_absolute() and len(operands) == 2:
+                    if symbolic and src is not None and not Path(source).is_absolute():
                         src = Path(os.path.normpath(dest.parent / source))
                     if src is not None and str(src) not in ctx.writes and ctx.files and not os.path.lexists(src):
                         continue  # nothing to copy from here: the copy fails and writes nothing
+                    if src is not None and (name == "ln" or src.is_dir()):
+                        ctx.renamed.append((dest, src))
+                        continue
                     content = ctx.writes.get(str(src)) if src is not None and str(src) in ctx.writes else (
                         _regular_text(src)[0] if src is not None and ctx.files else None
                     )
@@ -2291,6 +2311,7 @@ def _judge_text(text: str, ctx: _Ctx, depth: int) -> str | None:
         return RULE["unresolved"]
     if not segs:
         return None
+    before = (dict(ctx.writes), list(ctx.renamed))
     local = ctx.copy()
     for seg in segs:
         for operator, target in seg.redirs:
@@ -2304,6 +2325,28 @@ def _judge_text(text: str, ctx: _Ctx, depth: int) -> str | None:
         prev = seg
         if rule and (not ctx.only_secret or rule == RULE["secret"]):
             return rule
+    return _elsewhere_rule(text, ctx, depth, *before)
+
+
+def _elsewhere_rule(text: str, ctx: _Ctx, depth: int, writes: dict, renamed: list) -> str | None:
+    """The steps of ``text`` were judged as if every ``cd`` lasts. One in a subshell, a pipe or a chain that failed does
+    not (``(cd src); own/ship``), so each step is judged again in every other folder it may run in. A step that is also
+    refused where the ``cd``s lead only lacks what the steps before it set, and those were judged already."""
+    if ctx.cwd is None:
+        return None
+
+    def judged(step: str, folder: str) -> str | None:
+        there = ctx.copy()
+        there.cwd, there.writes, there.renamed = Path(folder), dict(writes), list(renamed)
+        return _judge_text(step, there, depth + 1)
+
+    for step, taken, others in _plain.steps_elsewhere(text, str(ctx.cwd), ctx.home or os.path.expanduser("~"), _can_write):
+        if not _can_write(step):
+            continue  # it only reads, and runs no file of the folder
+        for folder in others:
+            rule = judged(step, folder)
+            if rule and (not ctx.only_secret or rule == RULE["secret"]) and judged(step, taken) is None:
+                return rule
     return None
 
 

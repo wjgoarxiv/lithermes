@@ -9,6 +9,7 @@ identity or source-provenance tokens in tracked files.
 - On Windows, `/start-work <plan> --worktree C:\x\y` works. The backslashes were dropped, so no run could start with that option.
 - On Windows, a run without questions now reads a script the run wrote also when it carries a known program's name (`bin/npm`), when `PATH` leads to it by name, and when it is called by its whole path in any spelling, Git Bash's `/c/...` included. Before, a push or publish inside such a script could pass there.
 - A run without questions no longer refuses harmless commands such as `own/make all` as "outside the project" when the project's folder name holds a space or `~`, such as `my app`.
+- A run without questions now also reads a script the run wrote when a `cd` before it does not last, such as `(cd src); own/ship`, and when the same command gives it a new path with `ln`, or by copying or moving its folder. Before, a push or publish inside it could pass.
 
 ## [1.1.19] - 2026-12-26
 

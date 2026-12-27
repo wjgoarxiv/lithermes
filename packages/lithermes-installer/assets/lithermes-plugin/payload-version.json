@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-12-26T17:01:58.279Z",
+  "syncedAt": "2026-12-27T00:02:33.869Z",
   "source": "bundled-payload",
-  "sourceHash": "9c6648e1e71358a39588c9524482e81ff982251ca65790d2a54b87bc8c8df3db",
+  "sourceHash": "522d507ddb78dd7b622c8892947c81a2bda7e6b206411c1d0cc2d7022d2548ca",
   "files": [
     {
       "path": "NOTICE.md",
@@ -277,7 +277,7 @@
     },
     {
       "path": "plain_forms.py",
-      "sha256": "7e7e29b3a4ed0f778196a848b59af63150ad0919e774bd92ad3bb8e4492b5cd9"
+      "sha256": "9d98674e7b5cd1d778f8d59f4f4d61a1c886c4de369efac4c7a04a646559afb2"
     },
     {
       "path": "plugin.yaml",
@@ -1793,7 +1793,7 @@
     },
     {
       "path": "zero_touch.py",
-      "sha256": "80cf04e442121bae7ae62efb570753bb9258e92544b15b44fb789af65f19c096"
+      "sha256": "3463bbfcb685e9a96637519197ad80fa85cfbcdba576e454cd63ecbe7424a692"
     }
   ]
 }

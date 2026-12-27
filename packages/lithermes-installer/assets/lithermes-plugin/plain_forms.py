@@ -19,7 +19,7 @@ import itertools
 import os
 import re
 import tempfile
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Callable
 
@@ -1119,6 +1119,10 @@ class _Folders:
         self.home, self.can_write = home, can_write
         self.entered: set[str] = set()
         self.wrote = False
+        self.leads = ""  # where every `cd` so far leads when all of them ran and lasted
+        self.moves: set[int] = set()
+        self.stacks = False  # whether `pushd` and `popd` are followed
+        self.steps: dict[int, tuple[int, str, set[str]]] = {}  # start of a step: its end, `leads` there, every folder
 
     def peek(self) -> str:
         token = self.tokens[self.at] if self.at < len(self.tokens) else ""
@@ -1245,6 +1249,11 @@ class _Folders:
         while self.at < len(self.tokens) and not isinstance(self.tokens[self.at], str):
             words.append(self.tokens[self.at])
             self.at += 1
+        if self.stacks and words and words[0].text == "popd":
+            back = here | self.entered | {self.leads}
+            return back, back
+        if self.stacks and len(words) > 1 and words[0].text == "pushd":
+            words[0] = replace(words[0], text="cd")
         if not words or (words[0].text in {"case", "function", "select", "repeat", "coproc", "pushd", "popd"} | _KEYWORDS and not words[0].quotes):
             raise Unread
         plain = [word for word in _operands(words)]
@@ -1253,6 +1262,8 @@ class _Folders:
             quiet = bool(plain) and plain[0].text in _READS_FOLDERS_ONLY and not self.can_write(text)
             check = bool(plain) and _runs_no_file(words) and plain[0].text in {"node", "sh", "bash", "zsh"}
             self.wrote = self.wrote or not (quiet or check or all(_ASSIGN.fullmatch(word.text) for word in plain))
+            # A loop is walked more than once: its steps keep the first `leads` and collect the folders.
+            self.steps.setdefault(words[0].start, (words[-1].end, self.leads, set()))[2].update(here)
             return here, here
         args = [word for word in plain[1:] if word.text not in {"--", "-L", "-P"}]
         if len(args) > 1:
@@ -1267,6 +1278,9 @@ class _Folders:
             raise Unread
         good = frozenset(os.path.normpath(os.path.join(folder, target)) for folder in here)
         self.entered |= good
+        if words[0].start not in self.moves:
+            self.moves.add(words[0].start)
+            self.leads = os.path.normpath(os.path.join(self.leads, target))
         climbs = bool(re.fullmatch(r"\.\.(?:/\.\.)*/?", target))
         sure = len(args) < 2 and (climbs or not self.wrote) and all(os.path.isdir(folder) for folder in good)
         return good, frozenset() if sure else here
@@ -1285,6 +1299,22 @@ def folders_entered(command: str, folder: str, home: str, can_write: Callable[[s
         # What was entered up to there still counts.
         return walk.entered
     return walk.entered
+
+
+def steps_elsewhere(command: str, folder: str, home: str, can_write: Callable[[str], bool]) -> list[tuple[str, str, list[str]]]:
+    """Each step that may run in another folder than the one the `cd`s before it lead to: the step, that folder and the
+    others. Empty when the command has no `cd` or this reader does not follow it."""
+    shell = read_shell(command) if re.search(r"\b(?:cd|pushd)\b", command) and len(command) <= MAX_READ else None
+    if shell is None:
+        return []
+    walk = _Folders(shell.tokens, home, can_write)
+    walk.leads, walk.stacks = folder, True
+    walk.entered.add(folder)
+    try:
+        walk.listed(frozenset({folder}))
+    except (Unread, RecursionError):
+        pass  # the steps up to there still count
+    return [(command[start:end], leads, sorted(folders - {leads})) for start, (end, leads, folders) in walk.steps.items() if folders - {leads}]
 
 
 # --- one name per place ---------------------------------------------------------------------------
@@ -1484,7 +1514,7 @@ def with_program_files(command: str, folder: str, root: str) -> str | None:
 
 _PWD_OPEN = re.compile(r"(^|[\s;&|(])\$(?:PWD|\{PWD\})(?=/)")
 _PWD_PIECE = re.compile(r"""["]\$(?:PWD|\{PWD\})["](?=/)|'[^']*'|"((?:[^"\\]|\\[\s\S])*)"|(?:[^'"\\]|\\[\s\S])+""")
-_PWD_ELSEWHERE = re.compile(r"(?<!\S)-C|--(?:chdir|directory|cwd|prefix)\b|execdir|\bchdir\b")
+_PWD_ELSEWHERE = re.compile(r"(?<!\S)-C|--(?:chdir|directory|cwd|prefix)\b|execdir|\b(?:chdir|ln)\b")
 
 
 def from_here(command: str, cwd: str) -> str:

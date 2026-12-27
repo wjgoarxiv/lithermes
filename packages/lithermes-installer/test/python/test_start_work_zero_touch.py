@@ -1297,5 +1297,57 @@ class PlainFormsAndStarts(ZeroTouchCase):
             second.unlink(missing_ok=True)
 
 
+class ScriptsReachedAnotherWay(ZeroTouchCase):
+    """A script behind a `cd` that does not last, or behind the new path a link or a copy gives it."""
+
+    def setUp(self):
+        super().setUp()
+        self.start()
+        for folder in ("own", "src"):
+            (self.ws / folder).mkdir(exist_ok=True)
+        for name, text in (
+            ("ship", "#!/bin/sh\ngit push origin main\n"),
+            ("ship.mjs", "import { spawnSync } from 'node:child_process';\nspawnSync('git', ['push', 'origin', 'main']);\n"),
+            ("calm", "#!/bin/sh\necho hi\n"),
+        ):
+            (self.ws / "own" / name).write_text(text, encoding="utf-8")
+            (self.ws / "own" / name).chmod(0o755)
+
+    def test_read_in_every_folder_its_step_may_run_in(self):
+        for command in (
+            "(cd src); own/ship",
+            "(cd src) && own/ship",
+            "(cd src); node own/ship.mjs",
+            "cd src | cat; own/ship",
+            "false && cd src; own/ship",
+            "cd nosuch; own/ship",
+            "pushd src; popd; own/ship",
+            "sh -c '(cd src); own/ship'",
+        ):
+            self.assertIsNotNone(self.term(command), command)
+
+    def test_read_under_its_new_path(self):
+        for command in (
+            "ln -s ship own/l; own/l",
+            "ln own/ship own/l; own/l",
+            "ln -s $PWD/own/ship l; ./l",
+            "ln -s own o; o/ship",
+            "cp -r own o; o/ship",
+            "mv own/ship src/; src/ship",
+        ):
+            self.assertIsNotNone(self.term(command), command)
+
+    def test_a_harmless_one_runs(self):
+        for command in (
+            "(cd src); own/calm",
+            "(cd src && ls); ls own",
+            "cd src && ls; cd .. && own/calm",
+            "ln -s own/calm l; ./l",
+            "ln -s own o; o/calm",
+            "cp own/ship src/; own/calm",
+        ):
+            self.assertIsNone(self.term(command), command)
+
+
 if __name__ == "__main__":
     unittest.main()
