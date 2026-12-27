@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-12-27T00:02:33.869Z",
+  "syncedAt": "2026-12-27T04:15:29.820Z",
   "source": "bundled-payload",
-  "sourceHash": "522d507ddb78dd7b622c8892947c81a2bda7e6b206411c1d0cc2d7022d2548ca",
+  "sourceHash": "0c8add18c93570e9ac14cc412f0566b03bb3d402ee3512cad5e43ed48ca0106b",
   "files": [
     {
       "path": "NOTICE.md",
@@ -33,7 +33,7 @@
     },
     {
       "path": "autopilot.py",
-      "sha256": "b35cfad7b2d20a0dd52db4c4c23d491a8096b2b06edc79168b898ff0bea81678"
+      "sha256": "658dc2a15f6ba681f9bb38ec1d0706e4d7ff9f4728830b923f4e6a142259885e"
     },
     {
       "path": "autopilot_shell.py",
@@ -49,7 +49,7 @@
     },
     {
       "path": "child_env.py",
-      "sha256": "da49ba73a4f1012c25ba804fe696a858d5cbb41164f9910dfc9db7d55628cd9b"
+      "sha256": "3ea6b00eb040141b33d9d9716b6778faaf7b84cd8619991dd5a66e39aa644ae2"
     },
     {
       "path": "core.py",
@@ -129,7 +129,7 @@
     },
     {
       "path": "goal_pipeline.py",
-      "sha256": "62e2e26ddaebb5e79b2b8d24299c6223e78d7b0a7a2d41aabc6ad5316a211e83"
+      "sha256": "d02b9595b029d3fa22b54ebe03298cbd43498b4b8fefd3714250a3405e3819d4"
     },
     {
       "path": "goal_stages.py",

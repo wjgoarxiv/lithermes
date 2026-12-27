@@ -52,7 +52,7 @@ try:
     from . import plain_forms as plain
     from . import start_work_snapshot as snap
     from . import zero_touch as zt
-    from .child_env import scrubbed_env
+    from .child_env import program_start, scrubbed_env
     from .core_plans import FINAL_VERIFIER_ROW, IMPLEMENTATION_ROW, PLAN_CHECK_HELPER_LINE, SCOPE_ROOT_LINE, _outside_fence_lines
     from .core_runtime import get_hermes_home, lithermes_dir, record_event, utc_now
     from .redaction import redact_command
@@ -64,7 +64,7 @@ except (ImportError, ModuleNotFoundError):
     import plain_forms as plain
     import start_work_snapshot as snap
     import zero_touch as zt
-    from child_env import scrubbed_env
+    from child_env import program_start, scrubbed_env
     from core_plans import FINAL_VERIFIER_ROW, IMPLEMENTATION_ROW, PLAN_CHECK_HELPER_LINE, SCOPE_ROOT_LINE, _outside_fence_lines
     from core_runtime import get_hermes_home, lithermes_dir, record_event, utc_now
     from redaction import redact_command
@@ -3056,7 +3056,7 @@ def _run_group(argv: list[str], cwd: Path, timeout: float) -> tuple[int | None, 
     after a short wait and the run moves on.
     """
     process = subprocess.Popen(
-        argv, cwd=str(cwd), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+        program_start(argv), cwd=str(cwd), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
         errors="replace", start_new_session=os.name == "posix", env=scrubbed_env(),
     )
     try:
@@ -3070,6 +3070,8 @@ def _run_group(argv: list[str], cwd: Path, timeout: float) -> tuple[int | None, 
         except OSError:
             pass
     else:
+        # Windows has no process groups: while the program runs, its children are found through it.
+        subprocess.run(["taskkill", "/pid", str(process.pid), "/t", "/f"], capture_output=True, check=False, env=scrubbed_env())
         process.kill()
     try:
         process.communicate(timeout=2)

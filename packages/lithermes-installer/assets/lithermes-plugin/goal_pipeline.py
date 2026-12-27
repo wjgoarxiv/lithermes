@@ -40,10 +40,10 @@ from pathlib import Path
 from typing import Any
 
 try:
-    from .child_env import scrubbed_env
+    from .child_env import program_start, scrubbed_env
     from .redaction import redact_text
 except (ImportError, ModuleNotFoundError):
-    from child_env import scrubbed_env  # type: ignore
+    from child_env import program_start, scrubbed_env  # type: ignore
     from redaction import redact_text  # type: ignore
 
 GOAL_MAX_CHARS = 500
@@ -636,7 +636,7 @@ def turn_end_check(workspace: Path, *, timeout: int = FALSIFY_TIMEOUT_SECONDS, r
         return None
     try:
         result = run(
-            shlex.split(intent["check"]), cwd=str(workspace), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            program_start(shlex.split(intent["check"])), cwd=str(workspace), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL, timeout=timeout, check=False, shell=False, env=scrubbed_env(),
         )
         code = result.returncode

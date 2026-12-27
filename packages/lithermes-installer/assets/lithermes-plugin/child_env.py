@@ -51,3 +51,16 @@ def scrubbed_env(
             raise ValueError(f"refusing to pass credential-shaped name {name!r} to a child process")
         env[name] = value
     return env
+
+
+def program_start(argv: list[str], *, windows: bool | None = None) -> list[str]:
+    """``argv`` as this system starts it: npm and its like are ``.cmd`` files on Windows, which only cmd.exe starts.
+
+    A word cmd.exe would read as more than a word leaves ``argv`` as it is, and the direct start then fails.
+    """
+
+    if not (os.name == "nt" if windows is None else windows) or not argv or argv[0] not in {"npm", "npx", "pnpm", "yarn"}:
+        return argv
+    if not all(re.fullmatch(r"[A-Za-z0-9_./:=@,+-]+", word) for word in argv[1:]):
+        return argv
+    return ["cmd.exe", "/d", "/s", "/c", " ".join(argv)]

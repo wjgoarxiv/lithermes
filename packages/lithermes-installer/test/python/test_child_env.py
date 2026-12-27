@@ -295,5 +295,14 @@ class InventoryGuardTests(unittest.TestCase):
         self.assertEqual(offenders, [])
 
 
+class ProgramStartTests(unittest.TestCase):
+    def test_npm_goes_through_cmd_on_windows_only(self) -> None:
+        start = child_env.program_start
+        self.assertEqual(start(["npm", "run", "unit"], windows=True), ["cmd.exe", "/d", "/s", "/c", "npm run unit"])
+        self.assertEqual(start(["npm", "test"], windows=False), ["npm", "test"])
+        self.assertEqual(start(["npm", "test", "%PATH%"], windows=True), ["npm", "test", "%PATH%"])
+        self.assertEqual(start(["node", "ok.mjs"], windows=True), ["node", "ok.mjs"])
+
+
 if __name__ == "__main__":
     unittest.main()
