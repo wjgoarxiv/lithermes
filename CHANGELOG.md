@@ -4,6 +4,10 @@ All notable changes to LitHermes are documented here. Older entries are kept as
 neutral summaries so release history remains useful without carrying retired
 identity or source-provenance tokens in tracked files.
 
+## [Unreleased]
+
+- On Windows, when a step you approved or the check that ends a run takes too long and is stopped, everything it started is stopped too. Before, a program started through `npm test` or `bash` in Git for Windows could go on running after the answer said "timed out", and the answer came seconds late.
+
 ## [1.1.20] - 2026-12-27
 
 - On Windows, `/start-work <plan> --worktree C:\x\y` works. The backslashes were dropped, so no run could start with that option.

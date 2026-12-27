@@ -663,8 +663,9 @@ writes only there, plus the `handoff/` folder named in its own bullet.
   PDF bytes on stdin (8 seconds). `agent-browser --version` is the browser probe. Each gets an
   allowlist environment built by `child_env.py`: `PATH`, `HOME`, `USER`, locale, `TMPDIR`,
   `SHELL`, `TERM`, `HERMES_HOME`, the `XDG_*` base directories and, on Windows, the system
-  variables the OS needs. Provider keys and tokens in the parent environment are not passed
-  down. The npm install channel's self-update uses its own allowlist and is absent from the
+  variables the OS needs, plus a random `LITHERMES_RUN_ID` by which a step or check over its
+  time limit is ended with all it started. Provider keys and tokens in the parent environment
+  are not passed down. The npm install channel's self-update uses its own allowlist and is absent from the
   catalog copy. Skill scripts the model runs through Hermes' own terminal tool go through
   Hermes' approval flow and are outside this list.
 - Private Hermes imports. `auto_handoff.py` imports `agent.context_compressor`,

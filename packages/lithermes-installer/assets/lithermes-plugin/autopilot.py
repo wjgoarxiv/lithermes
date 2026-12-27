@@ -3054,9 +3054,10 @@ def _run_group(argv: list[str], cwd: Path, timeout: float) -> tuple[int | None, 
     still holds the output pipe cannot hold the run lock either: the pipe is closed
     after a short wait and the run moves on.
     """
+    run_id = secrets.token_hex(16)
     process = subprocess.Popen(
         program_start(argv), cwd=str(cwd), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-        errors="replace", start_new_session=os.name == "posix", env=scrubbed_env(),
+        errors="replace", start_new_session=os.name == "posix", env=scrubbed_env(None if os.name == "posix" else {RUN_ID_NAME: run_id}),
     )
     try:
         output, _ = process.communicate(timeout=max(timeout, 0.01))
@@ -3069,8 +3070,7 @@ def _run_group(argv: list[str], cwd: Path, timeout: float) -> tuple[int | None, 
         except OSError:
             pass
     else:
-        # Windows has no process groups: while the program runs, its children are found through it.
-        subprocess.run(["taskkill", "/pid", str(process.pid), "/t", "/f"], capture_output=True, check=False, env=scrubbed_env())
+        _end_on_windows(process.pid, run_id)
         process.kill()
     try:
         process.communicate(timeout=2)
@@ -3085,6 +3085,46 @@ def _run_group(argv: list[str], cwd: Path, timeout: float) -> tuple[int | None, 
         except subprocess.TimeoutExpired:
             pass
     return None, ""
+
+
+RUN_ID_NAME = "LITHERMES_RUN_ID"
+# Prints the Windows pid of every process whose environment holds $1.
+_PIDS_BY_RUN_ID = (
+    'for hit in $(/usr/bin/grep -lsF "$1" /proc/[0-9]*/environ); do '
+    'read -r pid < "${hit%environ}winpid" && echo "$pid"; done 2>/dev/null'
+)
+
+
+def _end_on_windows(pid: int, run_id: str) -> None:
+    """End a program and all it started on Windows, which has no process groups.
+
+    ``taskkill /t`` finds children through their parent. A program that Git's sh starts can have a parent that is
+    gone, so that same sh then looks for ``run_id``, which every child inherits. A shell may start its next command
+    while it is being ended, hence the rounds. Without Git for Windows only the first taskkill is left.
+    """
+    quiet = {"check": False, "stdin": subprocess.DEVNULL, "creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0)}
+
+    def end(pids: list[str]) -> None:
+        argv = ["taskkill", "/t", "/f", *(word for item in pids for word in ("/pid", item))]
+        subprocess.run(argv, capture_output=True, env=scrubbed_env(), **quiet)
+
+    end([str(pid)])
+    shell = posix_shell()
+    for _ in range(3 if shell else 0):
+        # A file, not a pipe: after its time limit run() would wait for whoever still holds a pipe.
+        with tempfile.TemporaryFile() as listed:
+            try:
+                subprocess.run(
+                    [shell, "-c", _PIDS_BY_RUN_ID, "sh", run_id], stdout=listed, stderr=subprocess.DEVNULL, timeout=2,
+                    env=scrubbed_env(), **quiet,
+                )
+            except (OSError, subprocess.TimeoutExpired):
+                return
+            listed.seek(0)
+            pids = [item for item in listed.read().decode("ascii", "replace").split() if item.isdigit()]
+        if not pids:
+            return
+        end(pids)
 
 
 def snapshot_digest(snapshot: dict[str, Any]) -> str:

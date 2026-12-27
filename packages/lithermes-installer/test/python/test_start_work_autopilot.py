@@ -18,6 +18,7 @@ import time
 import unittest
 from datetime import timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -2663,6 +2664,101 @@ class NamedReads(AutopilotCase):
             path = self._file(name)
             self.prompt(f"read {path}")
             self.assertNotIn(str(path), self.state().get("named_reads", []), name)
+
+
+class OverTheLimitOnWindowsTests(unittest.TestCase):
+    """A step or check over its time limit ends with everything it started, also what taskkill's walk cannot reach."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(tmp.cleanup)
+        self.ws = Path(os.path.realpath(tmp.name)) / "my project"
+        self.ws.mkdir()
+
+    def _over_the_limit(self, lists, shell="sh.exe"):
+        """The calls made for a program over its limit when the search answers `lists` in turn, and that program's run id."""
+        calls = []
+        answers = iter(lists)
+
+        def run(argv, **options):
+            calls.append((argv, options))
+            if argv[0] == "sh.exe":
+                answer = next(answers)
+                if isinstance(answer, Exception):
+                    raise answer
+                options["stdout"].write(answer)
+
+        with (
+            patch.object(autopilot, "os", SimpleNamespace(name="nt")),
+            patch.object(autopilot, "posix_shell", return_value=shell),
+            patch.object(autopilot.subprocess, "run", run),
+        ):
+            result = autopilot._run_group(["/bin/sh", "-c", 'printf %s "$LITHERMES_RUN_ID" > id.txt; exec sleep 30'], self.ws, 0.5)
+        self.assertEqual(result, (None, ""))
+        return calls, (self.ws / "id.txt").read_text(encoding="utf-8")
+
+    @staticmethod
+    def _ended(calls):
+        return [[word for word in argv if word.isdigit()] for argv, _ in calls if argv[0] == "taskkill"]
+
+    @unittest.skipUnless(os.name == "posix", "stands in for Windows elsewhere")
+    def test_what_carries_the_run_id_is_ended_until_none_is_left(self):
+        calls, run_id = self._over_the_limit([b"41\r\n42\r\n", b"43\n", b""])
+        self.assertRegex(run_id, r"^[0-9a-f]{32}$")
+        self.assertEqual([argv[0] for argv, _ in calls], ["taskkill", "sh.exe", "taskkill", "sh.exe", "taskkill", "sh.exe"])
+        self.assertEqual(self._ended(calls)[1:], [["41", "42"], ["43"]])
+        for argv, options in calls:
+            self.assertNotIn(run_id, options["env"].values(), "the search would find itself")
+            if argv[0] == "sh.exe":
+                self.assertEqual(argv[-1], run_id)
+
+    @unittest.skipUnless(os.name == "posix", "stands in for Windows elsewhere")
+    def test_the_search_stops_after_three_rounds_a_failure_or_without_git(self):
+        self.assertEqual(self._ended(self._over_the_limit([b"41", b"41", b"41"])[0])[1:], [["41"]] * 3)
+        for failure in (OSError("no sh"), subprocess.TimeoutExpired("sh.exe", 2)):
+            self.assertEqual(len(self._ended(self._over_the_limit([failure])[0])), 1)
+        self.assertEqual([argv[0] for argv, _ in self._over_the_limit([], shell=None)[0]], ["taskkill"])
+
+    @unittest.skipUnless(os.name == "posix", "process groups")
+    def test_elsewhere_the_environment_and_the_end_stay_as_they_were(self):
+        with patch.object(autopilot.subprocess, "run", side_effect=AssertionError("ran a helper")):
+            self.assertEqual(autopilot._run_group(["/bin/sh", "-c", 'echo "[$LITHERMES_RUN_ID]"'], self.ws, 10), (0, "[]\n"))
+            self.assertEqual(autopilot._run_group(["/bin/sh", "-c", "sleep 30"], self.ws, 0.3), (None, ""))
+
+    def _files(self):
+        for name in ("began.txt", "late.txt"):
+            (self.ws / name).unlink(missing_ok=True)
+        (self.ws / "late.mjs").write_text(
+            "import { writeFileSync } from 'node:fs';\nwriteFileSync('began.txt', 'x');\n"
+            "setTimeout(() => writeFileSync('late.txt', 'x'), 6000);\n",
+            encoding="utf-8",
+        )
+        (self.ws / "suite.mjs").write_text(
+            "import { spawnSync } from 'node:child_process';\nspawnSync("
+            f"{json.dumps(autopilot.posix_shell())}, ['-c', 'npm test'], {{ stdio: 'ignore' }});\n",
+            encoding="utf-8",
+        )
+        (self.ws / "package.json").write_text('{"name":"t","version":"1.0.0","scripts":{"test":"node late.mjs"}}', encoding="utf-8")
+
+    def _assert_all_ended(self, shown):
+        self.assertTrue((self.ws / "began.txt").exists(), f"{shown} never started its program")
+        time.sleep(6)
+        self.assertFalse((self.ws / "late.txt").exists(), f"what {shown} started went on after the limit")
+
+    @unittest.skipUnless(os.name == "nt" and autopilot.posix_shell(), "needs Windows with Git")
+    def test_windows_an_approved_step_ends_with_all_it_started(self):
+        for command in ("npm test", "bash -c 'node late.mjs & wait' & wait", "cd . && node late.mjs"):
+            with self.subTest(command):
+                self._files()
+                self.assertEqual(autopilot._run_x_shell(command, self.ws, time.monotonic() + 3), ("timed out", ""))
+                self._assert_all_ended(command)
+
+    @unittest.skipUnless(os.name == "nt" and autopilot.posix_shell(), "needs Windows with Git")
+    def test_windows_a_check_through_gits_sh_ends_with_all_it_started(self):
+        self._files()
+        with patch.dict(os.environ, {"LITHERMES_DONE_CHECK_TIMEOUT": "3"}):
+            self.assertEqual(autopilot.run_check("node suite.mjs", self.ws), {"status": "timeout"})
+        self._assert_all_ended("node suite.mjs")
 
 
 if __name__ == "__main__":
