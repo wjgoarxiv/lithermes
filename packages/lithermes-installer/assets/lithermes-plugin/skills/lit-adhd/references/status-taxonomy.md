@@ -10,6 +10,11 @@ with the words below and never invents a fifth.
 | `ended` | Quiet for longer than 15 minutes | ended | 끝남 |
 | `unknown` | The record held no timestamp | unknown | 모름 |
 
+A question nobody answered for 24 hours no longer makes its session `waiting-on-user`: the session reads
+`ended` and carries `unansweredDays` and `question`. The card lists it under `Next waiting`, the board under
+`Don't forget`, both with its age; the card never makes it the thing to do now, and it is never a lane at
+work. A paused bounded-work run keeps its session waiting whatever its age.
+
 `waitingReason` says why a session waits: `asked the user` or `bounded-work boundary`. Name it in the card's status cell when present: `waiting on you (bounded-work boundary)` / `나를 기다림 (멈춘 bounded-work)`.
 
 Order in the brief: waiting sessions first, then active, ended and unknown; newest first inside each group.

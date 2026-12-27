@@ -48,7 +48,7 @@ const LABELS = {
     reasons: { budget: '읽기 예산 초과', limit: '최대 개수 초과', unreadable: '읽을 수 없음', sessions: 'Hermes 세션 기록 없음', git: 'git 상태' },
     actions: {
       resume: (plan) => `${plan} 실행을 새 세션에 넘기기`,
-      answer: () => '기다리는 세션에 답하기',
+      answer: (question) => `기다리는 세션에 답하기${question ? `: ${question}` : ''}`,
       continue: (plan) => `${plan} 이어서 진행`,
       wait: (lanes) => `기다리기 — 다른 레인 ${lanes}개 작업 중`,
       startPlan: (plan) => `${plan} 실행 시작`,
@@ -77,6 +77,7 @@ const LABELS = {
     parked: (plan, count) => `${plan}의 보류된 단계 ${count}개 — lit approve 또는 lit deny?`,
     stale: (name, days) => `${name} 계획이 ${days}일째 그대로 — 계속할지 닫을지`,
     waitingAt: (where) => `${where} 세션이 답을 기다림`,
+    unanswered: (where, days, question) => `${where}에 ${days}일 전 남은 질문: ${question}`,
     more: (n) => `(+${n})`,
   },
   en: {
@@ -101,7 +102,7 @@ const LABELS = {
     reasons: { budget: 'read budget spent', limit: 'over the session cap', unreadable: 'unreadable', sessions: 'no Hermes session records', git: 'git state' },
     actions: {
       resume: (plan) => `hand the ${plan} run to a new session`,
-      answer: () => 'answer the waiting session',
+      answer: (question) => `answer the waiting session${question ? `: ${question}` : ''}`,
       continue: (plan) => `continue ${plan}`,
       wait: (lanes) => `wait — ${lanes} other lane(s) at work`,
       startPlan: (plan) => `start ${plan}`,
@@ -130,6 +131,7 @@ const LABELS = {
     parked: (plan, count) => `${count} parked step(s) in ${plan} — lit approve or lit deny?`,
     stale: (name, days) => `${name} untouched for ${days} days — keep or close?`,
     waitingAt: (where) => `the session in ${where} waits for an answer`,
+    unanswered: (where, days, question) => `left unanswered in ${where} ${days} day(s) ago: ${question}`,
     more: (n) => `(+${n})`,
   },
 };
@@ -180,7 +182,7 @@ export const RULES = Object.freeze([
   }],
   ['answer-session', (data) => {
     const session = waitingSessions(data)[0];
-    return session ? { code: 'NEEDS_YOU', kind: 'answer', where: placeOf(session.worktree) ?? session.id8, arg: null, type: null, fp: fingerprint(['answer', session.id8, session.last]), pre: "that session's last turn is the user's open question" } : null;
+    return session ? { code: 'NEEDS_YOU', kind: 'answer', where: placeOf(session.worktree) ?? session.id8, arg: session.question ? short(session.question) : null, type: null, fp: fingerprint(['answer', session.id8, session.last]), pre: "that session's last turn is the user's open question" } : null;
   }],
   ['continue-own-work', (data) => (data.next?.kind === 'continue-work' ? { code: 'ONE_ACTION', kind: 'continue', where: null, arg: planLabel(data.next.target?.plan), type: data.nextRecorded ? 'go' : null, fp: fingerprint(['continue', data.next.target]), pre: "this session's run is active" } : null)],
   ['other-lanes-at-work', (data) => (data.next?.kind === 'wait-lanes' ? { code: 'WAIT', kind: 'wait', where: null, arg: data.next.target?.lanes ?? data.lanes?.count ?? 1, type: null, fp: fingerprint(['wait', data.next.target?.lanes ?? null]), pre: 'another lane is at work here' } : null)],
@@ -204,6 +206,9 @@ const queueOf = (data, chosen, labels) => {
   }
   for (const work of data.startWork ?? []) if (work.parked > 0) items.push(`${labels.confirm}: ${labels.parked(planLabel(work.plan), work.parked)}`);
   for (const tree of data.gitState ?? []) if (tree.unpushed > 0) items.push(`${labels.confirm}: ${labels.push(placeOf(tree.worktree) ?? 'here', tree.unpushed)}`);
+  for (const session of data.sessions ?? []) {
+    if (!session.self && session.unansweredDays) items.push(labels.unanswered(placeOf(session.worktree) ?? session.id8, session.unansweredDays, short(session.question)));
+  }
   for (const plan of [...(data.stalePlans ?? [])].sort((a, b) => b.days - a.days)) items.push(labels.stale(planLabel(plan.plan), plan.days));
   return items;
 };

@@ -69,7 +69,7 @@ export const suggestNext = (data, sessionId) => {
   const waiting = sessions.filter((session) => session.status === 'waiting-on-user');
   const first = waiting.find((session) => session.sessionId === sessionId) ?? waiting[0];
   if (first) {
-    const question = (first.asked ?? []).filter((text) => text && text !== 'unknown').at(-1);
+    const question = first.question ?? (first.asked ?? []).filter((text) => text && text !== 'unknown').at(-1);
     const clipped = question ? clipToWidth(bare1(question), 90) : null;
     return { kind: 'suggest', label: `answer ${first.id8}`, say: `Answer ${first.id8} in chat${clipped ? `: "${clipped}"` : ''}`, command: null, source: 'waiting', ref: first.id8 };
   }

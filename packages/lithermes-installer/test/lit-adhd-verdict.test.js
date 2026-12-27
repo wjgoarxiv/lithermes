@@ -161,3 +161,94 @@ test("CLI --verdict prints the card and moves the per-user cursor outside the wo
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+const COLLECT = "../assets/lithermes-plugin/skills/lit-adhd/scripts/lib/collect.mjs";
+const AT = Date.parse(NOW);
+const HOUR = 3_600_000;
+// A long prompt whose question stands at its end, in bold, with more text after it.
+const LONG_QUESTION = `The notes are saved. ${"The checks passed and the draft is up to date. ".repeat(12)}\n\n**이제 초안을 발송할까요?** 그래야 다음 일을 할 수 있어요.`;
+
+// One other session whose last record is `question`, quiet for `quietMs`, and a plan nobody touched for ten days.
+// `paused` gives that session a bounded-work run that stopped when it ended.
+async function askedSession({ quietMs, question = LONG_QUESTION, paused = false }) {
+  const { collectAdhd } = await import(COLLECT);
+  const ws = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "lithermes-asked-")));
+  try {
+    fs.mkdirSync(path.join(ws, "plans"));
+    const plan = path.join(ws, "plans", "old-idea.md");
+    fs.writeFileSync(plan, "# Old idea\n\n- [ ] 1. Sketch it\n");
+    fs.utimesSync(plan, new Date(AT - 240 * HOUR), new Date(AT - 240 * HOUR));
+    if (paused) {
+      const work = path.join(ws, ".hermes", "lithermes", "work", "work-1");
+      fs.mkdirSync(work, { recursive: true });
+      fs.writeFileSync(path.join(work, "state.json"), JSON.stringify({ work_id: "work-1", status: "paused", revision: 2, active_session_id: "sess-asked-1", boundary: { id: "b-7", action: "continue-session" } }));
+    }
+    const last = (AT - quietMs) / 1000;
+    const db = path.join(ws, "state.db");
+    const sql = [
+      "CREATE TABLE sessions (id TEXT PRIMARY KEY, started_at REAL, ended_at REAL, last_activity_at REAL, cwd TEXT, git_branch TEXT, git_repo_root TEXT, message_count INTEGER, tool_call_count INTEGER, tool_names TEXT, title TEXT, display_name TEXT, archived INTEGER, hidden INTEGER);",
+      "CREATE TABLE messages (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT, role TEXT, content TEXT, tool_call_id TEXT, tool_calls TEXT, tool_name TEXT, timestamp REAL, active INTEGER);",
+      `INSERT INTO sessions VALUES ('sess-asked-1', ${last - 600}, NULL, ${last}, '${ws}', 'main', '', 1, 0, '[]', '', 'Send the draft', 0, 0);`,
+      `INSERT INTO messages (session_id, role, content, timestamp, active) VALUES ('sess-asked-1', 'user', '${question}', ${last}, 1);`,
+    ].join("\n");
+    assert.equal(spawnSync("sqlite3", [db], { input: sql, encoding: "utf8" }).status, 0);
+    const exec = (file, args, options) => execFileSync(file, args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], ...options });
+    const env = { PATH: process.env.PATH, HOME: ws, HERMES_SESSION_STORE: db };
+    const collect = (lang) => collectAdhd({ cwd: ws, here: true, exec, env, now: AT, sessionId: "me-session", record: false, lang });
+    const { board, ...data } = collect("en");
+    return { data, session: data.sessions[0], board, boardKo: collect("ko").board };
+  } finally {
+    fs.rmSync(ws, { recursive: true, force: true });
+  }
+}
+const needsStore = { skip: !hasSqlite3() && "sqlite3 not installed" };
+
+test("a fresh question stays the one action, and the card shows it although it ends a long text", needsStore, async () => {
+  const { renderVerdict } = await import(VERDICT);
+  const { data, session, board } = await askedSession({ quietMs: 23 * HOUR });
+  assert.equal(session.status, "waiting-on-user");
+  assert.equal(session.unansweredDays, undefined);
+  assert.equal(data.lanes.waiting, "sess-ask");
+  const { text, verdict } = renderVerdict(data, { lang: "en" });
+  assert.equal(verdict.rule, "answer-session");
+  assert.equal(verdict.waiting, 1);
+  assert.match(text, /answer the waiting session: 이제 초안을 발송할까요\? #/u);
+  assert.match(renderVerdict(data).text, /기다리는 세션에 답하기: 이제 초안을 발송할까요\? #/u);
+  assert.equal(board.now.detail, 'Question: "이제 초안을 발송할까요?"');
+});
+
+test("a question left for a day is listed with its age, never the action, a wait or a lane", needsStore, async () => {
+  const { renderVerdict } = await import(VERDICT);
+  for (const [quietMs, days] of [[24 * HOUR, 1], [53 * HOUR, 2]]) {
+    const { data, session, board, boardKo } = await askedSession({ quietMs });
+    assert.equal(session.status, "ended");
+    assert.equal(session.unansweredDays, days);
+    assert.equal(data.summary.waitingOnUser, 0);
+    assert.equal(data.lanes.count, 0);
+    const { text, verdict } = renderVerdict(data, { lang: "en" });
+    assert.equal(verdict.action, null, text);
+    assert.equal(verdict.waiting, 0);
+    assert.match(text, new RegExp(`^Next waiting: left unanswered in \\S+ ${days} day\\(s\\) ago: 이제 초안을 발송할까요\\? · old-idea untouched for 10 days`, "mu"));
+    assert.match(renderVerdict(data).text, new RegExp(`^다음 대기: \\S+에 ${days}일 전 남은 질문: 이제 초안을 발송할까요\\? · old-idea 계획이 10일째`, "mu"));
+    assert.equal(board.counts.waiting, 0);
+    assert.equal(board.reminders[0], `🕰️ "Send the draft" was left with a question ${days} day(s) ago: "이제 초안을 발송할까요?" → answer it there if it still matters`);
+    assert.match(board.reminders[1], /^🕰️ Plan untouched for 10 days/u);
+    assert.equal(boardKo.reminders[0], `🕰️ "Send the draft" 세션에 ${days}일 전 남은 질문: "이제 초안을 발송할까요?" → 아직 필요하면 그 세션 창에서 답하기`);
+  }
+});
+
+test("control: a run paused days ago keeps waiting, and its session is not listed twice", needsStore, async () => {
+  const { renderVerdict } = await import(VERDICT);
+  const { data, session } = await askedSession({ quietMs: 53 * HOUR, paused: true });
+  assert.equal(session.status, "waiting-on-user");
+  assert.equal(session.waitingReason, "bounded-work boundary");
+  const { text, verdict } = renderVerdict(data, { lang: "en" });
+  assert.equal(verdict.rule, "resume-ended-run");
+  assert.doesNotMatch(text, /left unanswered/u);
+});
+
+test("a secret inside the question is masked before the question is cut out", needsStore, async () => {
+  const { data } = await askedSession({ quietMs: HOUR, question: "Shall I deploy with api_token=s3cr3t-question-value-42 now?" });
+  assert.doesNotMatch(JSON.stringify(data), /s3cr3t-question/u);
+  assert.match(data.sessions[0].question, /\[redacted\].*\?$/u);
+});

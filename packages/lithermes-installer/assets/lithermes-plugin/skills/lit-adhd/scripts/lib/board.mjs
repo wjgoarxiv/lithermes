@@ -152,7 +152,7 @@ const milestonesOf = (data) => {
 const otherSessions = (data) => (data.sessions ?? []).filter((session) => !session.self);
 const sessionGoal = (session) => clipToWidth(plain(session.title && session.title !== 'unknown' ? session.title : (session.asked ?? [])[0] ?? 'a session'), NAME_COLS);
 const questionOf = (session) => {
-  const text = (session.asked ?? []).filter((item) => item && item !== 'unknown').at(-1);
+  const text = session.question ?? (session.asked ?? []).filter((item) => item && item !== 'unknown').at(-1);
   return text ? clipToWidth(plain(text), 70) : null;
 };
 
@@ -206,6 +206,7 @@ const T = {
     rUncommitted: (n, wt) => `💾 ${n} uncommitted change${n === 1 ? '' : 's'} (${wt}) → review, then commit or discard`,
     rUnpushed: (n, wt) => `📤 ${n} unpushed commit${n === 1 ? '' : 's'} (${wt}) → decide whether to push`,
     rLanes: (n) => `🏃 ${n} lane${n === 1 ? '' : 's'} still working → do not type \`go\` until they finish`,
+    rUnanswered: (goal, days, question) => `🕰️ "${goal}" was left with a question ${days} day(s) ago: "${question}" → answer it there if it still matters`,
     rStale: (days, name, more) => `🕰️ Plan untouched for ${days} days: ${name}${more ? ` (+${more} more)` : ''} → decide whether to resume it or drop it`,
     rHandoff: (item) => `📌 HANDOFF next: ${item} → decide whether to pick it up`,
   },
@@ -229,6 +230,7 @@ const T = {
     rUncommitted: (n, wt) => `💾 커밋 안 된 변경 ${n}개 (${wt}) → 확인하고 커밋하거나 되돌리기`,
     rUnpushed: (n, wt) => `📤 push 안 된 커밋 ${n}개 (${wt}) → push할지 정하기`,
     rLanes: (n) => `🏃 아직 일하는 레인 ${n}개 → 끝날 때까지 \`go\` 치지 않기`,
+    rUnanswered: (goal, days, question) => `🕰️ "${goal}" 세션에 ${days}일 전 남은 질문: "${question}" → 아직 필요하면 그 세션 창에서 답하기`,
     rStale: (days, name, more) => `🕰️ ${days}일째 멈춘 계획: ${name}${more ? ` (외 ${more}개)` : ''} → 이어 할지, 접을지 정하기`,
     rHandoff: (item) => `📌 HANDOFF 다음 할 일: ${item} → 이어 할지 정하기`,
   },
@@ -328,6 +330,9 @@ const remindersOf = (data, milestones, now, lang) => {
   }
   const working = workingLanes(data);
   if (working > 0) out.push(t.rLanes(working));
+  for (const session of otherSessions(data)) {
+    if (session.unansweredDays) out.push(t.rUnanswered(sessionGoal(session), session.unansweredDays, questionOf(session)));
+  }
   const stale = data.stalePlans ?? [];
   if (stale.length) {
     const first = stale[0];

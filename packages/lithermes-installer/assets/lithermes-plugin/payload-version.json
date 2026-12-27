@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-12-27T13:55:43.830Z",
+  "syncedAt": "2026-12-27T15:16:23.587Z",
   "source": "bundled-payload",
-  "sourceHash": "ac1fac400ee1b05dfde7584ac3c0f9ff72a6f7f3271e237dc7912694a3e1c9be",
+  "sourceHash": "f98ea432725808518ed8db5abd56b62ddf3738fd9270268a17549d7a7d2063dd",
   "files": [
     {
       "path": "NOTICE.md",
@@ -781,7 +781,7 @@
     },
     {
       "path": "skills/lit-adhd/references/status-taxonomy.md",
-      "sha256": "5ae0fa8cb244c2cd2929086ce89ff6ef89e93b91acf07ef100a590211a9dece7"
+      "sha256": "d6eaeb534ff91bf5ac923b5870d5718399b7190e84fadd8fdcc9078a973dbf62"
     },
     {
       "path": "skills/lit-adhd/scripts/adhd.mjs",
@@ -789,11 +789,11 @@
     },
     {
       "path": "skills/lit-adhd/scripts/lib/board.mjs",
-      "sha256": "07e0f54aa575db7b28936d0a8e614d3c9b499f2fa4473565c84db79167bd1e63"
+      "sha256": "b2223e9d8dd5467e0a9b7e6d4992242eec527b57256a641c042b02e5b3797751"
     },
     {
       "path": "skills/lit-adhd/scripts/lib/collect.mjs",
-      "sha256": "22894c03c68369c190cf2ffb23da41dbf85e8bcd2caa8c7a2e4f22bfef1b4c7d"
+      "sha256": "cbbd055f58b97531c71cbbfc7d8d2db5a3ad3bfdb22a8b313336bfbd57f85f80"
     },
     {
       "path": "skills/lit-adhd/scripts/lib/gauge.mjs",
@@ -801,11 +801,11 @@
     },
     {
       "path": "skills/lit-adhd/scripts/lib/hermes-sessions.mjs",
-      "sha256": "214e2558f74d7e4772b06c0eac9e30af91a326cdccda35f82cd05f177f1041e4"
+      "sha256": "54d5efdbf9de499d4de676d36b4158ab1842d905f47e5555768c03ab386b99b0"
     },
     {
       "path": "skills/lit-adhd/scripts/lib/next-step.mjs",
-      "sha256": "1d4c74bc0cdf171cac4b032f6c35d766115d34dfe4d00b455cf56eecb1d781a4"
+      "sha256": "be0e664c0c7a46dee44a828a529c858e8e8b5a84586012d97a00679a5c192013"
     },
     {
       "path": "skills/lit-adhd/scripts/lib/plan-task-rows.mjs",
@@ -821,7 +821,7 @@
     },
     {
       "path": "skills/lit-adhd/scripts/lib/verdict.mjs",
-      "sha256": "7c60a03e7497597830fde5e0609794f52922f46b0fe8f4da467965357c66566f"
+      "sha256": "76e42e6919c072dd3ec081bc17bf307412495a5967ec42880796564f81324744"
     },
     {
       "path": "skills/lit-brainstorm/SKILL.md",

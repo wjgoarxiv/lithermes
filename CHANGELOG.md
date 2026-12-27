@@ -4,6 +4,10 @@ All notable changes to LitHermes are documented here. Older entries are kept as
 neutral summaries so release history remains useful without carrying retired
 identity or source-provenance tokens in tracked files.
 
+## [Unreleased]
+
+- `lit now` in a new session no longer names a question from days ago as the one thing to do. After a day without an answer the question moves to the "next waiting" line with its age, and its session no longer counts as waiting or as another one at work. For a fresh question the card now shows the question itself, also when it stands at the end of a long text.
+
 ## [1.1.21] - 2026-12-27
 
 - On Windows, when a step you approved or the check that ends a run takes too long and is stopped, everything it started is stopped too. Before, a program started through `npm test` or `bash` in Git for Windows could go on running after the answer said "timed out", and the answer came seconds late.

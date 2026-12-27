@@ -506,6 +506,7 @@ export const collectAdhd = ({
     if (work?.status === 'paused') {
       session.status = 'waiting-on-user';
       session.waitingReason = 'bounded-work boundary';
+      delete session.unansweredDays;
     }
     const top = work;
     session.progress = top?.progress ?? progressOf(null, null);
