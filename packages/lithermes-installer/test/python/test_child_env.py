@@ -304,5 +304,20 @@ class ProgramStartTests(unittest.TestCase):
         self.assertEqual(start(["node", "ok.mjs"], windows=True), ["node", "ok.mjs"])
 
 
+class PosixShellTests(unittest.TestCase):
+    def test_windows_takes_the_sh_of_git_and_never_cmd(self) -> None:
+        git = r"C:\Program Files\Git"
+        path = r"C:\Windows\System32;" + git + r"\cmd"
+
+        def shell(*files: str, path: str = path) -> str | None:
+            return child_env.posix_shell(windows=True, path=path, exists=lambda file: file in files)
+
+        self.assertEqual(shell(git + r"\cmd\git.exe", git + r"\bin\sh.exe"), git + r"\bin\sh.exe")
+        self.assertEqual(shell(r"D:\msys\sh.exe", path=r"D:\msys"), r"D:\msys\sh.exe")
+        self.assertIsNone(shell(r"C:\Windows\System32\bash.exe", r"C:\Windows\System32\cmd.exe"))
+        self.assertIsNone(child_env.posix_shell(windows=True, path=".;tools", exists=lambda file: True))
+        self.assertEqual(child_env.posix_shell(windows=False), "/bin/sh")
+
+
 if __name__ == "__main__":
     unittest.main()

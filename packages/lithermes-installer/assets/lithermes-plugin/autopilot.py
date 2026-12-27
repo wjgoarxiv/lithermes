@@ -52,7 +52,7 @@ try:
     from . import plain_forms as plain
     from . import start_work_snapshot as snap
     from . import zero_touch as zt
-    from .child_env import program_start, scrubbed_env
+    from .child_env import posix_shell, program_start, scrubbed_env
     from .core_plans import FINAL_VERIFIER_ROW, IMPLEMENTATION_ROW, PLAN_CHECK_HELPER_LINE, SCOPE_ROOT_LINE, _outside_fence_lines
     from .core_runtime import get_hermes_home, lithermes_dir, record_event, utc_now
     from .redaction import redact_command
@@ -64,7 +64,7 @@ except (ImportError, ModuleNotFoundError):
     import plain_forms as plain
     import start_work_snapshot as snap
     import zero_touch as zt
-    from child_env import program_start, scrubbed_env
+    from child_env import posix_shell, program_start, scrubbed_env
     from core_plans import FINAL_VERIFIER_ROW, IMPLEMENTATION_ROW, PLAN_CHECK_HELPER_LINE, SCOPE_ROOT_LINE, _outside_fence_lines
     from core_runtime import get_hermes_home, lithermes_dir, record_event, utc_now
     from redaction import redact_command
@@ -3030,7 +3030,7 @@ def _run_b_native(command: str, cwd: Path, deadline: float) -> tuple[bool, str]:
 
 
 def _run_x_shell(command: str, cwd: Path, deadline: float) -> tuple[str, str]:
-    """Replay one approved [X] command through the system shell, in its own process group.
+    """Replay one approved [X] command through a POSIX shell, in its own process group.
 
     It gets the plugin's minimal environment, never the host's provider keys, so a
     command that needs a key or an SSH agent fails and stays parked for the user.
@@ -3038,11 +3038,10 @@ def _run_x_shell(command: str, cwd: Path, deadline: float) -> tuple[str, str]:
     remaining = deadline - time.monotonic()
     if remaining <= 0:
         return "timed out", ""
-    if os.name == "posix":
-        argv = ["/bin/sh", "-c", command]
-    else:
-        argv = [os.environ.get("COMSPEC") or "cmd.exe", "/d", "/s", "/c", command]
-    code, output = _run_group(argv, cwd, remaining)
+    shell = posix_shell()
+    if shell is None:
+        return "was not started: Windows needs the sh of Git for Windows here", ""
+    code, output = _run_group([shell, "-c", command], cwd, remaining)
     if code is None:
         return "timed out", ""
     return ("ok" if code == 0 else f"exit {code}"), output

@@ -8,9 +8,10 @@ needs a credential, so each is given this allowlisted copy instead.
 
 from __future__ import annotations
 
+import ntpath
 import os
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 
 ESSENTIAL_NAMES = frozenset(
     {
@@ -64,3 +65,27 @@ def program_start(argv: list[str], *, windows: bool | None = None) -> list[str]:
     if not all(re.fullmatch(r"[A-Za-z0-9_./:=@,+-]+", word) for word in argv[1:]):
         return argv
     return ["cmd.exe", "/d", "/s", "/c", " ".join(argv)]
+
+
+def posix_shell(
+    *, windows: bool | None = None, path: str | None = None, exists: Callable[[str], bool] = os.path.isfile
+) -> str | None:
+    """The shell an approved step runs in, which the guard and the user read as a POSIX command.
+
+    On Windows that is the ``sh.exe`` on PATH or the one Git for Windows ships beside ``git.exe``, and ``None`` when
+    there is none: cmd.exe reads the same text differently (``'a & b'`` starts ``b``).
+    """
+
+    if not (os.name == "nt" if windows is None else windows):
+        return "/bin/sh"
+    for folder in (os.environ.get("PATH", "") if path is None else path).split(";"):
+        if not ntpath.isabs(folder):
+            continue
+        places = [ntpath.join(folder, "sh.exe")]
+        if exists(ntpath.join(folder, "git.exe")):
+            parent = ntpath.dirname(folder.rstrip("\\/"))
+            places += [ntpath.join(parent, "bin", "sh.exe"), ntpath.join(parent, "usr", "bin", "sh.exe")]
+        for place in places:
+            if exists(place):
+                return place
+    return None
