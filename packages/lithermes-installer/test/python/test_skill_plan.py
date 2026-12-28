@@ -323,6 +323,7 @@ class LoadOrSkip(NaturalRoutingCase):
 
         skill_plan.remember("lo-6", self._plan("debugging"))
         self.assertIsNone(skill_plan.missing("lo-6", "Which log should I read first?"))
+        self.assertIsNone(skill_plan.missing("lo-6", "Two logs exist.\n\n**Which log should I read first?**"))
         self.assertEqual(skill_plan.missing("lo-6", "Done."), ["debugging"])
         self.assertEqual(skill_plan.missing("lo-6", "Done."), [])
 

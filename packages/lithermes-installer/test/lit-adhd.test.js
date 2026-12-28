@@ -552,7 +552,7 @@ test("a lane waiting on the user is the step to answer while lanes work", { skip
     const db = path.join(ws, "state.db");
     writeFixtureDb(db, ws);
     const now = Math.floor(Date.now() / 1000);
-    const sql = `INSERT INTO messages (session_id, role, content, timestamp, active) VALUES ('sess-active-1', 'user', 'Which port should it bind?', ${now - 30}, 1);`;
+    const sql = `INSERT INTO messages (session_id, role, content, timestamp, active) VALUES ('sess-active-1', 'assistant', 'Which port should it bind?', ${now - 30}, 1);`;
     assert.equal(spawnSync("sqlite3", [db], { input: sql, encoding: "utf8" }).status, 0);
     const { data, text } = await collectWith(ws, { store: db, sessionId: "me-session" });
     assert.equal(data.lanes.count, 1);

@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-12-27T22:06:33.017Z",
+  "syncedAt": "2026-12-28T00:41:16.830Z",
   "source": "bundled-payload",
-  "sourceHash": "532a4d61272704812c128de4426c30558e2324107fe17691bbadd1e987f1a347",
+  "sourceHash": "f5ff3e7d2946b30c962e6e960fb240bc7f705c4fba006ef6cb6e41a4403a8f51",
   "files": [
     {
       "path": "NOTICE.md",
@@ -397,7 +397,7 @@
     },
     {
       "path": "skill_plan.py",
-      "sha256": "271177b3ef383d1b1dd00853bcaa488abbb679f1d8d7cb598ef039256de00d17"
+      "sha256": "0dd3d937e43156f9cb9b19ef06096c6cd1c95395b14838bf58e5357afb088142"
     },
     {
       "path": "skills/autoconference/LICENSE",
@@ -781,7 +781,7 @@
     },
     {
       "path": "skills/lit-adhd/references/status-taxonomy.md",
-      "sha256": "d6eaeb534ff91bf5ac923b5870d5718399b7190e84fadd8fdcc9078a973dbf62"
+      "sha256": "bc2feca2b30a13a21b7688de567bf28b22b9142f7c72433b9d6d3928c5861c8d"
     },
     {
       "path": "skills/lit-adhd/scripts/adhd.mjs",
@@ -801,7 +801,7 @@
     },
     {
       "path": "skills/lit-adhd/scripts/lib/hermes-sessions.mjs",
-      "sha256": "54d5efdbf9de499d4de676d36b4158ab1842d905f47e5555768c03ab386b99b0"
+      "sha256": "e84ab2194e101112991ec20f4485f1bb4162a43c38d98e7b19b187959495941f"
     },
     {
       "path": "skills/lit-adhd/scripts/lib/next-step.mjs",

@@ -62,7 +62,7 @@ function writeWaitingStore(db, ws) {
     "CREATE TABLE sessions (id TEXT PRIMARY KEY, started_at REAL, ended_at REAL, last_activity_at REAL, cwd TEXT, git_branch TEXT, git_repo_root TEXT, message_count INTEGER, tool_call_count INTEGER, tool_names TEXT, title TEXT, display_name TEXT, archived INTEGER, hidden INTEGER);",
     "CREATE TABLE messages (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT, role TEXT, content TEXT, tool_call_id TEXT, tool_calls TEXT, tool_name TEXT, timestamp REAL, active INTEGER);",
     `INSERT INTO sessions VALUES ('sess-wait-0001-uuid', ${now - 1800}, NULL, ${now - 30}, '${ws}', 'main', '', 2, 0, '[]', '', 'Pick the board port', 0, 0);`,
-    `INSERT INTO messages (session_id, role, content, timestamp, active) VALUES ('sess-wait-0001-uuid', 'user', 'Which port should the board bind?', ${now - 30}, 1);`,
+    `INSERT INTO messages (session_id, role, content, timestamp, active) VALUES ('sess-wait-0001-uuid', 'assistant', 'Which port should the board bind?', ${now - 30}, 1);`,
   ].join("\n");
   const r = spawnSync("sqlite3", [db], { input: sql, encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);

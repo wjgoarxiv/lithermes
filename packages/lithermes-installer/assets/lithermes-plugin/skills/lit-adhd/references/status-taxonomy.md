@@ -5,7 +5,7 @@ with the words below and never invents a fifth.
 
 | Status | Set when | English | 한국어 |
 | --- | --- | --- | --- |
-| `waiting-on-user` | The last record is the user asking something (a closing `?`, `확인해 주세요`, `할까요`…), or the session holds a paused bounded-work run (only an older state can still say so: a run whose session ended has no owner) | waiting on you | 나를 기다림 |
+| `waiting-on-user` | The last record is the assistant asking something (a closing `?`, `확인해 주세요`, `할까요`…), or the session holds a paused bounded-work run (only an older state can still say so: a run whose session ended has no owner) | waiting on you | 나를 기다림 |
 | `active` | A session write within the last 15 minutes and not waiting | active | 진행 중 |
 | `ended` | Quiet for longer than 15 minutes | ended | 끝남 |
 | `unknown` | The record held no timestamp | unknown | 모름 |

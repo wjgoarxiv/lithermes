@@ -165,12 +165,13 @@ test("CLI --verdict prints the card and moves the per-user cursor outside the wo
 const COLLECT = "../assets/lithermes-plugin/skills/lit-adhd/scripts/lib/collect.mjs";
 const AT = Date.parse(NOW);
 const HOUR = 3_600_000;
-// A long prompt whose question stands at its end, in bold, with more text after it.
+// A long reply whose question stands at its end, in bold, with more text after it.
 const LONG_QUESTION = `The notes are saved. ${"The checks passed and the draft is up to date. ".repeat(12)}\n\n**이제 초안을 발송할까요?** 그래야 다음 일을 할 수 있어요.`;
 
 // One other session whose last record is `question`, quiet for `quietMs`, and a plan nobody touched for ten days.
 // `paused` gives that session a bounded-work run that stopped when it ended.
-async function askedSession({ quietMs, question = LONG_QUESTION, paused = false }) {
+// `role` says who wrote that record, `after` a record the user wrote next.
+async function askedSession({ quietMs, question = LONG_QUESTION, paused = false, role = "assistant", after }) {
   const { collectAdhd } = await import(COLLECT);
   const ws = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "lithermes-asked-")));
   try {
@@ -189,7 +190,8 @@ async function askedSession({ quietMs, question = LONG_QUESTION, paused = false 
       "CREATE TABLE sessions (id TEXT PRIMARY KEY, started_at REAL, ended_at REAL, last_activity_at REAL, cwd TEXT, git_branch TEXT, git_repo_root TEXT, message_count INTEGER, tool_call_count INTEGER, tool_names TEXT, title TEXT, display_name TEXT, archived INTEGER, hidden INTEGER);",
       "CREATE TABLE messages (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT, role TEXT, content TEXT, tool_call_id TEXT, tool_calls TEXT, tool_name TEXT, timestamp REAL, active INTEGER);",
       `INSERT INTO sessions VALUES ('sess-asked-1', ${last - 600}, NULL, ${last}, '${ws}', 'main', '', 1, 0, '[]', '', 'Send the draft', 0, 0);`,
-      `INSERT INTO messages (session_id, role, content, timestamp, active) VALUES ('sess-asked-1', 'user', '${question}', ${last}, 1);`,
+      `INSERT INTO messages (session_id, role, content, timestamp, active) VALUES ('sess-asked-1', 'user', 'write the draft', ${last - 300}, 1), ('sess-asked-1', '${role}', '${question}', ${last - 1}, 1);`,
+      ...(after ? [`INSERT INTO messages (session_id, role, content, timestamp, active) VALUES ('sess-asked-1', 'user', '${after}', ${last}, 1);`] : []),
     ].join("\n");
     assert.equal(spawnSync("sqlite3", [db], { input: sql, encoding: "utf8" }).status, 0);
     const exec = (file, args, options) => execFileSync(file, args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], ...options });
@@ -215,6 +217,24 @@ test("a fresh question stays the one action, and the card shows it although it e
   assert.match(text, /answer the waiting session: 이제 초안을 발송할까요\? #/u);
   assert.match(renderVerdict(data).text, /기다리는 세션에 답하기: 이제 초안을 발송할까요\? #/u);
   assert.equal(board.now.detail, 'Question: "이제 초안을 발송할까요?"');
+});
+
+test("a question set in bold or italics waits like a plain one, and is shown without the marks", needsStore, async () => {
+  for (const mark of ["**", "*", "__"]) {
+    const { session } = await askedSession({ quietMs: HOUR, question: `All saved.\n\n${mark}Shall I send it?${mark}` });
+    assert.equal(session.status, "waiting-on-user", mark);
+    assert.equal(session.question, "Shall I send it?");
+  }
+});
+
+test("control: the user's own question waits on the assistant, and an answered one waits on nobody", needsStore, async () => {
+  for (const asked of [{ question: "Is the draft ready?", role: "user" }, { question: "Shall I send it?", after: "yes" }]) {
+    const { data, session } = await askedSession({ quietMs: HOUR, ...asked });
+    assert.equal(session.status, "ended");
+    assert.equal(session.question, undefined);
+    assert.equal(data.summary.waitingOnUser, 0);
+    assert.equal((await askedSession({ quietMs: 53 * HOUR, ...asked })).session.unansweredDays, undefined);
+  }
 });
 
 test("a question left for a day is listed with its age, never the action, a wait or a lane", needsStore, async () => {

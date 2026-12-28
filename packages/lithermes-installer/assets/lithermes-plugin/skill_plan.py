@@ -537,7 +537,7 @@ def missing(session_id: object, reply: object) -> list[str] | None:
     if watch is None:
         return []
     text = str(reply or "").rstrip()
-    if text.endswith(("?", "？")):
+    if text.rstrip("*_ \t\r\n").endswith(("?", "？")):
         return None
     del _WATCH[sid]
     settled = set(_SKIP_LINE.findall(text)) | _decided(text, watch.cored)

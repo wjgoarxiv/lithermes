@@ -57,16 +57,16 @@ const clip = (text, max) => {
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
 };
 
-// The last assistant or user turn asking something reads as waiting on the user. A `?` glyph must
-// never reach the brief, so the test looks at the raw text and the brief only names the reason.
-const WAITING_TEXT = /[?？]\s*$|`?lit approve`?|`?lit deny`?|승인해\s*주|확인해\s*주|괜찮을까요|할까요/iu;
+// An assistant turn that closes by asking something reads as waiting on the user. The user's own closing
+// question waits on the assistant, so it never counts.
+const WAITING_TEXT = /[?？][\s*_]*$|`?lit approve`?|`?lit deny`?|승인해\s*주|확인해\s*주|괜찮을까요|할까요/iu;
 
 /** The last question in a text's final 400 characters, without Markdown emphasis, or null. */
 const closingQuestion = (text) => {
   const parts = text.replace(/\*\*|__|`/gu, '').split(/(?<=[.!?？。])\s+|\n+/u);
   let after = 0;
   for (const part of parts.reverse()) {
-    if (/[?？]\s*$/u.test(part)) return part.replace(/^[\s>#*-]+/u, '');
+    if (/[?？][\s*_]*$/u.test(part)) return part.replace(/^[\s>#*_-]+|[\s*_]+$/gu, '');
     after += part.length;
     if (after > 400) return null;
   }
@@ -174,7 +174,7 @@ export const hermesSessionRecord = (entry, messages, { redact = (text) => text, 
   }
   const title = row.display_name || row.title || prompts[0] || 'unknown';
   const asked = [...new Set([prompts[0], prompts.at(-1)].filter(Boolean))].slice(0, 2).map((text) => clip(redact(text), 160));
-  const asking = lastEntry?.role === 'user' && WAITING_TEXT.test(lastEntry.text.slice(-400));
+  const asking = lastEntry?.role === 'assistant' && WAITING_TEXT.test(lastEntry.text.slice(-400));
   // A question left for a day keeps its age but no longer holds the session as waiting: it has
   // often been settled elsewhere since.
   const quietDays = last === null ? 0 : Math.floor((now - last) / DAY_MS);
