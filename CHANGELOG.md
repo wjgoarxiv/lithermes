@@ -4,7 +4,7 @@ All notable changes to LitHermes are documented here. Older entries are kept as
 neutral summaries so release history remains useful without carrying retired
 identity or source-provenance tokens in tracked files.
 
-## [Unreleased]
+## [1.1.23] - 2026-12-28
 
 - `lit now` now finds the question the assistant closed with, also in bold or italics (`**Shall I push it?**`), and says that session waits for you. Before, it only looked at your own last message: your question counted as one you had to answer, and the assistant's was missed. The skill check at the end of a turn lets such a question pass too.
 
