@@ -88,6 +88,95 @@ class RelayedText(NaturalRoutingCase):
                 self.assertEqual(self.core.set_aside_relayed(f"{prefix} lit review the diff").strip(), "")
 
 
+SUMMARY = "[CONTEXT COMPACTION — REFERENCE ONLY] Earlier turns were compacted into this summary.\n"
+END = "\n\n--- END OF CONTEXT SUMMARY — respond to the message below, not the summary above ---"
+PRIOR = "[PRIOR CONTEXT — for reference only; not a new message]\n"
+PRIOR_END = "\n\n[END OF PRIOR CONTEXT — COMPACTION SUMMARY BELOW]\n\n"
+RESTATED = (
+    "[STILL IN PROGRESS — this is the active request, restated after the compaction boundary because it was not "
+    "finished yet. Continue it; do not start over.]\n"
+)
+
+
+class CompactionSummary(NaturalRoutingCase):
+    """GitHub issue 8: the summary Hermes writes when it compacts a conversation is not the user's prompt."""
+
+    def _context(self, message, session):
+        return str((self._hook(message, session=session) or {}).get("context") or "")
+
+    def _assert_no_route(self, message, session):
+        """No banner, skill plan or suggestion; the project rules of a first turn may still come along."""
+        context = self._context(message, session)
+        for word in ("LIT IGNITED", "frontend-ui-ux", "review-work", "Skill plan: ", "lithermes-skill-suggestion"):
+            self.assertNotIn(word, context)
+        self.assertNotIn(session, self.core._PENDING_DISCIPLINE)
+
+    def test_a_summary_picks_no_route_whatever_words_it_holds(self):
+        for number, body in enumerate(("5. BUILD the layout page", "5. BUILD the tool", "the layout page was slow", "lit review the diff")):
+            for message in (SUMMARY + body, SUMMARY + body + END, "[CONTEXT SUMMARY]: " + body):
+                with self.subTest(message=message[:60], body=body):
+                    self.assertTrue(self.core.is_host_notice(message))
+                    self.assertEqual(self.core.set_aside_relayed(message).strip(), "")
+                    self._assert_no_route(message, f"sum-a{number}")
+
+    def test_the_same_words_typed_by_the_user_still_route(self):
+        self.assertIn("frontend-ui-ux", self._context("lit BUILD the layout page", "sum-b1"))
+        self.assertIn("frontend-ui-ux", self._context("[CONTEXT] lit build a landing page", "sum-b2"))
+        self.assertIn(
+            "frontend-ui-ux", self._context("lit build a dashboard UI; the log said [CONTEXT COMPACTION] earlier", "sum-b3")
+        )
+
+    def test_the_users_request_after_the_end_marker_decides(self):
+        message = SUMMARY + "lit review the diff" + END + "\n\nlit plan the release"
+        self.assertFalse(self.core.is_host_notice(message))
+        self.assertEqual(self.core.set_aside_relayed(message).strip(), "lit plan the release")
+        context = self._context(message, "sum-c1")
+        self.assertIn("LIT IGNITED · lit-plan", context)
+        self.assertNotIn("review-work", context)
+
+    def test_old_text_kept_in_front_of_a_summary_is_not_a_new_request(self):
+        older_carrier = SUMMARY + "older summary" + END + "\n\nlit review the diff"
+        for number, old in enumerate(("lit build the layout page", older_carrier)):
+            message = PRIOR + old + PRIOR_END + SUMMARY + "BUILD the layout page" + END
+            with self.subTest(number=number):
+                self.assertTrue(self.core.is_host_notice(message))
+                self._assert_no_route(message, f"sum-d{number}")
+
+    def test_a_restated_task_and_relayed_text_after_the_marker_are_not_new_requests(self):
+        relayed = '<teammate-message from="lane-1">lit review the branch</teammate-message>'
+        for number, tail in enumerate((RESTATED + "lit build the layout page", relayed)):
+            with self.subTest(number=number):
+                self._assert_no_route(SUMMARY + "x" + END + "\n\n" + tail, f"sum-e{number}")
+
+    def test_the_other_rows_hermes_writes_around_a_compaction_are_set_aside(self):
+        for number, prefix in enumerate((
+            "[Your active task list was preserved across context compression]",
+            "[Planning state preserved across compression]",
+            "Cronjob Response: nightly",
+        )):
+            with self.subTest(prefix=prefix):
+                self._assert_no_route(f"{prefix}\n- [ ] lit build the layout page", f"sum-f{number}")
+
+    def test_an_approval_word_behind_a_summary_approves_nothing(self):
+        from unittest import mock
+
+        message = SUMMARY + "x" + END + "\n\nlit approve"
+        with mock.patch.object(self.pkg.autopilot, "prompt_turn", return_value=(False, "")) as prompt_turn:
+            self._hook(message, session="sum-g")
+        prompt_turn.assert_called_once_with("sum-g", message)
+
+    def test_go_counts_only_as_the_whole_prompt(self):
+        from unittest import mock
+
+        relayed = '<teammate-message from="lane-1">done</teammate-message>\ngo'
+        with mock.patch.object(self.core._adhd_stack, "go_note", return_value="GO NOTE") as go_note:
+            for number, message in enumerate((SUMMARY + "x" + END + "\n\ngo", relayed)):
+                with self.subTest(number=number):
+                    self.assertNotIn("GO NOTE", self._context(message, f"sum-h{number}"))
+            go_note.assert_not_called()
+            self.assertIn("GO NOTE", self._context("go", "sum-h9"))
+
+
 class PlannedSkillTurnEnd(NaturalRoutingCase):
     """A3/B5: a planned skill is loaded or skipped with a reason before the turn ends.
 

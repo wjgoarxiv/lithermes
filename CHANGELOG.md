@@ -4,6 +4,11 @@ All notable changes to LitHermes are documented here. Older entries are kept as
 neutral summaries so release history remains useful without carrying retired
 identity or source-provenance tokens in tracked files.
 
+## [Unreleased]
+
+- The summary Hermes writes when it compacts a long conversation can no longer start a LitHermes workflow. When that summary reached LitHermes as if you had typed it, a line such as "BUILD the layout page" in it could pick a skill by itself. Now only the words behind the summary's end marker count as yours, and a task Hermes repeats there is not taken as a new request. Thanks to the user who reported it (issue 8).
+- `go` counts as your answer only when it is the whole message.
+
 ## [1.1.23] - 2026-12-28
 
 - `lit now` now finds the question the assistant closed with, also in bold or italics (`**Shall I push it?**`), and says that session waits for you. Before, it only looked at your own last message: your question counted as one you had to answer, and the assistant's was missed. The skill check at the end of a turn lets such a question pass too.

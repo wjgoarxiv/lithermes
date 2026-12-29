@@ -1858,8 +1858,10 @@ def pre_llm_call(**kwargs: Any) -> dict[str, str] | None:
     if consent_note:
         return {"context": consent_note}
     # Routing, the `lit +x` hatch and the plan read only the user's own words.
+    # `go` still answers only as the whole prompt, so the route also gets the prompt as it came.
+    typed = message
     message = set_aside_relayed(message)
-    kwargs = {**kwargs, "user_message": message}
+    kwargs = {**kwargs, "user_message": message, "typed_message": typed}
     visible = strip_markdown_code(message, preserve_offsets=True)
     hatch = _skill_plan.parse_skill_hatch(visible, message)
     if hatch is not None:
@@ -1910,13 +1912,35 @@ def _with_route_line(result: dict[str, str], line: str) -> dict[str, str]:
 
 
 # Text Hermes itself injects as a user-role message: async delegate_task results, background
-# notices, system rows. None of it is the user's prompt, so it never picks a route, a skill
-# plan or a consent answer; the turn keeps the route the user's own prompt chose.
-_HOST_NOTICE = re.compile(r"^\[(?:ASYNC DELEGATION\b|IMPORTANT: Background|OUT-OF-BAND|System:)")
+# notices, system rows, the task and planning rows kept across a compaction. None of it is the
+# user's prompt, so it never picks a route, a skill plan or a consent answer; the turn keeps the
+# route the user's own prompt chose.
+_HOST_NOTICE = re.compile(
+    r"^(?:\[(?:ASYNC DELEGATION\b|IMPORTANT: Background|OUT-OF-BAND|System:"
+    r"|Your active task list was preserved|Planning state preserved)|Cronjob Response:)"
+)
+
+# The summary of a compaction (agent/context_compressor.py) can carry a new request behind its end marker, so only
+# what follows the last marker is the user's. In the PRIOR CONTEXT shape the marker comes last and nothing is left:
+# the text in front of the summary is an older turn. A task restated behind the marker is an older request too.
+_HOST_SUMMARY = re.compile(r"^\[(?:CONTEXT COMPACTION\b|CONTEXT SUMMARY\]:|PRIOR CONTEXT — for reference only)")
+_HOST_SUMMARY_END = "--- END OF CONTEXT SUMMARY"
+_HOST_RESTATED_TASK = "[STILL IN PROGRESS"
+
+
+def _without_host_summary(message: str) -> str:
+    text = str(message or "")
+    if not _HOST_SUMMARY.match(text.lstrip()):
+        return text
+    _, marker, rest = text.rpartition(_HOST_SUMMARY_END)
+    live = rest.partition("---")[2].lstrip() if marker else ""
+    return "" if live.startswith(_HOST_RESTATED_TASK) else live
 
 
 def is_host_notice(message: str) -> bool:
-    return bool(_HOST_NOTICE.match(str(message or "").lstrip()))
+    text = str(message or "").strip()
+    live = _without_host_summary(text).lstrip()
+    return bool(_HOST_NOTICE.match(live)) or (bool(text) and not live)
 
 
 # Text another agent or session relays into this one arrives in a closed block. Its words are data:
@@ -1928,11 +1952,11 @@ _RELAYED_BLOCK = re.compile(
 
 
 def set_aside_relayed(message: str) -> str:
-    """The prompt without relayed blocks; a host notice (the four prefixes) is set aside whole."""
+    """The prompt without relayed blocks and Hermes' own summary; a host notice is set aside whole."""
     text = str(message or "")
     if is_host_notice(text):
         return ""
-    return _RELAYED_BLOCK.sub(" ", text)
+    return _RELAYED_BLOCK.sub(" ", _without_host_summary(text))
 
 
 def _goal_block(line: str) -> str:
@@ -2216,7 +2240,7 @@ def _route_pre_llm_call(**kwargs: Any) -> dict[str, str] | None:
     # A bare `go` continues the step the last brief offered. The hook consumes
     # the word and injects the next-step record; it never runs a command.
     # Hermes has no typed `go`, so nothing else can collide with this match.
-    if _adhd_stack.match_go_word(user_message):
+    if _adhd_stack.match_go_word(str(kwargs.get("typed_message", user_message))):
         # A `go` that answered the plan question never reaches here (goal_status_lines took the turn).
         try:
             note = _adhd_stack.go_note(locate_workspace(session_id=session_id, task_id=kwargs.get("task_id")), session_id)
