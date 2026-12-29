@@ -49,8 +49,8 @@ const KNOWN_PACK_BINARY_SHA256 = Object.freeze({
   "cover.png": "245c14ebc4fd93a088928bc8d8effe8a45c6c0de47dad60b749722746fef5bfe",
   // The published landing set is binary by design. Each exact path is pinned
   // to its reviewed bytes; no wildcard or extension-wide exemption is allowed.
-  "readme-assets/cover-motion.webp": "da7b82d652d577d53de8125acb48048cb134bcd788e378bac7d251045a3e86b0",
-  "readme-assets/cover-motion-still.webp": "914518887a88082528cfcc037ec98daf8679f7f07e69e1bd425c379ff2d143e6",
+  "readme-assets/cover-motion.webp": "481c35e4d4627c0c8b75fc37a7efca2fb84d847111d44335f9e691931a70a1d9",
+  "readme-assets/cover-motion-still.webp": "78cefba2faa25d190a02b0c356ac0a80ef6ab9f20b5f2b8a188e930b5efc4989",
   "readme-assets/lithermes-clay-icon.png": "8e665c88d29b597fd317cb8c8ec77d6f2205601f473a0d5f50374df224b3e98d",
   // Skill-table snapshots are exact, reviewed package bytes.
   "readme-assets/skills/autoconference.webp": "714fd359e5e64d8a8537f51ce30fef3f0fb265a8b8e0d659f1471a01552bd327",

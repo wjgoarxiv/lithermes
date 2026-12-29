@@ -1,4 +1,4 @@
-<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="./docs/assets/cover-motion-still.webp" /><img src="./docs/assets/cover-motion.webp" width="100%" alt="LitFamily 모션 커버: 노을빛 터미널 화면입니다. LitHermes의 모서리가 둥근 목표 카드가 단계 지도, 증명 게이지, 목표, 실행 기록, 게이트와 함께 화면을 두르고, 가운데는 픽셀 글자 LITFAMILY와 줄무늬 해가 채우며, 일곱 제품 이름 줄에서 LITHERMES가 켜지고, 아래에서는 Hermes 프롬프트에 요청이 입력됩니다." /></picture></p>
+<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="./docs/assets/cover-motion-still.webp" /><img src="./docs/assets/cover-motion.webp" width="100%" alt="LitFamily 모션 커버: 노을빛 터미널 화면입니다. LitHermes의 모서리가 둥근 목표 카드가 단계 지도, 증명 게이지, 목표, 실행 기록, 게이트와 함께 화면을 두르고, 가운데는 픽셀 글자 LITFAMILY와 줄무늬 해가 채우며, 여덟 제품 이름 줄에서 LITHERMES가 켜지고, 아래에서는 Hermes 프롬프트에 요청이 입력됩니다." /></picture></p>
 
 # LitHermes
 
@@ -145,7 +145,7 @@ npx --yes --package @litfamily/lithermes@latest -- lithermes uninstall --yes    
 
 ## LitFamily
 
-LitHermes는 일곱 제품 가운데 하나입니다. [LitFamily](https://github.com/wjgoarxiv/litfamily) 제품은 저마다 코딩 에이전트 하나에 맞춰 만들었고 따로 동작하니, 쓰는 것 하나만 설치하면 됩니다. LitFamily 페이지에서 나란히 볼 수 있습니다.
+LitHermes는 여덟 제품 가운데 하나입니다. [LitFamily](https://github.com/wjgoarxiv/litfamily) 제품은 저마다 자기 코딩 에이전트에 맞춰 만들었고 따로 동작하니, 쓰는 것 하나만 설치하면 됩니다. LitFamily 페이지에서 나란히 볼 수 있습니다.
 
 같은 프로젝트를 두 번 설명하는 수고를 LitHermes가 덜어 주었다면 GitHub 스타를 눌러 주세요. 다른 Hermes 사용자가 찾는 데 도움이 됩니다.
 

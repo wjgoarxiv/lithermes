@@ -32,8 +32,8 @@ function assertCoverImage(text, label, repository) {
   assert.ok(text.includes('srcset="' + reducedMotionSrc + '"'), label + " needs a reduced-motion still from the motion cover");
   assert.ok(text.includes('src="' + motionSrc + '"'), label + " needs the motion cover as the img fallback");
   const coverAlt = text.includes('alt="LitFamily motion cover:')
-    ? "LitFamily motion cover: a terminal in a sunset look. LitHermes's round-cornered goal card frames the screen with its stage map, proof gauge, goal, runs and gate, a pixel LITFAMILY wordmark and a striped half-sunk sun fill the middle, the row of seven product names lights LITHERMES, and a Hermes prompt types a request at the bottom."
-    : "LitFamily 모션 커버: 노을빛 터미널 화면입니다. LitHermes의 모서리가 둥근 목표 카드가 단계 지도, 증명 게이지, 목표, 실행 기록, 게이트와 함께 화면을 두르고, 가운데는 픽셀 글자 LITFAMILY와 줄무늬 해가 채우며, 일곱 제품 이름 줄에서 LITHERMES가 켜지고, 아래에서는 Hermes 프롬프트에 요청이 입력됩니다.";
+    ? "LitFamily motion cover: a terminal in a sunset look. LitHermes's round-cornered goal card frames the screen with its stage map, proof gauge, goal, runs and gate, a pixel LITFAMILY wordmark and a striped half-sunk sun fill the middle, the row of eight product names lights LITHERMES, and a Hermes prompt types a request at the bottom."
+    : "LitFamily 모션 커버: 노을빛 터미널 화면입니다. LitHermes의 모서리가 둥근 목표 카드가 단계 지도, 증명 게이지, 목표, 실행 기록, 게이트와 함께 화면을 두르고, 가운데는 픽셀 글자 LITFAMILY와 줄무늬 해가 채우며, 여덟 제품 이름 줄에서 LITHERMES가 켜지고, 아래에서는 Hermes 프롬프트에 요청이 입력됩니다.";
   assert.ok(text.includes('alt="' + coverAlt + '"'), label + " needs meaningful motion-cover alt text");
   const heroPicture = '<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="' + reducedMotionSrc + '" /><img src="' + motionSrc + '" width="100%" alt="' + coverAlt + '" /></picture></p>';
   assert.ok(text.startsWith(heroPicture + "\n\n"), label + " must open with the motion cover as its only cover picture");
@@ -49,10 +49,10 @@ test("the motion cover and its still are pinned, and the retired robot and Ignit
   const motionCover = fs.readFileSync(path.join(repoRoot, "docs", "assets", "cover-motion.webp"));
   assert.ok(motionCover.length <= 2_621_440, "motion cover must stay under 2.5 MiB");
   assert.ok(motionCover.includes(Buffer.from("ANIM")), "motion cover must be animated");
-  assert.equal(createHash("sha256").update(motionCover).digest("hex"), "da7b82d652d577d53de8125acb48048cb134bcd788e378bac7d251045a3e86b0");
+  assert.equal(createHash("sha256").update(motionCover).digest("hex"), "481c35e4d4627c0c8b75fc37a7efca2fb84d847111d44335f9e691931a70a1d9");
   assert.deepEqual(fs.readFileSync(path.join(packageRoot, "readme-assets", "cover-motion.webp")), motionCover);
   const motionStill = fs.readFileSync(path.join(repoRoot, "docs", "assets", "cover-motion-still.webp"));
-  assert.equal(createHash("sha256").update(motionStill).digest("hex"), "914518887a88082528cfcc037ec98daf8679f7f07e69e1bd425c379ff2d143e6");
+  assert.equal(createHash("sha256").update(motionStill).digest("hex"), "78cefba2faa25d190a02b0c356ac0a80ef6ab9f20b5f2b8a188e930b5efc4989");
   assert.deepEqual(fs.readFileSync(path.join(packageRoot, "readme-assets", "cover-motion-still.webp")), motionStill);
   const retired = [
     "docs/assets/cover.webp", "docs/assets/cover.svg", "docs/assets/litfamily-machines.png",

@@ -1,4 +1,4 @@
-<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="./docs/assets/cover-motion-still.webp" /><img src="./docs/assets/cover-motion.webp" width="100%" alt="LitFamily motion cover: a terminal in a sunset look. LitHermes's round-cornered goal card frames the screen with its stage map, proof gauge, goal, runs and gate, a pixel LITFAMILY wordmark and a striped half-sunk sun fill the middle, the row of seven product names lights LITHERMES, and a Hermes prompt types a request at the bottom." /></picture></p>
+<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="./docs/assets/cover-motion-still.webp" /><img src="./docs/assets/cover-motion.webp" width="100%" alt="LitFamily motion cover: a terminal in a sunset look. LitHermes's round-cornered goal card frames the screen with its stage map, proof gauge, goal, runs and gate, a pixel LITFAMILY wordmark and a striped half-sunk sun fill the middle, the row of eight product names lights LITHERMES, and a Hermes prompt types a request at the bottom." /></picture></p>
 
 # LitHermes
 
@@ -145,7 +145,7 @@ In an offline check, `loaded plugin` reads PARTIAL; that is expected. You rarely
 
 ## LitFamily
 
-LitHermes is one of seven. Each [LitFamily](https://github.com/wjgoarxiv/litfamily) product is made for one coding agent and works on its own, so install only the one you use. The LitFamily page shows them side by side.
+LitHermes is one of eight. Each [LitFamily](https://github.com/wjgoarxiv/litfamily) product is made for its own coding agent and works on its own, so install only the one you use. The LitFamily page shows them side by side.
 
 If LitHermes saves you from explaining the same project twice, a star on GitHub helps other Hermes users find it.
 

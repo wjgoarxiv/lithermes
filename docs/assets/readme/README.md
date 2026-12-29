@@ -19,11 +19,11 @@ accompany the icons. These documentation assets are outside the installer packag
 
 The current landing pages open with one motion cover: a terminal in the sunset look with the
 LitHermes goal card, a pixel LITFAMILY wordmark and a striped half-sunk sun.
-`../cover-motion.webp` is the 960×640 looping animated WebP (824,488 bytes, SHA-256
-`da7b82d652d577d53de8125acb48048cb134bcd788e378bac7d251045a3e86b0`), and
+`../cover-motion.webp` is the 960×640 looping animated WebP (1,137,162 bytes, SHA-256
+`481c35e4d4627c0c8b75fc37a7efca2fb84d847111d44335f9e691931a70a1d9`), and
 `../cover-motion-still.webp` is its still, served when reduced motion is
-preferred (52,314 bytes, SHA-256
-`914518887a88082528cfcc037ec98daf8679f7f07e69e1bd425c379ff2d143e6`). The package copies
+preferred (63,534 bytes, SHA-256
+`78cefba2faa25d190a02b0c356ac0a80ef6ab9f20b5f2b8a188e930b5efc4989`). The package copies
 under `readme-assets/` are byte-identical. These WebPs are local candidate assets, not proof of npm or GitHub availability.
 
 ## Showcase
