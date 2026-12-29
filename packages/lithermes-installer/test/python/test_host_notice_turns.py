@@ -153,9 +153,16 @@ class CompactionSummary(NaturalRoutingCase):
             "[Your active task list was preserved across context compression]",
             "[Planning state preserved across compression]",
             "Cronjob Response: nightly",
+            RESTATED.strip(),
         )):
             with self.subTest(prefix=prefix):
                 self._assert_no_route(f"{prefix}\n- [ ] lit build the layout page", f"sum-f{number}")
+
+    def test_a_summary_does_not_make_the_session_a_lit_session(self):
+        self._context(SUMMARY + "lit review the diff" + END, "sum-i1")
+        self.assertFalse(self.core._rules.lit_fired("sum-i1"))
+        self._context(SUMMARY + "x" + END + "\n\nlit review the diff", "sum-i2")
+        self.assertTrue(self.core._rules.lit_fired("sum-i2"))
 
     def test_an_approval_word_behind_a_summary_approves_nothing(self):
         from unittest import mock

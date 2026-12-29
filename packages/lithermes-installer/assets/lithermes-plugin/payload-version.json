@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-12-29T08:39:46.332Z",
+  "syncedAt": "2026-12-29T08:52:41.456Z",
   "source": "bundled-payload",
-  "sourceHash": "0315c87b8563e6efac2bc5fafc56ea1ad26a3c19d7c9ff93b35a8d245fe09e58",
+  "sourceHash": "2121cc5b0668c4b97db806842205f2bb030613b2f129a9ce073a64cb67c77e99",
   "files": [
     {
       "path": "NOTICE.md",
@@ -53,7 +53,7 @@
     },
     {
       "path": "core.py",
-      "sha256": "d9c482ecc95a73c182f545b42e03fa761b885c272b506d35733db352580fe891"
+      "sha256": "6e9b71e75483426a27e63a32a5618987d542edc36a0526a0a625aef7d9128a10"
     },
     {
       "path": "core_commands.py",

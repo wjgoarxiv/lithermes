@@ -390,7 +390,7 @@ def _lit_session(session_id: str, message: str) -> bool:
     if _now_view.ask_kind(message):
         # `lit now` works on nothing, so the lit rules wait for the first `lit` prompt that does.
         return _rules.lit_fired(session_id)
-    if "<lithermes-run-context>" in message or detect_lit_mode(message) is not None:
+    if "<lithermes-run-context>" in message or detect_lit_mode(set_aside_relayed(message)) is not None:
         _rules.note_lit(session_id)
         return True
     return _rules.lit_fired(session_id)
@@ -1914,18 +1914,17 @@ def _with_route_line(result: dict[str, str], line: str) -> dict[str, str]:
 # Text Hermes itself injects as a user-role message: async delegate_task results, background
 # notices, system rows, the task and planning rows kept across a compaction. None of it is the
 # user's prompt, so it never picks a route, a skill plan or a consent answer; the turn keeps the
-# route the user's own prompt chose.
+# route the user's own prompt chose. A task Hermes restates after a compaction is an older request.
 _HOST_NOTICE = re.compile(
     r"^(?:\[(?:ASYNC DELEGATION\b|IMPORTANT: Background|OUT-OF-BAND|System:"
-    r"|Your active task list was preserved|Planning state preserved)|Cronjob Response:)"
+    r"|Your active task list was preserved|Planning state preserved|STILL IN PROGRESS)|Cronjob Response:)"
 )
 
 # The summary of a compaction (agent/context_compressor.py) can carry a new request behind its end marker, so only
 # what follows the last marker is the user's. In the PRIOR CONTEXT shape the marker comes last and nothing is left:
-# the text in front of the summary is an older turn. A task restated behind the marker is an older request too.
+# the text in front of the summary is an older turn.
 _HOST_SUMMARY = re.compile(r"^\[(?:CONTEXT COMPACTION\b|CONTEXT SUMMARY\]:|PRIOR CONTEXT — for reference only)")
 _HOST_SUMMARY_END = "--- END OF CONTEXT SUMMARY"
-_HOST_RESTATED_TASK = "[STILL IN PROGRESS"
 
 
 def _without_host_summary(message: str) -> str:
@@ -1933,8 +1932,7 @@ def _without_host_summary(message: str) -> str:
     if not _HOST_SUMMARY.match(text.lstrip()):
         return text
     _, marker, rest = text.rpartition(_HOST_SUMMARY_END)
-    live = rest.partition("---")[2].lstrip() if marker else ""
-    return "" if live.startswith(_HOST_RESTATED_TASK) else live
+    return rest.partition("---")[2].lstrip() if marker else ""
 
 
 def is_host_notice(message: str) -> bool:
