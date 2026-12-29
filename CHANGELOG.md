@@ -4,7 +4,7 @@ All notable changes to LitHermes are documented here. Older entries are kept as
 neutral summaries so release history remains useful without carrying retired
 identity or source-provenance tokens in tracked files.
 
-## [Unreleased]
+## [1.1.24] - 2026-12-29
 
 - The summary Hermes writes when it compacts a long conversation can no longer start a LitHermes workflow. When that summary reached LitHermes as if you had typed it, a line such as "BUILD the layout page" in it could pick a skill by itself. Now only the words behind the summary's end marker count as yours, and a task Hermes repeats there is not taken as a new request. Thanks to the user who reported it (issue 8).
 - `go` counts as your answer only when it is the whole message.

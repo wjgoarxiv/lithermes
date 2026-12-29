@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-12-29T08:52:41.456Z",
+  "syncedAt": "2026-12-29T10:39:23.110Z",
   "source": "bundled-payload",
-  "sourceHash": "2121cc5b0668c4b97db806842205f2bb030613b2f129a9ce073a64cb67c77e99",
+  "sourceHash": "08f3458f22391263d4c4f37e543b9d4ce4f57782215f9429432a81f8445e385e",
   "files": [
     {
       "path": "NOTICE.md",
@@ -281,7 +281,7 @@
     },
     {
       "path": "plugin.yaml",
-      "sha256": "50208d2b3809d2927a54b93b86dff1e4a3f5febfaa120b097b92ca414877004e"
+      "sha256": "279f45b4f324a71a464a33ce08cb204d6194f3b1400057e7496dde991f5ad409"
     },
     {
       "path": "provider_metrics.py",
