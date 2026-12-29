@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import tempfile
 import types
@@ -112,6 +113,86 @@ class WorkspaceFollowsSession(NaturalRoutingCase):
     def test_no_host_information_keeps_the_process_cwd(self):
         self.set_goal()
         self.assertTrue((self.state_in(self.gateway_cwd) / "litgoal").is_dir())
+
+    def _turn(self, message="continue", history=(), first=False) -> str:
+        answer = self.pkg._pre_llm_call(
+            session_id="s1", task_id="s1", user_message=message, conversation_history=list(history),
+            platform="cli", is_first_turn=first,
+        )
+        return (answer or {}).get("context", "")
+
+    def _hand_off_after_a_cd(self, *, cd_turn: int) -> None:
+        """A session Hermes named no folder for: `cd` into another project, cross the percent, compact."""
+        handoff = self.pkg.auto_handoff
+        handoff._reset_for_tests()
+        self.addCleanup(handoff._reset_for_tests)
+        for name, value in (("_host_context_length", lambda *args: 200_000), ("_host_facts", lambda: {})):
+            patcher = patch.object(handoff, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        handoff.run_command("on 60")
+        turn = {"session_id": "s1", "task_id": "s1", "platform": "cli"}
+        self._turn("look at the export code", first=True)
+        if cd_turn == 2:
+            handoff.post_llm_call(**turn, user_message="q", assistant_response="r")
+            self._turn()
+        self.host.records["s1"] = str(self.session_cwd)
+        handoff.post_api_request(**turn, model="m", base_url="", provider="p", usage={"prompt_tokens": 150_000})
+        handoff.post_llm_call(**turn, user_message="q", assistant_response="r")
+        nonce = re.search(r'<lithermes-auto-handoff id="([0-9a-f]+)"', self._turn())
+        self.assertIsNotNone(nonce, "crossing the percent did not ask for a handoff")
+        (self.gateway_cwd / "HANDOFF.md").write_text(
+            f"# Handoff\nauto-handoff-id: {nonce[1]}\n\nTHE-NOTE\n", encoding="utf-8")
+        summary = {"role": "user", "content": "summary", "_compressed_summary": True}
+        self.assertIn("THE-NOTE", self._turn(history=[summary]))
+        self.assertFalse(self.state_in(self.session_cwd).exists(), "state leaked into the folder of a cd")
+
+    def test_a_cd_in_the_first_turn_leaves_the_handoff_in_the_folder_the_session_began_in(self):
+        self._hand_off_after_a_cd(cd_turn=1)
+
+    def test_a_cd_in_a_later_turn_leaves_the_handoff_in_the_folder_the_session_began_in(self):
+        self._hand_off_after_a_cd(cd_turn=2)
+
+    def test_a_folder_the_host_names_later_replaces_the_process_folder(self):
+        # A shared gateway started inside some project: its own folder stood in for the first call only.
+        def turn_scope():
+            self.host.scoped = str(self.session_cwd)
+
+        def task_override():
+            self.host.overrides["s1"] = {"cwd": str(self.session_cwd)}
+
+        def configured():
+            self.host.terminal_cwd = str(self.session_cwd)
+
+        def stored():
+            self._store_session("s1", str(self.session_cwd))
+
+        elsewhere = self.base / "elsewhere"
+        elsewhere.mkdir()
+        for name_it in (turn_scope, task_override, configured, stored):
+            with self.subTest(name_it.__name__):
+                self.workspace.forget_all()
+                self.host.scoped = self.host.terminal_cwd = ""
+                self.host.overrides.clear()
+                self.host.records.clear()
+                self.assertEqual(self.workspace.resolve(session_id="s1"), self.gateway_cwd)
+                self.host.records["s1"] = str(elsewhere)
+                name_it()
+                self.assertEqual(self.workspace.resolve(session_id="s1"), self.session_cwd)
+
+    def test_a_session_started_in_the_user_home_works_in_the_project_it_enters(self):
+        user_home = self.base / "home"
+        user_home.mkdir()
+        os.chdir(user_home)
+        with patch.dict(os.environ, {"HOME": str(user_home), "USERPROFILE": str(user_home)}):
+            for configured in ("", str(user_home)):
+                with self.subTest(terminal_cwd=configured):
+                    self.workspace.forget_all()
+                    self.host.records.clear()
+                    self.host.terminal_cwd = configured
+                    self.assertIsNone(self.workspace.resolve(session_id="s1"))
+                    self.host.records["s1"] = str(self.session_cwd)
+                    self.assertEqual(self.workspace.resolve(session_id="s1"), self.session_cwd)
 
     def _store_session(self, session: str, cwd: str) -> None:
         import sqlite3

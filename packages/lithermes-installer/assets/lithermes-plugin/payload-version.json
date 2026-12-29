@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-12-29T10:39:23.110Z",
+  "syncedAt": "2026-12-29T13:39:36.811Z",
   "source": "bundled-payload",
-  "sourceHash": "08f3458f22391263d4c4f37e543b9d4ce4f57782215f9429432a81f8445e385e",
+  "sourceHash": "152be30ddabe6646d8e18dfe4ba2a39e881a9bf99f7ad3366b41085e80bc9cd9",
   "files": [
     {
       "path": "NOTICE.md",
@@ -1789,7 +1789,7 @@
     },
     {
       "path": "workspace.py",
-      "sha256": "197cc6c3cd7166f22f98a7700971b584e1a4f0a86ace4802c93a40e7b112c349"
+      "sha256": "f1581cc3bad2fc15e42bfcd017374e1e5ff69388b58ce10b7e224fc3795e4373"
     },
     {
       "path": "zero_touch.py",

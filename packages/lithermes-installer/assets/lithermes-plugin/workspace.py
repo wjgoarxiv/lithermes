@@ -18,10 +18,13 @@ folder reaches a plugin only through the host's cwd carriers, read here in this 
    Hermes home's ``state.db``, read-only). A new TUI session's first turn reaches the gateway
    before any of the carriers above is set, and this row already holds the session's folder.
 
-Only when none of them names an existing absolute folder does the process cwd stand in. Neither the
-Hermes home, anything inside it (or inside ``~/.hermes``), the user's own home folder, nor a folder whose
-``.hermes`` is a Hermes home is ever a workspace: state written there would be shared by every project
-or would land next to the Hermes installation.
+Only when none of them names an existing absolute folder does the process cwd stand in. From then on the
+session's terminal record (5) is passed over, so a ``cd`` does not move the session; the process cwd is
+a guess, not the host's word, so every other carrier still replaces it.
+
+Neither the Hermes home, anything inside it (or inside ``~/.hermes``), the user's own home folder, nor
+a folder whose ``.hermes`` is a Hermes home is ever a workspace: state written there would be shared by
+every project or would land next to the Hermes installation.
 
 The host modules are read from ``sys.modules`` and never imported, so a plugin running outside a
 host (tests, ``hermes lithermes`` CLI) sees only the process cwd.
@@ -42,6 +45,7 @@ LOG = logging.getLogger("lithermes.workspace")
 _SENTINELS = frozenset({"", ".", "./", "auto", "cwd"})
 _MAX_REMEMBERED = 256
 _REMEMBERED: OrderedDict[str, Path] = OrderedDict()
+_STOOD_IN: OrderedDict[str, Path] = OrderedDict()  # process cwds, for sessions the host named no folder for
 _REFUSED: set[str] = set()
 _LAST_ACTIVE: tuple[str, Path] | None = None
 _LOCK = threading.Lock()
@@ -76,18 +80,24 @@ def _session_keys(session_id: Any, task_id: Any) -> tuple[str, ...]:
     return tuple(dict.fromkeys(str(value) for value in (session_id, task_id) if value))
 
 
-def _recall(keys: tuple[str, ...]) -> Path | None:
+def _recall(store: OrderedDict[str, Path], keys: tuple[str, ...]) -> Path | None:
     with _LOCK:
-        return next((_REMEMBERED[key] for key in keys if key in _REMEMBERED), None)
+        return next((store[key] for key in keys if key in store), None)
 
 
-def _remember(keys: tuple[str, ...], path: Path) -> None:
+def _remember(store: OrderedDict[str, Path], keys: tuple[str, ...], path: Path) -> None:
     with _LOCK:
         for key in keys:
-            _REMEMBERED[key] = path
-            _REMEMBERED.move_to_end(key)
-        while len(_REMEMBERED) > _MAX_REMEMBERED:
-            _REMEMBERED.popitem(last=False)
+            store[key] = path
+            store.move_to_end(key)
+        while len(store) > _MAX_REMEMBERED:
+            store.popitem(last=False)
+
+
+def _stood_in(keys: tuple[str, ...]) -> bool:
+    """True while the process cwd is still the folder that stood in for this session."""
+    path = _recall(_STOOD_IN, keys)
+    return path is not None and path == _process_cwd()
 
 
 def _override_cwd(key: str) -> Any:
@@ -100,8 +110,8 @@ def _find(explicit: Any, keys: tuple[str, ...]) -> Path | None:
         lambda: explicit,
         lambda: _host_call("agent.runtime_cwd", "scoped_session_cwd"),
         lambda: next((cwd for cwd in map(_override_cwd, keys) if _existing_dir(cwd)), None),
-        lambda: _recall(keys),
-        lambda: next(
+        lambda: _recall(_REMEMBERED, keys),
+        lambda: None if _stood_in(keys) else next(
             (cwd for cwd in (_host_call("tools.terminal_tool", "get_session_cwd", key) for key in keys) if _existing_dir(cwd)),
             None,
         ),
@@ -203,9 +213,8 @@ def resolve(*, session_id: Any = "", task_id: Any = "", explicit: Any = None) ->
                 path,
             )
         return None
-    if found is not None and keys:
-        _remember(keys, path)
     if keys:
+        _remember(_REMEMBERED if found is not None else _STOOD_IN, keys, path)
         _note_active(keys[0], path)
     return path
 
@@ -227,5 +236,6 @@ def forget_all() -> None:
     global _LAST_ACTIVE
     with _LOCK:
         _REMEMBERED.clear()
+        _STOOD_IN.clear()
         _REFUSED.clear()
         _LAST_ACTIVE = None

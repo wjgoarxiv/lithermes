@@ -4,6 +4,10 @@ All notable changes to LitHermes are documented here. Older entries are kept as
 neutral summaries so release history remains useful without carrying retired
 identity or source-provenance tokens in tracked files.
 
+## [Unreleased]
+
+- A session now stays with the project folder it started in, also when Hermes does not tell LitHermes which folder that is. Before, a `cd` into another project in such a session moved it there: the goal and the automatic handoff were written into the other project, and after a compaction the handoff you had was refused. A session started in your home folder still works in the project you enter.
+
 ## [1.1.24] - 2026-12-29
 
 - The summary Hermes writes when it compacts a long conversation can no longer start a LitHermes workflow. When that summary reached LitHermes as if you had typed it, a line such as "BUILD the layout page" in it could pick a skill by itself. Now only the words behind the summary's end marker count as yours, and a task Hermes repeats there is not taken as a new request. Thanks to the user who reported it (issue 8).
