@@ -4,7 +4,7 @@ All notable changes to LitHermes are documented here. Older entries are kept as
 neutral summaries so release history remains useful without carrying retired
 identity or source-provenance tokens in tracked files.
 
-## [Unreleased]
+## [1.1.25] - 2026-12-30
 
 - A session now stays with the project folder it started in, also when Hermes does not tell LitHermes which folder that is. Before, a `cd` into another project in such a session moved it there: the goal and the automatic handoff were written into the other project, and after a compaction the handoff you had was refused. A session started in your home folder still works in the project you enter.
 
