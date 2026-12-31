@@ -36,9 +36,9 @@ These are all the skills you can call in LitHermes, with the words that start ea
 <td>Sets and keeps the finish line: one objective with checkable criteria, kept on disk so the next session can pick it up. <code>lit-loop</code> and <code>start-work</code> run toward it.</td>
 </tr>
 <tr>
-<td><img src="./assets/skills/lit-handoff.webp" width="240" alt="Type /lit-handoff to get a continuation file the next session can read and resume from." /></td>
-<td><code>lit-handoff</code><br /><sub><code>/lit-handoff</code></sub></td>
-<td>Type <code>/lit-handoff</code> to get a continuation file the next session can read and resume from.</td>
+<td><img src="./assets/skills/lit-handoff.webp" width="240" alt="Type handoff to get a continuation file the next session can read and resume from." /></td>
+<td><code>lit-handoff</code><br /><sub><code>handoff</code> · <code>/lit-handoff</code></sub></td>
+<td>Type <code>handoff</code> to get a continuation file the next session can read and resume from.</td>
 </tr>
 <tr>
 <td></td>
@@ -244,7 +244,7 @@ Every route above also works through a Hermes gateway such as Telegram or Discor
 | Type | What it does |
 |---|---|
 | `lit <request>` or `/lit` | Start a bounded task and leave checked results. |
-| `/lit-handoff` | Carry the current work and next step into another session. |
+| `handoff` or `/lit-handoff` | Carry the current work and next step into another session. |
 | `lit-plan` or `/lit-plan` | Write a plan before anything is executed. |
 | `/start-work <approved-plan>` | Execute an approved plan without asking questions, after saving a restore point. |
 | `/review-work [plan\|work]` | Review a plan or finished work and record findings. |
