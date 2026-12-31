@@ -4,7 +4,7 @@
 
 **Keep the work lit.**
 
-LitHermes는 [Hermes Agent](https://github.com/NousResearch/hermes-agent)에 붙여 쓰는 추가 기능입니다. Hermes가 "다 됐어요"라고 말하기 전에 자기 작업을 직접 확인하게 하고, 다음 세션이 멈춘 자리에서 바로 시작하도록 기록을 남깁니다.
+LitHermes는 [Hermes Agent](https://github.com/NousResearch/hermes-agent)에 붙여 쓰는 추가 기능입니다. Hermes가 "다 됐어요"라고 말하기 전에 자기 작업을 직접 확인하게 하고, 다음 세션에서 이어서 할 수 있도록 기록을 남깁니다.
 
 <p align="center">
 <a href="https://www.npmjs.com/package/@litfamily/lithermes"><img src="https://img.shields.io/npm/v/%40litfamily%2Flithermes?style=flat-square&label=npm&labelColor=080d14&color=ff6337" alt="npm 버전" /></a>
@@ -29,7 +29,7 @@ Hermes Agent 0.21.3 이상과 Node.js 18 이상, 그리고 Hermes 홈(기본 `~/
 npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes --no-style
 ```
 
-이 줄은 아무것도 묻지 않습니다. 플러그인을 Hermes 홈에 복사하고, `config.yaml`을 백업한 뒤 플러그인을 켭니다. 이미 골라 둔 모델과 스킨, 답변 문체는 그대로 둡니다. 끝나면 Hermes CLI와 실행 중인 gateway를 다시 시작하세요. Hermes는 시작할 때만 새 플러그인을 불러옵니다.
+이 줄은 아무것도 묻지 않습니다. 플러그인을 Hermes 홈에 복사하고, `config.yaml`을 백업한 뒤 플러그인을 켭니다. 이미 골라 둔 모델과 스킨, 답변 문체는 그대로 둡니다. 끝나면 Hermes CLI와 실행 중인 게이트웨이(텔레그램 같은 메신저 연결)를 다시 시작하세요. Hermes는 시작할 때만 새 플러그인을 불러옵니다.
 
 직접 고르고 싶다면 `--yes --no-style`을 빼세요. 모델, 스킨, 답변 문체, 종료 벨, 권한 모드, 자동 핸드오프를 쓸 컨텍스트 퍼센트, 확장 묶음을 카드 한 장씩 묻습니다. Enter를 누르면 표시된 답으로 넘어가고, 모델을 확인하기 전에는 아무것도 쓰지 않습니다.
 
@@ -47,7 +47,7 @@ lit src/dates.py의 날짜 파싱 버그를 테스트와 함께 고쳐줘
 
 턴을 멈추려면 평소처럼 Hermes를 중단하면 됩니다. 계획을 실행하는 중이라면 `lit pause`로 멈추고, `lit resume`으로 다시 시작하고, `lit cancel`로 끝낼 수도 있습니다. 오늘 일을 접을 때 `/lit-handoff`를 입력하면 결과와 다음 할 일이 `HANDOFF.md`에 남습니다. 다음번에 같은 프로젝트에서 Hermes를 열고 `lit`만 입력하면 끝나지 않은 목표를 이어받습니다. 흐름을 놓쳤을 때는 언제든 `lit now`를 입력하세요. 지금 어디까지 왔고 내가 할 일이 무엇인지 알려 줍니다.
 
-`lit` 없는 요청에는 이런 일이 시작되지 않습니다.
+`lit` 없는 요청에는 이런 일이 시작되지 않습니다. 다만 두 가지는 나올 수 있습니다. "지금 뭐 하면 돼?"처럼 어디까지 왔는지만 묻는 말에는 `lit now`와 같은 답이 나오고, 요청이 어떤 스킬에 꼭 맞으면 Hermes가 그 스킬을 권할 수 있습니다.
 
 ## 입력할 수 있는 말
 
@@ -75,7 +75,7 @@ Telegram gateway에서는 계획과 루프 명령이 `/lit_plan`, `/lit_loop`입
 
 <p align="center"><img src="./docs/assets/showcase/tui-working.webp" width="860" alt="hermes --tui의 목표 카드: GATE 단계, 증명 셋 중 둘, 따옴표 안의 쉼표를 지키는 목표, 통과한 실행 R001, 도우미 레인 세 개, 불러온 스킬, 컨텍스트 31퍼센트, 닫힌 게이트." /></p>
 
-**테스트를 돌린 뒤 파일이 바뀌면** 카드가 알려 줍니다. 예전 결과는 더 이상 쳐 주지 않고, 테스트를 다시 돌릴 때까지 목표는 닫혀 있습니다.
+**테스트를 돌린 뒤 파일이 바뀌면** 카드가 알려 줍니다. 예전 테스트 결과는 무효가 되고, 테스트를 다시 돌릴 때까지 목표는 닫혀 있습니다.
 
 <p align="center"><img src="./docs/assets/showcase/card-stale.webp" width="860" alt="src/parse.mjs가 바뀐 뒤의 목표 카드: 실행 R001에 stale 경고가 붙고, 다음 할 일이 그 파일을 가리키며, 게이트는 닫혀 있습니다." /></p>
 
@@ -87,7 +87,7 @@ Telegram gateway에서는 계획과 루프 명령이 `/lit_plan`, `/lit_loop`입
 
 ## 자리를 비운 사이에 돌리기
 
-`lit plan <작업>`으로 계획을 쓰고 `yes`라고 답하세요. LitHermes가 프로젝트 파일을 먼저 복사해 두고, Hermes가 아무것도 묻지 않고 계획을 한 줄씩 실행합니다. push, 태그, 배포, 버전 올리기, 비밀 읽기, `sudo`, 프로젝트 밖에 쓰기는 하지 않습니다. 이런 단계는 건너뛰고, 직접 실행할 수 있는 명령으로 보고에 적어 둡니다. 결과가 마음에 들지 않으면 보고에 나온 `hermes lithermes restore <run id>`로 저장해 둔 파일을 되돌리세요.
+`lit plan <작업>`으로 계획을 쓰고 `yes`라고 답하세요. LitHermes가 프로젝트 파일을 먼저 복사해 두고, Hermes가 아무것도 묻지 않고 계획을 한 줄씩 실행합니다. push, 태그, 배포, 버전 올리기, 비밀 읽기, `sudo`, 프로젝트 밖에 쓰기는 하지 않습니다. 커밋은 계획이 정해 준 브랜치에만 합니다. 하지 않는 단계는 건너뛰고, 직접 실행할 수 있는 명령으로 보고에 적어 둡니다. 결과가 마음에 들지 않으면 보고에 나온 `hermes lithermes restore <run id>`로 저장해 둔 파일을 되돌리세요.
 
 Hermes에는 한계가 두 가지 있습니다. 턴이 끝난 뒤에도 실행을 이어 가게 할 확실한 방법을 플러그인에게 주지 않아서, 실행이 중간에 멈추면 다음 메시지를 보낼 때 이어집니다. 대화를 압축하는 일도 플러그인이 할 수 없습니다. 긴 세션이라면 `/lit-handoff auto on 60`을 켜 두세요. 컨텍스트가 60% 차면 Hermes가 핸드오프를 쓰고, 그다음 `/compact`를 직접 실행하면 됩니다. 기본값이 꺼짐이고, 숫자는 1에서 99 사이에서 고릅니다.
 
@@ -95,7 +95,7 @@ Hermes에는 한계가 두 가지 있습니다. 턴이 끝난 뒤에도 실행�
 
 ## 확장
 
-LitHermes의 코어는 그 자체로 완성되어 있고, 혼자서도 제대로 돌아갑니다. 파일을 만드는 스킬 열일곱 개는 LitFamily 확장이 되어 확장 선반 [`wjgoarxiv-skills`](https://github.com/wjgoarxiv/wjgoarxiv-skills)에 있습니다. 쓰는 것만 골라 LitHermes 옆에 설치하면 LitFamily를 온전히 쓸 수 있습니다. 미리 준비할 것은 없습니다. `lit`으로 발표자료를 부탁하면 Hermes가 설치할지 한 번 묻고, 예라고 하면 설치해서 발표자료까지 만듭니다.
+LitHermes의 코어는 그 자체로 완성되어 있고, 혼자서도 제대로 돌아갑니다. 파일을 만드는 스킬 열일곱 개는 따로 설치하는 LitFamily 확장이고, [`wjgoarxiv-skills`](https://github.com/wjgoarxiv/wjgoarxiv-skills)에 있습니다. 쓰는 것만 골라 LitHermes 옆에 설치하면 LitFamily를 온전히 쓸 수 있습니다. 미리 준비할 것은 없습니다. `lit`으로 발표자료를 부탁하면 Hermes가 설치할지 한 번 묻고, 예라고 하면 설치해서 발표자료까지 만듭니다.
 
 | 용도 | 확장 |
 | --- | --- |
