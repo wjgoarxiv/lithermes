@@ -438,6 +438,44 @@ terminal's own process on a terminal that announces truecolor or 256 colours, wi
 Apple Terminal rule as above), at least 62 columns wide. Hermes
 0.23 runs slash commands in its gateway, so there it stays four coloured bar rows.
 
+### The list in Tern's sidebar
+
+In the [Tern](https://docs.stencil.so/tern/) terminal the sidebar can show your `hermes --tui`
+chats as a list, those that need you first: a chat that waits for you with its
+question, one that stopped before it was done, one that finished, then those that
+work with their stage, how much is proven and their helpers. A chat without a lit
+goal is listed by what Hermes says in the pane's title. A press on a chat goes to
+it, the heading folds the list, and `Next chat that needs me` in Tern's command
+palette goes to the next one. A context that is 80 percent full or more is marked.
+
+An install or update in a terminal asks once whether you want it, where it finds
+Tern. No is the default and is remembered. These commands change it at any time:
+
+```text
+lithermes tern       # how the list stands
+lithermes tern on    # put it in
+lithermes tern off   # take it out; upgrades respect this
+```
+
+The list is only for `hermes --tui` in a pane of Tern on this computer. The classic
+CLI, the desktop app and the web dashboard are not in it, and neither is a chat
+over SSH, in WSL or inside tmux, screen, Zellij or herdr. Tern on a phone does not
+show the list. A Hermes home at a place of its own is found when Tern was started
+with the same `HERMES_HOME`; the usual home and the profiles in it always are.
+
+For the list the goal card writes one small file per pane, readable only by you, in
+Hermes home `lithermes/tern-panes/`: the chat's id and program number, the name of
+its folder, whether it works or waits and since when, the redacted question of at
+most 80 characters, the stage, the count of proven criteria, the names of running
+helpers and how full the context is. The file goes when the chat or the pane
+closes, and one left behind goes after a day. Nothing is written before you say
+yes. `lithermes tern off` removes the files and the list, and so does
+`lithermes uninstall`. With `lithermes hud card off` the list stays empty.
+
+The list is a small Tern plugin named `lithermes`. An update renews it while it is
+the copy LitHermes put in. A plugin of that name that you linked, edited or got
+from elsewhere stays as it is, and the installer says so.
+
 ### When Lit skills are missing
 
 Restart the same Hermes profile used for installation. Ask the agent to call

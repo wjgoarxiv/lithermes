@@ -401,6 +401,7 @@ function onPty(root, steps) {
     env: {
       PATH: `${path.join(root, "bin")}${path.delimiter}${path.dirname(process.execPath)}${path.delimiter}/usr/bin${path.delimiter}/bin`,
       HOME: home, XDG_CACHE_HOME: path.join(home, ".cache"), NO_UPDATE_NOTIFIER: "1", LITHERMES_NO_UPDATE_CHECK: "1", ...TRUECOLOR,
+      TERN_EXE: path.join(root, "bin", "tern"), // not there unless a test writes one, so this computer's own Tern is never asked
     },
   });
   assert.equal(result.status, 0, result.stderr);
@@ -435,4 +436,19 @@ test("C on the real installer: Enter installs nothing, the no is remembered, and
   assert.equal(second.status, 0, second.text.slice(-2000));
   assert.doesNotMatch(second.text, /LitFamily extensions \[y\/N\]/);
   assert.equal(fs.existsSync(skillsOf(root)), false);
+});
+
+test("where Tern is, the real installer asks for the list in its sidebar on one more card, and Enter is a no it remembers", { skip: !python && "needs python3 pty" }, (t) => {
+  const root = hostBox(t);
+  const plugins = path.join(root, "tern-plugins");
+  fs.writeFileSync(path.join(root, "bin", "tern"), `#!/bin/sh\n[ "$2" = dir ] && echo '${JSON.stringify({ dir: plugins })}' || mkdir -p '${plugins}/lithermes'\n`, { mode: 0o755 });
+  const first = onPty(root, [...enterThrough(12), ["LIT 11/12", ENTER], ["LIT 12/12", ENTER]]);
+  assert.equal(first.status, 0, first.text.slice(-2000));
+  assert.match(first.text, /List in Tern \[y\/N\]/);
+  assert.match(first.text.replace(/[│\s]+/g, " "), /List in Tern +not added\. Add it later with `lithermes tern on`/);
+  assert.equal(fs.existsSync(plugins), false, "nothing was put into Tern");
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, "home", ".hermes", "lithermes", "tern-list.json"), "utf8")), { list: "off" });
+  const second = onPty(root, enterThrough(10));
+  assert.equal(second.status, 0, second.text.slice(-2000));
+  assert.doesNotMatch(second.text, /List in Tern/);
 });

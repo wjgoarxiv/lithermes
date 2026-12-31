@@ -62,6 +62,7 @@ This checklist covers the 1.1.25 release.
 - [ ] Both READMEs and both npm pages open with the plain pitch and the "Two ways to use it" section.
 - [ ] `lithermes install`, `doctor` and `--help` show the synthwave mark on a terminal and only the plain line and version in a pipe; the classic truecolor HUD card shows the sunset LIT pill and, with room, the still sunset (`test/synthwave-mark.test.js`, `test_gate_surfaces.py`, `test_tui_card.py`).
 - [ ] In `hermes --tui` the goal card moves while a turn runs, stands still at rest, takes no rows without a goal, and `lithermes hud card still|off|on` work (`test/tui-card.test.js`, `test_tui_card.py`, one look in a real TUI).
+- [ ] In a Tern pane `lithermes tern on` lists the `hermes --tui` chats in the sidebar and `lithermes tern off` takes the list and its files out (`test/tern-panes.test.js`, `test/tern-list.test.js` where Tern is installed, `test/tern-install.test.js`, one look in the real Tern).
 - [ ] A request ending with `lit`, `litwork`, `lit loop` or `lit-loop` routes like the leading form and asks the goal question with the words before it, while `lit continue` / `lit resume` ask nothing (`test_loop_goal.py`).
 - [ ] A dead-holder, ownerless or over-ceiling install, auto-update or transition lock is reclaimed and a fresh one waits (`test/state-lock-recovery.test.js`).
 - [ ] Both READMEs, both npm pages, `docs/install*.md` and `docs/tour*.md` describe the trailing `lit`, the terminal LIT mark with its plain fallback, and install-lock recovery, in step in English and Korean.

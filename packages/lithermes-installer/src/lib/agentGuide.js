@@ -50,6 +50,7 @@ ${[...QUESTIONS, PACK_QUESTION].map(({ title, text }) => `   - ${title}: ${text}
    When Hermes already has a model route, another route also needs --reconfigure-model.
    Icon font: the install adds ${PINS.files[0].name} and its licence to ~/Library/Fonts on macOS or \${XDG_DATA_HOME:-~/.local/share}/fonts on Linux, only when no icon font is here, and asks nothing. Windows gets no font. If the download fails, the install says so in one line and still finishes.
    Visible surface: the goal card in \`hermes --tui\` and the HUD card of the classic CLI. Both are on by default; your user can put the goal card away with \`lithermes hud card off\`.
+   List in Tern: only if your user has the Tern terminal and asks for it, \`lithermes tern on\` after the install puts their \`hermes --tui\` chats into Tern's sidebar. The default is No; \`install --yes\` is not a yes to it.
 
 3. Wait for your user's yes. Use only this package; add no other source (the one exception is the extension pack, after your user's yes to it), and do not approve hooks, trust or sign-in for your user.
 

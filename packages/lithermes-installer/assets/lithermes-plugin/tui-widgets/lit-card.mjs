@@ -732,6 +732,105 @@ export const hasRoundCaps = (env, iconFont = () => hasIconFont(env)) => {
   return env.SSH_CONNECTION ? false : iconFont();
 };
 
+// --- the list in Tern's sidebar ---------------------------------------------------------------
+
+// `lithermes tern on` puts a list of these chats into the sidebar of the Tern terminal. For it, and only after that
+// yes, the card keeps one small private file per pane in <Hermes home>/lithermes/tern-panes/. Hermes loads the card
+// into the TUI's own process, so TERN_PANE is the pane it stands in; the gateway that runs the turns may hold another.
+const DAY_MS = 24 * 60 * 60 * 1000;
+const PANE_FRESH_MS = DAY_MS / 4; // An unchanged file is written again after this, so it does not look left behind.
+const PANE_FILE = /^\d{1,9}\.json(?:\.\d+\.tmp)?$/;
+const BETWEEN = ["TMUX", "STY", "ZELLIJ", "HERDR_ENV", "HERDR_PANE_ID"]; // Programs that hand on an inherited pane number.
+
+// The number of the Tern pane this TUI stands in, or null. The web dashboard starts a TUI with its own old environment.
+export const paneOf = (env) => {
+  const elsewhere = env.TERM_PROGRAM !== "tern" || BETWEEN.some((name) => env[name]) || /^(?:1|true|yes|on)$/i.test((env.HERMES_TUI_DASHBOARD ?? "").trim());
+  return !elsewhere && /^\d{1,9}$/.test(env.TERN_PANE ?? "") ? env.TERN_PANE : null;
+};
+
+// What the list says about a chat, out of the card's own record. Without one only Hermes' pane title knows the state.
+const paneFacts = (record) => {
+  const seen = Number(record?.at) * 1000;
+  const model = toModel(record, seen, () => true); // As it stood when it was written: the list keeps a chat the card has left.
+  if (!model) return { state: null, since: null, turn: null, route: "", stage: "", done: 0, total: 0, question: "", helpers: [], percent: null };
+  const asks = clip(plainText(record.question), 80) || (model.wait.startsWith("paused") ? model.wait : "");
+  const state = model.working ? (alive(model.pid) ? "working" : "failed") : asks ? "waiting" : "idle";
+  return {
+    state, since: state === "working" ? model.since : seen, turn: model.since, route: model.route,
+    stage: model.stages.find((stage) => stage.state === "active")?.key ?? "", done: model.passed, total: model.total,
+    question: state === "waiting" ? asks : "",
+    helpers: model.lanes.filter((lane) => lane.state === "running").slice(0, 8).map(({ name, since }) => ({ name, since })),
+    percent: model.context,
+  };
+};
+
+const isFolder = (dir) => { try { return fs.lstatSync(dir).isDirectory(); } catch { return false; } };
+
+// Takes away what a TUI that was killed left behind: files of our own names that nobody wrote for a day.
+const sweepPanes = (dir) => {
+  if (!isFolder(dir)) return;
+  for (const name of fs.readdirSync(dir).filter((entry) => PANE_FILE.test(entry))) {
+    try {
+      const stat = fs.lstatSync(path.join(dir, name));
+      if (stat.isFile() && Date.now() - stat.mtimeMs >= DAY_MS) fs.unlinkSync(path.join(dir, name));
+    } catch {
+      // Another start took it, or the next one tries again.
+    }
+  }
+};
+
+// The writer for this process, or null outside of a pane.
+const paneWriter = (env, state) => {
+  const pane = paneOf(env);
+  if (!pane) return null;
+  const dir = path.join(state, "tern-panes");
+  const file = path.join(dir, `${pane}.json`);
+  const began = Math.round(performance.timeOrigin); // Of two programs in one pane the later one counts.
+  const wanted = () => readJson(path.join(state, "tern-list.json"))?.list === "on";
+  const leave = () => {
+    const there = readJson(file);
+    if (there?.pid !== process.pid || there.began !== began) return;
+    try {
+      fs.unlinkSync(file);
+    } catch {
+      // The list drops it when the pane is back at its prompt, and a later start sweeps it.
+    }
+  };
+  const write = (value) => {
+    const half = `${file}.${process.pid}.tmp`;
+    try {
+      fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+      if (!isFolder(dir)) return;
+      fs.writeFileSync(half, JSON.stringify(value), { mode: 0o600, flag: "wx" });
+      fs.renameSync(half, file);
+    } catch {
+      fs.rmSync(half, { force: true });
+    }
+  };
+  const tell = ({ session, record }) => {
+    if (!session || !wanted()) return leave();
+    const there = isFolder(dir) ? readJson(file) : null;
+    if (there && there.began > began && alive(there.pid)) return undefined;
+    const facts = paneFacts(record);
+    const same = there?.pid === process.pid && there.session === session && there.state === facts.state && there.turn === facts.turn;
+    const value = {
+      v: 1, pane: Number(pane), pid: process.pid, began, session, folder: clip(plainText(path.basename(env.HERMES_CWD ?? "")), 40),
+      ...facts, since: same ? there.since : facts.since, at: there?.at,
+    };
+    if (there && Date.now() - there.at < PANE_FRESH_MS && JSON.stringify(value) === JSON.stringify(there)) return undefined;
+    return write({ ...value, at: Date.now() });
+  };
+  // What goes wrong with this file is no matter of the card.
+  const quietly = (step) => (...given) => {
+    try {
+      step(...given);
+    } catch {
+      // The list shows what it had.
+    }
+  };
+  return { leave, tell: quietly(tell), start: quietly(() => { if (wanted()) sweepPanes(dir); }) };
+};
+
 // --- the widget -------------------------------------------------------------------------------
 
 export default function register(sdk) {
@@ -749,12 +848,16 @@ export default function register(sdk) {
   // The font folders are read at most once in this process.
   let font = null;
   const iconFont = () => (font ??= hasIconFont(env));
+  const pane = paneWriter(env, state);
+  let read = {}; // What the last look found, for the list in Tern.
   const load = () => {
     const session = active ? readJson(active)?.session_id : null;
     const { mode = "on", words: choice } = readJson(path.join(state, "tui-card.json")) ?? {};
+    read = {};
     if (typeof session !== "string" || !session || mode === "off") return { model: null, still: false, caps: false, fire: false };
+    read = { session, record: readJson(path.join(records, recordName(session))) };
     return {
-      model: toModel(readJson(path.join(records, recordName(session)))), still: mode === "still", caps: hasRoundCaps(env, iconFont),
+      model: toModel(read.record), still: mode === "still", caps: hasRoundCaps(env, iconFont),
       fire: choice !== "off",
     };
   };
@@ -821,12 +924,14 @@ export default function register(sdk) {
       held.expire.unref?.();
     }
     updateWidget(app, () => next);
+    pane?.tell(read);
   }
   // A macOS folder watch can drop a write outright on a busy machine (measured: no event in 30 s),
   // and a card at rest runs no frame timer. So every ten seconds the card reads its three small
   // files and redraws only when what it would show changed.
   const look = () => {
     if (JSON.stringify(load()) !== shown) refresh();
+    else pane?.tell(read);
     held.look = setTimeout(look, LOOK_MS);
     held.look.unref?.();
   };
@@ -851,8 +956,13 @@ export default function register(sdk) {
       clearTimeout(held.expire);
       clearTimeout(held.catchUp);
       clearTimeout(held.look);
+      if (pane) process.off("exit", pane.leave);
     },
   };
+  if (pane) {
+    pane.start();
+    process.on("exit", pane.leave);
+  }
 
   try {
     fs.mkdirSync(records, { recursive: true, mode: 0o700 });

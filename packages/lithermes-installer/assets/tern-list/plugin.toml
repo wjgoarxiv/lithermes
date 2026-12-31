@@ -1,0 +1,11 @@
+schema = 1
+id = "lithermes"
+name = "LitHermes"
+version = "1.0.0"
+description = "Your hermes --tui chats in the sidebar, with the ones that wait for you first."
+icon = "sparkle"
+window = "main.luau"
+
+[ui.rows]
+entry = "rows.luau"
+styles = ["rows.css"]

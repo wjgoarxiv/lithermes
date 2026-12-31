@@ -221,6 +221,8 @@ def _screen(session_id: str, turn: dict[str, Any]) -> dict[str, Any]:
     if wait.get("text"):
         bits["wait"] = wait["text"]
         bits["wait_amber"] = bool(wait.get("amber"))
+    if stored.get("question"):
+        bits["question"] = stored["question"]  # for the list in Tern's sidebar; the card shows its wait word
     sessions = stored.get("sessions") or _project_rows(turn, session_id)
     if sessions:
         bits["sessions"] = sessions
@@ -346,6 +348,7 @@ def turn_started(workspace: Path | None, session_id: Any, platform: Any) -> None
                 bucket = _FACTS.get(session)
                 if bucket is not None:
                     bucket.pop("usages", None)
+                    bucket.pop("question", None)  # the user has answered it
         if not session or workspace is None or str(platform or "").strip().lower() != "tui" or mode(home) == "off":
             return
         goal, finished = _goal(workspace, session)
@@ -451,8 +454,10 @@ def note_reply(session_id: Any, text: Any) -> None:
         except Exception:  # noqa: BLE001 - no run is a card with no wait line
             state = None
         label = screen_facts.from_run(state if isinstance(state, dict) else None, str(text or ""))
+        question = screen_facts.asked(redaction.redact_text(str(text or "")))
         with _LOCK:
             bucket = _bucket(session)
+            bucket["question"] = question
             if label["text"]:
                 bucket["wait"] = label
             else:

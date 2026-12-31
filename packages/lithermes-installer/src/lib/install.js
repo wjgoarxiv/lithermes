@@ -31,6 +31,7 @@ const {
 } = require("./modelRoutePolicy");
 const { installSkins } = require("./skins");
 const { removeTuiCard, syncTuiCard, tuiCardStatus } = require("./tuiCard");
+const { listSettings, takeList } = require("./ternList");
 const { previewRemoval, removeIconFont } = require("./iconFont");
 const { extensionsNoticeLines, leftoverPaths, removeNotice, writeNotice } = require("./sessionNotices");
 const { extensionsSummary } = require("./extensions");
@@ -991,6 +992,13 @@ function uninstallLitHermes(flags = {}) {
     } catch {
       // A card file that cannot be removed must not strand the rest of the uninstall.
     }
+    let list = null;
+    try {
+      if (listSettings(hermesHome).list === "on") list = `list in Tern: ${takeList(hermesHome, process.env, { keepNo: false }).text}`;
+    } catch (error) {
+      list = `list in Tern: not taken out (${error.message})`;
+    }
+    checkState();
     let font = null;
     try {
       font = removeIconFont(hermesHome);
@@ -1001,7 +1009,7 @@ function uninstallLitHermes(flags = {}) {
     writeConfig(hermesHome, disableLitHermesConfig(readConfig(hermesHome)));
     checkState();
     fs.unlinkSync(manifestPath(hermesHome));
-    return { message: ["Uninstalled LitHermes", rollback?.message, font].filter(Boolean).join("\n") };
+    return { message: ["Uninstalled LitHermes", rollback?.message, list, font].filter(Boolean).join("\n") };
   }, state);
 }
 
@@ -1032,6 +1040,7 @@ function previewUninstall(flags = {}) {
     const config = readConfig(hermesHome);
     lines.push(`config: ${disableLitHermesConfig(config) === config ? "no change" : `would disable the plugin in ${path.join(hermesHome, "config.yaml")}`}`);
     lines.push(tuiCardStatus(hermesHome).startsWith("TUI card: FOREIGN") ? "TUI card: would keep a widget file LitHermes did not write" : "TUI card: would remove its widget and records");
+    if (listSettings(hermesHome).list === "on") lines.push("list in Tern: would take it out");
     const font = previewRemoval(hermesHome);
     if (font) lines.push(font);
     lines.push(`manifest: would remove ${manifestPath(hermesHome)}`);

@@ -7,6 +7,7 @@ const { formatManagedRoute } = require("./modelRoutePolicy");
 const { inspectPythonCache } = require("./files");
 const { assetRoot, pluginDest } = require("./install");
 const { tuiCardStatus } = require("./tuiCard");
+const { ternListStatus } = require("./ternList");
 const { autoUpdateDoctorLines } = require("./updateDoctor");
 const { NEXT_STEP, NOT_POSSIBLE, PATCH_COMMAND, nativePluginInjectionAvailable, patchableTargets } = require("./patch");
 const { extensionsSummary, readReceipt } = require("./extensions");
@@ -360,6 +361,7 @@ function doctorLitHermes(flags = {}) {
     extensionsSummary(flags).line,
     formatStatusBarFields(configText),
     tuiCardStatus(hermesHome),
+    ...[ternListStatus(hermesHome)].filter(Boolean),
     `permission mode: ${currentSetting(hermesHome, "permissionMode")} (stored only; Hermes takes it per run)`,
     `auto-compaction: ${auto.status}${auto.reason ? ` (${auto.reason})` : ""}`,
 		`concurrency: ${formatConcurrencyCapability(concurrency)}`,

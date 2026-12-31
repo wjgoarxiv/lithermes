@@ -82,6 +82,8 @@ Install LitHermes, the lit workflow plugin for Hermes Agent, on this machine.
    ${XDG_DATA_HOME:-~/.local/share}/fonts on Linux, only when no icon font is here, and asks nothing. Windows gets
    no font. If the download fails, the install says so in one line and still finishes.
    Visible surface: the goal card in hermes --tui and the HUD card of the classic CLI, both on by default.
+   List in Tern: only if I use the Tern terminal and ask for it, lithermes tern on after the install puts my
+   hermes --tui chats into Tern's sidebar. The default is No.
 4. Wait for my yes before you change anything. Use only the official npm package @litfamily/lithermes: add no
    other source (the one exception is the extension pack, after my yes to it), clone no repository, copy no plugin
    files by hand, and do not approve hooks, trust or sign-in for me.
@@ -179,4 +181,4 @@ There is one install route: the installer. Hermes 0.23 can also add a plugin fro
 npx --yes --package @litfamily/lithermes@latest -- lithermes uninstall --yes
 ```
 
-If the installer made compatibility edits to Hermes, add `--rollback-patches` to undo them. Uninstalling removes the TUI goal card and its records, and keeps the skin files, your `display.skin` choice and a saved `hud card off`, `still` or `cardWords off`. An icon font that the install added goes too, as long as its bytes are unchanged; other products may then draw square ends. To go back to the Hermes default look, run `npx --yes --package @litfamily/lithermes@latest -- lithermes hud off` in the same profile; it clears the choice and keeps the skin files and your other settings.
+If the installer made compatibility edits to Hermes, add `--rollback-patches` to undo them. Uninstalling removes the TUI goal card and its records and the list in Tern's sidebar with its files, and keeps the skin files, your `display.skin` choice and a saved `hud card off`, `still` or `cardWords off`. An icon font that the install added goes too, as long as its bytes are unchanged; other products may then draw square ends. To go back to the Hermes default look, run `npx --yes --package @litfamily/lithermes@latest -- lithermes hud off` in the same profile; it clears the choice and keeps the skin files and your other settings.

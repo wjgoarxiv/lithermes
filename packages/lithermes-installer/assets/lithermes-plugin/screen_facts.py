@@ -164,6 +164,20 @@ def wait_state(*, parked: int = 0, runnable: int = 0, open_tasks: int = 0, block
     return {"text": "", "your_turn": False, "amber": False}
 
 
+def asked(reply: Any) -> str:
+    """The question a reply leaves with the user, as one plain line of at most 80 letters; "" when it asks nothing.
+
+    It is what stands after ``WAITING-ON-USER:``, or the last sentence of the reply when that is a question.
+    """
+    text = str(reply or "").strip()
+    waits = text.startswith("WAITING-ON-USER:")
+    lines = [re.sub(r"[*`]+", "", line).strip(" #>_") for line in text.removeprefix("WAITING-ON-USER:").strip().splitlines()]
+    if waits:
+        return _text(lines[0] if lines else "", 80) or "waits for your answer"
+    last = re.split(r"(?<=[.!?。？！])\s+", lines[-1])[-1] if lines else ""
+    return _text(last, 80) if last.rstrip(")\"'”’").endswith(("?", "？")) else ""
+
+
 def from_run(state: dict[str, Any] | None, reply: str = "") -> dict[str, Any]:
     steps = [step for step in (state or {}).get("steps") or [] if isinstance(step, dict) and not step.get("held")]
     open_tasks = blocked = 0
