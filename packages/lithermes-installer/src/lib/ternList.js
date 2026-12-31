@@ -109,12 +109,19 @@ function removePaneFiles(home) {
   if (fs.readdirSync(dir).length === 0) fs.rmdirSync(dir);
 }
 
-/** Takes the list and the pane files out; `keepNo` leaves a No behind, so that nobody is asked again. */
+/**
+ * Takes the list and the pane files out; `keepNo` leaves a No behind, so that nobody is asked again. Where Tern does not
+ * let the list go, the chats still stop writing for it, and its hash stays, so that it can go later.
+ */
 function takeList(home, env = process.env, { keepNo = true } = {}) {
   const { state, why, tern, at } = look(home, env);
   if (state === "in" || state === "old") {
     const said = tell(tern, ["remove", ID], env);
-    if (lstat(at)) return { ok: false, text: `not taken out: ${reason(said)}` };
+    if (lstat(at)) {
+      save(home, { list: "off", sha256: treeHash(at) });
+      removePaneFiles(home);
+      return { ok: false, text: `not taken out: ${reason(said)}` };
+    }
   }
   if (keepNo) save(home, { list: "off" });
   else fs.rmSync(settingsPath(home), { force: true });
@@ -129,6 +136,13 @@ function renewList(home, env = process.env) {
   if (listSettings(home).list !== "on") return null;
   const { state, why } = look(home, env);
   if (state === "kept") return why;
+  // Another Hermes home may have renewed the copy; without its hash the next update would take it for someone else's.
+  if (state === "in") save(home, { list: "on", sha256: treeHash(SOURCE) });
+  if (state === "out") {
+    save(home, { list: "off" });
+    removePaneFiles(home);
+    return "no longer in Tern, so the chats stop writing for it. Put it back with `lithermes tern on`";
+  }
   return state === "old" ? putList(home, env).text : null;
 }
 

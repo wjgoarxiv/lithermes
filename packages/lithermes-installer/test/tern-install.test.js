@@ -73,6 +73,8 @@ function box(t, real = null) {
       const result = await maybeOfferTernList({ "hermes-home": home, ...flags }, { isInteractive: interactive, env: { ...env, ...more }, streams: { stdin, stdout } }, { prompt, put, report: (_, text) => logs.push(text) });
       return { result, asked: QUESTION.test(shown), shown, text: logs.join("\n") };
     },
+    /** A file that a chat wrote for the list. */
+    pane() { fs.mkdirSync(one.panes, { recursive: true }); fs.writeFileSync(path.join(one.panes, "4.json"), "{}"); },
     /** A list from an older LitHermes. */
     older() {
       fs.mkdirSync(one.plugin, { recursive: true });
@@ -135,12 +137,15 @@ test("an install and an update renew an older own list without a question", asyn
   }
 });
 
-test("a list the user took out of Tern stays out", async (t) => {
+test("a list the user took out of Tern stays out, and the chats write no more files for it", async (t) => {
   const one = box(t);
   one.save({ list: "on", sha256: treeHash(SOURCE) });
+  one.pane();
   const run = one.cli(INSTALL);
   assert.equal(run.status, 0, run.text);
+  assert.match(run.text, /list in Tern: no longer in Tern, so the chats stop writing for it/);
   assert.deepEqual([one.told(), fs.existsSync(one.plugin)], [[], false]);
+  assert.deepEqual([one.saved(), fs.existsSync(one.panes)], [{ list: "off" }, false]);
   assert.match(one.cli(["tern"]).text, /not in Tern.*lithermes tern on/s);
 });
 
@@ -213,6 +218,29 @@ test("with the goal card off the command says why the list stays empty", (t) => 
   fs.mkdirSync(path.join(one.home, "lithermes"), { recursive: true });
   fs.writeFileSync(path.join(one.home, "lithermes", "tui-card.json"), '{"mode":"off"}');
   assert.match(one.cli(["tern", "on"]).text, /goal card is off.*lithermes hud card on/s);
+});
+
+test("where Tern does not let the list go, the chats still stop writing for it, and it can go later", (t) => {
+  for (const words of [["tern", "off"], ["uninstall", "--yes"]]) {
+    const one = box(t);
+    assert.equal(one.cli(INSTALL).status, 0);
+    assert.equal(one.cli(["tern", "on"]).status, 0);
+    one.pane();
+    assert.match(one.cli(words, { STAND_IN_BROKEN: "1" }).text, /not taken out: tern: no room/, words[0]);
+    assert.ok(current(one));
+    assert.deepEqual([one.saved(), fs.existsSync(one.panes)], [{ list: "off", sha256: treeHash(SOURCE) }, false], words[0]);
+    assert.equal(one.cli(["tern", "off"]).status, 0);
+    assert.equal(fs.existsSync(one.plugin), false);
+  }
+});
+
+test("a copy that another Hermes home renewed is known as our own at the next update", (t) => {
+  const one = box(t);
+  one.older();
+  fs.rmSync(one.plugin, { recursive: true });
+  fs.cpSync(SOURCE, one.plugin, { recursive: true });
+  assert.equal(one.cli(INSTALL).status, 0);
+  assert.deepEqual([one.told(), one.saved()], [[], { list: "on", sha256: treeHash(SOURCE) }]);
 });
 
 test("an install that Tern refuses is never called installed", async (t) => {
