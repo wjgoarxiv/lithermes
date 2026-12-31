@@ -15,12 +15,17 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from pathlib import Path
 
 try:
+    from . import sunset
+    from .autopilot import _body_marker
     from .core_plans import FINAL_VERIFIER_ROW, IMPLEMENTATION_ROW, _outside_fence_lines
     from .litgoal import store as _litgoal_store
 except (ImportError, ModuleNotFoundError):
+    import sunset
+    from autopilot import _body_marker
     from core_plans import FINAL_VERIFIER_ROW, IMPLEMENTATION_ROW, _outside_fence_lines
     from litgoal import store as _litgoal_store
 
@@ -66,8 +71,8 @@ def _resolved(raw: object) -> str:
         return ""
 
 
-def _plan_counts(raw: object) -> tuple[int, int, int, int] | None:
-    """(tasks done, tasks, checks done, checks) from a plan's column-zero rows."""
+def _plan_counts(raw: object) -> tuple[int, int, int, int, int, int] | None:
+    """(tasks done, tasks, checks done, checks) from a plan's column-zero rows, then the blocked open tasks and checks."""
     try:
         path = Path(str(raw or "")).expanduser()
         if not raw or path.suffix.lower() != ".md" or not path.is_file() or path.stat().st_size > MAX_PLAN_BYTES:
@@ -75,12 +80,19 @@ def _plan_counts(raw: object) -> tuple[int, int, int, int] | None:
         text = path.read_text(encoding="utf-8")
     except (OSError, ValueError):
         return None
-    counts = [0, 0, 0, 0]
+    counts = [0, 0, 0, 0, 0, 0]
+    unmarked = None  # where the open row above counts once a mark stands under it
     for _, line in _outside_fence_lines(text):
         offset = 0 if IMPLEMENTATION_ROW.match(line) else 2 if FINAL_VERIFIER_ROW.match(line) else None
         if offset is not None:
             counts[offset + 1] += 1
             counts[offset] += line[3] in "xX"
+            unmarked = 4 + offset // 2 if line[3] == " " else None
+        elif line.strip() and not line[0].isspace():
+            unmarked = None
+        elif unmarked and _body_marker(line):
+            counts[unmarked] += 1
+            unmarked = None
     return tuple(counts)
 
 
@@ -107,20 +119,21 @@ def _bar(done: int, total: int) -> str:
     return "▰" * filled + "▱" * (BAR_CELLS - filled)
 
 
-def _stage(name: str, state: str, done: int = 0, total: int = 0) -> str:
+def _stage(name: str, state: str, done: int = 0, total: int = 0, blocked: int = 0) -> str:
     emoji = EMOJI[name]
     if state == "done":
         return f"{emoji} {name} ✓"
     if state == "pending":
         return f"{emoji} ·"
     counter = f" {_bar(done, total)} {done}/{total}" if total else ""
-    return f"{emoji} {name.upper()}{counter}"
+    note = f" · {blocked} blocked" if blocked else ""
+    return f"{emoji} {name.upper()}{counter}{note}"
 
 
 def _progress_stages(plan: tuple | None, work: tuple[int, int] | None, finished: bool) -> list[str]:
     """Stages after a plan exists: work from `work` or plan tasks, review from plan checks."""
-    tasks = work if work is not None else (plan[:2] if plan else None)
-    checks = plan[2:] if plan else None
+    tasks = work if work is not None else ((*plan[:2], plan[4]) if plan else None)
+    checks = (*plan[2:4], plan[5]) if plan else None
     stages: list[str] = []
     work_done = finished
     if tasks and tasks[1]:
@@ -221,7 +234,7 @@ def workflow_stages(workspace: Path, session_id: str = "") -> list[str] | None:
     if status not in ("active", "paused", "completed"):
         return None
     work = (sum(1 for item in items if isinstance(item, dict) and item.get("status") == "pass"), len(items)) if items else None
-    plan_tasks = (counts[0], counts[1], 0, 0) if counts else None
+    plan_tasks = (counts[0], counts[1], 0, 0, counts[4], 0) if counts else None
     return [_stage("plan", "done"), *_progress_stages(plan_tasks, work, status == "completed")]
 
 
@@ -235,4 +248,6 @@ def workflow_row(route: str, workspace: Path, session_id: str = "") -> str | Non
         return None
     if not stages:
         return None
-    return f"🔥 LIT · {route} — " + " › ".join(stages)
+    row = f"🔥 LIT · {route} — " + " › ".join(stages)
+    # The reply indents the row by four cells; where it would wrap, the blocked rows are the first to go.
+    return re.sub(r" · \d+ blocked", "", row) if 0 < sunset.columns() < 4 + sunset.cells(row) else row

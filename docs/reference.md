@@ -193,6 +193,7 @@ In the terminal a Hermes plugin cannot add a panel or a status bar segment of it
 | --- | --- |
 | `LIT · lit-loop` | The workflow |
 | `plan ✓` · `WORK ▰▰▰▱▱▱▱ 3/7` · `🔍 ·` | A stage behind you carries a tick; the one you are in is in capitals with a gauge and a count of finished rows; a dot marks a stage not reached yet |
+| `3/22 · 18 blocked` | How many open rows of the plan are marked `BLOCKED:` or `IMPOSSIBLE:`. It is there only when there are some and the terminal has room for it |
 
 LitHermes builds the row from the plan, the run and the litgoal criteria saved in your project, so it keeps up without the model reporting each step. A stage with nothing saved is left out, and file names and commands never appear.
 

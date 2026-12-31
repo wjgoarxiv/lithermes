@@ -99,6 +99,40 @@ class WorkflowMap(unittest.TestCase):
         self._touch(plan)
         self.assertEqual(self.row("litwork"), "🔥 LIT · litwork — 📝 plan ✓ › 🔨 work ✓ › 🔍 review ✓ › 🏁 done ✓")
 
+    def test_the_count_names_the_open_rows_that_are_marked_as_blocked(self):
+        text = _plan(3, 22)
+        for number in range(1, 22):  # the first three are ticked and keep their mark
+            mark = "IMPOSSIBLE" if number % 2 else "BLOCKED"
+            text = text.replace(f" {number}. task {number}\n", f" {number}. task {number}\n  {mark}: the secret reason\n  {mark}: again\n")
+        plan = self.write_plan("p.md", text)
+        self.write_run(plan)
+        row = "🔥 LIT · lit-loop — 📝 plan ✓ › 🔨 WORK ▱▱▱▱▱▱▱ 3/22 · 18 blocked › 🔍 · › 🏁 ·"
+        self.assertEqual(self.row(), row)
+        self.write_work(plan, [])
+        self.assertEqual(self.row(), row.replace("🔍 · › ", ""))
+        self.write_work(plan, ["pass", "pending"])
+        self.assertNotIn("blocked", self.row(), "a count of its own items says nothing about plan rows")
+
+    def test_blocked_final_checks_stand_beside_their_own_count(self):
+        text = _plan(7, 7, final_done=1).replace("F2. check 2\n", "F2. check 2\n  - BLOCKED: no\n").replace("F1. check 1\n", "F1. check 1\n  BLOCKED: old\n")
+        self.write_run(self.write_plan("p.md", text))
+        self.assertTrue(self.row().endswith("🔍 REVIEW ▰▱▱▱▱▱▱ 1/4 · 1 blocked › 🏁 ·"))
+
+    def test_only_a_mark_under_a_row_counts(self):
+        text = _plan(1, 2).replace("- [ ] 2. task 2\n", "- [ ] 2. task 2, not BLOCKED: yet\n  write `BLOCKED: x` when stuck\n\nBLOCKED: nothing\n  BLOCKED: nothing\n")
+        self.write_run(self.write_plan("p.md", text))
+        self.assertIn("1/2 › ", self.row())
+        self.write_run(self.write_plan("q.md", "# No rows\n  BLOCKED: nothing\n"), rid="r2")
+        self.assertIsNone(self.row())
+
+    def test_a_narrow_terminal_leaves_the_blocked_rows_out(self):
+        self.write_run(self.write_plan("p.md", _plan(3, 7).replace("4. task 4\n", "4. task 4\n  BLOCKED: no\n")))
+        plain = "🔥 LIT · lit-loop — 📝 plan ✓ › 🔨 WORK ▰▰▰▱▱▱▱ 3/7 › 🔍 · › 🏁 ·"
+        long = plain.replace("3/7", "3/7 · 1 blocked")
+        for columns, expected in ((0, long), (120, long), (81, long), (80, plain), (40, plain)):
+            with patch.object(self.wm.sunset, "columns", return_value=columns):
+                self.assertEqual(self.row(), expected, columns)
+
     def test_only_workflow_routes_draw_the_map(self):
         self.write_run(self.write_plan("p.md", _plan(3, 7)))
         for route in ("lit-humanizer", "lit-docx", "litresearch", "lit-typographic-motion"):
