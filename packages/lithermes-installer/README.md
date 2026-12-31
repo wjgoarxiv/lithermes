@@ -14,62 +14,63 @@
 
 **Keep the work lit.**
 
-LitHermes is an add-on for [Hermes Agent](https://github.com/NousResearch/hermes-agent). It makes Hermes check its own work before it says "done", and leaves a note so the next session starts where this one stopped.
-
-You ask Hermes for a feature. It writes the code and says it is finished, and a day later you find the tests never ran. You open a new session and explain the whole project again. With LitHermes you add `lit` to the same request. Hermes first writes down what "finished" means for this task, adds a test that fails, makes it pass, and ends by telling you what it checked and what it could not.
+LitHermes is an add-on for [Hermes Agent](https://github.com/NousResearch/hermes-agent). Write `lit` before a request, and Hermes has to prove that the work is done. If it says "done" too early, the reply ends with `⛔ LIT: not done` and what is missing, such as a file that changed after the tests ran.
 
 **[README and docs on GitHub](https://github.com/wjgoarxiv/lithermes#readme)** · [한국어](https://cdn.jsdelivr.net/npm/@litfamily/lithermes@1.1.25/README_Ko-KR.md)
 
 ## Install
 
-You need Hermes Agent 0.21.3 or later, Node.js 18 or later, and write access to your Hermes home (normally `~/.hermes`). Hermes' built-in Python must be 3.10 or later.
-
 ```sh
-npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes --no-style
+npx @litfamily/lithermes@latest install
 ```
 
-It copies the plugin into your Hermes home and switches it on, without stopping to ask. Leave out `--yes --no-style` to choose the models, the skin and the rest on one card at a time, or put `--dry-run` in their place to look without changing anything. [More install options](https://github.com/wjgoarxiv/lithermes/blob/main/docs/install.md).
+You need Hermes Agent 0.21.3 or later, Node.js 18 or later, and write access to your Hermes home (normally `~/.hermes`). Hermes' built-in Python must be 3.10 or later.
+
+- **Look first:** `npx @litfamily/lithermes@latest install --dry-run` shows every change and makes none.
+- **Take it out:** `npx @litfamily/lithermes@latest uninstall --yes`. Your settings and project records stay.
+- **Without questions:** `npx @litfamily/lithermes@latest install --yes --no-style` keeps the models, skin and reply style you have.
+
+The installer asks one card at a time, and Enter takes the marked answer. For the finish bell and the skill pack, Enter means **No**. Then restart the Hermes CLI and any running gateway. [Every install option](https://github.com/wjgoarxiv/lithermes/blob/main/docs/install.md)
 
 ## Your first task
-
-Restart the Hermes CLI or gateway, then type:
 
 ```text
 lit fix the date parsing bug in src/dates.py, with a test
 ```
 
-The reply opens with a `🔥 **LIT IGNITED · <discipline>** 🔥` line. In `hermes --tui`, a card under the prompt shows the goal and what comes next. When you stop for the day, run `/lit-handoff` so the next session in this project can carry on from the note it writes. [Automatic handoff](https://github.com/wjgoarxiv/lithermes/blob/main/docs/automatic-handoff.md) is off by default; `/lit-handoff auto on 60` (a whole number from 1 to 99) asks for a handoff before you run `/compact`.
+The reply opens with `🔥 LIT IGNITED · litwork 🔥`. Hermes writes a test that fails, fixes the bug, runs the test again, and tells you what it checked and what it could not. In `hermes --tui`, a card under the prompt shows the goal and what comes next.
+
+Type `handoff` before you stop, and the next step is saved to a file. The [automatic handoff note](https://github.com/wjgoarxiv/lithermes/blob/main/docs/automatic-handoff.md) is off by default. `/lit-handoff auto on 60` (any number from 1 to 99) asks for it when the chat is 60% full, and then you run `/compact`.
 
 ## What you get
 
-| Type | What you get |
+| Type this | What you get |
 | --- | --- |
 | `lit <task>` | A failing test, the fix, the check, and a short report |
-| `lit plan <task>` | A written plan; no code changes until you answer `yes` |
-| `lit crucible` | How a plan would most likely fail, or mid-run: continue, fix or stop |
-| `yes` to that plan, or `/start-work <plan file>` | The whole plan run without questions, then one report |
+| `lit plan <task>` | A written plan. No code changes until you answer `yes` |
+| `yes` to that plan, or `/start-work <plan file>` | The plan worked through without questions, then one report |
+| `lit crucible` | How a plan would most likely fail |
 | `/review-work` | Five reviewers read the change separately |
-| `/lit-handoff` | The result and the next step, saved to a file |
-| `lit now` | Where things stand and what you do now; in a new session, a card of your recent sessions |
+| `lit now` | Where things stand and what you do now |
 | `lit now detail` | The full board of your recent sessions |
 
-A plan run saves a restore point first and skips what it must not do for you, such as a push, a publish or reading a secret. Its report lists them, with the command that puts your files back. [How a run works](https://github.com/wjgoarxiv/lithermes/blob/main/docs/reference.md#a-plan-runs-without-asking-questions) · [all 42 skills](https://github.com/wjgoarxiv/lithermes/blob/main/docs/skills.md)
+A plan run first saves a copy of your files (this needs Git). It skips a push, a publish or reading a secret, and lists them in the report with the command that brings your files back. If it stops in the middle, your next message carries it on. [How a run works](https://github.com/wjgoarxiv/lithermes/blob/main/docs/reference.md#a-plan-runs-without-asking-questions) · [all 42 skills](https://github.com/wjgoarxiv/lithermes/blob/main/docs/skills.md)
 
 On Telegram, use `/lit_loop` and `/lit_plan`. A prompt without `lit` starts no workflow.
 
 ## Extensions
 
-LitHermes's core is complete and works on its own. Seventeen skills that make files (decks, documents, sheets, figures, design, video covers and 3D scenes) are LitFamily extensions, kept on the extension shelf [`wjgoarxiv-skills`](https://github.com/wjgoarxiv/wjgoarxiv-skills). Install the ones you use alongside LitHermes to get the full LitFamily experience. Ask `lit` for a deck: Hermes asks once, and after your yes it installs the skill and makes the deck. The 3D scenes are added with the pack question at the end of `install` (the default is No); rendering needs Blender, which the pack does not install. [The extensions, and installing by hand](https://github.com/wjgoarxiv/lithermes/blob/main/docs/skills.md#moved-to-wjgoarxiv-skills).
+LitHermes's core is complete and works on its own. Seventeen skills that make files (decks, documents, sheets, figures, design, video covers and 3D scenes) are LitFamily extensions, kept on the extension shelf [`wjgoarxiv-skills`](https://github.com/wjgoarxiv/wjgoarxiv-skills). Install the ones you use alongside LitHermes to get the full LitFamily experience. Ask `lit` for a deck, and Hermes asks once whether to install the skill. The 3D scenes come with the skill pack at install; rendering needs Blender, which you install yourself. [The extensions, and installing by hand](https://github.com/wjgoarxiv/lithermes/blob/main/docs/skills.md#moved-to-wjgoarxiv-skills)
 
 ## Check, update, remove
 
 ```sh
-npx --yes --package @litfamily/lithermes@latest -- lithermes doctor --offline
-npx --yes --package @litfamily/lithermes@latest -- lithermes update
-npx --yes --package @litfamily/lithermes@latest -- lithermes uninstall --yes
+npx @litfamily/lithermes@latest doctor --offline
+npx @litfamily/lithermes@latest update
+npx @litfamily/lithermes@latest uninstall --yes
 ```
 
-LitHermes also updates itself after a backup, and goes back when an update fails; `LITHERMES_NO_AUTO_UPDATE=1` turns that off. [Details and troubleshooting](https://github.com/wjgoarxiv/lithermes/blob/main/docs/install.md).
+With the classic Hermes CLI, LitHermes updates itself after a backup and goes back when an update fails; `LITHERMES_NO_AUTO_UPDATE=1` turns that off. [Details and troubleshooting](https://github.com/wjgoarxiv/lithermes/blob/main/docs/install.md)
 
 ## Install route and app surfaces
 
@@ -78,7 +79,7 @@ Use only the installer above. `hermes plugins install` copies only the plugin fo
 ## Learn more
 
 - [README on GitHub](https://github.com/wjgoarxiv/lithermes#readme) and [a tour with screenshots](https://github.com/wjgoarxiv/lithermes/blob/main/docs/tour.md)
-- [Operating guide](https://github.com/wjgoarxiv/lithermes/blob/main/docs/guide.md) and [reference](https://github.com/wjgoarxiv/lithermes/blob/main/docs/reference.md): every command, setting, long runs and safety
+- [Guide](https://github.com/wjgoarxiv/lithermes/blob/main/docs/guide.md) and [reference](https://github.com/wjgoarxiv/lithermes/blob/main/docs/reference.md): every command, setting, long runs and safety
 - [Changelog](https://github.com/wjgoarxiv/lithermes/blob/main/CHANGELOG.md) · [Privacy](https://github.com/wjgoarxiv/lithermes/blob/main/docs/privacy.md) · [Contributing](https://github.com/wjgoarxiv/lithermes/blob/main/CONTRIBUTING.md) · [Security](https://github.com/wjgoarxiv/lithermes/blob/main/SECURITY.md) · [Support](https://github.com/wjgoarxiv/lithermes/blob/main/SUPPORT.md)
 
-MIT License. Part of [LitFamily](https://github.com/wjgoarxiv/litfamily).
+MIT License. Part of [LitFamily](https://github.com/wjgoarxiv/litfamily). LitHermes is an independent project. It is not made by or affiliated with Nous Research, the maker of Hermes Agent.

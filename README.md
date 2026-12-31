@@ -4,7 +4,28 @@
 
 **Keep the work lit.**
 
-LitHermes is an add-on for [Hermes Agent](https://github.com/NousResearch/hermes-agent). It makes Hermes check its own work before it says "done", and leaves a note so the next session starts where this one stopped.
+LitHermes is an add-on for [Hermes Agent](https://github.com/NousResearch/hermes-agent). Write `lit` before a request, and Hermes has to prove that the work is done. If it says "done" too early, its reply ends with what is missing.
+
+## Install
+
+```sh
+npx @litfamily/lithermes@latest install
+```
+
+Run it once, in any terminal. You need Hermes Agent 0.21.3 or later, Node.js 18 or later, and write access to your Hermes home (normally `~/.hermes`).
+
+- **Look first:** `npx @litfamily/lithermes@latest install --dry-run` shows every change and makes none.
+- **Take it out:** `npx @litfamily/lithermes@latest uninstall --yes` removes the plugin. Your saved settings, the skin files and the records in your projects stay.
+
+**Then do this:**
+
+1. Answer the questions, one card at a time: models, skin, reply style, finish bell, permission mode, automatic handoff note and skill pack. Enter takes the marked answer. For the finish bell and the skill pack, Enter means **No**. Nothing is written before you confirm the models. If Hermes has no model yet, choose a provider you have an account with.
+2. Quit the Hermes CLI and start it again. If you run a gateway, which connects Hermes to a messenger such as Telegram, restart that too. Hermes loads a new plugin only when it starts. There is nothing else to approve.
+3. Open a project and put `lit` in front of your next request.
+
+If you have no icon font, the installer adds a small one without asking (macOS and Linux). To install with no questions at all, add `--yes --no-style`: `npx @litfamily/lithermes@latest install --yes --no-style` keeps the models, skin and reply style you already have. This page describes `@litfamily/lithermes@1.1.25`.
+
+[Every install option, and a trial profile](./docs/install.md) · [every folder it writes to](./docs/reference.md#what-lithermes-puts-where) · [a prompt for your coding agent](./docs/install.md#hand-the-install-to-a-coding-agent), which shows you the changes and waits for your yes
 
 <p align="center">
 <a href="https://www.npmjs.com/package/@litfamily/lithermes"><img src="https://img.shields.io/npm/v/%40litfamily%2Flithermes?style=flat-square&label=npm&labelColor=080d14&color=ff6337" alt="npm version" /></a>
@@ -13,89 +34,102 @@ LitHermes is an add-on for [Hermes Agent](https://github.com/NousResearch/hermes
 <a href="https://github.com/wjgoarxiv/lithermes/stargazers"><img src="https://img.shields.io/github/stars/wjgoarxiv/lithermes?style=flat-square&labelColor=080d14&color=f2efdf" alt="GitHub stars" /></a>
 </p>
 
-You ask Hermes for a feature. It writes the code and says it is finished, and a day later you find the tests never ran. You open a new session and explain the whole project again.
+<p align="center"><a href="#install">Install</a> &nbsp; <a href="#quick-start">Quick start</a> &nbsp; <a href="#limits">Limits</a> &nbsp; <a href="./docs/guide.md"><img src="./docs/assets/readme/lucide-book-open.svg" width="16" alt="" /> Guide</a> &nbsp; <a href="./docs/skills.md">Skills</a> &nbsp; <a href="./docs/guide.md#safety">Safety</a> &nbsp; <a href="./README_Ko-KR.md">한국어</a> &nbsp; <a href="https://www.npmjs.com/package/@litfamily/lithermes">npm</a></p>
 
-With LitHermes you add `lit` to the same request. Hermes first writes down what "finished" means for this task, adds a test that fails, makes it pass, and ends by telling you what it checked and what it could not. If it says "done" while a check is still open, the reply ends with `⛔ LIT: not done` and the reason. When the session closes, the goal is saved, and the next session in that project picks it up.
+## Before and after
 
-<p align="center"><a href="#install">Install</a> &nbsp; <a href="#quick-start">Quick start</a> &nbsp; <a href="#what-you-see">Showcase</a> &nbsp; <a href="./docs/guide.md"><img src="./docs/assets/readme/lucide-book-open.svg" width="16" alt="" /> Guide</a> &nbsp; <a href="./docs/skills.md">Skills</a> &nbsp; <a href="./docs/guide.md#safety">Safety</a> &nbsp; <a href="./README_Ko-KR.md">한국어</a> &nbsp; <a href="https://www.npmjs.com/package/@litfamily/lithermes">npm</a></p>
+**Before.** You ask Hermes to fix a bug. It changes the code and says it is finished. A day later you find that the tests ran before the last change, or never ran.
 
-<p align="center"><img src="./docs/assets/demo.webp" width="960" alt="A silent loop of a Hermes session with LitHermes, in eight captioned steps. The LIT skin draws the welcome banner, and the prompt &quot;lit fix the --shout flag so it prints capitals, with a test&quot; starts the work while the thinking line shows a flame face and fire words: igniting, sparking, stoking. goal_set writes criterion C1 down at 0/1, npm test fails with exit 1, and it passes after the patch. node greet.js --shout Ada prints HELLO, ADA!, goal_complete runs, and /litgoal prints the goal card: proof 1/1, runs R001 ✗ exit 1, R002 ✓ and R003 ✓, gate OPEN ✓ and DONE ✓." /><br /><sub>One request from start to finish: the criterion written down first, a red and a green run, the open gate, and the goal card that <code>/litgoal</code> prints. The card is LitHermes' own output, drawn by its own card code; the Hermes screen around it is redrawn.</sub></p> <!-- demo-gif -->
+**With `lit`.** You send the same request with one word in front. Hermes first writes down what "done" means for this task, as a short list of points to prove. LitHermes keeps that list and watches the test commands. Say Hermes edits a file after the test has passed, and then tells you it is done. The reply ends with this line:
 
-## Install
-
-You need Hermes Agent 0.21.3 or later, Node.js 18 or later, and write access to your Hermes home (normally `~/.hermes`). This page describes `@litfamily/lithermes@1.1.25`. Run this once, in any terminal:
-
-```sh
-npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes --no-style
+```text
+⛔ LIT: not done — C001 evidence R001 is stale: src/dates.py changed after the run (re-run the tests)
 ```
 
-This line asks nothing. It copies the plugin into your Hermes home, switches it on in `config.yaml` after a backup, and keeps the models, skin and reply style you already chose. When it finishes, restart the Hermes CLI and any running gateway, because Hermes loads a new plugin only when it starts.
+`C001` is the first point on the list and `R001` is the first test run. The file has changed since that run, so the old result no longer counts. The goal card, a small panel in the terminal, shows the same thing. Here it is for another task, a CSV parser. The gate is the check that decides whether "done" counts, and it is closed:
 
-To choose for yourself, leave out `--yes --no-style`. The installer then asks one card at a time about the models, the skin, the reply style, the finish bell, the permission mode, the context percent for automatic handoff and the extension pack. Enter takes the marked answer, and nothing is written before you confirm the models.
+<p align="center"><img src="./docs/assets/showcase/card-stale.webp" width="820" alt="The goal card after src/parse.mjs changed: run R001 carries a stale warning, the next step names the file and the gate is closed." /></p>
 
-Want to look first? Put `--dry-run` in place of `--yes --no-style` to see every change and make none. A coding agent can do the install for you with [this prompt](./docs/install.md#hand-the-install-to-a-coding-agent), which waits for your yes. [The install page](./docs/install.md) has every option, a trial profile that leaves your everyday setup alone, and [what goes where](./docs/reference.md#what-lithermes-puts-where).
+Hermes runs the tests again. All three points are proven, the gate opens, and "done" means done:
+
+<p align="center"><img src="./docs/assets/showcase/card-done.webp" width="820" alt="The same goal card at the end: three of three points proven, run R002 passed, the gate is open and the card says DONE." /></p>
+
+Here is one whole request, from the first word to the finished card:
+
+<p align="center"><img src="./docs/assets/demo.webp" width="960" alt="A silent loop of a Hermes session with LitHermes, in eight captioned steps. The LIT skin draws the welcome banner, and the prompt &quot;lit fix the --shout flag so it prints capitals, with a test&quot; starts the work while the thinking line shows a flame face and fire words: igniting, sparking, stoking. goal_set writes criterion C1 down at 0/1, npm test fails with exit 1, and it passes after the patch. node greet.js --shout Ada prints HELLO, ADA!, goal_complete runs, and /litgoal prints the goal card: proof 1/1, runs R001 ✗ exit 1, R002 ✓ and R003 ✓, gate OPEN ✓ and DONE ✓." /></p> <!-- demo-gif -->
+
+<p align="center"><sub>The film shows an earlier release with the LIT skin, which you can choose at install. The card is LitHermes's own output; the Hermes screen around it is redrawn.</sub></p>
 
 ## Quick start
 
-Start Hermes in a project and write your request the way you always do. Put `lit` at the start or at the end:
+Start Hermes in a project and write your request the way you always do, with `lit` at the start or at the end:
 
 ```text
 lit fix the date parsing bug in src/dates.py, with a test
 ```
 
-The reply opens with `🔥 LIT IGNITED · litwork 🔥`. When your project has a test command, Hermes first offers to make "the tests pass and this is done" the goal, and you answer `yes` or `no`. Then it writes a test that fails, fixes the bug, runs the test again, and tells you what it checked and what it could not.
+The reply opens with `🔥 LIT IGNITED · litwork 🔥`. If your project has a test command, Hermes first asks whether "the tests pass and this is done" should be the goal, and you answer `yes` or `no`. Then it writes a test that fails, fixes the bug, runs the test again, and tells you what it checked and what it could not.
 
-To stop a turn, interrupt Hermes the way you always do. A plan run also listens to `lit pause`, `lit resume` and `lit cancel`. When you stop for the day, type `/lit-handoff`, and the result and the next step go into `HANDOFF.md`. Next time, open Hermes in the same project: a bare `lit` picks up the unfinished goal. Whenever you lose the thread, type `lit now`: it tells you where things stand and what you have to do.
+Most days this is all you need. These are the other words worth knowing:
 
-A request without `lit` starts none of this. Two things can still happen: a message that only asks where things stand, such as "What should I do now?", gets the `lit now` answer, and when a request clearly fits one skill, Hermes may offer it to you.
+| Type this | What you get |
+| --- | --- |
+| `lit plan <task>` | A written plan. No code changes until you answer `yes` |
+| `/review-work` | Five reviewers read the change separately and name problems first |
+| `lit research <question>` | An answer with its sources |
+| `handoff` | The result and the next step, saved to `HANDOFF.md` |
+| `lit now` | What is done, what is running, and what you do now |
 
-## What you can type
+Leave `lit` out and Hermes works as usual. There are two exceptions. A message that only asks where things stand, such as "What should I do now?", gets the `lit now` answer. And if you installed an extension that draws charts or diagrams, Hermes may offer it when you ask for one.
 
-Most days `lit <task>` is all you need. For a bigger job, go one step at a time; each step hands its result to the next.
+[Every way to start](./docs/reference.md#ways-to-start) · [every command and setting](./docs/reference.md#commands-and-settings) · [a tour of the first run](./docs/tour.md)
 
-| When you want to… | Type | What you get |
-| --- | --- | --- |
-| Get a task done and checked | `lit <task>` | A failing test, the fix, the check, and a short report |
-| Think before building | `lit plan <task>` | A written plan. No code changes until you answer `yes` |
-| Check a plan before or during its run | `lit crucible` | How the plan would most likely fail, or mid-run: continue, fix or stop |
-| Let a plan run on its own | `yes` to that plan, or `/start-work <plan file>` | The whole plan worked through, then one report |
-| Clear up a vague idea | `/deep-interview <idea>` | Questions until the goal is clear |
-| Have work reviewed | `/review-work` | Five reviewers read the change separately, problems first |
-| Research a question | `lit research <question>` | An answer with its sources |
-| Stop for now | `/lit-handoff` | The result and the next step, saved to a file |
-| See where things stand | `lit now` | What is done, what is running, and what you do now. In a new session, a card of your recent sessions. `lit adhd` is the same |
+## What LitHermes does well
 
-On a Telegram gateway, the plan and loop commands are `/lit_plan` and `/lit_loop`. [All 42 skills, with pictures](./docs/skills.md) · [every command and setting](./docs/reference.md#commands-and-settings)
+### It checks the checks
 
-## What you see
+A test counts as passed only when LitHermes itself saw the command finish without an error. What Hermes writes about a test is not enough. If a test is deleted, skipped or made weaker along the way, the goal stays closed until you accept that yourself with `/lit-accept-tests <reason>`. Hermes cannot accept it for you.
 
-Every picture here is drawn by LitHermes's own code, from made-up projects.
+This holds in sessions where you used `lit`. If such a session says "done" although no goal was set and no check of its own passed, you get the `⛔ LIT: not done` line for that too. [What stands behind a "done"](./docs/reference.md#what-stands-behind-a-done)
 
-**While it works,** a card sits under the prompt in `hermes --tui`. It shows the goal, how much of it is proven, what comes next, and the helpers working beside it. The classic CLI prints the same goal as a card in the reply, and in Hermes Desktop 0.23 or later you can switch on [a pane for it](./docs/reference.md#in-hermes-desktop), which has not yet been tried in the live app.
+### It works through a plan while you are away
 
-<p align="center"><img src="./docs/assets/showcase/tui-working.webp" width="860" alt="The goal card in hermes --tui: the GATE stage, proof two of three, the goal about commas in quoted CSV fields, the passing run R001, three helper lanes, the loaded skills, context at 31 percent and a closed gate." /></p>
+Type `lit plan <task>`, read the plan, and answer `yes`. LitHermes saves a copy of your project files. Then Hermes works through the plan row by row and asks you nothing on the way. It does not push, tag, publish, raise a version, read secrets, use `sudo` or write outside the project. It skips such a step and writes it down for you. It commits only on a branch that the plan names.
 
-**When a file changes after the test ran,** the card says so. The old result stops counting, and the goal stays closed until the test runs again.
+At the end you get one report: what is done, what is blocked and why, and what was skipped. If you do not like the result, run the `hermes lithermes restore <run id>` line from the report in your project folder, and the saved files come back.
 
-<p align="center"><img src="./docs/assets/showcase/card-stale.webp" width="860" alt="The goal card after src/parse.mjs changed: run R001 carries a stale warning, the next step names the file and the gate is closed." /></p>
+<p align="center"><img src="./docs/assets/showcase/ap-end-report.webp" width="820" alt="The end report of a plan run: rows done, a blocked row, the refused commands listed as skipped steps to run by hand, and the restore command." /></p>
 
-**When a plan finishes,** you get one report: what is done, what is blocked and why, what was skipped, and the line that puts your files back.
+Two things to know before you walk away. Hermes gives a plugin no sure way to go on after a reply has ended, so a run can stop in the middle. Your next message, such as `continue`, carries it on. And the saved copy needs Git; without it, the run holds risky steps for your answer. [How a run works, and the run that asks first](./docs/reference.md#a-plan-runs-without-asking-questions)
 
-<p align="center"><img src="./docs/assets/showcase/ap-end-report.webp" width="860" alt="The end report of a plan run: rows done, a blocked row, the refused commands listed as skipped steps to run by hand, and the restore command." /></p>
+### It remembers where you stopped
 
-[More screens](./docs/reference.md#more-screens) · [a tour from the first run, with a short film](./docs/tour.md)
+Type `handoff` before you stop, and Hermes writes the result and the next step to `HANDOFF.md`. Next time, ask it to read that file. A goal you did not finish is saved without a word from you: the next session in the same project offers it, and a bare `lit` picks it up. If you lost the thread, type `lit now`.
 
-## Let it run while you are away
+Hermes can also write this note when a long chat fills up. The automatic handoff note is off by default. `/lit-handoff auto on 60` asks for it when the chat is 60% full, and you can choose any number from 1 to 99. Then you run `/compact` yourself, because a plugin cannot do that in Hermes. [Automatic handoff](./docs/automatic-handoff.md)
 
-Write a plan with `lit plan <task>` and answer `yes`. LitHermes first saves a copy of your project files, then Hermes works through the plan row by row without asking you anything. It will not push, tag, publish, bump a version, read secrets, use `sudo` or write outside the project, and it commits only on a branch that the plan names for it. Those steps are skipped and listed in the report as commands you can run yourself. If you don't like the result, `hermes lithermes restore <run id>` from the report brings the saved files back.
+### It shows the work while it runs
 
-Hermes sets two limits here. It gives a plugin no sure way to keep a run going once a turn has ended, so if the run stops in the middle, your next message carries it on. A plugin also cannot compact the conversation. For long sessions, `/lit-handoff auto on 60` has Hermes write a handoff once the context is 60% full, and then you run `/compact`. It is off by default, and you can pick any number from 1 to 99.
+In `hermes --tui`, a card stands under the prompt as soon as the session has a goal. It shows the goal, how much of it is proven, what comes next, and the helpers working beside Hermes. While the model thinks, the card says a fire word such as `KINDLING ●`. The classic CLI prints the same goal as a card in the reply.
 
-[How a run works, and the run that asks first](./docs/reference.md#a-plan-runs-without-asking-questions) · [Automatic handoff](./docs/automatic-handoff.md) · [Messages while you are away](./docs/reference.md#while-you-are-away)
+<p align="center"><img src="./docs/assets/showcase/tui-working.webp" width="820" alt="The goal card in hermes --tui: the GATE stage, proof two of three, the goal about commas in quoted CSV fields, the passing run R001, three helper lanes, the loaded skills, context at 31 percent and a closed gate." /></p>
+
+[More screens](./docs/reference.md#more-screens)
+
+## More it can do
+
+- **Work from your phone.** If you connected Hermes to Telegram or another messenger, the same words work there. In Telegram, the plan and loop commands are `/lit_plan` and `/lit_loop`. [Messages while you are away](./docs/reference.md#while-you-are-away)
+- **Find the weak spots of a plan.** `lit crucible` says how a plan would most likely fail. During a run it answers continue, fix or stop.
+- **Clear up a vague idea.** `/deep-interview <idea>` asks you questions until the goal is clear.
+- **Edit Korean and English text.** `/lit-humanizer` makes a draft read naturally and keeps its meaning.
+- **List your chats in the sidebar of Tern.** [Tern](https://docs.stencil.so/tern/) is a terminal app. Its sidebar can list your `hermes --tui` chats, with those that wait for you at the top. When the installer finds Tern, it asks once, and Enter means No. [Guide](./docs/guide.md)
+- **Show the goal in Hermes Desktop.** Version 0.23 or later has [a pane for it](./docs/reference.md#in-hermes-desktop) that you switch on yourself. It has not been tried in the live app yet.
+
+[All 42 skills, with pictures](./docs/skills.md)
 
 ## Extensions
 
-LitHermes's core is complete and works on its own. Seventeen skills that make files are LitFamily extensions, kept on the extension shelf [`wjgoarxiv-skills`](https://github.com/wjgoarxiv/wjgoarxiv-skills). Install the ones you use alongside LitHermes to get the full LitFamily experience. You don't have to set anything up: ask `lit` for a deck, Hermes asks once whether to install the skill, and after your yes it installs it and makes the deck.
+LitHermes's core is complete and works on its own. Seventeen skills that make files are LitFamily extensions, kept on the extension shelf [`wjgoarxiv-skills`](https://github.com/wjgoarxiv/wjgoarxiv-skills). Install the ones you use alongside LitHermes to get the full LitFamily experience. Ask `lit` for a slide deck, and Hermes asks once whether to install the skill. After your yes it installs it and makes the deck.
 
 | For | Extensions |
 | --- | --- |
@@ -106,29 +140,29 @@ LitHermes's core is complete and works on its own. Seventeen skills that make fi
 | Short films and README covers | `lit-typographic-motion`, `readme-studio` |
 | 3D scenes | `3d-director`, `3d-build`, `3d-lookdev`, `3d-assets`, `3d-web`, `3d-review`, `3d-plant` |
 
-The 3D scenes have no request that makes Hermes ask: say yes to the pack question at the end of `install` (the default is No), or run `npx --package @litfamily/lithermes@latest -- lithermes extensions install --family 3dscenes`. Rendering needs Blender, which the pack does not install.
+Hermes does not offer the 3D scenes by itself. Say yes to the skill pack at install, or run `npx --package @litfamily/lithermes@latest -- lithermes extensions install --family 3dscenes`. Rendering needs Blender, which you install yourself.
 
-The two pictures below are pack examples; LitHermes itself does not draw them.
-
-**A drawing from `lit-schematic`,** with the equipment in its real shape: a tank, a pump, a heater and a stirred reactor on one P&ID.
-
-<p align="center"><img src="./docs/assets/showcase/pid-reactor-feed.webp" width="860" alt="Pack example: a P&amp;ID of a reactor feed train in black line work. Feed tank TK-101, pump P-101, heater E-101 and stirred reactor R-101 are drawn in front view, with control valves TV-201 and LV-101, relief valve PSV-101, instrument bubbles, a legend and a title block." /></p>
-
-**A 3D picture from `3d-plant`,** which built this gas hydrate lab rig from a P&ID of its own.
-
-<p align="center"><img src="./docs/assets/showcase/3d-lab-rig.webp" width="860" alt="Pack example: a photoreal render of a gas hydrate lab rig. A red gas cylinder stands beside a bench with a syringe pump, a gas chromatograph and a steel view cell in a glass water bath, and two black hoses join the bath to a chiller on the floor." /></p>
+<table>
+<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/pid-reactor-feed.webp" width="400" alt="Pack example: a P&amp;ID of a reactor feed train in black line work. Feed tank TK-101, pump P-101, heater E-101 and stirred reactor R-101 are drawn in front view, with control valves TV-201 and LV-101, relief valve PSV-101, instrument bubbles, a legend and a title block." /><br /><sub>A plant drawing from <code>lit-schematic</code>.</sub></td><td width="50%" valign="top"><img src="./docs/assets/showcase/3d-lab-rig.webp" width="400" alt="Pack example: a photoreal render of a gas hydrate lab rig. A red gas cylinder stands beside a bench with a syringe pump, a gas chromatograph and a steel view cell in a glass water bath, and two black hoses join the bath to a chiller on the floor." /><br /><sub>A lab rig that <code>3d-plant</code> built from another drawing.</sub></td></tr>
+</table>
 
 [Installing by hand, updating and removing them](./docs/skills.md#moved-to-wjgoarxiv-skills)
+
+## Limits
+
+- **Hermes can still be wrong.** LitHermes makes it test and report. Read the report before you rely on the work.
+- **The stop before a push is no sandbox.** While Hermes works through a plan alone, a guard reads each command as text. A script that Hermes wrote can still do something the guard does not see. [Safety](./docs/guide.md#safety)
+- **The saved copy leaves some files out:** files over 5 MB, `node_modules`, `.env` files and keys. In very large projects it also leaves out the biggest folders, and the report names them.
+- **All helpers share one model.** Hermes has a single setting for them, so you cannot give reviewers a model of their own.
+- **It goes online for updates.** LitHermes asks the npm registry for a new release when you use it in a terminal, and you can [turn that off](./docs/install.md#updates). [Privacy](./docs/privacy.md)
 
 ## Check, update, remove
 
 ```sh
-npx --yes --package @litfamily/lithermes@latest -- lithermes doctor --offline   # is everything in place?
-npx --yes --package @litfamily/lithermes@latest -- lithermes update             # get the newest release now
-npx --yes --package @litfamily/lithermes@latest -- lithermes uninstall --yes    # take LitHermes out
+npx @litfamily/lithermes@latest doctor --offline
 ```
 
-In an offline check, `loaded plugin` reads PARTIAL; that is expected. You rarely need `update`, because LitHermes looks for a new release when you use it in a terminal, backs up first and goes back if the check fails. [When something goes wrong](./docs/install.md#when-something-goes-wrong)
+`doctor` checks that everything is in place. Offline, `loaded plugin` reads PARTIAL, and that is expected. New releases install by themselves when you use the classic Hermes CLI. LitHermes backs up first and goes back if the check fails. If you only use `hermes --tui` or a gateway, run `npx @litfamily/lithermes@latest update` from time to time. To take LitHermes out, use `uninstall --yes`. [When something goes wrong](./docs/install.md#when-something-goes-wrong)
 
 ## Learn more
 
@@ -145,10 +179,10 @@ In an offline check, `loaded plugin` reads PARTIAL; that is expected. You rarely
 
 ## LitFamily
 
-LitHermes is one of eight. Each [LitFamily](https://github.com/wjgoarxiv/litfamily) product is made for its own coding agent and works on its own, so install only the one you use. The LitFamily page shows them side by side.
+LitHermes is one of eight. Each LitFamily product is made for its own coding agent and works on its own, so install only the one you use. If you also work with another agent, the [LitFamily page](https://github.com/wjgoarxiv/litfamily) shows them side by side.
 
 If LitHermes saves you from explaining the same project twice, a star on GitHub helps other Hermes users find it.
 
-To contribute, start with the [contributing guide](./CONTRIBUTING.md). Questions go to [support](./SUPPORT.md), security reports follow [security](./SECURITY.md), and the [code of conduct](./CODE_OF_CONDUCT.md) applies to everyone. The LitHermes and LitFamily names and logos are covered by the [trademark policy](./TRADEMARK.md), outside the MIT License; a fork is welcome under a name of its own.
+To contribute, start with the [contributing guide](./CONTRIBUTING.md). Questions go to [support](./SUPPORT.md), security reports follow [security](./SECURITY.md), and the [code of conduct](./CODE_OF_CONDUCT.md) applies to everyone. LitHermes is an independent project. It is not made by or affiliated with Nous Research, the maker of Hermes Agent. The LitHermes and LitFamily names and logos are covered by the [trademark policy](./TRADEMARK.md), outside the MIT License; a fork is welcome under a name of its own.
 
 <a href="./LICENSE"><img src="./docs/assets/readme/lucide-shield-check.svg" width="16" alt="" /> MIT License</a>

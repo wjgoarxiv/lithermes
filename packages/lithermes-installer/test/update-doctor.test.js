@@ -101,7 +101,9 @@ test("every advice line that tells you to install runs the pinned latest copy", 
     for (const file of [path.join(root, readme), path.join(root, "..", "..", readme)]) {
       const text = fs.readFileSync(file, "utf8");
       assert.ok(!/package @litfamily\/lithermes -- lithermes (doctor|uninstall)/.test(text), file);
-      assert.ok(text.includes("package @litfamily/lithermes@latest -- lithermes doctor --offline"), file);
+      // The pages use the short form; it runs the same program and needs the same @latest.
+      assert.ok(!/npx (?:--yes )?@litfamily\/lithermes (install|update|doctor|uninstall)/.test(text), file);
+      assert.ok(text.includes("npx @litfamily/lithermes@latest doctor --offline"), file);
     }
   }
 });

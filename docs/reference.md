@@ -73,7 +73,7 @@ If you prefer commands, `/lit <request>` does the same. Telegram does not allow 
 
 ## More screens
 
-What LitHermes shows is the work itself: a goal whose state you can see, a gate that says why it is closed, and a short list of what waits for you. Every picture below is drawn by LitHermes's own code, in a scratch Hermes home or from sample data. The cover at the top of the README is brand motion, and the demo under it puts LitHermes's own card output inside a redrawn Hermes screen.
+What LitHermes shows is the work itself: a goal whose state you can see, a gate that says why it is closed, and a short list of what waits for you. Every picture below is drawn by LitHermes's own code, in a scratch Hermes home or from sample data. The cover at the top of the README is brand motion, and the film further down that page puts LitHermes's own card output inside a redrawn Hermes screen.
 
 ### Install, with questions first
 

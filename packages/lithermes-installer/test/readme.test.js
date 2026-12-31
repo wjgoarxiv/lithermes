@@ -180,8 +180,8 @@ test("the collapsible banner guard rejects lost copyability, changed rows and an
 });
 
 const GITHUB_SECTIONS = {
-  en: ["Install", "Quick start", "What you can type", "What you see", "Let it run while you are away", "Extensions", "Check, update, remove", "Learn more", "LitFamily"],
-  ko: ["설치", "빠른 시작", "입력할 수 있는 말", "화면으로 보기", "자리를 비운 사이에 돌리기", "확장", "점검, 업데이트, 삭제", "더 알아보기", "LitFamily"],
+  en: ["Install", "Before and after", "Quick start", "What LitHermes does well", "More it can do", "Extensions", "Limits", "Check, update, remove", "Learn more", "LitFamily"],
+  ko: ["설치", "쓰기 전과 후", "빠른 시작", "LitHermes가 잘하는 일", "이런 일도 합니다", "확장", "알아 둘 한계", "점검, 업데이트, 삭제", "더 알아보기", "LitFamily"],
 };
 const NPM_SECTIONS = {
   en: ["Install", "Your first task", "What you get", "Extensions", "Check, update, remove", "Install route and app surfaces", "Learn more"],
@@ -205,10 +205,41 @@ test("the landing READMEs link every docs page that holds their moved material, 
     assert.match(demo[0], /<img src="\.\/docs\/assets\/[^"]+" width="\d+" alt="[^"]{40,}"/, `${name} demo slot needs a real picture with alt text`);
     const film = lang === "ko" ? "demo-ko.webp" : "demo.webp";
     assert.ok(demo[0].includes(`<img src="./docs/assets/${film}"`), `${name} demo slot shows the session film ${film}`);
-    assert.ok(text.indexOf("<!-- demo-gif -->") < text.indexOf("\n## "), `${name} demo slot belongs above the first section`);
+    // The install line comes first since the page of 2027-01; the film closes the before-and-after, ahead of the first commands.
+    const [, before, quick] = GITHUB_SECTIONS[lang].map((heading) => text.indexOf(`\n## ${heading}\n`));
+    const at = text.indexOf("<!-- demo-gif -->");
+    assert.ok(before < at && at < quick, `${name} demo slot belongs in the before-and-after section, ahead of the quick start`);
     const lines = text.split("\n").length;
     // 200 since the short README (2026-12-19): the full text lives in docs/reference.md and the other docs pages.
     assert.ok(lines <= 200, `${name} stays a short landing page (${lines} lines)`);
+  }
+});
+
+test("every README page shows the install line, a look first and the way out before anything else, and says who makes it", () => {
+  const command = "npx @litfamily/lithermes@latest ";
+  for (const [directory, name, lang] of [[repoRoot, "README.md", "en"], [repoRoot, "README_Ko-KR.md", "ko"], [packageRoot, "README.md", "en"], [packageRoot, "README_Ko-KR.md", "ko"]]) {
+    const file = path.join(directory, name);
+    const text = fs.readFileSync(file, "utf8");
+    const start = text.indexOf("\n## ");
+    const install = text.slice(start, text.indexOf("\n## ", start + 1));
+    const places = ["```sh\n" + command + "install\n```", command + "install --dry-run", command + "uninstall --yes"].map((line) => install.indexOf(line));
+    assert.ok(places.every((at) => at > 0), `${file} must show install, install --dry-run and uninstall --yes in its first section`);
+    assert.deepEqual([...places].sort((a, b) => a - b), places, `${file} must show install, then the look first, then the way out`);
+    assert.match(install, lang === "en" ? /Enter means \*\*No\*\*/ : /Enter가 \*\*아니오\*\*/, `${file} must say where Enter means No`);
+    assert.match(text, lang === "en" ? /not made by or affiliated with Nous Research/ : /Nous Research와 제휴 관계가 없는 독립 프로젝트/, `${file} must say it is independent of the maker of Hermes Agent`);
+    for (const row of text.match(/^\|.*\|$/gm) || []) {
+      assert.ok(row.replace(/\\\|/g, "").split("|").length - 2 <= 2, `${file} tables hold two columns at most: ${row}`);
+    }
+  }
+});
+
+test("the not-done line on the landing pages is the one the plugin prints", () => {
+  const plugin = (name) => fs.readFileSync(path.join(packageRoot, "assets", "lithermes-plugin", "litgoal", name), "utf8");
+  assert.ok(plugin("hook.py").includes('NOT_DONE_PREFIX = "⛔ LIT: not done — "'), "hook.py no longer opens the line this way");
+  assert.ok(plugin("runtime.py").includes('f"{criterion_id} evidence {run_id} is stale: {what} after the run (re-run the tests)"'), "runtime.py no longer words a stale run this way");
+  for (const name of ["README.md", "README_Ko-KR.md"]) {
+    const text = fs.readFileSync(path.join(repoRoot, name), "utf8");
+    assert.ok(text.includes("```text\n⛔ LIT: not done — C001 evidence R001 is stale: src/dates.py changed after the run (re-run the tests)\n```"), `${name} must quote the line`);
   }
 });
 
@@ -402,7 +433,7 @@ test("repository README links retain local approved artwork, motion and licensed
 });
 
 test("npm READMEs are short install-first cards that send readers to the GitHub README", () => {
-  const install = "npx --yes --package @litfamily/lithermes@latest -- lithermes install --yes --no-style";
+  const install = "npx @litfamily/lithermes@latest install --yes --no-style"; // the way without questions
   for (const [name, githubReadme] of [
     ["README.md", "https://github.com/wjgoarxiv/lithermes#readme"],
     ["README_Ko-KR.md", "https://github.com/wjgoarxiv/lithermes/blob/main/README_Ko-KR.md"],
