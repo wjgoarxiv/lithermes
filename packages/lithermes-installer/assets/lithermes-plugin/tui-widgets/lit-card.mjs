@@ -220,6 +220,22 @@ const pill = (text, stops, caps, tone = false) => {
     : [{ text: " ", bg: at(0) }, ...body, { text: " ", bg: at(chars.length - 1) }];
 };
 
+// The fire words of the LIT skins (src/lib/skins.js; a test keeps the two lists equal).
+export const FIRE_WORDS = Object.freeze([
+  "IGNITING", "KINDLING", "SPARKING", "SMOLDERING", "BLAZING", "BURNING", "COMBUSTING", "FLARING", "FLAMING", "FLICKERING",
+  "STOKING", "GLOWING", "CRACKLING", "SCORCHING", "SEARING", "CHARRING", "TORCHING", "ROASTING", "INCINERATING", "PREHEATING",
+  "SUPERHEATING", "AUTOIGNITING", "DEFLAGRATING", "OXIDIZING", "PYROLYZING", "CATCHING FIRE", "FANNING THE FLAMES",
+  "FEEDING THE FIRE", "STRIKING A MATCH", "LIGHTING THE FUSE", "RAKING THE EMBERS", "BURNING BRIGHT",
+]);
+const WORK = "WORK ●";
+// The general word as a fire word that fits `room` cells, a new one every ten seconds. It is picked when the card
+// draws anyway, so a card that does not move keeps its word until the next change. Every other state stays.
+const fireWord = (state, model, now, room) => {
+  if (state !== WORK || model.stages.some((stage) => stage.state === "active")) return state;
+  const fitting = FIRE_WORDS.filter((word) => word.length + 2 <= room);
+  return fitting.length ? `${fitting[Math.floor(now / 10000) % fitting.length]} ●` : state;
+};
+
 // The stage map of a plain card keeps as many stages as fit, always with the current one.
 const plainMap = (model, width) => {
   const draw = (stages, rail) => stages.map((stage, i) => {
@@ -243,7 +259,7 @@ const fit = (spans, width) => {
 };
 
 // No colour: the same words in a plain frame, six rows.
-const plainRows = (model, { width, t, now }) => {
+const plainRows = (model, { width, t, now, fire }) => {
   const inner = width - 4;
   const running = t !== null && model.since ? clock(now - model.since) : "";
   const map = fit(plainMap(model, inner - (running ? running.length + 2 : 0)), inner);
@@ -262,12 +278,13 @@ const plainRows = (model, { width, t, now }) => {
     if (right.length && 2 + size(left) + 2 + size(right) + 2 + 4 <= width) put(right, width - 4 - size(right));
     return cells;
   };
-  const state = model.wait || (model.done ? "DONE ✓" : model.working ? "WORK ●" : "YOUR TURN");
+  const state = model.wait || (model.done ? "DONE ✓" : model.working ? WORK : "YOUR TURN");
   const side = (cells) => [{ ch: "│" }, { ch: " " }, ...cells, { ch: " " }, { ch: "│" }];
-  const right = [{ text: state, bold: true }];
   const left = (version) => [{ text: version ? `LIT v${version}` : "LIT", bold: true }, { text: " · goal", bold: true }];
+  const brand = left(versionFor(model, left, [{ text: state }], width));
+  const right = [{ text: fire ? fireWord(state, model, now, width - size(brand) - 10) : state, bold: true }];
   return [
-    frame(false, left(versionFor(model, left, right, width)), right),
+    frame(false, brand, right),
     ...[map, line("goal  ", model.title), fit([{ text: proof }], inner), line("next  ", model.next)].map(side),
     frame(true, [{ text: model.gate ? "gate OPEN ✓" : "gate CLOSED", bold: true }], []),
   ].map(toSpans);
@@ -392,7 +409,7 @@ const skillChips = (model, reach, caps) => {
 };
 
 // Full colour: the whole card. Between five and ten rows stand in the frame.
-const richRows = (model, { width, t, now, caps, rows }) => {
+const richRows = (model, { width, t, now, caps, rows, fire }) => {
   const inner = width - 4;
   const edgeAt = inner - SUN_W - 2;
   const at = inner < 90 ? edgeAt : Math.round(inner * 0.66);
@@ -477,13 +494,14 @@ const richRows = (model, { width, t, now, caps, rows }) => {
     return size(next) + 8 <= width ? next : out;
   }, []);
   const side = (cells) => [{ ch: "│", fg: edge(0) }, { ch: " " }, ...cells, { ch: " " }, { ch: "│", fg: edge(width - 1) }];
-  const right = [words(state[0], state[1], true)];
   const topLeft = (version) => [
     ...pill(version ? `🔥 LIT v${version}` : "🔥 LIT", BRAND, caps, true), words(" · ", DIM), words(route, state[2] ? state[1] : ACCENT, true),
     ...(model.restart ? [words("  ", DIM), words(model.restart, TONES.warn)] : []),
   ];
+  const brand = topLeft(versionFor(model, topLeft, [words(state[0])], width));
+  const right = [words(fire ? fireWord(state[0], model, now, width - size(brand) - 10) : state[0], state[1], true)];
   return [
-    frame(false, topLeft(versionFor(model, topLeft, right, width)), right),
+    frame(false, brand, right),
     ...body.slice(0, -3).concat(scene).map(side),
     frame(true, foot, []),
   ].map(toSpans);
@@ -498,8 +516,8 @@ export const readoutsFor = (width) => {
   return ["context", "gate", "branch", "turn", "model", "window", "limits", "runOut", "handoff", "prompt"];
 };
 
-export const cardRows = (model, { width, t = null, now = Date.now(), rich = true, caps = false, rows = 40 }) => (
-  rich ? richRows(model, { width, t, now, caps, rows }) : plainRows(model, { width, t, now }));
+export const cardRows = (model, { width, t = null, now = Date.now(), rich = true, caps = false, rows = 40, fire = true }) => (
+  rich ? richRows(model, { width, t, now, caps, rows, fire }) : plainRows(model, { width, t, now, fire }));
 
 // Which form the dock draws for a terminal of this size: the whole card, the one-line form, or (only on a
 // terminal too small for a badge) nothing.
@@ -510,22 +528,26 @@ export const formFor = (cols, rows) => {
 
 // One line, never wider than `width` cells and never cut mid-word: the richest of four wordings that fits, the
 // badge alone as the last. One LIT badge, whatever the width.
-export const compactRow = (model, { width, now = Date.now(), rich = true, caps = false }) => {
-  const [state, ink] = stateOf(model, now);
+export const compactRow = (model, { width, now = Date.now(), rich = true, caps = false, fire = true }) => {
+  const [general, ink] = stateOf(model, now);
   const gate = model.gate ? "gate OPEN ✓" : "gate CLOSED";
   const proof = `${model.passed}/${model.total}`;
   const badge = rich ? pill("🔥 LIT", BRAND, caps, true) : [{ text: "🔥 LIT", bold: true }];
   const tone = (text, fg, bold = false) => (rich ? words(text, fg, bold) : { text, ...(bold ? { bold } : {}) });
   const dim = (text) => tone(text, DIM);
-  const wordings = [
+  const wordings = (state) => [
     [...badge, dim(" "), tone(state, ink, true), dim(" · "), tone(`proof ${proof}`, WHITE), dim(" · "), tone(gate, model.gate ? TONES.ok : TONES.bad, true)],
     [...badge, dim(" "), tone(state, ink, true), dim(" · "), tone(proof, WHITE)],
     [...badge, dim(" "), tone(state, ink, true)],
     badge,
     [tone("LIT", ACCENT, true)],
   ];
-  const row = wordings.find((spans) => size(spans) <= width) ?? [];
-  return toSpans(toCells(row));
+  const rows = wordings(general);
+  const at = rows.findIndex((spans) => size(spans) <= width);
+  if (at < 0) return [];
+  // The wording is chosen with the general word, so a longer fire word never costs the proof or the gate.
+  const state = fire ? fireWord(general, model, now, width - size(rows[at]) + textWidth(general)) : general;
+  return toSpans(toCells(wordings(state)[at]));
 };
 
 // --- state ------------------------------------------------------------------------------------
@@ -729,12 +751,15 @@ export default function register(sdk) {
   const iconFont = () => (font ??= hasIconFont(env));
   const load = () => {
     const session = active ? readJson(active)?.session_id : null;
-    const { mode = "on" } = readJson(path.join(state, "tui-card.json")) ?? {};
-    if (typeof session !== "string" || !session || mode === "off") return { model: null, still: false, caps: false };
-    return { model: toModel(readJson(path.join(records, recordName(session)))), still: mode === "still", caps: hasRoundCaps(env, iconFont) };
+    const { mode = "on", words: choice } = readJson(path.join(state, "tui-card.json")) ?? {};
+    if (typeof session !== "string" || !session || mode === "off") return { model: null, still: false, caps: false, fire: false };
+    return {
+      model: toModel(readJson(path.join(records, recordName(session)))), still: mode === "still", caps: hasRoundCaps(env, iconFont),
+      fire: choice !== "off",
+    };
   };
 
-  function Card({ model, still, width, rich, caps, rows }) {
+  function Card({ model, still, width, rich, caps, rows, fire }) {
     const [, setTick] = React.useState(0);
     const started = React.useRef(0);
     const moving = (model.working || model.lanes.some((lane) => lane.state === "running")) && !still && rich;
@@ -753,14 +778,14 @@ export default function register(sdk) {
     }, [moving, model.pid]);
     const t = moving && started.current ? (Date.now() - started.current) / 1000 : null;
     return h(Box, { flexDirection: "column", width },
-      ...cardRows(model, { width, t, rich, caps, rows }).map((row, i) => h(Text, { key: i, wrap: "truncate-end" },
+      ...cardRows(model, { width, t, rich, caps, rows, fire }).map((row, i) => h(Text, { key: i, wrap: "truncate-end" },
         ...row.map(({ text, fg, bg, bold }, j) => h(Text, {
           key: j, ...(fg ? { color: fg } : {}), ...(bg ? { backgroundColor: bg } : {}), ...(bold ? { bold: true } : {}),
         }, text)))));
   }
 
-  function Compact({ model, width, rich, caps }) {
-    const row = compactRow(model, { width, rich, caps });
+  function Compact({ model, width, rich, caps, fire }) {
+    const row = compactRow(model, { width, rich, caps, fire });
     return h(Box, { flexDirection: "column", width },
       h(Text, { wrap: "truncate-end" }, ...row.map(({ text, fg, bg, bold }, j) => h(Text, {
         key: j, ...(fg ? { color: fg } : {}), ...(bg ? { backgroundColor: bg } : {}), ...(bold ? { bold: true } : {}),
@@ -775,13 +800,13 @@ export default function register(sdk) {
     usage: "usage: /lit-card",
     init: load,
     reduce: (current, { ch, key }) => (key.escape || ch === "q" ? null : current),
-    render({ state: { model, still, caps }, cols, rows, t }) {
+    render({ state: { model, still, caps, fire }, cols, rows, t }) {
       if (!model) return null;
       const form = formFor(cols, rows);
       if (form === "none") return null;
       const rich = isRich(env, t?.color?.text);
-      if (form === "compact") return h(Compact, { model, width: Math.max(3, Math.min(MAX_WIDTH, cols - 4)), rich, caps });
-      return h(Card, { model, still, width: Math.min(MAX_WIDTH, cols - 4), rich, caps, rows });
+      if (form === "compact") return h(Compact, { model, width: Math.max(3, Math.min(MAX_WIDTH, cols - 4)), rich, caps, fire });
+      return h(Card, { model, still, width: Math.min(MAX_WIDTH, cols - 4), rich, caps, rows, fire });
     },
   });
 

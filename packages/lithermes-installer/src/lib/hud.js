@@ -77,6 +77,7 @@ function listHud({ color = false, hermesHome = null } = {}) {
   lines.push(`Clear:     ${clearCmd}`);
   lines.push(`In Hermes: ${skinCmd}  (or set display.skin in config.yaml)`);
   lines.push(`TUI card:  lithermes hud card on|still|off`);
+  lines.push(`Its words: lithermes config cardWords on|off   (a fire word while the model works, or WORK)`);
   return lines.join("\n");
 }
 

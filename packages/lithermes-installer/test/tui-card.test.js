@@ -302,6 +302,80 @@ test("the plain card says what the record says, as before", async () => {
   assert.match(show({ runs: [] }), /no signed runs yet/);
 });
 
+// Every stage behind it and a turn running: the card has nothing to name but the work itself.
+const GENERAL = { stages: STAGES.map(([key]) => [key, key === "resume" ? "todo" : "done"]), gate: true, passed: 3 };
+const saysFire = (card, line) => card.FIRE_WORDS.find((word) => line.includes(` ${word} ●`));
+
+test("while the model works and no stage is active, a fire word stands where the general word stood", async () => {
+  const card = await load();
+  assert.equal(new Set(card.FIRE_WORDS).size, 32);
+  const { HUD_ACCENTS, renderSkinYaml } = require("../src/lib/skins");
+  const skin = renderSkinYaml(HUD_ACCENTS[0]).match(/thinking_verbs: \[(.*)\]/)[1].split(", ");
+  assert.deepEqual(card.FIRE_WORDS.map((word) => word.toLowerCase()), skin.slice(0, 32), "the words of the skins");
+  const model = card.toModel(record(GENERAL), NOW);
+  for (const [name, draw] of Object.entries({
+    framed: (over) => card.cardRows(model, { width: 100, t: 2, now: NOW, ...over }),
+    plain: (over) => card.cardRows(model, { width: 100, t: 2, now: NOW, rich: false, ...over }),
+    line: (over) => [card.compactRow(model, { width: 100, now: NOW, ...over })],
+  })) {
+    const seen = new Set();
+    for (let i = 0; i < 32; i += 1) {
+      const rows = draw({ now: NOW + i * 10_000 });
+      const word = saysFire(card, text(rows[0]));
+      assert.ok(word, `${name}: ${text(rows[0])}`);
+      assert.doesNotMatch(joined(rows), /WORK ●/u, name);
+      assert.equal(joined(rows).split("🔥").length, joined(draw({ fire: false })).split("🔥").length, `${name}: no second flame`);
+      seen.add(word);
+    }
+    assert.equal(seen.size, 32, `${name}: every word takes its turn`);
+    assert.equal(text(draw({ now: NOW })[0]), text(draw({ now: NOW + 9_999 })[0]), `${name}: a word stands ten seconds`);
+    assert.ok(saysFire(card, text(draw({ t: null })[0])), `${name}: also with the motion off`);
+    assert.match(text(draw({ fire: false })[0]), / WORK ● /u, `${name}: switched off, the general word`);
+  }
+});
+
+test("a fire word never takes the place of a stage, a lane, a question, a rest, a fault or the end", async () => {
+  const card = await load();
+  const asks = { ...GENERAL, wait: "ANSWER Q1 ▸" };
+  const lanes = { ...GENERAL, lanes: LANES };
+  for (const [name, over] of Object.entries({ ...STATES, asks, lanes, over: { ...GENERAL, status: "complete" }, quiet: { ...GENERAL, working: false } })) {
+    const model = card.toModel(record(over), NOW);
+    const draw = (options) => [
+      ...card.cardRows(model, { width: 100, t: 2, now: NOW, ...options }), card.compactRow(model, { width: 100, now: NOW, ...options }),
+      ...(name === "lanes" ? [] : card.cardRows(model, { width: 100, t: 2, now: NOW, rich: false, ...options })),
+    ].map(text).join("\n");
+    assert.equal(draw({}), draw({ fire: false }), name);
+  }
+});
+
+test("a fire word takes only the room it has: the same rows, the same width and no other word lost", async () => {
+  const card = await load();
+  for (const over of [GENERAL, { ...GENERAL, ...FULL, lanes: [], restart: "restart to 9.9.9" }]) {
+    const model = card.toModel(record(over), NOW);
+    let kept = 0;
+    for (let i = 0; i < 32; i += 1) {
+      const now = NOW + i * 10_000;
+      for (let width = 8; width <= card.MAX_WIDTH; width += 1) {
+        const forms = [(fire) => [card.compactRow(model, { width, now, fire })]];
+        if (width >= 30) forms.push((fire) => card.cardRows(model, { width, t: null, now, rich: false, fire }));
+        if (width >= card.MIN_COLS) forms.push((fire) => card.cardRows(model, { width, t: null, now, fire }));
+        forms.forEach((draw, form) => {
+          const [before, after] = [draw(false), draw(true)].map((rows) => rows.map(text));
+          assert.equal(after.length, before.length);
+          assert.ok(form ? after.every((row) => card.textWidth(row) === width) : card.textWidth(after[0]) <= width, `${width}: ${after[0]}`);
+          assert.deepEqual(after.slice(1), before.slice(1), "only the state word changes");
+          const word = saysFire(card, after[0]);
+          if (!word) kept += after[0].includes("WORK ●") ? 1 : 0;
+          // The rule on the top edge gives the cells the longer word needs.
+          const flat = (row) => row.replace(/─+/gu, "─");
+          assert.equal(flat(after[0].replace(`${word} ●`, "WORK ●")), flat(before[0]), `${width}`);
+        });
+      }
+    }
+    assert.ok(kept > 0, "where no word fits, the general word stays");
+  }
+});
+
 test("a record that cannot be true shows nothing or no work", async () => {
   const card = await load();
   assert.equal(card.toModel(null, NOW), null);
@@ -495,6 +569,25 @@ test("still keeps the picture and drops the timer; no record means zero rows", a
   assert.doesNotMatch(JSON.stringify(still.render()), /"0:\d\d"/, "no clock that would stand still");
 });
 
+test("the fire word needs no timer of its own, stands on a still card, and its switch reaches a running card", async (t) => {
+  const { FIRE_WORDS } = await load();
+  const value = record({ ...GENERAL, at: Date.now() / 1000, since: Date.now() / 1000 });
+  const word = new RegExp(`"(?:${FIRE_WORDS.join("|")}) ●`, "u");
+  const host = makeHost(t, { value, mode: "still" });
+  await host.start();
+  assert.match(JSON.stringify(host.render()), word);
+  assert.equal(host.timers.size, 0, "a still card runs no timer for the word");
+  const settings = path.join(host.home, "lithermes", "tui-card.json");
+  fs.writeFileSync(settings, JSON.stringify({ mode: "on" }));
+  await host.until(() => host.state.still === false);
+  assert.match(JSON.stringify(host.render()), word);
+  assert.deepEqual([...host.timers].map((timer) => timer.ms), [250], "the one timer the scene had");
+  fs.writeFileSync(settings, JSON.stringify({ mode: "on", words: "off" }));
+  await host.until(() => host.state.fire === false);
+  assert.match(JSON.stringify(host.render()), /"WORK ●/u);
+  assert.match(JSON.stringify(host.render(40)), /"WORK ●/u, "the one-line form follows the switch too");
+});
+
 test("no record, no session id and a dismissed card stay out of the dock", async (t) => {
   const host = makeHost(t, { value: null });
   await host.start();
@@ -583,6 +676,28 @@ test("hud card saves the choice and a later install honours it", (t) => {
   assert.equal(JSON.parse(fs.readFileSync(settings, "utf8")).mode, "still", "a choice outlives an uninstall");
   assert.equal(run(home, "hud", "card", "loud").status, 4);
   assert.equal(run(home, "hud", "rose", "extra").status, 2);
+});
+
+test("config cardWords off is kept by an update, by the other card choices and by an uninstall", (t) => {
+  const { home, settings } = installed(t);
+  const saved = () => JSON.parse(fs.readFileSync(settings, "utf8"));
+  const listed = () => run(home, "config", "cardWords").stdout;
+  assert.match(listed(), /^cardWords\s+on\s+\(on, off\)$/m);
+  assert.match(run(home, "config", "cardWords", "off").stdout, /^CARD_WORDS: off$/m);
+  assert.match(run(home, "doctor", "--offline").stdout, /TUI card: PASS \(on\)/, "the widget's record stays");
+  assert.equal(run(home, "install", "--yes", "--offline", "--no-patch-installed-hermes").status, 0);
+  run(home, "hud", "card", "still");
+  assert.deepEqual([saved().mode, saved().words], ["still", "off"]);
+  run(home, "config", "look", "on");
+  assert.match(listed(), /^cardWords\s+off\s/m);
+  run(home, "uninstall", "--yes");
+  assert.equal(saved().words, "off", "a choice outlives an uninstall");
+  assert.equal(run(home, "config", "cardWords", "on").status, 0);
+  assert.equal(run(home, "install", "--yes", "--offline", "--no-patch-installed-hermes").status, 0);
+  run(home, "uninstall", "--yes");
+  assert.equal(fs.existsSync(settings), false, "the default leaves nothing behind");
+  assert.equal(run(home, "config", "cardWords", "loud").status, 64);
+  assert.match(run(home, "hud").stdout, /lithermes config cardWords on\|off/);
 });
 
 test("auto is the only caps choice: hud caps is gone, and a choice saved by an older release is dropped", (t) => {

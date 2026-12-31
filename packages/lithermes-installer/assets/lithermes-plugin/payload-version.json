@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-12-29T23:47:37.343Z",
+  "syncedAt": "2026-12-31T15:16:32.598Z",
   "source": "bundled-payload",
-  "sourceHash": "505abe7d4425af620ce1566eb493de2bd5a5fcc1d2c976106d1edd3807137625",
+  "sourceHash": "c15dc849687618342684e185b6f8b87cfcfccf8c6eaa087fb7f4a3f9b827256f",
   "files": [
     {
       "path": "NOTICE.md",
@@ -385,11 +385,11 @@
     },
     {
       "path": "settings-keys.json",
-      "sha256": "f12128dd0fc68538505ed813b3dd0defa8a8387d741f9d60231100747014c05e"
+      "sha256": "8dca58d930407c26f2c99cd809719e4abb7b6075a3b466dfa3d129428f62a720"
     },
     {
       "path": "settings_cmd.py",
-      "sha256": "2d2b79be361e62d29cee5719e5d2114559a05e420777fba767ebafb6a7867b67"
+      "sha256": "c66043cb1396d5b74a208aa58df1ce1982699b72ab4a50377cb98c3efdeea50c"
     },
     {
       "path": "shown_record.py",
@@ -1745,7 +1745,7 @@
     },
     {
       "path": "tui-widgets/lit-card.mjs",
-      "sha256": "814daccb38364bb9e431b94b74157fac38a671b5e4a35b8ba6e6f29e664d1737"
+      "sha256": "0cb9155f45025735d62aadac5ff8ee13aca27d7ce510d5a03e89ed634a4f6c2d"
     },
     {
       "path": "tui_card.py",

@@ -9,7 +9,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { writeFileAtomic } = require("./files");
 const { readConfig, readBellOnCompleteConfig, setBellOnCompleteConfig, writeConfig } = require("./config");
-const { readSettings: readTuiCardSettings, syncTuiCard } = require("./tuiCard");
+const { readSettings: readTuiCardSettings, setCardWords, syncTuiCard } = require("./tuiCard");
 const { applyGlobalAgentFile } = require("./agentFile");
 const { parseDocument } = require("yaml");
 
@@ -58,7 +58,7 @@ function usage(message, exitCode = 64) {
 function current(home, key, env = process.env) {
   const spec = SPEC[key];
   if (spec.file === "tui-card.json") {
-    return readTuiCardSettings(home).mode || "on";
+    return readTuiCardSettings(home)[key === "cardWords" ? "words" : "mode"];
   }
   if (key === "notice") {
     const raw = String(env[spec.env] || "").trim().toLowerCase();
@@ -86,7 +86,7 @@ function row(home, key, env) {
 function formatConfigList(home, env = process.env) {
   return [
     ...SETTING_KEYS.map((key) => row(home, key, env)),
-    "Change one: lithermes config <key> <value> (or hermes lithermes config <key> <value>). It applies from your next message (look: within a second in a running TUI).",
+    "Change one: lithermes config <key> <value> (or hermes lithermes config <key> <value>). It applies from your next message (look and cardWords: within a second in a running TUI).",
   ].join("\n");
 }
 
@@ -101,6 +101,10 @@ function store(home, key, value) {
   const spec = SPEC[key];
   if (key === "look") {
     syncTuiCard(home, value);
+    return ["A running `hermes --tui` picks this up within a second."];
+  }
+  if (key === "cardWords") {
+    setCardWords(home, value);
     return ["A running `hermes --tui` picks this up within a second."];
   }
   if (key === "notice") {

@@ -68,7 +68,7 @@ class _Cli(_PluginCase):
 
 
 class C15OneSettingsCommand(_Cli):
-    KEYS = ("autonomy", "receiptGate", "verifyNudge", "mark", "look", "notice", "autoHandoff",
+    KEYS = ("autonomy", "receiptGate", "verifyNudge", "mark", "look", "cardWords", "notice", "autoHandoff",
             "club", "agentFile", "autoUpdate", "permissionMode", "bell", "attribution")
 
     def test_bare_config_lists_every_key_with_its_default_and_writes_nothing(self):
@@ -119,6 +119,18 @@ class C15OneSettingsCommand(_Cli):
         self.assertEqual(self.run_cli("config", "look", "still")[1].splitlines()[0], "LOOK: still")
         saved = json.loads(card.read_text(encoding="utf-8"))
         self.assertEqual(saved, {"mode": "still", "sha256": "a" * 64})
+
+    def test_card_words_switch_sits_beside_the_look_and_neither_loses_the_other(self):
+        card = self.hermes / "lithermes" / "tui-card.json"
+        card.parent.mkdir(parents=True, exist_ok=True)
+        card.write_text(json.dumps({"mode": "still", "sha256": "a" * 64}) + "\n", encoding="utf-8")
+        self.assertRegex(self.run_cli("config")[1], r"(?m)^cardWords\s+on\s+\(on, off\)")
+        self.assertEqual(self.run_cli("config", "cardWords", "off")[1].splitlines()[0], "CARD_WORDS: off")
+        self.assertRegex(self.run_cli("config")[1], r"(?m)^cardWords\s+off\b")
+        self.run_cli("config", "look", "on")
+        saved = json.loads(card.read_text(encoding="utf-8"))
+        self.assertEqual(saved, {"mode": "on", "sha256": "a" * 64, "words": "off"})
+        self.assertEqual(self.run_cli("config", "cardWords", "loud")[0], 64)
 
     def test_glyphs_is_not_a_key_because_auto_is_the_only_choice(self):
         code, text = self.run_cli("config", "glyphs", "round")

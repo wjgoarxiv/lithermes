@@ -6,7 +6,8 @@ const { sha256, writeFileAtomic } = require("./files");
 // The goal card of the Hermes Ink TUI. Hermes loads every .mjs file in <home>/tui-widgets/, so the
 // installer copies the packaged widget there and records its hash beside the setting, in
 // <home>/lithermes/tui-card.json. A file whose bytes are not the recorded ones is the user's: it is
-// never replaced and never removed. Nothing is written through a symlink. A `glyphs` choice that an older release
+// never replaced and never removed. Nothing is written through a symlink. `words: "off"` beside the mode keeps the
+// general `WORK ●` where a fire word would stand. A `glyphs` choice that an older release
 // saved beside the mode is read as auto and left out of the next write: auto is the only choice.
 const MODES = Object.freeze(["on", "still", "off"]);
 const FILE = "lit-card.mjs";
@@ -21,15 +22,16 @@ const lstat = (file) => fs.lstatSync(file, { throwIfNoEntry: false });
 function readSettings(home) {
   const file = settingsPath(home);
   const stat = lstat(file);
-  if (!stat || !stat.isFile() || stat.size > 4096) return { mode: "on", sha256: null };
+  if (!stat || !stat.isFile() || stat.size > 4096) return { mode: "on", words: "on", sha256: null };
   try {
     const saved = JSON.parse(fs.readFileSync(file, "utf8"));
     return {
       mode: MODES.includes(saved?.mode) ? saved.mode : "on",
+      words: saved?.words === "off" ? "off" : "on",
       sha256: /^[0-9a-f]{64}$/.test(saved?.sha256) ? saved.sha256 : null,
     };
   } catch {
-    return { mode: "on", sha256: null };
+    return { mode: "on", words: "on", sha256: null };
   }
 }
 
@@ -39,6 +41,7 @@ function writeSettings(home, settings) {
   if (!lstat(path.dirname(file)).isDirectory()) throw new Error(`${path.dirname(file)} is not a regular folder`);
   const text = `${JSON.stringify({
     mode: settings.mode,
+    ...(settings.words === "off" ? { words: "off" } : {}),
     ...(settings.sha256 ? { sha256: settings.sha256 } : {}),
   })}\n`;
   const stat = lstat(file);
@@ -88,6 +91,9 @@ function syncTuiCard(home, mode = null) {
   return { mode: wanted.mode, state: "installed" };
 }
 
+// The fire word on or off. A running card reads the file again; the widget stays as it is.
+const setCardWords = (home, words) => writeSettings(home, { ...readSettings(home), words });
+
 // Uninstall: the widget if its bytes are ours, the records the plugin wrote, and the settings unless
 // they hold a choice of the user's, which a later install must still honour.
 function removeTuiCard(home) {
@@ -101,7 +107,7 @@ function removeTuiCard(home) {
     if (fs.readdirSync(records).length === 0) fs.rmdirSync(records);
   }
   if (!lstat(settingsPath(home))?.isFile()) return;
-  if (settings.mode === "on") fs.unlinkSync(settingsPath(home));
+  if (settings.mode === "on" && settings.words === "on") fs.unlinkSync(settingsPath(home));
   else writeSettings(home, { ...settings, sha256: null });
 }
 
@@ -166,6 +172,7 @@ module.exports = {
   applyTuiCard,
   readSettings,
   removeTuiCard,
+  setCardWords,
   settingsPath,
   syncTuiCard,
   tuiCardStatus,
