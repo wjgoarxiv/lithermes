@@ -53,7 +53,7 @@ The reply opens with a `🔥 **LIT IGNITED · <discipline>** 🔥` line. In `her
 | `lit now` | Where things stand and what you do now; in a new session, a card of your recent sessions |
 | `lit now detail` | The full board of your recent sessions |
 
-A plan run saves a restore point first and skips what it must not do for you, such as a push or a publish. Its report lists them, with the command that puts your files back. [How a run works](https://github.com/wjgoarxiv/lithermes/blob/main/docs/reference.md#a-plan-runs-without-asking-questions) · [all 42 skills](https://github.com/wjgoarxiv/lithermes/blob/main/docs/skills.md)
+A plan run saves a restore point first and skips what it must not do for you, such as a push, a publish or reading a secret. Its report lists them, with the command that puts your files back. [How a run works](https://github.com/wjgoarxiv/lithermes/blob/main/docs/reference.md#a-plan-runs-without-asking-questions) · [all 42 skills](https://github.com/wjgoarxiv/lithermes/blob/main/docs/skills.md)
 
 On Telegram, use `/lit_loop` and `/lit_plan`. A prompt without `lit` starts no workflow.
 
@@ -69,7 +69,7 @@ npx --yes --package @litfamily/lithermes@latest -- lithermes update
 npx --yes --package @litfamily/lithermes@latest -- lithermes uninstall --yes
 ```
 
-LitHermes also updates itself after a backup; `LITHERMES_NO_AUTO_UPDATE=1` turns that off. [Details and troubleshooting](https://github.com/wjgoarxiv/lithermes/blob/main/docs/install.md).
+LitHermes also updates itself after a backup, and goes back when an update fails; `LITHERMES_NO_AUTO_UPDATE=1` turns that off. [Details and troubleshooting](https://github.com/wjgoarxiv/lithermes/blob/main/docs/install.md).
 
 ## Install route and app surfaces
 

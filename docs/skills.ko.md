@@ -36,9 +36,9 @@ LitHermes에서 부를 수 있는 모든 스킬과 그 스킬을 시작하는 �
 <td>결승선을 정하고 지킵니다. 목표 하나와 확인 가능한 기준을 디스크에 남겨 다음 세션이 이어받을 수 있고, <code>lit-loop</code>와 <code>start-work</code>가 그 결승선을 향해 달립니다.</td>
 </tr>
 <tr>
-<td><img src="./assets/skills/lit-handoff.webp" width="240" alt="handoff라고 치면 다음 세션이 읽고 이어갈 인수인계 파일이 생깁니다." /></td>
-<td><code>lit-handoff</code><br /><sub><code>handoff</code> · <code>/lit-handoff</code></sub></td>
-<td><code>handoff</code>라고 치면 다음 세션이 읽고 이어갈 인수인계 파일이 생깁니다.</td>
+<td><img src="./assets/skills/lit-handoff.webp" width="240" alt="/lit-handoff라고 치면 다음 세션이 읽고 이어갈 인수인계 파일이 생깁니다." /></td>
+<td><code>lit-handoff</code><br /><sub><code>/lit-handoff</code></sub></td>
+<td><code>/lit-handoff</code>라고 치면 다음 세션이 읽고 이어갈 인수인계 파일이 생깁니다.</td>
 </tr>
 <tr>
 <td></td>
@@ -244,7 +244,7 @@ lit hijack https://example.com/post 내 lit-humanizer 스킬에
 | 입력 | 하는 일 |
 |---|---|
 | `lit <요청>` 또는 `/lit` | 범위를 정한 작업을 시작하고 확인 결과를 남깁니다. |
-| `handoff` 또는 `/lit-handoff` | 현재 작업과 다음 할 일을 다음 세션으로 넘깁니다. |
+| `/lit-handoff` | 현재 작업과 다음 할 일을 다음 세션으로 넘깁니다. |
 | `lit-plan` 또는 `/lit-plan` | 실행 전에 계획을 작성합니다. |
 | `/start-work <승인된 계획>` | 되돌릴 지점을 저장한 뒤 승인한 계획을 질문 없이 실행합니다. |
 | `/review-work [plan\|work]` | 계획이나 끝난 작업을 검토하고 발견 사항을 남깁니다. |

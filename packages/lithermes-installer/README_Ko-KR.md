@@ -59,7 +59,7 @@ Telegram gateway에서는 `/lit_loop`와 `/lit_plan`을 쓰세요. `lit` 없는 
 
 ## 확장
 
-LitHermes의 코어는 그 자체로 완성되어 있고, 혼자서도 제대로 돌아갑니다. 파일을 만드는 스킬 열일곱 개(발표자료, 문서, 스프레드시트, 그림, 디자인, 영상 커버, 3D 장면)는 LitFamily 확장이 되어 확장 선반 [`wjgoarxiv-skills`](https://github.com/wjgoarxiv/wjgoarxiv-skills)에 있습니다. 쓰는 것만 골라 LitHermes 옆에 설치하면 LitFamily를 온전히 쓸 수 있습니다. `lit`으로 발표자료를 부탁하면 Hermes가 설치할지 한 번 묻고, 예라고 하면 설치해서 만들어 줍니다. 3D 장면은 `install` 끝의 확장 묶음 질문(기본값은 아니오)으로 더하고, 렌더링에는 Blender가 필요하며 묶음이 설치해 주지는 않습니다. [확장과 직접 설치하는 방법](https://github.com/wjgoarxiv/lithermes/blob/main/docs/skills.ko.md#wjgoarxiv-skills로-옮겨-간-스킬)
+LitHermes의 코어는 그 자체로 완성되어 있고, 혼자서도 제대로 돌아갑니다. 파일을 만드는 스킬 열일곱 개(발표자료, 문서, 스프레드시트, 그림, 디자인, 영상 커버, 3D 장면)는 따로 설치하는 LitFamily 확장이고, [`wjgoarxiv-skills`](https://github.com/wjgoarxiv/wjgoarxiv-skills)에 있습니다. 쓰는 것만 골라 LitHermes 옆에 설치하면 LitFamily를 온전히 쓸 수 있습니다. `lit`으로 발표자료를 부탁하면 Hermes가 설치할지 한 번 묻고, 예라고 하면 설치해서 만들어 줍니다. 3D 장면은 `install` 끝의 확장 묶음 질문(기본값은 아니오)으로 더하고, 렌더링에는 Blender가 필요하며 묶음이 설치해 주지는 않습니다. [확장과 직접 설치하는 방법](https://github.com/wjgoarxiv/lithermes/blob/main/docs/skills.ko.md#wjgoarxiv-skills로-옮겨-간-스킬)
 
 ## 확인, 업데이트, 삭제
 
@@ -71,7 +71,7 @@ npx --yes --package @litfamily/lithermes@latest -- lithermes uninstall --yes
 
 LitHermes는 백업을 뜬 뒤 스스로 업데이트하고, 실패하면 되돌립니다. `LITHERMES_NO_AUTO_UPDATE=1`로 끌 수 있습니다. 자세한 내용과 문제 해결은 [설치 문서](https://github.com/wjgoarxiv/lithermes/blob/main/docs/install.ko.md)에 있습니다.
 
-## 설치 경로와 앱 표면
+## 설치되는 위치와 쓸 수 있는 앱
 
 위의 설치 프로그램만 쓰세요. `hermes plugins install`은 플러그인 폴더만 복사해서 스킨, 모델 경로, 업데이트가 빠지고, 복사본이 둘이면 훅이 두 번 돕니다. 앱용은 따로 없습니다. 터미널 카드는 `hermes --tui`에서 동작하고, Hermes 데스크톱 패널(desktop pane)은 만들어 두었지만 실제 앱에서는 아직 시험하지 않았습니다. 옵션은 `lithermes config`로 바꿉니다.
 

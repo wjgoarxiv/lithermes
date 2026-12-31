@@ -185,7 +185,7 @@ const GITHUB_SECTIONS = {
 };
 const NPM_SECTIONS = {
   en: ["Install", "Your first task", "What you get", "Extensions", "Check, update, remove", "Install route and app surfaces", "Learn more"],
-  ko: ["설치", "첫 작업", "할 수 있는 일", "확장", "확인, 업데이트, 삭제", "설치 경로와 앱 표면", "더 알아보기"],
+  ko: ["설치", "첫 작업", "할 수 있는 일", "확장", "확인, 업데이트, 삭제", "설치되는 위치와 쓸 수 있는 앱", "더 알아보기"],
 };
 // Material that left the landing pages, by language: each page must exist and be linked from its README.
 const DOCS_PAGES = {
@@ -253,7 +253,7 @@ test("every README presents the seventeen file-making skills as LitFamily extens
   ];
   const framing = {
     en: ["## Extensions", "LitHermes's core is complete and works on its own", "LitFamily extensions, kept on the extension shelf", "alongside LitHermes to get the full LitFamily experience"],
-    ko: ["## 확장", "LitHermes의 코어는 그 자체로 완성되어 있고", "LitFamily 확장이 되어 확장 선반", "LitHermes 옆에 설치하면 LitFamily를 온전히 쓸 수 있습니다"],
+    ko: ["## 확장", "LitHermes의 코어는 그 자체로 완성되어 있고", "따로 설치하는 LitFamily 확장이고", "LitHermes 옆에 설치하면 LitFamily를 온전히 쓸 수 있습니다"],
   };
   // The READMEs say Hermes installs an extension after one yes; the copy lines stay on the skills page they link.
   const manual = {

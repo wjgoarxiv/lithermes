@@ -47,7 +47,7 @@ The reply opens with `🔥 LIT IGNITED · litwork 🔥`. When your project has a
 
 To stop a turn, interrupt Hermes the way you always do. A plan run also listens to `lit pause`, `lit resume` and `lit cancel`. When you stop for the day, type `/lit-handoff`, and the result and the next step go into `HANDOFF.md`. Next time, open Hermes in the same project: a bare `lit` picks up the unfinished goal. Whenever you lose the thread, type `lit now`: it tells you where things stand and what you have to do.
 
-A request without `lit` starts none of this.
+A request without `lit` starts none of this. Two things can still happen: a message that only asks where things stand, such as "What should I do now?", gets the `lit now` answer, and when a request clearly fits one skill, Hermes may offer it to you.
 
 ## What you can type
 
@@ -87,7 +87,7 @@ Every picture here is drawn by LitHermes's own code, from made-up projects.
 
 ## Let it run while you are away
 
-Write a plan with `lit plan <task>` and answer `yes`. LitHermes first saves a copy of your project files, then Hermes works through the plan row by row without asking you anything. It will not push, tag, publish, bump a version, read secrets, use `sudo` or write outside the project. Those steps are skipped and listed in the report as commands you can run yourself. If you don't like the result, `hermes lithermes restore <run id>` from the report brings the saved files back.
+Write a plan with `lit plan <task>` and answer `yes`. LitHermes first saves a copy of your project files, then Hermes works through the plan row by row without asking you anything. It will not push, tag, publish, bump a version, read secrets, use `sudo` or write outside the project, and it commits only on a branch that the plan names for it. Those steps are skipped and listed in the report as commands you can run yourself. If you don't like the result, `hermes lithermes restore <run id>` from the report brings the saved files back.
 
 Hermes sets two limits here. It gives a plugin no sure way to keep a run going once a turn has ended, so if the run stops in the middle, your next message carries it on. A plugin also cannot compact the conversation. For long sessions, `/lit-handoff auto on 60` has Hermes write a handoff once the context is 60% full, and then you run `/compact`. It is off by default, and you can pick any number from 1 to 99.
 
