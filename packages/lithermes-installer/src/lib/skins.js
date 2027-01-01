@@ -240,6 +240,7 @@ const TOOL_EMOJIS = Object.freeze({
   goal_checkpoint: "📌",
   goal_complete: "🔥",
   lithermes_work_progress: "🔁",
+  lithermes_run_approved: "🔓",
   lithermes_knowledge_capture: "📚",
   lithermes_public_read: "🔎",
 });

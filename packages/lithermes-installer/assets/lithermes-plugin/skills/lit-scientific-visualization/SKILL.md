@@ -57,10 +57,10 @@ Every LitHermes route listed in `routes_kept` still lands here. Quoted, fenced a
 
 ## Install for Hermes
 
-One command does it, after the user's yes. In a terminal it shows its plan and asks `Install now? [y/N]`; `--yes` skips that question. It runs the steps of the lines further down in code and writes only to the profile's `skills/lit-scientific-visualization/`, its `extension-backups/` and a cached clone of the shelf:
+One command does it, after the user's yes. In a terminal it shows its plan and asks `Install now? [y/N]`; `--yes` skips that question. It runs the steps of the lines further down in code and writes only to the profile's `skills/lit-scientific-visualization/`, its `extension-backups/` and a clone of the shelf at one fixed commit:
 
 ```sh
-npx --package @litfamily/lithermes@latest -- lithermes extensions install lit-scientific-visualization --yes
+npx --package @litfamily/lithermes@1.1.28 -- lithermes extensions install lit-scientific-visualization --yes
 ```
 
 Without a terminal or with `--dry-run` it only prints its plan. It stops and names the path when another skill called lit-scientific-visualization sits where Hermes reads skills (`--allow-shadow` goes ahead when that copy is outside `skills/`), and `--from <clone>` uses a clone you have. `update lit-scientific-visualization --yes` refreshes it, `remove lit-scientific-visualization --yes` moves it into the backups, and `check` names second copies and folders without a receipt.

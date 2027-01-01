@@ -17,13 +17,14 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
 from unittest.mock import patch
 
 try:
     from .natural_routing_test_support import NaturalRoutingCase, _ASSET_DIR
+    from .autonomy_test_support import StandInHermes
 except ImportError:
     from natural_routing_test_support import NaturalRoutingCase, _ASSET_DIR
+    from autonomy_test_support import StandInHermes
 
 import goal_pipeline as gp  # noqa: E402
 
@@ -45,9 +46,9 @@ PLAN = """# Plan
 def _ran(code: int):
     calls = []
 
-    def run(argv, **kwargs):
-        calls.append((argv, kwargs))
-        return SimpleNamespace(returncode=code)
+    def run(command, cwd, **kwargs):
+        calls.append((command, cwd, kwargs))
+        return gp.host_terminal.Result("ok" if code == 0 else "failed", code)
 
     return run, calls
 
@@ -109,7 +110,10 @@ class GoalPipeline(unittest.TestCase):
         self.assertFalse((self.ws / "ran.marker").exists(), "the yes ran the project's check")
         self.plan.write_text(PLAN.replace("- [ ] 2.", "- [x] 2.").replace("- [ ] F1.", "- [x] F1."), encoding="utf-8")
         if shutil.which("npm"):
+            hermes = StandInHermes()
+            gp.host_terminal.bind(hermes)
             gp.turn_end_check(self.ws)
+            self.assertEqual(hermes.commands(), ["npm test"])
             self.assertTrue((self.ws / "ran.marker").exists(), "the turn-end check did not run after the yes")
 
     def test_a_plan_with_rows_but_no_open_row_is_refused_a_goal(self):
@@ -277,24 +281,6 @@ class GoalPipeline(unittest.TestCase):
         self.assertTrue(gp.take_result_line(self.ws).startswith("Goal condition met: Every row in plans/p.md"))
         self.assertFalse((gp.goal_dir(self.ws) / "intent.json").exists())
         self.assertEqual(gp.take_result_line(self.ws), "")
-
-    def test_check_commands_get_the_scrubbed_environment(self):
-        secret = {"OPENAI_API_KEY": "sk-lithermes-test", "LITHERMES_PROBE_TOKEN": "t0ken", "PATH": "/usr/bin:/bin"}
-        with patch.dict(os.environ, secret):
-            run, calls = _ran(1)
-            self._ask()
-            gp.answer_consent(self.ws, "yes goal", session_id="s1", now=1.0, start=self._starter()[0])
-            self.plan.write_text(PLAN.replace("- [ ] 2.", "- [x] 2.").replace("- [ ] F1.", "- [x] F1."), encoding="utf-8")
-            calls.clear()
-            gp.turn_end_check(self.ws, run=run)
-        self.assertEqual(len(calls), 1)
-        for _argv, kwargs in calls:
-            env = kwargs.get("env")
-            self.assertIsInstance(env, dict)
-            self.assertNotIn("OPENAI_API_KEY", env)
-            self.assertNotIn("LITHERMES_PROBE_TOKEN", env)
-            self.assertEqual(env.get("PATH"), "/usr/bin:/bin")
-            self.assertEqual(env.get("HERMES_HOME"), os.environ["HERMES_HOME"])
 
 
 class GoalHook(NaturalRoutingCase):

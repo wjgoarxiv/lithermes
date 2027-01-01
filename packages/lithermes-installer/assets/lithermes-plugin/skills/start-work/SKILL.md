@@ -318,8 +318,8 @@ What you do:
 4. A reply that must wait on the user starts with `WAITING-ON-USER:` and stops.
 5. Tick a row (`- [x]`) only after its check passes. The run closes itself when
    every row is ticked and the plan's `## Done when` line `check: <cmd>` exits 0.
-   The check runs without a shell, inside 20 seconds (Hermes fails a prompt hook
-   open after 30), and only when it is a test command the approval question accepts
+   The check runs through Hermes' terminal, inside 20 seconds (Hermes waits at
+   most 30 for a hook), and only when it is a test command the approval question accepts
    (`node <file>`, `node --test ...`, pytest, `npm test`, `cargo test`, `go test`, `make test`).
 
 The guard reads a line by what each command in it does, not by how it is
@@ -347,7 +347,7 @@ The tiers the user sees in the wrap-up list:
 - `[B]`: every `&&` step is `cd`, `touch`, `mkdir [-p]`, `cp [-r|-R|-p]`, `mv` or
   `git add <named files>` on real paths inside the project, outside `.git`, with no
   overwrite, and at least one of them touches a path that already exists (or is
-  `git add`). Plain `lit approve` replays these in Python, with no shell.
+  `git add`). Plain `lit approve` runs these.
 - `[X]`: everything else (script runners with arguments, package scripts, push,
   publish, tag, reset, deletes, network). Only the exact whole prompt
   `lit approve x` runs them.
@@ -390,9 +390,10 @@ The user's answers, typed as the whole prompt: `lit approve` (also `lit 승인`)
 `lit approve x`, `lit deny` (also `lit 거절`), `lit clear` (also `lit 비우기`),
 `lit skip-row [N]`, `lit pause` (also `lit 멈춤`), `lit resume` (also `lit 재개`).
 A bare `pause`, `stop here`, `잠깐` or `멈춰` pauses the run too, and `continue` resumes it.
-Each replays only the list the
-user was shown, within 20 seconds, and LitHermes prints the result under your
-reply, so do not repeat it. `lit deny` says how many steps it cleared
+An approval covers only the list the user was shown. The prompt then tells you to call
+`lithermes_run_approved`: call it once, before anything else. It runs the steps through
+Hermes' terminal, which may ask the user, and LitHermes prints the result under your
+reply, so do not repeat it. Never run an approved step yourself. `lit deny` says how many steps it cleared
 ("Cleared N parked step(s) with `lit deny`; none ran.") and keeps them refused
 for the run; `lit clear` empties the list, held steps too, refuses nothing and
 resets the full-list counters, so a step can be parked again. These words count only

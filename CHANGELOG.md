@@ -4,6 +4,14 @@ All notable changes to LitHermes are documented here. Older entries are kept as
 neutral summaries so release history remains useful without carrying retired
 identity or source-provenance tokens in tracked files.
 
+## [Unreleased]
+
+- Steps you approve with `lit approve` or `lit approve x` now run through Hermes' own terminal. Hermes' blocked commands, your deny rules, its approval prompt and your terminal backend hold for them, so Hermes may ask once more before a dangerous one. The model starts them with one new tool, `lithermes_run_approved`; a step Hermes refuses stays in the list with its reason. The check that ends a plan, and a goal's check, run the same way.
+- `hermes lithermes goal native-worker` only prints the command for a separate session. `--execute`, `--mode` and `--name` are gone.
+- The ten skill stubs install from the exact LitHermes version they ship with, and that version installs from one fixed commit of wjgoarxiv-skills. Newer skill editions therefore come with a newer LitHermes.
+- A `/start-work` run in `hermes chat` works again on Hermes versions that keep chats in one shared background process. There, an asking run refused every terminal command as "a secret, host settings file or real host home", because it took the process's folder for the project's.
+- `public-read` connects to the same address it checked, through Hermes' own safe URL client.
+
 ## [1.1.28] - 2027-01-01
 
 - The list in Tern's sidebar now also shows chats in Tern's second and later windows. Their panes have long numbers, which LitHermes did not take.

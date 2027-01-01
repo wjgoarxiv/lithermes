@@ -49,7 +49,7 @@ SHELF_URL = "https://github.com/wjgoarxiv/wjgoarxiv-skills"
 # The same verb as the installer's notice, without --yes: at a terminal it shows its plan and asks y/N (it checks,
 # moves any old copy aside, copies and writes the receipt). Nobody is asked to type --yes; the agent adds it after a yes.
 INSTALL_LINES = (f"{EXTENSION_CLI} extensions install lit-pptx",)
-CHECK_LINE = "npx --package @litfamily/lithermes@latest -- lithermes extensions check"
+CHECK_LINE = f"{EXTENSION_CLI} extensions check"
 _MAX_BYTES = 64 * 1024
 _HANGUL = re.compile(r"[가-힣]")
 

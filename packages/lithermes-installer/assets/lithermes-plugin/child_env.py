@@ -8,10 +8,9 @@ needs a credential, so each is given this allowlisted copy instead.
 
 from __future__ import annotations
 
-import ntpath
 import os
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 
 ESSENTIAL_NAMES = frozenset(
     {
@@ -52,40 +51,3 @@ def scrubbed_env(
             raise ValueError(f"refusing to pass credential-shaped name {name!r} to a child process")
         env[name] = value
     return env
-
-
-def program_start(argv: list[str], *, windows: bool | None = None) -> list[str]:
-    """``argv`` as this system starts it: npm and its like are ``.cmd`` files on Windows, which only cmd.exe starts.
-
-    A word cmd.exe would read as more than a word leaves ``argv`` as it is, and the direct start then fails.
-    """
-
-    if not (os.name == "nt" if windows is None else windows) or not argv or argv[0] not in {"npm", "npx", "pnpm", "yarn"}:
-        return argv
-    if not all(re.fullmatch(r"[A-Za-z0-9_./:=@,+-]+", word) for word in argv[1:]):
-        return argv
-    return ["cmd.exe", "/d", "/s", "/c", " ".join(argv)]
-
-
-def posix_shell(
-    *, windows: bool | None = None, path: str | None = None, exists: Callable[[str], bool] = os.path.isfile
-) -> str | None:
-    """The shell an approved step runs in, which the guard and the user read as a POSIX command.
-
-    On Windows that is the ``sh.exe`` on PATH or the one Git for Windows ships beside ``git.exe``, and ``None`` when
-    there is none: cmd.exe reads the same text differently (``'a & b'`` starts ``b``).
-    """
-
-    if not (os.name == "nt" if windows is None else windows):
-        return "/bin/sh"
-    for folder in (os.environ.get("PATH", "") if path is None else path).split(";"):
-        if not ntpath.isabs(folder):
-            continue
-        places = [ntpath.join(folder, "sh.exe")]
-        if exists(ntpath.join(folder, "git.exe")):
-            parent = ntpath.dirname(folder.rstrip("\\/"))
-            places += [ntpath.join(parent, "bin", "sh.exe"), ntpath.join(parent, "usr", "bin", "sh.exe")]
-        for place in places:
-            if exists(place):
-                return place
-    return None

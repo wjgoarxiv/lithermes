@@ -133,40 +133,26 @@ class X11NativeWorker(_CliMixin, _base.Base):
     def goal_cli(self, *argv):
         return self.cli("goal", "native-worker", *argv)
 
-    def test_dry_run_is_the_default_and_names_the_command(self):
+    def test_it_prints_the_command_and_starts_nothing(self):
         from unittest import mock
 
-        with mock.patch("subprocess.run") as run:
+        with mock.patch("subprocess.Popen") as start:
             code, text = self.goal_cli("--condition", "tests pass")
         self.assertEqual(code, 0, text)
-        self.assertIn("DRY_RUN: would launch native /goal worker (print).", text)
-        self.assertIn("hermes", text)
-        self.assertIn("auto-answers", text)
-        run.assert_not_called()
+        self.assertIn("command: hermes -z '/goal tests pass'", text)
+        self.assertIn("nothing was started", text)
+        start.assert_not_called()
 
-    def test_execute_launches_and_reports_the_exit(self):
-        from unittest import mock
-
-        with mock.patch("subprocess.run", return_value=mock.Mock(returncode=0)) as run:
-            code, text = self.goal_cli("--condition", "tests pass", "--execute")
-        self.assertEqual(code, 0, text)
-        self.assertIn("Native /goal worker launched (print).", text)
-        self.assertEqual(run.call_count, 1)
-        self.assertIs(run.call_args.kwargs.get("stdin"), __import__("subprocess").DEVNULL)
+    def test_there_is_no_way_to_start_it(self):
+        for flag in (["--execute"], ["--mode", "bg"]):
+            with self.subTest(flag=flag), self.assertRaises(SystemExit):
+                self.goal_cli("--condition", "tests pass", *flag)
 
     def test_secret_like_and_slash_conditions_are_refused_with_64(self):
-        from unittest import mock
-
         for condition in ("api_key=abc123 do x", "/clear then go", "two\nlines", ""):
-            with self.subTest(condition=condition), mock.patch("subprocess.run") as run:
-                code, _ = self.goal_cli("--condition", condition, "--execute")
+            with self.subTest(condition=condition):
+                code, _ = self.goal_cli("--condition", condition)
                 self.assertEqual(code, 64)
-                run.assert_not_called()
-
-    def test_bg_needs_a_name(self):
-        code, text = self.goal_cli("--condition", "tests pass", "--mode", "bg")
-        self.assertEqual(code, 64)
-        self.assertIn("--name is required", text)
 
 
 if __name__ == "__main__":

@@ -367,12 +367,12 @@
     },
     "frontend-ui-ux": {
       "skillMd": {
-        "bytes": 8986,
-        "sha256": "03d45fdc8386e73227222a7ba8f0ade9bd15bce237fec568edca81e88d9d110b"
+        "bytes": 8999,
+        "sha256": "5f35ebaf5031b7e1cd4c8349138101eb9be6e6a1226c78ee6d27a61b076b2b85"
       },
       "files": 7,
-      "bytes": 98460,
-      "sha256": "57b922518d376734731f8e64a65a61ad9714b5c9badbaaab48794d313b0702db"
+      "bytes": 98473,
+      "sha256": "79a26c634631f5dd0e8fb5784ce5f6aab6e92c9452cbbe141d07a153cd70fc38"
     },
     "lit-adhd": {
       "skillMd": {
@@ -448,21 +448,21 @@
     },
     "lit-diagram-drawer": {
       "skillMd": {
-        "bytes": 8421,
-        "sha256": "7b26877362adb953d50d616183e599fe58afe3eab24fa6cef282b9e27be31ecc"
+        "bytes": 8434,
+        "sha256": "80aa01321e4f555269860eff93329b71c0b66ed56ad156a4656c956f310750c9"
       },
       "files": 1,
-      "bytes": 8421,
-      "sha256": "1f04fe89bfc92f18f0c4f8f573bea7c93100421d7830798c57c8a0d4ed30ccd4"
+      "bytes": 8434,
+      "sha256": "481164bae1c06b14761225366ddf79ce4e289e116cc88e4ae9308f94585a4671"
     },
     "lit-docx": {
       "skillMd": {
-        "bytes": 8137,
-        "sha256": "98bbf3366dbb65dfec2753f5494a1f39e339a75db589c78c8d507e9a87e6b3f1"
+        "bytes": 8150,
+        "sha256": "9c7158b2a61ff8d10f5e647632495b9c78a29af56f83d162b6cea22682ee3838"
       },
       "files": 1,
-      "bytes": 8137,
-      "sha256": "67b32441768ac633d094f30e2e3d18b91cad8a6ad64c6f63af1f2edd9df6a633"
+      "bytes": 8150,
+      "sha256": "02fcbf3446d0304e0d0e750434670dfbe3772fe7882177fe3557a588b3f859b7"
     },
     "lit-handoff": {
       "skillMd": {
@@ -511,30 +511,30 @@
     },
     "lit-pptx": {
       "skillMd": {
-        "bytes": 8003,
-        "sha256": "73743969781a88ce258f76da6240ef48d954cb3ce1658cd1beebd6165d2cb449"
+        "bytes": 8016,
+        "sha256": "1f22d5a515afca9fbe8cb5df17994d2eb8e52b5193e0923cf3dba89e1d700022"
       },
       "files": 1,
-      "bytes": 8003,
-      "sha256": "468608b7c09deff479919d92f1ee02e6e19474cc66648dd83642d79fe5b90828"
+      "bytes": 8016,
+      "sha256": "d9ce6b9d952293b15f8ed93416e02184ecaa678ca91831b66cbaf206b23c666a"
     },
     "lit-schematic": {
       "skillMd": {
-        "bytes": 8296,
-        "sha256": "ec54a961dc657cd8aa48d3e8c740154b5f7ed2069839998fc5f74c97ca91b017"
+        "bytes": 8309,
+        "sha256": "62766a42f5d51dbb9f5e6b508bd8fffc2fa45d4d7fb8a925e6914f552e544916"
       },
       "files": 1,
-      "bytes": 8296,
-      "sha256": "5a52e4b9b03d28fbb6dc52f890162d422334c3f6a19b2378c5a5153a9a0ce42f"
+      "bytes": 8309,
+      "sha256": "dbcd4dc9c7b070ddccdcb0580ea094a00196696235ee8d5caa427fd01ef612bb"
     },
     "lit-scientific-visualization": {
       "skillMd": {
-        "bytes": 8898,
-        "sha256": "03638d3031302918f1bbfea293e05e100c48a40e237bad7746b34db7e7e55939"
+        "bytes": 8911,
+        "sha256": "fb01291f1d6b9bf5f5e0528074086f407eff9edc53c803af21ad5b93ebd24ef3"
       },
       "files": 1,
-      "bytes": 8898,
-      "sha256": "55395fd524bd850e074c5b93d62202442a61eed98f8d13d7fc52640b6109cc9d"
+      "bytes": 8911,
+      "sha256": "348530b999d4132ffd5823f23b3fa77b5a4110591cdf3163ff5a72c7ccf51127"
     },
     "lit-team": {
       "skillMd": {
@@ -547,21 +547,21 @@
     },
     "lit-typographic-motion": {
       "skillMd": {
-        "bytes": 8561,
-        "sha256": "85b703a2362d1dd5641a3a311211081f298220d5b4b8d495777bb18a92fe8aa4"
+        "bytes": 8574,
+        "sha256": "41dbf2d3ec67ddca6635f2572a939dbee5835b1417c42f82d31423e6270012ea"
       },
       "files": 1,
-      "bytes": 8561,
-      "sha256": "e777ffef219cc424c015577848630e5e2ed01c574c10fe24cc1f7cb0279a8f56"
+      "bytes": 8574,
+      "sha256": "4dc4642f2036edc16ad0bcd5c2aa64ad8e5053a9e00948e67df8b65a78c8cce7"
     },
     "lit-xlsx": {
       "skillMd": {
-        "bytes": 8125,
-        "sha256": "f553382195dbb097c1b2c03ce635f7996411b00805b5c4232277cc54bf446bc5"
+        "bytes": 8138,
+        "sha256": "b76bbca41757669442b3bc6b41a712089d21ed82c0b723c7d26227e2d286aad8"
       },
       "files": 1,
-      "bytes": 8125,
-      "sha256": "753868a18d575c976624bd38c7e52c0d309eeaf4615b4c2cc369d64c14d4ef2d"
+      "bytes": 8138,
+      "sha256": "bee69f7ae9024aa7445bd7d4886e77151e59ab880a751601fae2c2f86c70f655"
     },
     "litgoal": {
       "skillMd": {
@@ -610,12 +610,12 @@
     },
     "readme-studio": {
       "skillMd": {
-        "bytes": 8035,
-        "sha256": "e70911c6d6ce24213556f283c6946a29d3513281a11530b30aaf4662506f78b7"
+        "bytes": 8048,
+        "sha256": "c64324d04fb39f2d3ee8dbed1dc4f31738cac52ac7d774cc070d3632d22c9d0f"
       },
       "files": 1,
-      "bytes": 8035,
-      "sha256": "356f29da4de67da1a675febea4d8a3d2b45c8268c34e90fc177155518b41ae85"
+      "bytes": 8048,
+      "sha256": "3a9276f261a073b16d94408bb6efaf064d525602513ac6953f9cab4f888914ff"
     },
     "refactor": {
       "skillMd": {
@@ -646,12 +646,12 @@
     },
     "start-work": {
       "skillMd": {
-        "bytes": 36747,
-        "sha256": "e303a1bce17af8e95226453b6bfa5616d0e5f7de42b9e5ebbb5c524296895bf0"
+        "bytes": 36910,
+        "sha256": "28311f71f5e2dee262472f518233cfc5d7dd17f0a6a696e2197e81d970f3bf71"
       },
       "files": 1,
-      "bytes": 36747,
-      "sha256": "f21977e936a93ea300940cb60b3f734b8490f6e6a202e0dd0fa2008feaed90cf"
+      "bytes": 36910,
+      "sha256": "6a682990489d52386871e2b90af6a4315ccb8809a7d4ddf7c2e2bee0723dc325"
     },
     "structural-search": {
       "skillMd": {
@@ -673,12 +673,12 @@
     },
     "visual-qa": {
       "skillMd": {
-        "bytes": 7983,
-        "sha256": "3a040d9f33f50bd8f9f1b3a129873abe48e022e619c30aad608b1e2fd99604f3"
+        "bytes": 7996,
+        "sha256": "92dce40a9d1297ae871fa0197edaf27ea09f10b4abc1c929f536f6c80dd35d29"
       },
       "files": 1,
-      "bytes": 7983,
-      "sha256": "5ee1c89dea6c780f1086a53b55e7f73e6c9c9e328a1a21f7cd494474b9ba4156"
+      "bytes": 7996,
+      "sha256": "0efb46acb260806eb1ad32436d37c32a2c17af1c1b6d414d5b9a45ff941d00f2"
     },
     "wikify": {
       "skillMd": {
@@ -729,6 +729,7 @@
     "assets/lithermes-plugin/goal_stages.py",
     "assets/lithermes-plugin/handoff.py",
     "assets/lithermes-plugin/handoff_card.py",
+    "assets/lithermes-plugin/host_terminal.py",
     "assets/lithermes-plugin/hud_card.py",
     "assets/lithermes-plugin/hud_frame.py",
     "assets/lithermes-plugin/humanizer_detector.py",

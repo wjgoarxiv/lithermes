@@ -385,9 +385,11 @@ function hostBox(t) {
   write("repo/hermes_cli/runtime_provider.py", `if provider == "openai-${stem}":\n    api_mode = "${stem}_responses"\n`);
   // The shelf as the installer's own cached clone, so the pack installs with no network.
   const cache = path.join(root, "home", ".cache", "lithermes", "extensions-src");
-  fs.mkdirSync(path.join(cache, ".git"), { recursive: true });
   for (const id of EXTENSION_IDS) {
     write(path.join("home", ".cache", "lithermes", "extensions-src", "variants", "lithermes", id, "SKILL.md"), `---\nname: ${id}\ndescription: ${id}\n---\nbody\n`);
+  }
+  for (const args of [["init", "-q"], ["add", "."], ["-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-qm", "shelf"]]) {
+    assert.equal(spawnSync("git", ["-C", cache, ...args]).status, 0);
   }
   return root;
 }
@@ -401,6 +403,8 @@ function onPty(root, steps) {
     env: {
       PATH: `${path.join(root, "bin")}${path.delimiter}${path.dirname(process.execPath)}${path.delimiter}/usr/bin${path.delimiter}/bin`,
       HOME: home, XDG_CACHE_HOME: path.join(home, ".cache"), NO_UPDATE_NOTIFIER: "1", LITHERMES_NO_UPDATE_CHECK: "1", ...TRUECOLOR,
+      NODE_OPTIONS: `--require ${JSON.stringify(path.join(__dirname, "support", "shelf-commit.js"))}`,
+      LITHERMES_TEST_SHELF_COMMIT: spawnSync("git", ["-C", path.join(home, ".cache", "lithermes", "extensions-src"), "rev-parse", "HEAD"], { encoding: "utf8" }).stdout.trim(),
       TERN_EXE: path.join(root, "bin", "tern"), // not there unless a test writes one, so this computer's own Tern is never asked
     },
   });

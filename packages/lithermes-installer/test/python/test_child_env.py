@@ -261,13 +261,12 @@ class InventoryGuardTests(unittest.TestCase):
         # fingerprint.py runs git for the litgoal run fingerprint with its own four-name
         # allowlist (PATH, HOME, LANG, LC_ALL): it must stay importable by file path in the
         # gateway, where child_env is not reachable, and the allowlist is stricter.
-        # autopilot.py runs the plan's Done-when check and the steps the user approved by name,
-        # each with the scrubbed environment. start_work_snapshot.py runs git against the private
+        # autopilot.py reads git refs of a parked tag or push, with the scrubbed environment; the plan's check and the
+        # approved steps go through Hermes' terminal (host_terminal.py). start_work_snapshot.py runs git against the private
         # snapshot store of a zero-touch start-work run, with the scrubbed environment and a timeout.
-        # litgoal/cli.py starts `hermes -z "/goal ..."` only for `goal native-worker --execute`, with the scrubbed environment.
         # autopilot_shell.py lists a folder's files for a chartered `git add <folder>` with `git ls-files` (no filter or
         # hook runs), with the scrubbed environment and a timeout.
-        known = {"autopilot.py", "autopilot_shell.py", "cli.py", "core_review.py", "deliverable_hedge_guard.py", "fingerprint.py", "start_work_snapshot.py"}
+        known = {"autopilot.py", "autopilot_shell.py", "core_review.py", "deliverable_hedge_guard.py", "fingerprint.py", "start_work_snapshot.py"}
         actual = {path.name for path in self._plugin_python_files() if _spawn_calls(path)}
         self.assertEqual(actual, known)
 
@@ -293,30 +292,6 @@ class InventoryGuardTests(unittest.TestCase):
             if pattern.search(path.read_text(encoding="utf-8")) and path.name != "core.py":
                 offenders.append(path.name)
         self.assertEqual(offenders, [])
-
-
-class ProgramStartTests(unittest.TestCase):
-    def test_npm_goes_through_cmd_on_windows_only(self) -> None:
-        start = child_env.program_start
-        self.assertEqual(start(["npm", "run", "unit"], windows=True), ["cmd.exe", "/d", "/s", "/c", "npm run unit"])
-        self.assertEqual(start(["npm", "test"], windows=False), ["npm", "test"])
-        self.assertEqual(start(["npm", "test", "%PATH%"], windows=True), ["npm", "test", "%PATH%"])
-        self.assertEqual(start(["node", "ok.mjs"], windows=True), ["node", "ok.mjs"])
-
-
-class PosixShellTests(unittest.TestCase):
-    def test_windows_takes_the_sh_of_git_and_never_cmd(self) -> None:
-        git = r"C:\Program Files\Git"
-        path = r"C:\Windows\System32;" + git + r"\cmd"
-
-        def shell(*files: str, path: str = path) -> str | None:
-            return child_env.posix_shell(windows=True, path=path, exists=lambda file: file in files)
-
-        self.assertEqual(shell(git + r"\cmd\git.exe", git + r"\bin\sh.exe"), git + r"\bin\sh.exe")
-        self.assertEqual(shell(r"D:\msys\sh.exe", path=r"D:\msys"), r"D:\msys\sh.exe")
-        self.assertIsNone(shell(r"C:\Windows\System32\bash.exe", r"C:\Windows\System32\cmd.exe"))
-        self.assertIsNone(child_env.posix_shell(windows=True, path=".;tools", exists=lambda file: True))
-        self.assertEqual(child_env.posix_shell(windows=False), "/bin/sh")
 
 
 if __name__ == "__main__":

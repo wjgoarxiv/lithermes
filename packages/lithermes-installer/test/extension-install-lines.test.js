@@ -70,8 +70,8 @@ test("every stub gives the extensions command, then the five install lines and t
   }
 });
 
-test("every surface that tells the user to run the extension verbs uses one command form, pinned to @latest", () => {
-  assert.equal(EXTENSION_CLI, "npx --package @litfamily/lithermes@latest -- lithermes");
+test("every surface that tells the user to run the extension verbs names a version: this release inside the package, @latest in the pages", () => {
+  assert.equal(EXTENSION_CLI, `npx --package @litfamily/lithermes@${require("../package.json").version} -- lithermes`);
   const files = ["README.md", "README_Ko-KR.md", "packages/lithermes-installer/README.md", "packages/lithermes-installer/README_Ko-KR.md",
     "docs/skills.md", "docs/skills.ko.md", "packages/lithermes-installer/src/lib/sessionNotices.js",
     "packages/lithermes-installer/src/lib/extensions.js", "packages/lithermes-installer/assets/lithermes-plugin/core_contract.py",
@@ -79,7 +79,8 @@ test("every surface that tells the user to run the extension verbs uses one comm
     ...STUB_IDS.map((id) => `packages/lithermes-installer/assets/lithermes-plugin/skills/${id}/SKILL.md`)];
   for (const file of files) {
     const text = fs.readFileSync(path.join(repo, file), "utf8");
-    assert.doesNotMatch(text, /@litfamily\/lithermes -- lithermes extensions/, `${file} names the package without @latest`);
+    assert.doesNotMatch(text, /@litfamily\/lithermes -- lithermes extensions/, `${file} names the package without a version`);
+    if (/\/(?:src|assets)\//.test(file)) assert.doesNotMatch(text, /@latest -- lithermes extensions/, `${file} installs extensions from an unnamed release`);
     assert.doesNotMatch(text, /[`"] *lithermes extensions (?:list|check|install|update|remove|prune-backups) /, `${file} gives a bare lithermes extensions command`);
   }
 });

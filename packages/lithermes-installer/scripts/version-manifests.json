@@ -108,6 +108,66 @@
       ],
       "occurrences": 3,
       "why": "Three fixed Hono API example versions are independent of the LitHermes release and must remain unchanged."
+    },
+    {
+      "path": "packages/lithermes-installer/assets/lithermes-plugin/skills/frontend-ui-ux/SKILL.md",
+      "kind": "pinned",
+      "occurrences": 1,
+      "why": "The install command names this release, which installs the extension from its own fixed shelf commit."
+    },
+    {
+      "path": "packages/lithermes-installer/assets/lithermes-plugin/skills/lit-diagram-drawer/SKILL.md",
+      "kind": "pinned",
+      "occurrences": 1,
+      "why": "The install command names this release, which installs the extension from its own fixed shelf commit."
+    },
+    {
+      "path": "packages/lithermes-installer/assets/lithermes-plugin/skills/lit-docx/SKILL.md",
+      "kind": "pinned",
+      "occurrences": 1,
+      "why": "The install command names this release, which installs the extension from its own fixed shelf commit."
+    },
+    {
+      "path": "packages/lithermes-installer/assets/lithermes-plugin/skills/lit-pptx/SKILL.md",
+      "kind": "pinned",
+      "occurrences": 1,
+      "why": "The install command names this release, which installs the extension from its own fixed shelf commit."
+    },
+    {
+      "path": "packages/lithermes-installer/assets/lithermes-plugin/skills/lit-schematic/SKILL.md",
+      "kind": "pinned",
+      "occurrences": 1,
+      "why": "The install command names this release, which installs the extension from its own fixed shelf commit."
+    },
+    {
+      "path": "packages/lithermes-installer/assets/lithermes-plugin/skills/lit-scientific-visualization/SKILL.md",
+      "kind": "pinned",
+      "occurrences": 1,
+      "why": "The install command names this release, which installs the extension from its own fixed shelf commit."
+    },
+    {
+      "path": "packages/lithermes-installer/assets/lithermes-plugin/skills/lit-typographic-motion/SKILL.md",
+      "kind": "pinned",
+      "occurrences": 1,
+      "why": "The install command names this release, which installs the extension from its own fixed shelf commit."
+    },
+    {
+      "path": "packages/lithermes-installer/assets/lithermes-plugin/skills/lit-xlsx/SKILL.md",
+      "kind": "pinned",
+      "occurrences": 1,
+      "why": "The install command names this release, which installs the extension from its own fixed shelf commit."
+    },
+    {
+      "path": "packages/lithermes-installer/assets/lithermes-plugin/skills/readme-studio/SKILL.md",
+      "kind": "pinned",
+      "occurrences": 1,
+      "why": "The install command names this release, which installs the extension from its own fixed shelf commit."
+    },
+    {
+      "path": "packages/lithermes-installer/assets/lithermes-plugin/skills/visual-qa/SKILL.md",
+      "kind": "pinned",
+      "occurrences": 1,
+      "why": "The install command names this release, which installs the extension from its own fixed shelf commit."
     }
   ]
 }

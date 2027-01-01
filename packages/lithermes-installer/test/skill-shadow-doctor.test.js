@@ -6,6 +6,7 @@ const { spawnSync } = require("node:child_process");
 const { test } = require("node:test");
 const { detectSkillShadows } = require("../src/lib/check");
 const { readExternalSkillDirsConfig } = require("../src/lib/config");
+const { EXTENSION_CLI } = require("../src/lib/sessionNotices");
 
 const root = path.resolve(__dirname, "..");
 const bin = path.join(root, "bin", "lithermes.js");
@@ -154,7 +155,7 @@ test("doctor reports a moved skill's copy as installed, keeps the shadow check P
   assert.match(result.stdout, /skill shadow check: PASS/);
   assert.doesNotMatch(result.stdout, /WARNING: skill "lit-pptx"/);
   assert.ok(result.stdout.includes(`moved skill copy: lit-pptx at ${skill} (local skills; no receipt: user-managed); the lithermes:lit-pptx stub hands over to it`), result.stdout);
-  assert.match(result.stdout, /extensions: 0 of 17 installed; 1 thing needs action \(run npx --package @litfamily\/lithermes@latest -- lithermes extensions check --hermes-home /);
+  assert.ok(result.stdout.includes(`extensions: 0 of 17 installed; 1 thing needs action (run ${EXTENSION_CLI} extensions check --hermes-home `), result.stdout);
 });
 
 test("an upgrade and an uninstall leave the installed copy of a moved skill byte for byte", (t) => {

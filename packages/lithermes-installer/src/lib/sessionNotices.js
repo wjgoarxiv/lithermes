@@ -46,7 +46,8 @@ const INSTALL_LINES = [
 
 // `lithermes extensions` does the same steps in code; the notices give it, and the stubs keep the
 // shell lines above as the manual route. The plugin's notice holds the same line (install_notices.py).
-const EXTENSION_CLI = "npx --package @litfamily/lithermes@latest -- lithermes";
+// It names this release, which installs from its own fixed shelf commit (extensions.js).
+const EXTENSION_CLI = `npx --package @litfamily/lithermes@${require("../../package.json").version} -- lithermes`;
 const EXTENSION_COMMAND_LINE = `${EXTENSION_CLI} extensions install lit-pptx --yes`;
 // What a person is shown: the same verb without --yes, which asks y/N at a terminal. The agent runs the --yes line.
 const EXTENSION_ASK_LINE = `${EXTENSION_CLI} extensions install lit-pptx`;

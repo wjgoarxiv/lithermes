@@ -79,7 +79,7 @@ class AskModeRefusesCredentialPrinters(ask_base.AutopilotCase):
         state["snapshot_digest"] = autopilot.snapshot_digest(state["snapshot"])
         autopilot._DIGESTS[state["snapshot"]["id"]] = state["snapshot_digest"]
         autopilot._save(run_dir, state)
-        with unittest.mock.patch.object(autopilot, "_run_x_shell", side_effect=AssertionError("ran")) as runner:
+        with unittest.mock.patch.object(autopilot.host_terminal, "run", side_effect=AssertionError("ran")) as runner:
             self.prompt("lit approve x")
             self.assertFalse(runner.called)
         shown = self.end()

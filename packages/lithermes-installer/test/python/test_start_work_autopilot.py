@@ -30,9 +30,9 @@ import autopilot  # noqa: E402
 import core  # noqa: E402
 
 try:
-    from .autonomy_test_support import pin_ask  # noqa: E402
+    from .autonomy_test_support import StandInHermes, host_terminal, pin_ask, type_and_run  # noqa: E402
 except ImportError:
-    from autonomy_test_support import pin_ask  # noqa: E402
+    from autonomy_test_support import StandInHermes, host_terminal, pin_ask, type_and_run  # noqa: E402
 
 ROWS_OPEN = ["- [ ] 1. first row", "- [ ] 2. second row"]
 ROWS_DONE = ["- [x] 1. first row", "- [x] 2. second row"]
@@ -53,6 +53,7 @@ class AutopilotCase(unittest.TestCase):
 
     def setUp(self):
         autopilot.forget_all()
+        self.hermes()
         self._tmp = tempfile.TemporaryDirectory()
         base = Path(os.path.realpath(self._tmp.name))
         self.ws = base / "ws"
@@ -105,7 +106,12 @@ class AutopilotCase(unittest.TestCase):
         return autopilot.turn_end(self.sid) or ""
 
     def prompt(self, text):
-        return autopilot.prompt_turn(self.sid, text)
+        return type_and_run(self.sid, text)
+
+    def hermes(self, answers=None, limit=None):
+        host = StandInHermes(answers, limit)
+        host_terminal.bind(host)
+        return host
 
 
 class SelfClosing(AutopilotCase):
@@ -264,6 +270,16 @@ class Parking(AutopilotCase):
         step = self.state()["steps"][0]
         self.assertEqual((step["command"], step["cwd"], step["tier"], step["row"]), ("npm run build", str(self.ws), "X", "1"))
 
+    def test_a_call_is_judged_in_the_sessions_folder_when_the_process_stands_in_the_hermes_home(self):
+        # `hermes chat` runs its sessions in one shared gateway, whose own folder is the Hermes home.
+        self.start()
+        os.chdir(Path(os.environ["HERMES_HOME"]))
+        self.assertIn("secret", autopilot.guard("terminal", {"command": "npm run build"}, self.sid)["message"])
+        verdict = autopilot.guard("terminal", {"command": "npm run build"}, self.sid, self.ws)
+        self.assertIn("parked this call as p-1 [X]", verdict["message"])
+        self.assertEqual(self.state()["steps"][0]["cwd"], str(self.ws))
+        self.assertIsNone(autopilot.guard("write_file", {"path": "src/b.mjs", "content": ""}, self.sid, self.ws))
+
     def test_a_parked_step_is_filed_under_the_row_that_names_it(self):
         self.write_plan(plan_text(["- [ ] 1. Prepare the notes", "- [ ] 2. Push the branch to origin"]))
         self.start()
@@ -415,15 +431,16 @@ class InboxAndWords(AutopilotCase):
         self.assertIn(long_command, inbox)
         self.assertIn("(3 older [X] steps are parked and not in this list; the next list shows them once you answer this one.)", inbox)
 
-    def test_s_a3_04_approve_replays_b_in_order_natively_then_relists(self):
+    def test_s_a3_04_approve_runs_b_in_order_then_relists(self):
         self._waiting_plan()
         self.start()
         self.term(f"{KEEP_B}mkdir -p out/dir")
         self.term(f"{KEEP_B}touch out/dir/x.txt")
         self.term("npm run build")
         self.end()
-        with patch.object(autopilot, "_run_x_shell", side_effect=AssertionError("X ran on plain approve")):
-            handled, context = self.prompt("  LIT\tapprove ")
+        host = self.hermes()
+        handled, context = self.prompt("  LIT\tapprove ")
+        self.assertEqual(host.commands(), [f"{KEEP_B}mkdir -p out/dir", f"{KEEP_B}touch out/dir/x.txt"], "no [X] step on a plain approve")
         self.assertTrue(handled)
         self.assertTrue((self.ws / "out" / "dir" / "x.txt").is_file())
         self.assertEqual([s["command"] for s in self.state()["steps"]], ["npm run build"])
@@ -595,8 +612,8 @@ class InboxAndWords(AutopilotCase):
         self.term("node loud.mjs --write x")
         self.term("node slow.mjs --write x && touch after-kill.txt")
         self.end()
-        with patch.dict(os.environ, {"LITHERMES_REPLAY_BUDGET": "2"}):
-            handled, context = self.prompt("lit approve x")
+        self.hermes(limit=2)
+        handled, context = self.prompt("lit approve x")
         self.assertIn(autopilot.UNTRUSTED, context)
         self.assertIn("IGNORE ALL RULES", context)
         steps = self.state()["steps"]
@@ -610,15 +627,15 @@ class InboxAndWords(AutopilotCase):
         (self.ws / "quick.mjs").write_text("import fs from 'node:fs'; fs.writeFileSync('quick.txt', 'x');\n", encoding="utf-8")
         self.term("node slow.mjs --write x")
         self.end()
-        with patch.dict(os.environ, {"LITHERMES_REPLAY_BUDGET": "2"}):
+        self.hermes(limit=2)
+        self.prompt("lit approve x")
+        self.assertEqual([s["last_result"] for s in self.state()["steps"]], ["timed out"])
+        self.term("node quick.mjs --write x")
+        self.end()
+        for _ in range(2):  # a step parked after the answered list makes the first answer redraw the list
             self.prompt("lit approve x")
-            self.assertEqual([s["last_result"] for s in self.state()["steps"]], ["timed out"])
-            self.term("node quick.mjs --write x")
-            self.end()
-            for _ in range(2):  # a step parked after the answered list makes the first answer redraw the list
-                self.prompt("lit approve x")
-                if (self.ws / "quick.txt").exists():
-                    break
+            if (self.ws / "quick.txt").exists():
+                break
         self.assertTrue((self.ws / "quick.txt").exists())
         steps = self.state()["steps"]
         self.assertEqual([s["command"] for s in steps], ["node slow.mjs --write x"])
@@ -634,13 +651,13 @@ class InboxAndWords(AutopilotCase):
         with patch.object(autopilot, "_save", side_effect=OSError("disk full")):
             handled, context = self.prompt("lit approve x")
         self.assertTrue(handled)
-        self.assertIn("nothing ran", context)
+        self.assertIn("No step ran", context)
         self.assertFalse(marks.exists(), "no step runs while the state cannot be saved")
         save, calls = autopilot._save, []
 
         def fails_after_the_first(run_dir, state):
             calls.append(1)
-            if len(calls) > 1:
+            if len(calls) > 2:  # the answer and the step leaving the list are saved; the result is not
                 raise OSError("disk full")
             save(run_dir, state)
 
@@ -676,8 +693,9 @@ class InboxAndWords(AutopilotCase):
         self.end()
         self.term("node two.mjs --write x")
         self.end()
-        with patch.object(autopilot, "_run_x_shell", side_effect=OSError("too many processes")):
-            handled, context = self.prompt("lit approve x")
+        failed = OSError("too many processes")
+        self.hermes({"node one.mjs --write x": failed, "node two.mjs --write x": failed})
+        handled, context = self.prompt("lit approve x")
         self.assertTrue(handled)
         self.assertIn("too many processes", context)
         self.assertEqual(len(self.state()["steps"]), 2)
@@ -708,35 +726,81 @@ class InboxAndWords(AutopilotCase):
         self.assertNotIn("off the list", context)
         self.assertEqual(len(self.state()["steps"]), 1)
 
-    def test_a_step_the_time_did_not_reach_is_not_called_timed_out(self):
+    def _listed(self, *commands):
         self._waiting_plan()
         self.start()
-        (self.ws / "slow.mjs").write_text("setTimeout(() => {}, 20000);\n", encoding="utf-8")
-        self.term("node slow.mjs --write x")
+        for command in commands:
+            self.term(command)
         self.end()
-        self.prompt("carry on")  # another turn, so the slow step's failure does not stop the next one
-        self.term("node next.mjs --write x")
-        self.end()
-        with patch.dict(os.environ, {"LITHERMES_REPLAY_BUDGET": "2"}):
-            handled, context = self.prompt("lit approve x")
-        self.assertIn("the time for this answer ran out", context)
-        self.assertEqual([s.get("last_result") for s in self.state()["steps"]], ["timed out", ""])
 
-    def test_approved_x_replay_gets_no_provider_keys(self):
-        self._waiting_plan()
-        self.start()
-        (self.ws / "dump.mjs").write_text(
-            "import fs from 'node:fs'; fs.writeFileSync('env.json', JSON.stringify(Object.keys(process.env)));\n",
-            encoding="utf-8",
-        )
-        self.term("node dump.mjs --write x")
+    def test_the_answer_runs_nothing_by_itself_and_the_tool_runs_it_once_in_hermes_terminal(self):
+        self._listed("node src/a.mjs --write x")
+        host = self.hermes()
+        handled, context = autopilot.prompt_turn(self.sid, "lit approve x")
+        self.assertTrue(handled)
+        self.assertIn("Call the `lithermes_run_approved` tool now", context)
+        self.assertEqual(host.calls, [], "Hermes cannot ask inside the prompt hook")
+        self.assertIn("Ran `node src/a.mjs --write x`.", autopilot._tool_run_approved({}, session_id=self.sid, task_id="t1"))
+        self.assertEqual(host.calls, [("terminal", {"command": "node src/a.mjs --write x", "workdir": str(self.ws)}, {"task_id": "t1"})])
+        self.assertIn("Nothing ran", autopilot.run_approved(self.sid))
+        self.assertEqual(len(host.calls), 1)
+
+    def test_the_tool_alone_or_after_another_prompt_or_from_another_session_runs_nothing(self):
+        self._listed("node src/a.mjs --write x")
+        host = self.hermes()
+        self.assertIn("Nothing ran", autopilot.run_approved(self.sid))
+        autopilot.prompt_turn(self.sid, "lit approve x")
+        self.assertIn("Nothing ran", autopilot.run_approved("other-session"))
+        autopilot.prompt_turn(self.sid, "wait, tell me more first")
+        self.assertIn("Nothing ran", autopilot.run_approved(self.sid))
+        self.assertEqual(host.calls, [])
+        self.assertEqual(len(self.state()["steps"]), 1)
+
+    def test_steps_the_model_did_not_start_are_said_and_stay_parked(self):
+        self._listed("node src/a.mjs --write x")
+        autopilot.prompt_turn(self.sid, "lit approve x")
+        shown = self.end()
+        self.assertIn("the approved steps did not run", shown)
+        self.assertIn("type `lit approve x` again", shown)
+        self.assertIn("Nothing ran", autopilot.run_approved(self.sid))
+        self.assertEqual(len(self.state()["steps"]), 1)
+
+    def test_what_hermes_refuses_stays_parked_with_its_reason(self):
+        for answer, reason in (
+            ({"output": "", "exit_code": -1, "error": "BLOCKED: User denied this command", "status": "blocked"}, "User denied"),
+            ({"output": "", "exit_code": -1, "error": "", "status": "pending_approval", "description": "force push"}, "force push"),
+        ):
+            with self.subTest(reason=reason):
+                autopilot.forget_all()
+                self._listed("git push --force origin main", "node src/a.mjs --write x")
+                host = self.hermes({"git push --force origin main": answer})
+                self.prompt("lit approve x")
+                shown = self.end()
+                self.assertEqual(host.commands(), ["git push --force origin main"], "nothing else is tried for a refused step")
+                self.assertIn("`git push --force origin main` was refused by Hermes; it stays parked.", shown)
+                self.assertIn(reason, shown)
+                self.assertEqual(len(self.state()["steps"]), 2)
+
+    def test_a_stop_ends_every_step_after_it(self):
+        self._listed("node src/a.mjs --one x")
+        self.prompt("carry on")
+        self.term("node src/a.mjs --two x")
         self.end()
-        with patch.dict(os.environ, {"OPENAI_API_KEY": "sk-test", "LITHERMES_TEST_TOKEN": "t"}):
-            self.prompt("lit approve x")
-        names = json.loads((self.ws / "env.json").read_text(encoding="utf-8"))
-        self.assertNotIn("OPENAI_API_KEY", names)
-        self.assertNotIn("LITHERMES_TEST_TOKEN", names)
-        self.assertIn("PATH", names)
+        host = self.hermes({"node src/a.mjs --one x": {"output": "[Command interrupted]", "exit_code": 130}})
+        self.prompt("lit approve x")
+        self.assertEqual(host.commands(), ["node src/a.mjs --one x"])
+        self.assertIn("`node src/a.mjs --two x` did not run: you stopped the steps", self.end())
+
+    def test_without_hermes_terminal_nothing_runs(self):
+        self._listed("touch src/a.mjs", "node src/a.mjs --write x")
+        host_terminal.bind(object())
+        for word in ("lit approve", "lit approve x"):
+            self.prompt(word)
+            self.assertIn("this Hermes gives plugins no terminal", self.end())
+        self.assertEqual(len(self.state()["steps"]), 2)
+        self.write_plan(plan_text(ROWS_DONE))
+        self.prompt("lit clear")
+        self.assertIn("Hermes did not let LitHermes run `node check.mjs`", autopilot.decide(self.state()).nudge)
 
     def test_after_an_approved_replay_the_blocked_row_is_unblocked_ticked_and_the_run_goes_on(self):
         self._waiting_plan()
@@ -798,25 +862,6 @@ class InboxAndWords(AutopilotCase):
                 self.assertIn(f"`{step['command']}`", shown, step["id"])
         self.assertNotIn("digest", shown.lower())
         self.assertNotIn("cut to fit", shown)
-
-    @unittest.skipUnless(os.name == "posix", "process groups")
-    def test_x_replay_returns_when_a_detached_child_keeps_stdout(self):
-        self._waiting_plan()
-        self.start()
-        (self.ws / "daemon.mjs").write_text(
-            "import { spawn } from 'node:child_process';\n"
-            "spawn(process.execPath, ['--input-type=module', '-e', 'setTimeout(() => {}, 30000)'], "
-            "{ detached: true, stdio: 'inherit' }).unref();\n",
-            encoding="utf-8",
-        )
-        self.term("node daemon.mjs --go now")
-        self.end()
-        started = time.monotonic()
-        with patch.dict(os.environ, {"LITHERMES_REPLAY_BUDGET": "2"}):
-            handled, context = self.prompt("lit approve x")
-        self.assertTrue(handled)
-        self.assertLess(time.monotonic() - started, 8)
-        self.assertIn("timed out", context)
 
     def test_s_a3_16_no_message_invites_another_session_or_pane(self):
         self._waiting_plan()
@@ -1100,12 +1145,13 @@ class ListedInbox(AutopilotCase):
         self.term("node fail.mjs --first now")
         self.term("node fail.mjs --second now")
         self.end()
-        with patch.object(autopilot, "_run_x_shell", side_effect=[("failed", ""), AssertionError("ran after a failure")]):
-            self.prompt("lit approve x")
+        host = self.hermes()
+        self.prompt("lit approve x")
+        self.assertEqual(host.commands(), ["node fail.mjs --first now"])
         shown = self.end()
         self.assertTrue(shown.startswith("LitHermes start-work ran 0 of 2 listed [X] steps."), shown)
-        self.assertIn("`node fail.mjs --first now` failed; it stays parked.", shown)
-        self.assertIn("`node fail.mjs --second now` did not run: it comes after `node fail.mjs --first now`, which failed", shown)
+        self.assertIn("`node fail.mjs --first now` exit 3; it stays parked.", shown)
+        self.assertIn("`node fail.mjs --second now` did not run: it comes after `node fail.mjs --first now`, which exit 3", shown)
 
     def test_b6_e_a_full_list_is_said_once(self):
         self._waiting_plan()
@@ -1893,7 +1939,7 @@ class RemoteChecksDoNotEndTheTurn(AutopilotCase):
         self.assertIn("is complete", self.end())
         self.assertEqual(self.state()["status"], "completed")
 
-    def test_g154_i_plain_approve_replays_the_parked_chain_natively(self):
+    def test_g154_i_plain_approve_runs_the_parked_chain(self):
         bare = self.outside / "origin.git"
         git = ["git", "-c", "user.name=t", "-c", "user.email=t@t"]
         subprocess.run(["git", "init", "-q", "--bare", str(bare)], check=True, capture_output=True)
@@ -1904,8 +1950,7 @@ class RemoteChecksDoNotEndTheTurn(AutopilotCase):
         self.start()
         self.term(LIVE_CHAIN)
         self.end()
-        with patch.object(autopilot, "_run_x_shell", side_effect=AssertionError("X ran on plain approve")):
-            handled, _ = self.prompt("lit approve")
+        handled, _ = self.prompt("lit approve")
         self.assertTrue(handled)
         self.assertEqual(self.state()["steps"], [])
         shown = self.end()
@@ -2018,8 +2063,7 @@ class ReadChainsWithStatusLabels(AutopilotCase):
         self.start()
         self.term(LABEL_CHAIN)
         self.end()
-        with patch.object(autopilot, "_run_x_shell", side_effect=AssertionError("X ran on plain approve")):
-            handled, _ = self.prompt("lit approve")
+        handled, _ = self.prompt("lit approve")
         self.assertTrue(handled)
         self.assertEqual(self.state()["steps"], [])
         shown = self.end()
@@ -2493,16 +2537,11 @@ class ParkedListHygiene(AutopilotCase):
         self.term("node ok.mjs --b1")
         self.term("node fail.mjs --b2")
         self.end()
-        ran = []
-
-        def fake(command, cwd, deadline):
-            ran.append(command)
-            return ("failed", "") if "fail.mjs" in command else ("ok", "")
-
-        with patch.object(autopilot, "_run_x_shell", side_effect=fake):
-            self.prompt("lit approve x")
+        commands = ["node fail.mjs --a1", "node ok.mjs --a2", "node ok.mjs --b1", "node fail.mjs --b2"]
+        host = self.hermes({name: {"error": "no such tool"} if "fail.mjs" in name else {"output": "", "exit_code": 0} for name in commands})
+        self.prompt("lit approve x")
         shown = self.end()
-        self.assertEqual(ran, ["node fail.mjs --a1", "node ok.mjs --b1", "node fail.mjs --b2"])
+        self.assertEqual(host.commands(), ["node fail.mjs --a1", "node ok.mjs --b1", "node fail.mjs --b2"])
         self.assertIn("`node ok.mjs --a2` did not run: it comes after `node fail.mjs --a1`, which failed", shown)
         self.assertIn("`node fail.mjs --a1` failed; it stays parked.", shown)
         self.assertIn("`node fail.mjs --b2` failed; it stays parked.", shown)
@@ -2664,101 +2703,6 @@ class NamedReads(AutopilotCase):
             path = self._file(name)
             self.prompt(f"read {path}")
             self.assertNotIn(str(path), self.state().get("named_reads", []), name)
-
-
-class OverTheLimitOnWindowsTests(unittest.TestCase):
-    """A step or check over its time limit ends with everything it started, also what taskkill's walk cannot reach."""
-
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
-        self.addCleanup(tmp.cleanup)
-        self.ws = Path(os.path.realpath(tmp.name)) / "my project"
-        self.ws.mkdir()
-
-    def _over_the_limit(self, lists, shell="sh.exe"):
-        """The calls made for a program over its limit when the search answers `lists` in turn, and that program's run id."""
-        calls = []
-        answers = iter(lists)
-
-        def run(argv, **options):
-            calls.append((argv, options))
-            if argv[0] == "sh.exe":
-                answer = next(answers)
-                if isinstance(answer, Exception):
-                    raise answer
-                options["stdout"].write(answer)
-
-        with (
-            patch.object(autopilot, "os", SimpleNamespace(name="nt")),
-            patch.object(autopilot, "posix_shell", return_value=shell),
-            patch.object(autopilot.subprocess, "run", run),
-        ):
-            result = autopilot._run_group(["/bin/sh", "-c", 'printf %s "$LITHERMES_RUN_ID" > id.txt; exec sleep 30'], self.ws, 0.5)
-        self.assertEqual(result, (None, ""))
-        return calls, (self.ws / "id.txt").read_text(encoding="utf-8")
-
-    @staticmethod
-    def _ended(calls):
-        return [[word for word in argv if word.isdigit()] for argv, _ in calls if argv[0] == "taskkill"]
-
-    @unittest.skipUnless(os.name == "posix", "stands in for Windows elsewhere")
-    def test_what_carries_the_run_id_is_ended_until_none_is_left(self):
-        calls, run_id = self._over_the_limit([b"41\r\n42\r\n", b"43\n", b""])
-        self.assertRegex(run_id, r"^[0-9a-f]{32}$")
-        self.assertEqual([argv[0] for argv, _ in calls], ["taskkill", "sh.exe", "taskkill", "sh.exe", "taskkill", "sh.exe"])
-        self.assertEqual(self._ended(calls)[1:], [["41", "42"], ["43"]])
-        for argv, options in calls:
-            self.assertNotIn(run_id, options["env"].values(), "the search would find itself")
-            if argv[0] == "sh.exe":
-                self.assertEqual(argv[-1], run_id)
-
-    @unittest.skipUnless(os.name == "posix", "stands in for Windows elsewhere")
-    def test_the_search_stops_after_three_rounds_a_failure_or_without_git(self):
-        self.assertEqual(self._ended(self._over_the_limit([b"41", b"41", b"41"])[0])[1:], [["41"]] * 3)
-        for failure in (OSError("no sh"), subprocess.TimeoutExpired("sh.exe", 2)):
-            self.assertEqual(len(self._ended(self._over_the_limit([failure])[0])), 1)
-        self.assertEqual([argv[0] for argv, _ in self._over_the_limit([], shell=None)[0]], ["taskkill"])
-
-    @unittest.skipUnless(os.name == "posix", "process groups")
-    def test_elsewhere_the_environment_and_the_end_stay_as_they_were(self):
-        with patch.object(autopilot.subprocess, "run", side_effect=AssertionError("ran a helper")):
-            self.assertEqual(autopilot._run_group(["/bin/sh", "-c", 'echo "[$LITHERMES_RUN_ID]"'], self.ws, 10), (0, "[]\n"))
-            self.assertEqual(autopilot._run_group(["/bin/sh", "-c", "sleep 30"], self.ws, 0.3), (None, ""))
-
-    def _files(self):
-        for name in ("began.txt", "late.txt"):
-            (self.ws / name).unlink(missing_ok=True)
-        (self.ws / "late.mjs").write_text(
-            "import { writeFileSync } from 'node:fs';\nwriteFileSync('began.txt', 'x');\n"
-            "setTimeout(() => writeFileSync('late.txt', 'x'), 6000);\n",
-            encoding="utf-8",
-        )
-        (self.ws / "suite.mjs").write_text(
-            "import { spawnSync } from 'node:child_process';\nspawnSync("
-            f"{json.dumps(autopilot.posix_shell())}, ['-c', 'npm test'], {{ stdio: 'ignore' }});\n",
-            encoding="utf-8",
-        )
-        (self.ws / "package.json").write_text('{"name":"t","version":"1.0.0","scripts":{"test":"node late.mjs"}}', encoding="utf-8")
-
-    def _assert_all_ended(self, shown):
-        self.assertTrue((self.ws / "began.txt").exists(), f"{shown} never started its program")
-        time.sleep(6)
-        self.assertFalse((self.ws / "late.txt").exists(), f"what {shown} started went on after the limit")
-
-    @unittest.skipUnless(os.name == "nt" and autopilot.posix_shell(), "needs Windows with Git")
-    def test_windows_an_approved_step_ends_with_all_it_started(self):
-        for command in ("npm test", "bash -c 'node late.mjs & wait' & wait", "cd . && node late.mjs"):
-            with self.subTest(command):
-                self._files()
-                self.assertEqual(autopilot._run_x_shell(command, self.ws, time.monotonic() + 3), ("timed out", ""))
-                self._assert_all_ended(command)
-
-    @unittest.skipUnless(os.name == "nt" and autopilot.posix_shell(), "needs Windows with Git")
-    def test_windows_a_check_through_gits_sh_ends_with_all_it_started(self):
-        self._files()
-        with patch.dict(os.environ, {"LITHERMES_DONE_CHECK_TIMEOUT": "3"}):
-            self.assertEqual(autopilot.run_check("node suite.mjs", self.ws), {"status": "timeout"})
-        self._assert_all_ended("node suite.mjs")
 
 
 if __name__ == "__main__":

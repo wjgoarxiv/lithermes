@@ -34,8 +34,11 @@ import re
 import shlex
 import subprocess
 import sys
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Iterator
 
 try:
     from .child_env import scrubbed_env
@@ -146,6 +149,24 @@ def _inside(path: Path, root: Path) -> bool:
     return a == b or a.startswith(b.rstrip(os.sep) + os.sep)
 
 
+_HERE: ContextVar[Path | None] = ContextVar("lithermes_session_folder", default=None)
+
+
+def here() -> Path:
+    """The folder of the session whose call is judged. The process folder stands in: in a shared gateway that one is
+    the Hermes home, for every session."""
+    return _HERE.get() or Path.cwd()
+
+
+@contextmanager
+def session_at(folder: Path | None) -> Iterator[None]:
+    token = _HERE.set(folder)
+    try:
+        yield
+    finally:
+        _HERE.reset(token)
+
+
 def _hidden_home_entries(home: Path, path: Path) -> list[Path]:
     """The hidden top-level entry of ``home`` that ``path`` falls in, as a host home.
 
@@ -155,9 +176,9 @@ def _hidden_home_entries(home: Path, path: Path) -> list[Path]:
     itself and stays open.
     """
     try:
-        here: Path | None = Path(os.getcwd())
+        now: Path | None = here()
     except OSError:
-        here = None
+        now = None
     entries: list[Path] = []
     for candidate in {path, _real(path)}:
         for base in {home, _real(home)}:
@@ -168,7 +189,7 @@ def _hidden_home_entries(home: Path, path: Path) -> list[Path]:
             if not relative.parts or not relative.parts[0].startswith(".") or relative.parts[0] in {".", ".."}:
                 continue
             entry = base / relative.parts[0]
-            if here is not None and (_inside(here, entry) or _inside(_real(here), _real(entry))):
+            if now is not None and (_inside(now, entry) or _inside(_real(now), _real(entry))):
                 continue
             entries.append(entry)
     return entries

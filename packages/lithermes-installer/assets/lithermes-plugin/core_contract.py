@@ -84,7 +84,10 @@ def extension_install_lines(name: str, source: str | None = None) -> tuple[str, 
 # check, move an old copy aside, copy, receipt. The agent runs this line itself after the user's explicit yes (the
 # routes and stubs say so); a person at a terminal runs the verb without --yes and is asked y/N. The stubs keep the
 # five shell lines above as the manual route.
-EXTENSION_CLI = "npx --package @litfamily/lithermes@latest -- lithermes"
+# It names this plugin's own release, which installs from the one shelf commit it was released with (SHELF_COMMIT in
+# src/lib/extensions.js), so a later upload of either changes nothing for an installed plugin.
+PLUGIN_VERSION = re.search(r"^version:\s*(\S+)", Path(__file__).with_name("plugin.yaml").read_text(encoding="utf-8"), re.M).group(1)
+EXTENSION_CLI = f"npx --package @litfamily/lithermes@{PLUGIN_VERSION} -- lithermes"
 
 
 def extension_command_line(name: str) -> str:

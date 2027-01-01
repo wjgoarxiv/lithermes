@@ -52,6 +52,8 @@ const VERB_FLAGS = {
 const RECEIPT = ".litfamily-extension.json";
 const VARIANT = "lithermes";
 const SHELF_GIT = `${SHELF_URL}.git`;
+// The one shelf commit this release installs from. A newer shelf reaches users with a LitHermes release that names it.
+const SHELF = { commit: "34a2dfdff9fa3f7d8f4479f0204902df64ad6ad3" };
 const SPARSE_PATH = `variants/${VARIANT}`;
 // Folders Hermes never scans for skills (agent/skill_utils.py EXCLUDED_SKILL_DIRS), and the support
 // folders inside a skill, which it never reads as skills of their own.
@@ -431,7 +433,7 @@ function gitFailure(action, result) {
   const missing = result.error && result.error.code === "ENOENT";
   const why = missing ? "git is not installed or not on PATH" : describeSpawnFailure(`git ${action}`, result);
   return fail(
-    `LitHermes extensions: could not ${action === "clone" ? "fetch" : "refresh"} the extension shelf (${why}). Nothing was installed.\n`
+    `LitHermes extensions: could not fetch the extension shelf (${why}). Nothing was installed.\n`
     + "Check the network, or clone it yourself and pass --from <path to your wjgoarxiv-skills clone>.",
     3,
   );
@@ -444,9 +446,8 @@ function variantsOf(root) {
 }
 
 // Where the extensions come from: --from <clone>, or this package's own shallow, sparse clone of
-// variants/lithermes/ in the cache folder. `refresh` pulls the cache first (update does). `need` names the ids a
-// write must find: an older cached clone that lacks one of them is pulled first, as the shelf may have gained it since.
-function resolveSource(flags, ctx, { refresh = false, write = false, need = [] } = {}) {
+// variants/lithermes/ in the cache folder, which a write always moves to SHELF.commit first.
+function resolveSource(flags, ctx, { write = false } = {}) {
   if (typeof flags.from === "string") {
     const root = path.resolve(expandHome(flags.from));
     const variants = variantsOf(root);
@@ -459,34 +460,39 @@ function resolveSource(flags, ctx, { refresh = false, write = false, need = [] }
   const present = Boolean(stat && variantsOf(root) && lstat(path.join(root, ".git")));
   if (stat && !present) throw fail(`LitHermes extensions: ${root} is not a clone this command made; move it away, or pass --from <path>.`, 5);
   if (!write) {
-    if (!present) return { kind: "cache", root, variants: path.join(root, "variants", VARIANT), pending: true, label: `would fetch ${SHELF_GIT} (variants/${VARIANT}/ only) into ${root}` };
+    if (!present) return { kind: "cache", root, variants: path.join(root, "variants", VARIANT), pending: true, label: `would fetch ${SHELF_GIT} (variants/${VARIANT}/ only, commit ${SHELF.commit.slice(0, 7)}) into ${root}` };
     return { kind: "cache", root, variants: variantsOf(root), label: `${variantsOf(root)} (cached clone)` };
   }
   if (!present) {
     fs.mkdirSync(path.dirname(root), { recursive: true });
     const temp = fs.mkdtempSync(`${root}.incoming-`);
     try {
-      let result = runGit(["clone", "--depth", "1", "--filter=blob:none", "--sparse", "--no-tags", SHELF_GIT, temp], ctx.env);
-      if (result.status !== 0 || result.error) throw gitFailure("clone", result);
-      result = runGit(["-C", temp, "sparse-checkout", "set", SPARSE_PATH], ctx.env);
-      if (result.status !== 0 || result.error) throw gitFailure("clone", result);
+      for (const args of [["init", "--quiet"], ["remote", "add", "origin", SHELF_GIT], ["sparse-checkout", "set", SPARSE_PATH]]) {
+        const result = runGit(["-C", temp, ...args], ctx.env);
+        if (result.status !== 0 || result.error) throw gitFailure(args[0], result);
+      }
+      checkoutShelf(temp, ctx.env);
       if (!variantsOf(temp)) throw fail(`LitHermes extensions: the shelf clone has no variants/${VARIANT}/ folder. Nothing was installed.`, 3);
       fs.renameSync(temp, root);
     } catch (error) {
       fs.rmSync(temp, { recursive: true, force: true });
       throw error;
     }
-    return { kind: "cache", root, variants: variantsOf(root), fetched: true, label: `${variantsOf(root)} (fetched from ${SHELF_GIT})` };
+    return { kind: "cache", root, variants: variantsOf(root), fetched: true, label: `${variantsOf(root)} (fetched from ${SHELF_GIT} at ${SHELF.commit.slice(0, 7)})` };
   }
-  const lacking = need.some((id) => !lstat(path.join(variantsOf(root), id, "SKILL.md"))?.isFile());
-  if (refresh || lacking) {
-    let result = runGit(["-C", root, "fetch", "--depth", "1", "--no-tags", "origin"], ctx.env);
-    if (result.status !== 0 || result.error) throw gitFailure("fetch", result);
-    result = runGit(["-C", root, "reset", "--hard", "--quiet", "FETCH_HEAD"], ctx.env);
-    if (result.status !== 0 || result.error) throw gitFailure("fetch", result);
-    return { kind: "cache", root, variants: variantsOf(root), label: `${variantsOf(root)} (refreshed from ${SHELF_GIT})` };
+  const head = runGit(["-C", root, "rev-parse", "HEAD"], ctx.env);
+  if (String(head.stdout || "").trim() !== SHELF.commit) {
+    checkoutShelf(root, ctx.env);
+    return { kind: "cache", root, variants: variantsOf(root), label: `${variantsOf(root)} (moved to ${SHELF.commit.slice(0, 7)} of ${SHELF_GIT})` };
   }
   return { kind: "cache", root, variants: variantsOf(root), label: `${variantsOf(root)} (cached clone)` };
+}
+
+function checkoutShelf(dir, env) {
+  for (const args of [["fetch", "--quiet", "--depth", "1", "--filter=blob:none", "--no-tags", "origin", SHELF.commit], ["reset", "--hard", "--quiet", SHELF.commit]]) {
+    const result = runGit(["-C", dir, ...args], env);
+    if (result.status !== 0 || result.error) throw gitFailure(args[0], result);
+  }
 }
 
 function sourceCommit(root, env) {
@@ -670,7 +676,7 @@ function installOrUpdate(verb, flags, positionals, runtime) {
     return { ok: false, message: lines.join("\n") };
   }
   if (!work.length) return { ok: true, message: lines.join("\n") };
-  const source = resolveSource(flags, ctx, { refresh: verb === "update", write, need: verb === "install" ? work.map((record) => record.id) : [] });
+  const source = resolveSource(flags, ctx, { write });
   lines.push(`source: ${source.label}`);
   // A dry run never fetches, so an update can only compare with the copy already in the cache.
   if (verb === "update" && !write && source.kind === "cache") {
@@ -688,7 +694,7 @@ function installOrUpdate(verb, flags, positionals, runtime) {
     if (!source.pending) {
       const stat = lstat(sourceDir);
       if (!stat || stat.isSymbolicLink() || !stat.isDirectory() || !lstat(path.join(sourceDir, "SKILL.md"))?.isFile()) {
-        // A dry run never fetches; the cached copy may simply be older than the shelf, and --yes pulls it first.
+        // A dry run never fetches; the cached copy may hold an older shelf commit, and --yes moves it first.
         if (verb === "install" && !write && source.kind === "cache") {
           lines.push(`${record.id}: not in the cached copy yet; --yes fetches first and installs it`);
           waiting += 1;
@@ -884,6 +890,7 @@ function runExtensions(verb, ids, flags = {}, runtime = {}) {
 module.exports = {
   EXTENSION_FAMILIES,
   RECEIPT,
+  SHELF,
   VERBS,
   VERB_FLAGS,
   cacheDir,

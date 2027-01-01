@@ -9,16 +9,10 @@ from __future__ import annotations
 import json
 import re
 import shlex
-import subprocess
 from pathlib import Path
 
 from . import model, runtime, store, unknowns
 from .tools import NATIVE_GOAL_CAPABILITY
-
-try:
-    from ..child_env import scrubbed_env
-except ImportError:  # standalone litgoal tests import this package at top level
-    from child_env import scrubbed_env  # type: ignore
 
 
 def _ws(args) -> Path:
@@ -114,12 +108,9 @@ def setup(parser) -> None:
     unk.add_parser("list", help="list the register")
 
     p_nw = sub.add_parser(
-        "native-worker", help="print (default) or, with --execute, start a separate Hermes session on a /goal"
+        "native-worker", help="print the command for a separate Hermes session on a /goal; it starts nothing"
     )
     p_nw.add_argument("--condition", required=True, help="one line: the goal condition")
-    p_nw.add_argument("--mode", choices=["print", "bg"], default="print")
-    p_nw.add_argument("--name", default="", help="required with --mode bg: the worker's log name")
-    p_nw.add_argument("--execute", action="store_true", help="really start it; without this only the command is printed")
 
     p_prop = sub.add_parser(
         "propose",
@@ -212,7 +203,7 @@ def handle(args) -> int:
     if cmd == "unknown":
         return _handle_unknown(args, ws, sid)
     if cmd == "native-worker":
-        return native_worker(args, ws)
+        return native_worker(args)
     if cmd == "complete":
         result = runtime.complete_goal(ws, session_id=sid, force=force)
         print(json.dumps(result, ensure_ascii=False, indent=2))
@@ -252,45 +243,23 @@ _SECRET_LIKE = re.compile(
 EX_USAGE = 64
 
 
-def native_worker(args, ws: Path) -> int:
-    """`goal native-worker`: a separate Hermes session on `/goal <condition>`; a dry run unless --execute."""
+def native_worker(args) -> int:
+    """`goal native-worker`: print the command for a separate Hermes session on `/goal <condition>`; it starts nothing."""
     condition = str(getattr(args, "condition", "") or "")
-    mode = getattr(args, "mode", "print") or "print"
-    name = str(getattr(args, "name", "") or "")
     problem = (
         "--condition must not be empty" if not condition.strip()
         else "--condition must be one line" if "\n" in condition or "\r" in condition
         else "--condition must not start with a slash command" if condition.strip().startswith("/")
         else "--condition carries secret-like text" if _SECRET_LIKE.search(condition)
-        else "--name is required with --mode bg" if mode == "bg" and not re.fullmatch(r"[A-Za-z0-9_.-]{1,40}", name)
         else ""
     )
     if problem:
         print(f"refused: {problem}")
         return EX_USAGE
-    command = ["hermes", "-z", f"/goal {condition.strip()}"]
-    shown = " ".join(shlex.quote(part) for part in command)
-    if not getattr(args, "execute", False):
-        print(f"DRY_RUN: would launch native /goal worker ({mode}).")
-        print(f"command: {shown}")
-        print("note: a one-shot Hermes run auto-answers clarifying questions, so the worker decides alone.")
-        return 0
-    try:
-        if mode == "bg":
-            log = ws / ".hermes" / "lithermes" / "workers" / f"{name}.log"
-            log.parent.mkdir(parents=True, exist_ok=True)
-            with open(log, "ab") as handle:
-                subprocess.Popen(command, cwd=ws, env=scrubbed_env(), stdin=subprocess.DEVNULL, stdout=handle, stderr=handle,
-                                 start_new_session=True)
-            print(f"Native /goal worker launched ({mode}). Log: {log}")
-            return 0
-        result = subprocess.run(command, cwd=ws, env=scrubbed_env(), stdin=subprocess.DEVNULL, check=False)
-    except OSError as exc:
-        print(f"Native /goal worker failed ({mode}): {type(exc).__name__}")
-        return 1
-    code = int(getattr(result, "returncode", 1) or 0)
-    print(f"Native /goal worker {'launched' if code == 0 else 'failed'} ({mode}). exit {code}")
-    return 0 if code == 0 else 1
+    print("command: " + " ".join(shlex.quote(part) for part in ("hermes", "-z", f"/goal {condition.strip()}")))
+    print("note: nothing was started. Run it yourself: a one-shot run answers clarifying questions alone, and before")
+    print("Hermes 1.0.0 it also runs without approval prompts. `hermes`, then `/goal <condition>`, keeps both.")
+    return 0
 
 
 def _print_status(ws: Path, session_id: str = "") -> int:

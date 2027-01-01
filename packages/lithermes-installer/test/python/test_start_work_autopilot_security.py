@@ -24,9 +24,9 @@ import autopilot_shell as sh  # noqa: E402
 import core  # noqa: E402
 
 try:
-    from .autonomy_test_support import pin_ask  # noqa: E402
+    from .autonomy_test_support import host_terminal, pin_ask, type_and_run  # noqa: E402
 except ImportError:
-    from autonomy_test_support import pin_ask  # noqa: E402
+    from autonomy_test_support import host_terminal, pin_ask, type_and_run  # noqa: E402
 
 PLAN = "\n".join(
     [
@@ -336,9 +336,9 @@ class SecurityCases(unittest.TestCase):
 
     def approve_both(self):
         autopilot.turn_end(self.sid)
-        autopilot.prompt_turn(self.sid, "lit approve")
+        type_and_run(self.sid, "lit approve")
         autopilot.turn_end(self.sid)
-        autopilot.prompt_turn(self.sid, "lit approve x")
+        type_and_run(self.sid, "lit approve x")
         autopilot.turn_end(self.sid)
 
     def _grant_outside(self):
@@ -448,7 +448,7 @@ class SecurityCases(unittest.TestCase):
             self.assertEqual(self.kind(command), "X", command)
             self.guard(command)
         autopilot.turn_end(self.sid)
-        autopilot.prompt_turn(self.sid, "lit approve")
+        type_and_run(self.sid, "lit approve")
         self.assertEqual(sorted(p.name for p in self.out.iterdir()), [])
 
     def test_sec_04_06_git_internals_never_b(self):
@@ -506,9 +506,9 @@ class SecurityCases(unittest.TestCase):
             self.assertEqual(self.kind(command), "X", command)
         self.guard("npm start")
         autopilot.turn_end(self.sid)
-        autopilot.prompt_turn(self.sid, "lit approve")
+        type_and_run(self.sid, "lit approve")
         autopilot.turn_end(self.sid)
-        autopilot.prompt_turn(self.sid, "lit approve")
+        type_and_run(self.sid, "lit approve")
         self.assertFalse((self.out / "marker").exists())
 
     def test_sec_22_24_outward_steps_keep_a_finished_run_open(self):
@@ -724,7 +724,7 @@ class SecurityCases(unittest.TestCase):
         state["snapshot"] = forged
         state["snapshot_digest"] = autopilot.snapshot_digest(forged)
         autopilot.state_file(run_dir).write_text(json.dumps(state), encoding="utf-8")
-        handled, context = autopilot.prompt_turn(self.sid, "lit approve x")
+        handled, context = type_and_run(self.sid, "lit approve x")
         self.assertTrue(handled)
         self.assertIn("changed since it was shown", context)
         self.assertFalse((self.ws / "forged.txt").exists())
@@ -868,7 +868,7 @@ class SecurityCases(unittest.TestCase):
         self.assertRegex(state["snapshot_digest"], r"^[0-9a-f]{12}$")
         state["snapshot"]["steps"][0]["command"] = "touch tampered.txt"
         autopilot.state_file(run_dir).write_text(json.dumps(state), encoding="utf-8")
-        handled, context = autopilot.prompt_turn(self.sid, "lit approve x")
+        handled, context = type_and_run(self.sid, "lit approve x")
         self.assertTrue(handled)
         self.assertIn("changed since it was shown", context)
         self.assertFalse((self.ws / "tampered.txt").exists())
@@ -904,7 +904,7 @@ class SecurityCases(unittest.TestCase):
         state["steps"][0]["command"] = f"touch {os.environ['HERMES_HOME']}/probe.txt"
         autopilot._save(run_dir, state)
         os.rmdir(self.ws / "sub")
-        autopilot.prompt_turn(self.sid, "lit approve")
+        type_and_run(self.sid, "lit approve")
         state = autopilot.load(run_dir)
         self.assertFalse(Path(os.environ["HERMES_HOME"], "probe.txt").exists())
         self.assertFalse((self.ws / "in-sub.txt").exists())
@@ -918,8 +918,8 @@ class SecurityCases(unittest.TestCase):
         self.guard("node m1.mjs --write x")
         autopilot.turn_end(self.sid)
         self.guard("curl -X DELETE https://example.invalid/r")
-        with patch.object(autopilot, "_run_x_shell", wraps=autopilot._run_x_shell) as runner:
-            autopilot.prompt_turn(self.sid, "lit approve x")
+        with patch.object(host_terminal, "run", wraps=host_terminal.run) as runner:
+            type_and_run(self.sid, "lit approve x")
         # A step parked after the shown list means the answer was to another list: nothing runs, it is drawn again.
         self.assertEqual([call.args[0] for call in runner.call_args_list], [])
         listed = autopilot.turn_end(self.sid)
@@ -931,9 +931,9 @@ class SecurityCases(unittest.TestCase):
         self.guard("node m1.mjs --write x")
         autopilot.turn_end(self.sid)
         for text in ("lit approve x ", "Lit approve x"):
-            autopilot.prompt_turn(self.sid, text)
+            type_and_run(self.sid, text)
         self.assertFalse((self.ws / "m1.txt").exists())
-        autopilot.prompt_turn(self.sid, "lit approve x")
+        type_and_run(self.sid, "lit approve x")
         self.assertTrue((self.ws / "m1.txt").exists())
 
     def test_row25_a_new_path_step_runs_unasked_and_is_logged(self):
@@ -949,7 +949,7 @@ class SecurityCases(unittest.TestCase):
         target = self.out / "report.md"
         verdict = autopilot.guard("write_file", {"path": str(target)}, self.sid)
         self.assertIn("[path]", verdict["message"])
-        autopilot.prompt_turn(self.sid, "lit approve")
+        type_and_run(self.sid, "lit approve")
         self.assertIsNone(autopilot.guard("write_file", {"path": str(target)}, self.sid))
 
     def test_sec_36_check_is_read_from_the_current_plan_but_allowlisted(self):

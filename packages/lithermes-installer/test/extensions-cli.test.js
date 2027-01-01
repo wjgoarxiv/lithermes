@@ -4,10 +4,12 @@ const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const { test } = require("node:test");
-const { EXTENSION_FAMILIES, RECEIPT, cacheDir } = require("../src/lib/extensions");
-const { EXTENSION_IDS, SHELF_URL, STUB_IDS } = require("../src/lib/sessionNotices");
+const { EXTENSION_FAMILIES, RECEIPT, SHELF, cacheDir } = require("../src/lib/extensions");
+const { EXTENSION_CLI, EXTENSION_IDS, SHELF_URL, STUB_IDS } = require("../src/lib/sessionNotices");
 
 const THREE_D = ["3d-director", "3d-build", "3d-lookdev", "3d-assets", "3d-web", "3d-review", "3d-plant"];
+
+const shelfAt = (commit) => ({ NODE_OPTIONS: `--require ${JSON.stringify(path.join(__dirname, "support", "shelf-commit.js"))}`, LITHERMES_TEST_SHELF_COMMIT: commit });
 
 // `lithermes extensions <verb>` in a throwaway Hermes home, user home and cache folder. The source is a
 // small stand-in for a wjgoarxiv-skills clone; the real shelf is probed separately (see the B report).
@@ -105,7 +107,7 @@ test("install over a user folder moves it whole into extension-backups/ and leav
   const check = run(b, ["check"]);
   assert.equal(check.status, 1, check.text);
   assert.ok(check.text.includes(`lit-pptx: ${live} has no LitHermes receipt`), check.text);
-  assert.match(check.text, /fix: npx --package @litfamily\/lithermes@latest -- lithermes extensions install lit-pptx --yes --hermes-home /);
+  assert.ok(check.text.includes(`fix: ${EXTENSION_CLI} extensions install lit-pptx --yes --hermes-home `), check.text);
   assert.match(run(b, ["list"]).text, /lit-pptx \(decks\): user-managed \(no receipt\)/);
 
   const done = run(b, ["install", "lit-pptx", "--from", b.clone, "--yes"]);
@@ -336,7 +338,7 @@ test("without --from and without git or a network, install stops before any chan
 
   const dry = run(b, ["install", "lit-pptx"]);
   assert.equal(dry.status, 0, dry.text);
-  assert.ok(dry.text.includes(`source: would fetch ${SHELF_URL}.git (variants/lithermes/ only) into ${path.join(b.cache, "lithermes", "extensions-src")}`), dry.text);
+  assert.ok(dry.text.includes(`source: would fetch ${SHELF_URL}.git (variants/lithermes/ only, commit ${SHELF.commit.slice(0, 7)}) into ${path.join(b.cache, "lithermes", "extensions-src")}`), dry.text);
   assert.equal(fs.existsSync(path.join(b.cache, "lithermes", "extensions-src")), false, "a dry run fetches nothing");
 
   if (spawnSync("git", ["--version"]).status !== 0) return;
@@ -344,7 +346,7 @@ test("without --from and without git or a network, install stops before any chan
     env: { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `url.${path.join(b.root, "nowhere")}/.insteadOf`, GIT_CONFIG_VALUE_0: "https://github.com/wjgoarxiv/" },
   });
   assert.equal(offline.status, 3, offline.text);
-  assert.match(offline.text, /could not fetch the extension shelf \(git clone exited 128/);
+  assert.match(offline.text, /could not fetch the extension shelf \(git fetch exited 128/);
   assert.equal(fs.existsSync(path.join(b.home, "skills")), false);
   assert.deepEqual(fs.readdirSync(path.join(b.cache, "lithermes")), [], "a failed fetch leaves no half clone");
 
@@ -353,39 +355,68 @@ test("without --from and without git or a network, install stops before any chan
   assert.match(missing.text, /has no variants\/lithermes\/ folder; point --from at a wjgoarxiv-skills clone/);
 });
 
-test("without --from the source is a sparse clone in the cache folder, and update pulls it", { skip: spawnSync("git", ["--version"]).status !== 0 }, () => {
+test("without --from the source is a sparse clone in the cache folder, held at the one commit this release names", { skip: spawnSync("git", ["--version"]).status !== 0 }, () => {
   const b = box();
   const git = (...args) => spawnSync("git", args, { cwd: b.clone, encoding: "utf8", env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" } });
+  const commit = (message) => {
+    assert.equal(git("add", ".").status, 0);
+    assert.equal(git("-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-qm", message).status, 0);
+    return git("rev-parse", "HEAD").stdout.trim();
+  };
   writeVariant(b.clone, "lit-docx", "v1");
   fs.mkdirSync(path.join(b.clone, "variants", "otherhost", "lit-pptx"), { recursive: true });
   fs.writeFileSync(path.join(b.clone, "variants", "otherhost", "lit-pptx", "SKILL.md"), "other harness\n");
-  for (const args of [["init", "-q", "-b", "main"], ["add", "."], ["-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-qm", "v1"]]) assert.equal(git(...args).status, 0);
-  const env = { GIT_CONFIG_COUNT: "2", GIT_CONFIG_KEY_0: `url.file://${b.clone}.insteadOf`, GIT_CONFIG_VALUE_0: `${SHELF_URL}.git`, GIT_CONFIG_KEY_1: "protocol.file.allow", GIT_CONFIG_VALUE_1: "always" };
-
-  const done = run(b, ["install", "lit-docx", "--yes"], { env });
-  assert.equal(done.status, 0, done.text);
+  assert.equal(git("init", "-q", "-b", "main").status, 0);
+  const one = commit("v1");
+  writeVariant(b.clone, "lit-docx", "v2");
+  writeVariant(b.clone, "3d-director", "v2");
+  const two = commit("v2");
+  const shelf = { GIT_CONFIG_COUNT: "2", GIT_CONFIG_KEY_0: `url.file://${b.clone}.insteadOf`, GIT_CONFIG_VALUE_0: `${SHELF_URL}.git`, GIT_CONFIG_KEY_1: "protocol.file.allow", GIT_CONFIG_VALUE_1: "always" };
+  const older = { ...shelf, ...shelfAt(one) };
+  const newer = { ...shelf, ...shelfAt(two) };
   const src = cacheDir({ XDG_CACHE_HOME: b.cache });
+  const head = () => spawnSync("git", ["-C", src, "rev-parse", "HEAD"], { encoding: "utf8" }).stdout.trim();
+  const body = () => fs.readFileSync(path.join(b.home, "skills", "lit-docx", "SKILL.md"), "utf8");
+
+  const done = run(b, ["install", "lit-docx", "--yes"], { env: older });
+  assert.equal(done.status, 0, done.text);
+  assert.equal(head(), one, "the shelf's newest commit is not what this release names");
+  assert.match(body(), /body v1/);
   assert.equal(fs.existsSync(path.join(src, "variants", "otherhost")), false, "only variants/lithermes/ is checked out");
   const receipt = JSON.parse(fs.readFileSync(path.join(b.home, "skills", "lit-docx", RECEIPT), "utf8"));
   assert.equal(receipt.source, path.join(src, "variants", "lithermes", "lit-docx"));
-  assert.match(receipt.commit, /^[0-9a-f]{4,}$/);
+  assert.ok(one.startsWith(receipt.commit) && receipt.commit.length >= 4);
 
-  writeVariant(b.clone, "lit-docx", "v2");
-  assert.equal(git("-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-qam", "v2").status, 0);
-  const cachedHead = spawnSync("git", ["-C", src, "rev-parse", "HEAD"], { encoding: "utf8" }).stdout;
-  const dryUpdate = run(b, ["update"], { env });
+  const same = run(b, ["update", "--yes"], { env: older });
+  assert.equal(same.status, 0, same.text);
+  assert.match(same.text, /lit-docx: current/, "the same release brings nothing newer");
+  const gone = run(b, ["install", "lit-docx", "--yes"], { env: shelfAt(one) });
+  assert.equal(gone.status, 0, "a cache that holds the commit needs no network");
+
+  const dryUpdate = run(b, ["update"], { env: newer });
   assert.equal(dryUpdate.status, 0, dryUpdate.text);
   assert.match(dryUpdate.text, /compared with the cached copy; --yes fetches first, so the result may differ/);
-  assert.match(dryUpdate.text, /lit-docx: current/, "the stale cache still holds v1");
-  assert.equal(spawnSync("git", ["-C", src, "rev-parse", "HEAD"], { encoding: "utf8" }).stdout, cachedHead, "a dry run fetches nothing");
-  const updated = run(b, ["update", "--yes"], { env });
+  assert.match(dryUpdate.text, /lit-docx: current/, "the older cache still holds v1");
+  const dryNew = run(b, ["install", "3d-director"], { env: newer });
+  assert.match(dryNew.text, /3d-director: not in the cached copy yet; --yes fetches first and installs it/);
+  assert.equal(head(), one, "a dry run fetches nothing");
+
+  const updated = run(b, ["update", "--yes"], { env: newer });
   assert.equal(updated.status, 0, updated.text);
-  assert.match(updated.text, /refreshed from/);
+  assert.ok(updated.text.includes(`moved to ${two.slice(0, 7)} of`), updated.text);
   assert.match(updated.text, /lit-docx: updated: /);
-  assert.match(fs.readFileSync(path.join(b.home, "skills", "lit-docx", "SKILL.md"), "utf8"), /body v2/);
+  assert.match(body(), /body v2/);
+  assert.equal(run(b, ["install", "3d-director", "--yes"], { env: newer }).status, 0);
+  assert.ok(fs.existsSync(path.join(b.home, "skills", "3d-director", RECEIPT)));
 
   fs.rmSync(path.join(src, "variants"), { recursive: true });
   assert.equal(run(b, ["check"]).status, 1, "a receipt whose source is gone needs a hand");
+});
+
+test("the release names one whole shelf commit, and no environment setting changes it", () => {
+  assert.match(SHELF.commit, /^[0-9a-f]{40}$/);
+  const source = fs.readFileSync(path.join(__dirname, "..", "src", "lib", "extensions.js"), "utf8");
+  assert.equal(source.match(/SHELF\.commit\s*=[^=]/g), null);
 });
 
 test("a symbolic link at skills/<id> or at skills/ itself fails closed", () => {
@@ -450,7 +481,7 @@ test("an upgrade's notice points at extensions check when the profile needs a ha
   fs.writeFileSync(manifest, JSON.stringify({ ...JSON.parse(fs.readFileSync(manifest, "utf8")), version: "1.0.39" }));
   const upgraded = install();
   assert.equal(upgraded.status, 0, upgraded.stderr);
-  assert.match(upgraded.stdout, /This profile has one thing to look at \(a second copy or a folder without a receipt\): npx --package @litfamily\/lithermes@latest -- lithermes extensions check/);
+  assert.ok(upgraded.stdout.includes(`This profile has one thing to look at (a second copy or a folder without a receipt): ${EXTENSION_CLI} extensions check`), upgraded.stdout);
   assert.equal(JSON.parse(fs.readFileSync(path.join(b.home, "lithermes", "notices", "extensions.json"), "utf8")).extensionsCheck, 1);
   assert.ok(fs.existsSync(path.join(old, "SKILL.md")), "nothing changes on its own");
 });
@@ -494,34 +525,4 @@ test("the 3D scenes family is in the pack: list shows 17, and ids without a stub
   assert.equal(family.status, 0, family.text);
   for (const id of THREE_D) assert.ok(fs.existsSync(path.join(b.home, "skills", id, RECEIPT)), id);
   assert.match(run(b, ["install", "--family", "posters"]).text, /families: [^)]*3dscenes/);
-});
-
-test("an install that names a 3D id fetches the shelf first when the cached clone is older than the 3D editions", { skip: spawnSync("git", ["--version"]).status !== 0 }, () => {
-  const b = box();
-  const git = (...args) => spawnSync("git", args, { cwd: b.clone, encoding: "utf8", env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" } });
-  const commit = (message) => assert.equal(git("-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-qam", message).status, 0);
-  writeVariant(b.clone, "lit-docx", "v1");
-  for (const args of [["init", "-q", "-b", "main"], ["add", "."], ["-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-qm", "ten"]]) assert.equal(git(...args).status, 0);
-  const env = { GIT_CONFIG_COUNT: "2", GIT_CONFIG_KEY_0: `url.file://${b.clone}.insteadOf`, GIT_CONFIG_VALUE_0: `${SHELF_URL}.git`, GIT_CONFIG_KEY_1: "protocol.file.allow", GIT_CONFIG_VALUE_1: "always" };
-  assert.equal(run(b, ["install", "lit-docx", "--yes"], { env }).status, 0);
-  const src = cacheDir({ XDG_CACHE_HOME: b.cache });
-  const head = () => spawnSync("git", ["-C", src, "rev-parse", "HEAD"], { encoding: "utf8" }).stdout;
-  const first = head();
-
-  writeVariant(b.clone, "3d-director", "v1");
-  assert.equal(git("add", ".").status, 0);
-  commit("3d");
-  const dry = run(b, ["install", "3d-director"], { env });
-  assert.equal(dry.status, 0, dry.text);
-  assert.match(dry.text, /3d-director: not in the cached copy yet; --yes fetches first and installs it/);
-  assert.equal(head(), first);
-  const unrelated = run(b, ["install", "lit-docx", "--yes"], { env });
-  assert.equal(unrelated.status, 0, unrelated.text);
-  assert.equal(head(), first, "an id the cached clone already holds needs no fetch");
-
-  const done = run(b, ["install", "3d-director", "--yes"], { env });
-  assert.equal(done.status, 0, done.text);
-  assert.notEqual(head(), first, "the cache was refreshed first");
-  assert.match(done.text, /refreshed from/);
-  assert.ok(fs.existsSync(path.join(b.home, "skills", "3d-director", RECEIPT)));
 });

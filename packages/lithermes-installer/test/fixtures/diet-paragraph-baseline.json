@@ -236,6 +236,23 @@
         "목록에는 보류된 명령이 잘림 없이 나오고, `[B]`(프로젝트 안에서 되돌릴 수 있는 `cd`, `touch`, `mkdir`, `cp`, `mv`, `git add` 가운데 이미 있는 경로를 건드리는 것) 또는 `[X]`(그 밖의 모든 것)로 표시됩니다."
       ],
       "reason": "local steps onto a new path now run without asking, so [B] keeps only steps that touch an existing path"
+    },
+    {
+      "file": "packages/lithermes-installer/assets/lithermes-plugin/skills/start-work/SKILL.md",
+      "baseline": "Plain `lit approve` replays these in Python, with no shell.",
+      "now": [
+        "Plain `lit approve` runs these."
+      ],
+      "reason": "approved steps run through Hermes' own terminal, so its approval rules hold for them; no step runs in Python any more"
+    },
+    {
+      "file": "packages/lithermes-installer/assets/lithermes-plugin/skills/start-work/SKILL.md",
+      "baseline": "Each replays only the list the user was shown, within 20 seconds, and LitHermes prints the result under your reply, so do not repeat it.",
+      "now": [
+        "An approval covers only the list the user was shown.",
+        "It runs the steps through Hermes' terminal, which may ask the user, and LitHermes prints the result under your reply, so do not repeat it."
+      ],
+      "reason": "the steps run from a tool call through Hermes' terminal instead of inside the prompt hook, so the 20 second limit is gone"
     }
   ]
 }

@@ -34,16 +34,15 @@ import json
 import os
 import re
 import shlex
-import subprocess
 import time
 from pathlib import Path
 from typing import Any
 
 try:
-    from .child_env import program_start, scrubbed_env
+    from . import host_terminal
     from .redaction import redact_text
 except (ImportError, ModuleNotFoundError):
-    from child_env import program_start, scrubbed_env  # type: ignore
+    import host_terminal  # type: ignore
     from redaction import redact_text  # type: ignore
 
 GOAL_MAX_CHARS = 500
@@ -613,7 +612,7 @@ def _one_line(text: str) -> str:
     return line[:240] or "the start was refused"
 
 
-def turn_end_check(workspace: Path, *, timeout: int = FALSIFY_TIMEOUT_SECONDS, run=subprocess.run) -> dict[str, Any] | None:
+def turn_end_check(workspace: Path, *, timeout: int = FALSIFY_TIMEOUT_SECONDS, run=host_terminal.run) -> dict[str, Any] | None:
     """Advisory, at turn end: once every row of the accepted plan is ticked, run its check once.
 
     Before that the condition is false by construction, so nothing runs. The result waits in
@@ -635,14 +634,9 @@ def turn_end_check(workspace: Path, *, timeout: int = FALSIFY_TIMEOUT_SECONDS, r
     if not lint_condition(intent["condition"], str(intent.get("check") or ""))["ok"]:
         return None
     try:
-        result = run(
-            program_start(shlex.split(intent["check"])), cwd=str(workspace), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL, timeout=timeout, check=False, shell=False, env=scrubbed_env(),
-        )
-        code = result.returncode
-    except subprocess.TimeoutExpired:
-        code = -1
-    except (OSError, ValueError):
+        done = run(shlex.join(shlex.split(intent["check"])), Path(workspace), timeout=timeout)
+        code = done.code if done.code is not None else "without running (Hermes refused it)" if done.outcome == "refused" else -1
+    except ValueError:
         code = 127
     record = {"condition": intent["condition"], "check": intent["check"], "exit": code, "met": code == 0}
     _write_json(folder / "result.json", record)

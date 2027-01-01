@@ -74,7 +74,7 @@ GOAL_TOOLS = (
     "goal_set", "goal_status", "goal_add_criterion", "goal_evidence",
     "goal_criterion_status", "goal_steer", "goal_checkpoint", "goal_complete",
 )
-WORK_TOOLS = ("lithermes_work_progress",)
+WORK_TOOLS = ("lithermes_work_progress", "lithermes_run_approved")
 KNOWLEDGE_TOOLS = ("lithermes_knowledge_capture",)
 RESEARCH_TOOLS = ("lithermes_public_read",)
 _VERSION_RE = re.compile(r"^version:\s*(.+)$", re.MULTILINE)
@@ -505,7 +505,7 @@ def status_report(host_version: str | None = None) -> str:
         f"slash commands ({len(SLASH_COMMANDS)}): {', '.join('/' + item for item in SLASH_COMMANDS)}",
         f"skills ({len(skills)}): {', '.join(skills)}",
         f"goal tools ({len(GOAL_TOOLS)}): {', '.join(GOAL_TOOLS)}",
-        f"bounded work tools ({len(WORK_TOOLS)}): {', '.join(WORK_TOOLS)}",
+        f"work tools ({len(WORK_TOOLS)}): {', '.join(WORK_TOOLS)}",
         f"knowledge tools ({len(KNOWLEDGE_TOOLS)}): {', '.join(KNOWLEDGE_TOOLS)}",
         f"research tools ({len(RESEARCH_TOOLS)}): {', '.join(RESEARCH_TOOLS)}",
         "bounded work schema: 3   (/lit-loop init|status|resume|cancel|complete; lit cancel|approve|deny)",

@@ -30,8 +30,9 @@ from . import handoff_card
 from . import hud_card
 from . import install_notices
 from . import tui_card
-from .workspace import is_hermes_home
+from .workspace import is_hermes_home, locate as locate_session_folder
 from . import knowledge
+from . import host_terminal
 from . import knowledge_tools
 from . import lit_mark
 from . import park_ping
@@ -1312,7 +1313,8 @@ def _subagent_stop(**kwargs: Any) -> None:
 def _autopilot_guard(kwargs: dict[str, Any]) -> dict[str, str] | None:
     """Park or refuse a call during a start-work run; fail closed only while one is live."""
     try:
-        return autopilot.guard(kwargs.get("tool_name"), kwargs.get("args"), kwargs.get("session_id"))
+        folder = locate_session_folder(session_id=kwargs.get("session_id"), task_id=kwargs.get("task_id"))
+        return autopilot.guard(kwargs.get("tool_name"), kwargs.get("args"), kwargs.get("session_id"), folder)
     except Exception:  # noqa: BLE001 - an unreadable run state never lets the call through unchecked
         try:
             guarded = autopilot._run_for_tool(str(kwargs.get("session_id") or ""))
@@ -1416,6 +1418,7 @@ def register(ctx) -> None:
     core.configure_welcome_skin()
     gate_toasts.bind(ctx)
     park_ping.bind(ctx)
+    host_terminal.bind(ctx)
     auto_handoff.bind(ctx)
     base = Path(__file__).resolve().parent
 
@@ -1464,6 +1467,7 @@ def register(ctx) -> None:
     # Model-facing litgoal tools (durable criteria/evidence/checkpoint/steering/gate).
     litgoal_tools.register_tools(ctx)
     bounded_work_tools.register_tools(ctx)
+    autopilot.register_tools(ctx)
     knowledge_tools.register_tools(ctx)
     public_read.register_tools(ctx)
 

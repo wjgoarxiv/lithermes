@@ -8,7 +8,8 @@ page, a rate limit or an error body is a STOP verdict, never passed off as the s
                                          rate-limited, blocked, fetch-error, invalid-input)
 
 Exit 0 pass, 64 bad input, 2 stop. The request sends no cookie and no credential, follows at most five http(s)
-redirects, refuses loopback, private, link-local and reserved addresses at every hop, and reads at most 2 MB.
+redirects, refuses loopback, private, link-local and reserved addresses at every hop, and reads at most 2 MB. The
+connection goes through Hermes' own safe client, which dials the very address it checked.
 litresearch uses this reader for public sources.
 """
 
@@ -19,9 +20,7 @@ import ipaddress
 import json
 import re
 import socket
-import urllib.error
 import urllib.parse
-import urllib.request
 from typing import Any, Callable
 
 MAX_BYTES = 2 * 1024 * 1024
@@ -77,33 +76,34 @@ def _resolve_check(host: str) -> None:
         raise Stop("blocked", "private-address", "The host resolves to a private or local address.")
 
 
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *args: Any, **kwargs: Any) -> None:
-        return None
-
-
 def _fetch(url: str) -> dict[str, Any]:
     """One guarded GET with manual redirects; the response is a plain dict."""
-    opener = urllib.request.build_opener(_NoRedirect())
-    for _ in range(MAX_REDIRECTS + 1):
-        parts = check_url(url)
-        _resolve_check(parts.hostname or "")
-        request = urllib.request.Request(url, headers=request_headers(), method="GET")
-        try:
-            response = opener.open(request, timeout=TIMEOUT)
-        except urllib.error.HTTPError as exc:
-            response = exc
-        except (urllib.error.URLError, OSError, ValueError) as exc:
-            raise Stop("fetch-error", "network", f"The request failed ({type(exc).__name__}).") from exc
-        status = int(getattr(response, "status", None) or response.getcode() or 0)
-        headers = {key.lower(): value for key, value in (response.headers or {}).items()}
-        if status in (301, 302, 303, 307, 308) and headers.get("location"):
-            url = urllib.parse.urljoin(url, headers["location"])
-            response.close()
-            continue
-        body = response.read(MAX_BYTES + 1)
-        response.close()
-        return {"status": status, "url": url, "headers": headers, "body": body[:MAX_BYTES]}
+    try:
+        import httpx
+        from tools.url_safety import SSRFConnectionBlocked, create_ssrf_safe_client
+    except ImportError as exc:
+        raise Stop("fetch-error", "host", "This Hermes has no safe web client, so nothing was read.") from exc
+    with create_ssrf_safe_client(timeout=TIMEOUT, follow_redirects=False, headers=request_headers()) as client:
+        for _ in range(MAX_REDIRECTS + 1):
+            parts = check_url(url)
+            _resolve_check(parts.hostname or "")
+            try:
+                with client.stream("GET", url) as response:
+                    headers = {key.lower(): value for key, value in response.headers.items()}
+                    if response.status_code in (301, 302, 303, 307, 308) and headers.get("location"):
+                        url = urllib.parse.urljoin(url, headers["location"])
+                        client.cookies.clear()
+                        continue
+                    body = b""
+                    for chunk in response.iter_bytes():
+                        body += chunk
+                        if len(body) >= MAX_BYTES:
+                            break
+                    return {"status": response.status_code, "url": url, "headers": headers, "body": body[:MAX_BYTES]}
+            except SSRFConnectionBlocked as exc:
+                raise Stop("blocked", "private-address", "The host resolves to a private or local address.") from exc
+            except (httpx.HTTPError, httpx.InvalidURL, OSError, ValueError) as exc:
+                raise Stop("fetch-error", "network", f"The request failed ({type(exc).__name__}).") from exc
     raise Stop("fetch-error", "redirects", f"More than {MAX_REDIRECTS} redirects.")
 
 
