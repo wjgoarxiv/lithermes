@@ -4,7 +4,7 @@ All notable changes to LitHermes are documented here. Older entries are kept as
 neutral summaries so release history remains useful without carrying retired
 identity or source-provenance tokens in tracked files.
 
-## [Unreleased]
+## [1.1.26] - 2027-01-01
 
 - The map row under a reply now says how many open rows of the plan are marked `BLOCKED:` or `IMPOSSIBLE:`, beside the count: `WORK ▱▱▱▱▱▱▱ 3/22 · 18 blocked`. Before, such a run looked as if it had hardly begun. Where the terminal is too narrow for the longer row, it reads as before.
 - In the Tern terminal the sidebar can now show your `hermes --tui` chats as a list: first those that wait for you, with their question, then those that stopped or finished, then those that work. A press goes to the chat, and `Next chat that needs me` in Tern's command palette goes to the next one. An install or update in a terminal asks once where it finds Tern, and No is the default. `lithermes tern on` and `lithermes tern off` put the list in and take it out. It works for `hermes --tui` in Tern on this computer; the classic CLI, the desktop app, the web dashboard and phones do not have it.
