@@ -739,13 +739,13 @@ export const hasRoundCaps = (env, iconFont = () => hasIconFont(env)) => {
 // into the TUI's own process, so TERN_PANE is the pane it stands in; the gateway that runs the turns may hold another.
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PANE_FRESH_MS = DAY_MS / 4; // An unchanged file is written again after this, so it does not look left behind.
-const PANE_FILE = /^\d{1,9}\.json(?:\.\d+\.tmp)?$/;
+const PANE_FILE = /^\d{1,15}\.json(?:\.\d+\.tmp)?$/;
 const BETWEEN = ["TMUX", "STY", "ZELLIJ", "HERDR_ENV", "HERDR_PANE_ID"]; // Programs that hand on an inherited pane number.
 
 // The number of the Tern pane this TUI stands in, or null. The web dashboard starts a TUI with its own old environment.
 export const paneOf = (env) => {
   const elsewhere = env.TERM_PROGRAM !== "tern" || BETWEEN.some((name) => env[name]) || /^(?:1|true|yes|on)$/i.test((env.HERMES_TUI_DASHBOARD ?? "").trim());
-  return !elsewhere && /^\d{1,9}$/.test(env.TERN_PANE ?? "") ? env.TERN_PANE : null;
+  return !elsewhere && /^\d{1,15}$/.test(env.TERN_PANE ?? "") ? env.TERN_PANE : null;
 };
 
 // What the list says about a chat, out of the card's own record. Without one only Hermes' pane title knows the state.

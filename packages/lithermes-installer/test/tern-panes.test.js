@@ -64,8 +64,9 @@ function chat(t, { env = IN_TERN, list = "on", mode = null } = {}) {
 
 test("only the TUI's own process in a pane of Tern knows its pane", async () => {
   const { paneOf } = await load();
-  assert.equal(paneOf(IN_TERN), "7");
-  for (const pane of [undefined, "", "0x1", "-1", "1.5", "../1", "1234567890", "@7"]) assert.equal(paneOf({ ...IN_TERN, TERN_PANE: pane }), null, String(pane));
+  // The second window of Tern counts its panes from 2^33 on, and a later one higher still.
+  for (const pane of ["7", "8589934745", "115964116994", "999999999999999"]) assert.equal(paneOf({ ...IN_TERN, TERN_PANE: pane }), pane);
+  for (const pane of [undefined, "", "0x1", "-1", "1.5", "../1", "1234567890123456", "@7"]) assert.equal(paneOf({ ...IN_TERN, TERN_PANE: pane }), null, String(pane));
   for (const name of ["TMUX", "STY", "ZELLIJ", "HERDR_ENV", "HERDR_PANE_ID"]) assert.equal(paneOf({ ...IN_TERN, [name]: "1" }), null, `${name}: the pane number is inherited`);
   assert.equal(paneOf({ ...IN_TERN, HERMES_TUI_DASHBOARD: "1" }), null, "the web dashboard starts a TUI with its own old environment");
   for (const program of [undefined, "Hermes", "vscode", "tmux"]) assert.equal(paneOf({ ...IN_TERN, TERM_PROGRAM: program }), null, `another terminal: ${program}`);

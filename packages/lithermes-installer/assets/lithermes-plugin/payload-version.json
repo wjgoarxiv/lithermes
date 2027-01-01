@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2027-01-01T05:30:36.965Z",
+  "syncedAt": "2027-01-01T08:01:04.279Z",
   "source": "bundled-payload",
-  "sourceHash": "aa686f1e6ee1c3c4103a73fb653bd77ac35313c5303a4f5ba187edecd6a469d8",
+  "sourceHash": "b439bd236b20b640fd218aa882bbb2ee4028e680d735cfb80c4690e6e482bb17",
   "files": [
     {
       "path": "NOTICE.md",
@@ -1745,7 +1745,7 @@
     },
     {
       "path": "tui-widgets/lit-card.mjs",
-      "sha256": "58c9480b03284a545af27f41e9212ec8e970ab1c954ac66d6ab85f29ef969a5e"
+      "sha256": "3198b96dd8d3957746e1f4009b02626fc3bfbac3b0c1dd267dbbf25678206c62"
     },
     {
       "path": "tui_card.py",

@@ -4,6 +4,10 @@ All notable changes to LitHermes are documented here. Older entries are kept as
 neutral summaries so release history remains useful without carrying retired
 identity or source-provenance tokens in tracked files.
 
+## [Unreleased]
+
+- The list in Tern's sidebar now also shows chats in Tern's second and later windows. Their panes have long numbers, which LitHermes did not take.
+
 ## [1.1.27] - 2027-01-01
 
 - When Hermes asks you something with its own question prompt, the list in Tern's sidebar now shows that question. Before, it only said `waits for your answer`. This needs a chat with a lit goal, like the other questions in the list; an approval still reads `waits for your answer`.

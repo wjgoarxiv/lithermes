@@ -10,7 +10,7 @@ const { describeSpawnFailure, spawnTool, whichSync } = require("./hostExec");
 // The goal card (lit-card.mjs) reads the same file: without `on` it writes no pane file.
 const ID = "lithermes";
 const SOURCE = path.resolve(__dirname, "../../assets/tern-list");
-const PANE_FILE = /^\d{1,9}\.json(?:\.\d+\.tmp)?$/;
+const PANE_FILE = /^\d{1,15}\.json(?:\.\d+\.tmp)?$/;
 const lstat = (file) => fs.lstatSync(file, { throwIfNoEntry: false });
 const settingsPath = (home) => path.join(home, "lithermes", "tern-list.json");
 const panesDir = (home) => path.join(home, "lithermes", "tern-panes");
