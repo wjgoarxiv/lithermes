@@ -535,14 +535,14 @@ class ModelDiagnostics(unittest.TestCase):
         # Given: each child route leaf is replaced by a falsy non-scalar value
         for field in ("model", "provider", "reasoning_effort"):
             for raw in ("[]", "{}", "false"):
+                route = {"provider": _OPENAI_PROVIDER, "model": "gpt-6-astra", "reasoning_effort": "max", field: raw}
                 config = (
                     "_config_version: 30\n"
                     f"model:\n  provider: {_OPENAI_PROVIDER}\n  default: gpt-6-astra\n"
                     "agent:\n  reasoning_effort: xhigh\n"
                     "delegation:\n"
-                    f"  provider: {_OPENAI_PROVIDER}\n  model: gpt-6-astra\n  reasoning_effort: max\n"
-                    f"  {field}: {raw}\n"
-                    "  max_concurrent_children: 20\n"
+                    + "".join(f"  {name}: {value}\n" for name, value in route.items())
+                    + "  max_concurrent_children: 20\n"
                 )
                 with self.subTest(field=field, raw=raw), tempfile.TemporaryDirectory() as home:
                     Path(home, "config.yaml").write_text(config, encoding="utf-8")

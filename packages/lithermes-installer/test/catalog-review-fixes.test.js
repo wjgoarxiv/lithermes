@@ -85,9 +85,9 @@ test("review-work puts -- before a caller-supplied diff base", () => {
   assert.match(source, /\["diff", "--", base\]/);
 });
 
-test("a missing PyYAML import is named instead of disappearing inside a bare except", () => {
+test("a missing YAML parser is named instead of disappearing inside a bare except", () => {
   const source = fs.readFileSync(path.join(payload, "auto_handoff.py"), "utf8");
-  assert.match(source, /PyYAML is not importable/);
+  assert.match(source, /no YAML parser is importable/);
 });
 
 function hermesScanner() {

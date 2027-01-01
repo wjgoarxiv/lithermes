@@ -13,6 +13,11 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+try:
+    from . import host_yaml as _host_yaml
+except (ImportError, ModuleNotFoundError):
+    import host_yaml as _host_yaml  # type: ignore
+
 _STYLE_IDS = frozenset({"asd-ste100", "asd-ste100-ko", "eli5", "eli5-ko"})
 _STYLES_DIR = Path(__file__).resolve().parent / "output-styles"
 
@@ -30,11 +35,7 @@ def _read_style_id() -> str:
     except OSError:
         return ""
     try:
-        import yaml
-    except (ImportError, ModuleNotFoundError):
-        return ""
-    try:
-        config = yaml.safe_load(text)
+        config = _host_yaml.load(text)
     except Exception:
         return ""
     if not isinstance(config, dict):

@@ -85,6 +85,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 try:
+    from . import host_yaml as _host_yaml
     from .core_runtime import assert_within_isolation, get_hermes_home, utc_now
     from .provider_metrics import _nonnegative_int, _value
     from .redaction import redact_text
@@ -93,6 +94,7 @@ try:
     from .workspace import locate as locate_workspace
     from .workspace import resolve as resolve_workspace
 except (ImportError, ModuleNotFoundError):
+    import host_yaml as _host_yaml  # type: ignore
     from core_runtime import assert_within_isolation, get_hermes_home, utc_now  # type: ignore
     from provider_metrics import _nonnegative_int, _value  # type: ignore
     from redaction import redact_text  # type: ignore
@@ -472,23 +474,16 @@ def _host_comparison(setting: Setting) -> tuple[str, bool]:
 
 # ---- the host's own compaction point ---------------------------------------
 
-def _yaml_module() -> Any:
-    try:
-        return importlib.import_module("yaml")
-    except ImportError:
-        return None
-
 
 def _host_config() -> dict[str, Any]:
-    yaml = _yaml_module()
-    if yaml is None:
-        return {"_lithermes_yaml": "missing"}
     try:
         path = get_hermes_home() / "config.yaml"
         if path.stat().st_size > 1024 * 1024:
             return {}
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError, UnicodeDecodeError, yaml.YAMLError):
+        data = _host_yaml.load(path.read_text(encoding="utf-8"))
+    except ImportError:
+        return {"_lithermes_yaml": "missing"}
+    except (OSError, ValueError):
         return {}
     return data if isinstance(data, dict) else {}
 
@@ -591,7 +586,7 @@ def host_estimate() -> tuple[float | None, str]:
     """Estimate Hermes' compaction point for the configured model, or say why not."""
     config = _host_config()
     if config.get("_lithermes_yaml") == "missing":
-        return None, "PyYAML is not importable, so the compaction comparison is missing"
+        return None, "no YAML parser is importable, so the compaction comparison is missing"
     section = config.get("model") if isinstance(config.get("model"), Mapping) else {}
     model = str(section.get("default") or "")
     window = _context_window(model, str(section.get("base_url") or ""), str(section.get("provider") or ""), config)

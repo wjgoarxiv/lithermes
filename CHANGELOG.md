@@ -11,6 +11,7 @@ identity or source-provenance tokens in tracked files.
 - The ten skill stubs install from the exact LitHermes version they ship with, and that version installs from one fixed commit of wjgoarxiv-skills. Newer skill editions therefore come with a newer LitHermes.
 - A `/start-work` run in `hermes chat` works again on Hermes versions that keep chats in one shared background process. There, an asking run refused every terminal command as "a secret, host settings file or real host home", because it took the process's folder for the project's.
 - `public-read` connects to the same address it checked, through Hermes' own safe URL client.
+- On Hermes versions that no longer ship PyYAML, LitHermes reads your Hermes settings again: the automatic handoff compares with Hermes' own compaction point and sees your `allow_gateway_injection`, and the output style and `doctor`'s model check work.
 
 ## [1.1.28] - 2027-01-01
 

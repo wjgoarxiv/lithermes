@@ -14,8 +14,10 @@ except ImportError:
         raise AssertionError(f"unhandled variant: {x!r}")
 
 try:
+    from . import host_yaml as _host_yaml
     from .core_contract import MOVED_SKILL_EDITION, MOVED_SKILL_FAMILIES
 except (ImportError, ModuleNotFoundError):
+    import host_yaml as _host_yaml  # type: ignore
     from core_contract import MOVED_SKILL_EDITION, MOVED_SKILL_FAMILIES  # type: ignore
 
 try:
@@ -297,12 +299,10 @@ def _parse_capabilities(host_version: str) -> CapabilityResult:
     except OSError:
         return UnavailableCapabilities("host config missing")
     try:
-        import yaml
-    except (ImportError, ModuleNotFoundError):
+        config = _host_yaml.load(text)
+    except ImportError:
         return UnavailableCapabilities("YAML parser unavailable")
-    try:
-        config = yaml.safe_load(text)
-    except yaml.YAMLError:
+    except ValueError:
         return UnavailableCapabilities("malformed host config")
     if not isinstance(config, dict):
         return UnavailableCapabilities("malformed host config")

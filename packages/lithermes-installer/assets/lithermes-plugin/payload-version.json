@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2027-01-01T10:53:39.823Z",
+  "syncedAt": "2027-01-01T11:04:46.248Z",
   "source": "bundled-payload",
-  "sourceHash": "5c2f2de2dd888805c394310e268604570534760f4cbbd5928565fb0275f455a4",
+  "sourceHash": "09b99f45a9f046757bc3352497b3fc1576aaa13427b34318577fa46f4be519ac",
   "files": [
     {
       "path": "NOTICE.md",
@@ -29,7 +29,7 @@
     },
     {
       "path": "auto_handoff.py",
-      "sha256": "426c985db36a5f8cf0242e3791adafb015f93f41a719b74deae014dba4c3d5c3"
+      "sha256": "512c6436b282e39b99ddfc42f89a1ce9d897b9aebdb92cc281a92dd18a338cab"
     },
     {
       "path": "autopilot.py",
@@ -117,7 +117,7 @@
     },
     {
       "path": "diagnostics.py",
-      "sha256": "7b8640712d1054e15bdc19d61a5c13684f6f68c0643503c1183eab7cd9041bb1"
+      "sha256": "4d30548b97c8c7bc4ba1969c18ad96c2245471e7a2c016838d429c5dc978335d"
     },
     {
       "path": "followup.py",
@@ -146,6 +146,10 @@
     {
       "path": "host_terminal.py",
       "sha256": "7f12ae91d392ba950cc65f661f11b4665a7273d13f705abcbeac556caed84b46"
+    },
+    {
+      "path": "host_yaml.py",
+      "sha256": "053234d42854e2e4aff077ae32175ec835bfcf6eb9a06d86d4660bfd377d3e6b"
     },
     {
       "path": "hud_card.py",
@@ -273,7 +277,7 @@
     },
     {
       "path": "output_styles.py",
-      "sha256": "be2c575ba29b33a25d38452779d6e0b6d52fcd5010592fb5b9355ea7ff689e05"
+      "sha256": "8161fb8b93410139482e8b06f6b39bc4feb3e5bd130f63cce0f8984676a12ecc"
     },
     {
       "path": "park_ping.py",

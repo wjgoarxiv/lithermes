@@ -730,6 +730,7 @@
     "assets/lithermes-plugin/handoff.py",
     "assets/lithermes-plugin/handoff_card.py",
     "assets/lithermes-plugin/host_terminal.py",
+    "assets/lithermes-plugin/host_yaml.py",
     "assets/lithermes-plugin/hud_card.py",
     "assets/lithermes-plugin/hud_frame.py",
     "assets/lithermes-plugin/humanizer_detector.py",
