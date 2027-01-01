@@ -23,7 +23,7 @@ Run it once, in any terminal. You need Hermes Agent 0.21.3 or later, Node.js 18 
 2. Quit the Hermes CLI and start it again. If you run a gateway, which connects Hermes to a messenger such as Telegram, restart that too. Hermes loads a new plugin only when it starts. There is nothing else to approve.
 3. Open a project and put `lit` in front of your next request.
 
-If you have no icon font, the installer adds a small one without asking (macOS and Linux). To install with no questions at all, add `--yes --no-style`: `npx @litfamily/lithermes@latest install --yes --no-style` keeps the models, skin and reply style you already have. This page describes `@litfamily/lithermes@1.1.28`.
+If you have no icon font, the installer adds a small one without asking (macOS and Linux). To install with no questions at all, add `--yes --no-style`: `npx @litfamily/lithermes@latest install --yes --no-style` keeps the models, skin and reply style you already have. This page describes `@litfamily/lithermes@1.1.29`.
 
 [Every install option, and a trial profile](./docs/install.md) · [every folder it writes to](./docs/reference.md#what-lithermes-puts-where) · [a prompt for your coding agent](./docs/install.md#hand-the-install-to-a-coding-agent), which shows you the changes and waits for your yes
 

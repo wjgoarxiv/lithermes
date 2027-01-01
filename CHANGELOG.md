@@ -4,7 +4,7 @@ All notable changes to LitHermes are documented here. Older entries are kept as
 neutral summaries so release history remains useful without carrying retired
 identity or source-provenance tokens in tracked files.
 
-## [Unreleased]
+## [1.1.29] - 2027-01-01
 
 - Steps you approve with `lit approve` or `lit approve x` now run through Hermes' own terminal. Hermes' blocked commands, your deny rules, its approval prompt and your terminal backend hold for them, so Hermes may ask once more before a dangerous one. The model starts them with one new tool, `lithermes_run_approved`; a step Hermes refuses stays in the list with its reason. The check that ends a plan, and a goal's check, run the same way.
 - `hermes lithermes goal native-worker` only prints the command for a separate session. `--execute`, `--mode` and `--name` are gone.
