@@ -4,7 +4,7 @@ All notable changes to LitHermes are documented here. Older entries are kept as
 neutral summaries so release history remains useful without carrying retired
 identity or source-provenance tokens in tracked files.
 
-## [Unreleased]
+## [1.1.28] - 2027-01-01
 
 - The list in Tern's sidebar now also shows chats in Tern's second and later windows. Their panes have long numbers, which LitHermes did not take.
 
