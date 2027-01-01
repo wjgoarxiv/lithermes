@@ -23,7 +23,7 @@ npx @litfamily/lithermes@latest install
 2. Hermes CLI를 끄고 다시 시작합니다. 게이트웨이(텔레그램 같은 메신저 연결)를 쓰고 있다면 그것도 다시 시작하세요. Hermes는 시작할 때만 새 플러그인을 불러옵니다. 그 밖에 승인할 것은 없습니다.
 3. 프로젝트를 열고 다음 요청 앞에 `lit`을 붙입니다.
 
-아이콘 글꼴이 없으면 설치 프로그램이 작은 글꼴 하나를 묻지 않고 추가합니다(macOS와 Linux). 질문 없이 설치하려면 `--yes --no-style`을 붙이세요. `npx @litfamily/lithermes@latest install --yes --no-style`은 지금 쓰는 모델, 스킨, 답변 문체를 그대로 둡니다. 이 문서는 `@litfamily/lithermes@1.1.29` 기준입니다.
+아이콘 글꼴이 없으면 설치 프로그램이 작은 글꼴 하나를 묻지 않고 추가합니다(macOS와 Linux). 질문 없이 설치하려면 `--yes --no-style`을 붙이세요. `npx @litfamily/lithermes@latest install --yes --no-style`은 지금 쓰는 모델, 스킨, 답변 문체를 그대로 둡니다. 이 문서는 `@litfamily/lithermes@1.1.30` 기준입니다.
 
 [설치 옵션 전부와 시험용 프로필](./docs/install.ko.md) · [파일을 쓰는 폴더 전부](./docs/reference.ko.md#설치되는-자리) · [코딩 에이전트에게 줄 프롬프트](./docs/install.ko.md#코딩-에이전트에게-설치-맡기기)(바뀔 내용을 보여 주고 승인을 기다립니다)
 

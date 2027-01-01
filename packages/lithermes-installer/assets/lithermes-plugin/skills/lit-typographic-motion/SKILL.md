@@ -59,7 +59,7 @@ Every LitHermes route listed in `routes_kept` still lands here. Quoted, fenced a
 One command does it, after the user's yes. In a terminal it shows its plan and asks `Install now? [y/N]`; `--yes` skips that question. It runs the steps of the lines further down in code and writes only to the profile's `skills/lit-typographic-motion/`, its `extension-backups/` and a clone of the shelf at one fixed commit:
 
 ```sh
-npx --package @litfamily/lithermes@1.1.29 -- lithermes extensions install lit-typographic-motion --yes
+npx --package @litfamily/lithermes@1.1.30 -- lithermes extensions install lit-typographic-motion --yes
 ```
 
 Without a terminal or with `--dry-run` it only prints its plan. It stops and names the path when another skill called lit-typographic-motion sits where Hermes reads skills (`--allow-shadow` goes ahead when that copy is outside `skills/`), and `--from <clone>` uses a clone you have. `update lit-typographic-motion --yes` refreshes it, `remove lit-typographic-motion --yes` moves it into the backups, and `check` names second copies and folders without a receipt.
