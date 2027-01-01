@@ -31,7 +31,7 @@ under `readme-assets/` are byte-identical. These WebPs are local candidate asset
 `../showcase/` holds the pictures in the "What you see" section of the landing pages and in the reference pages: the installer's
 question and receipt cards, the goal card and its toast, the Ink TUI card, the `lit now` cards, and the parked-step
 messages and list. Each is drawn from the product's own output, in a scratch Hermes home or from sample data,
-and encoded as WebP. The goal cards are the card code's own rows for a made-up CSV project. The folder sits outside the installer package and the npm card does not embed it.
+and encoded as WebP. The goal cards are the card code's own rows for a made-up CSV project. `tern-chats.webp` is a screen capture of the real Tern app with three real `hermes --tui` chats in a scratch Hermes home, answered by a scripted model on this computer; the window sits on a soft background. The folder sits outside the installer package and the npm card does not embed it.
 `../social-preview.png` is the 1280×640 picture GitHub shows when the repository is linked; it is not packed either.
 
 ## Motion promo

@@ -116,13 +116,18 @@ lit src/dates.py의 날짜 파싱 버그를 테스트와 함께 고쳐줘
 
 [화면 더 보기](./docs/reference.ko.md#화면-더-보기)
 
+### Tern 사이드바에 채팅 목록을 띄웁니다
+
+[Tern](https://docs.stencil.so/tern/)은 터미널 앱입니다. 그 사이드바에 `hermes --tui` 채팅을 목록으로 띄울 수 있고, 내 답을 기다리는 채팅이 맨 위에 옵니다. 행마다 채팅이 어디까지 왔는지 보입니다. 묻고 있는 질문, 끝났다는 표시, 또는 단계와 증명한 개수입니다. 목표 카드는 다른 터미널에서처럼 채팅 안에 그대로 나옵니다. 설치 프로그램이 Tern을 찾으면 한 번 묻고, Enter는 아니오입니다. 나중에 `lithermes tern on`으로 넣을 수도 있습니다. [Tern 사이드바의 목록](./docs/guide.ko.md#tern-사이드바의-목록)
+
+<p align="center"><img src="./docs/assets/showcase/tern-chats.webp" width="820" alt="hermes --tui 채팅 세 개가 열린 Tern. 사이드바에는 travel-blog가 질문(Which one should come first?)과 함께 맨 위에, 그다음 증명 1/1로 끝난 recipe-api가, 그다음 게이트 단계에서 증명 3/6인 bakery가 있습니다. 열린 bakery 채팅에는 방금 쓴 테스트 파일이 보이고, 입력창 아래 목표 카드에는 증명 3/6과 닫힌 게이트가 나옵니다." /><br /><sub>Tern에서 연 Hermes 채팅 세 개. 답은 같은 컴퓨터에서 도는 대역 모델이 냅니다.</sub></p>
+
 ## 이런 일도 합니다
 
 - **휴대폰에서 이어 쓰기.** Hermes를 텔레그램 같은 메신저에 연결해 두었다면 거기서도 같은 말이 통합니다. 텔레그램에서는 계획과 루프 명령이 `/lit_plan`, `/lit_loop`입니다. [자리를 비웠을 때 오는 메시지](./docs/reference.ko.md#자리를-비울-때)
 - **계획의 약한 곳 찾기.** `lit crucible`은 계획이 실패할 만한 이유를 알려 줍니다. 실행 중에는 계속, 고침, 멈춤 가운데 하나로 답합니다.
 - **막연한 생각 정리하기.** `/deep-interview <아이디어>`는 목표가 분명해질 때까지 질문합니다.
 - **한국어와 영어 글 다듬기.** `/lit-humanizer`는 뜻을 지키면서 초안을 자연스럽게 고칩니다.
-- **Tern 사이드바에 채팅 목록 띄우기.** [Tern](https://docs.stencil.so/tern/)은 터미널 앱입니다. 그 사이드바에 `hermes --tui` 채팅을 모아 볼 수 있고, 내 답을 기다리는 채팅이 맨 위에 옵니다. 설치 프로그램이 Tern을 찾으면 한 번 묻고, Enter는 아니오입니다. [사용 안내](./docs/guide.ko.md)
 - **Hermes Desktop에서 목표 보기.** 0.23 이상에는 [전용 패널](./docs/reference.ko.md#hermes-desktop에서)이 있고, 직접 켜야 나옵니다. 실제 앱에서 시험하는 일은 아직 남아 있습니다.
 
 [그림으로 보는 스킬 42개 전체](./docs/skills.ko.md)

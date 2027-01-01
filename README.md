@@ -116,13 +116,18 @@ In `hermes --tui`, a card stands under the prompt as soon as the session has a g
 
 [More screens](./docs/reference.md#more-screens)
 
+### It lists your chats in Tern
+
+[Tern](https://docs.stencil.so/tern/) is a terminal app. Its sidebar can list your `hermes --tui` chats, with the ones that wait for you on top. Each row says where a chat stands: the question it asks, that it finished, or its stage and how much is proven. The goal card stays in the chat, as in any terminal. When the installer finds Tern, it asks once, and Enter means No. `lithermes tern on` adds the list later. [The list in Tern](./docs/guide.md#the-list-in-terns-sidebar)
+
+<p align="center"><img src="./docs/assets/showcase/tern-chats.webp" width="820" alt="Tern with three hermes --tui chats open. The sidebar lists travel-blog first with its question, Which one should come first?, then recipe-api as finished with 1 of 1 proven, then bakery at the gate stage with 3 of 6 proven. The open bakery chat shows a test file just written and, under the prompt, the goal card with proof 3 of 6 and a closed gate." /><br /><sub>Three Hermes chats in Tern. The answers come from a stand-in model on the same computer.</sub></p>
+
 ## More it can do
 
 - **Work from your phone.** If you connected Hermes to Telegram or another messenger, the same words work there. In Telegram, the plan and loop commands are `/lit_plan` and `/lit_loop`. [Messages while you are away](./docs/reference.md#while-you-are-away)
 - **Find the weak spots of a plan.** `lit crucible` says how a plan would most likely fail. During a run it answers continue, fix or stop.
 - **Clear up a vague idea.** `/deep-interview <idea>` asks you questions until the goal is clear.
 - **Edit Korean and English text.** `/lit-humanizer` makes a draft read naturally and keeps its meaning.
-- **List your chats in the sidebar of Tern.** [Tern](https://docs.stencil.so/tern/) is a terminal app. Its sidebar can list your `hermes --tui` chats, with those that wait for you at the top. When the installer finds Tern, it asks once, and Enter means No. [Guide](./docs/guide.md)
 - **Show the goal in Hermes Desktop.** Version 0.23 or later has [a pane for it](./docs/reference.md#in-hermes-desktop) that you switch on yourself. It has not been tried in the live app yet.
 
 [All 42 skills, with pictures](./docs/skills.md)
