@@ -1,7 +1,7 @@
 {
-  "syncedAt": "2026-12-31T15:16:32.598Z",
+  "syncedAt": "2026-12-31T19:08:46.893Z",
   "source": "bundled-payload",
-  "sourceHash": "c15dc849687618342684e185b6f8b87cfcfccf8c6eaa087fb7f4a3f9b827256f",
+  "sourceHash": "9ed65c51da8cec4c0ba2d13cd43ba2d9f1e57372413300d07d89ea2f695a9d9d",
   "files": [
     {
       "path": "NOTICE.md",
@@ -377,7 +377,7 @@
     },
     {
       "path": "screen_facts.py",
-      "sha256": "e92e37339d2c2fc2d35ae804fb71256fda418a76007ff636300ffc06d9a7c858"
+      "sha256": "b6fea3acaa28e41600a56b309da789dcf3d2533fb6b2d59a336c8878ca75a93e"
     },
     {
       "path": "session_context.py",
@@ -1745,11 +1745,11 @@
     },
     {
       "path": "tui-widgets/lit-card.mjs",
-      "sha256": "0cb9155f45025735d62aadac5ff8ee13aca27d7ce510d5a03e89ed634a4f6c2d"
+      "sha256": "7dfa6529c0a00c19f5854722f2cefb3e76d9337b14cc909427815a5c316d868e"
     },
     {
       "path": "tui_card.py",
-      "sha256": "86c035a2c34f490acff885048fa1399728130614b112bff39b2a94d2aee09563"
+      "sha256": "4e497f10ea3dda6341ed095da6bdce5ab88c00fe412ab1258d67ca2c46d6559e"
     },
     {
       "path": "vendor/NOTICE.md",
@@ -1785,7 +1785,7 @@
     },
     {
       "path": "workflow_map.py",
-      "sha256": "0525466ad5d4917b92529c36c416b1b81eb2db6646d965d45a2f529204db1e3e"
+      "sha256": "f54aad72e7c43ed8b13964e087af8f0930a2059a3875182a924967816c3dfd04"
     },
     {
       "path": "workspace.py",

@@ -82,6 +82,8 @@ npm exec --yes --package "$LITHERMES_PACK" -- lithermes hud off
    macOS에서는 ~/Library/Fonts, Linux에서는 ${XDG_DATA_HOME:-~/.local/share}/fonts에 묻지 않고 추가해. Windows에는 넣지 않아.
    내려받기가 실패하면 설치는 한 줄로 알리고 그대로 끝나.
    보이는 화면: hermes --tui의 목표 카드와 클래식 CLI의 HUD 카드. 둘 다 기본으로 켜져 있어.
+   Tern의 목록: 내가 Tern 터미널을 쓰고 원한다고 말할 때만, 설치한 뒤 lithermes tern on을 실행하면
+   hermes --tui 대화가 Tern 사이드바에 나와. 기본값은 아니요야.
 4. 내가 좋다고 할 때까지 아무것도 바꾸지 말고 기다려줘. 공식 npm 패키지 @litfamily/lithermes만 쓰고, 다른 출처를
    더하지 마(예외는 내가 예라고 한 확장 묶음 하나뿐이야). 저장소를 clone하거나 플러그인 파일을 손으로 복사하지 마. 훅, 신뢰, 로그인을 나 대신 승인하지도 마.
 5. 설치 명령이야. 내가 다르게 답한 옵션은 끝에 붙여줘:
@@ -178,4 +180,4 @@ Hermes 로그에 import 오류가 보이면 플러그인을 불러오지 못한 
 npx --yes --package @litfamily/lithermes@latest -- lithermes uninstall --yes
 ```
 
-설치 프로그램이 Hermes에 호환성 수정을 했다면 `--rollback-patches`를 붙여 되돌리세요. 삭제하면 TUI 목표 카드와 그 기록은 지워지고, 스킨 파일과 `display.skin` 선택, 저장해 둔 `hud card off`·`still`·`cardWords off`는 남습니다. 설치가 추가한 아이콘 글꼴도 내용이 바뀌지 않았다면 지우며, 그 뒤 다른 제품에서는 끝이 네모로 보일 수 있습니다. Hermes 기본 모습으로 돌아가려면 같은 프로필에서 `npx --yes --package @litfamily/lithermes@latest -- lithermes hud off`를 실행하세요. 선택만 지우고, 스킨 파일과 다른 설정은 그대로 둡니다.
+설치 프로그램이 Hermes에 호환성 수정을 했다면 `--rollback-patches`를 붙여 되돌리세요. 삭제하면 TUI 목표 카드와 그 기록, Tern 사이드바의 목록과 그 파일은 지워지고, 스킨 파일과 `display.skin` 선택, 저장해 둔 `hud card off`·`still`·`cardWords off`는 남습니다. 설치가 추가한 아이콘 글꼴도 내용이 바뀌지 않았다면 지우며, 그 뒤 다른 제품에서는 끝이 네모로 보일 수 있습니다. Hermes 기본 모습으로 돌아가려면 같은 프로필에서 `npx --yes --package @litfamily/lithermes@latest -- lithermes hud off`를 실행하세요. 선택만 지우고, 스킨 파일과 다른 설정은 그대로 둡니다.

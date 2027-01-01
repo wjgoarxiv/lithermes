@@ -233,6 +233,47 @@ class Records(RecordsCase):
         self.assertFalse(self.path().exists())
 
 
+class Question(RecordsCase):
+    """The question a reply leaves with the user, for the list in Tern's sidebar."""
+
+    def ask(self, reply):
+        self.card.turn_started(self.ws, "s-1", "tui")
+        self.card.note_reply("s-1", reply)
+        self.card.turn_ended("s-1")
+        return self.record().get("question")
+
+    def test_the_closing_question_is_one_plain_short_line(self):
+        self.goal()
+        for reply, expected in (
+            ("All rows are in.\n\n**Shall I use `CSV` for the export?**", "Shall I use CSV for the export?"),
+            ("Done. The tests pass. Shall I push it?\n", "Shall I push it?"),
+            ("다 됐습니다. 이제 올릴까요?", "이제 올릴까요?"),
+            ("Is it v1.2.3 or 1.3?", "Is it v1.2.3 or 1.3?"),
+            ("WAITING-ON-USER: the staging key\nMore text.", "the staging key"),
+            ("WAITING-ON-USER:", "waits for your answer"),
+            ("Which one?\n\nI took the first one.", None),
+            ("Look:\n```\nreally?\n```", None),
+            ("All done.", None),
+            ("", None),
+        ):
+            self.assertEqual(self.ask(reply), expected, reply)
+        self.assertEqual(len(self.ask("Shall I " + "x" * 200 + "?")), 80)
+
+    def test_a_secret_in_it_is_masked(self):
+        self.goal()
+        asked = self.ask("Shall I use password=hunter2secret for it?")
+        self.assertNotIn("hunter2secret", self.path().read_text(encoding="utf-8"))
+        self.assertIn("Shall I use password=", asked)
+
+    def test_it_leaves_with_the_next_turn_also_when_that_one_is_interrupted(self):
+        self.goal()
+        self.assertEqual(self.ask("Shall I push it?"), "Shall I push it?")
+        self.card.turn_started(self.ws, "s-1", "tui")
+        self.assertNotIn("question", self.record())
+        self.card.turn_ended("s-1")
+        self.assertNotIn("question", self.record())
+
+
 class LiveFacts(RecordsCase):
     """What the host reports while the turn runs stands beside the goal in the record."""
 

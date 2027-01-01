@@ -193,6 +193,7 @@ In the terminal a Hermes plugin cannot add a panel or a status bar segment of it
 | --- | --- |
 | `LIT · lit-loop` | The workflow |
 | `plan ✓` · `WORK ▰▰▰▱▱▱▱ 3/7` · `🔍 ·` | A stage behind you carries a tick; the one you are in is in capitals with a gauge and a count of finished rows; a dot marks a stage not reached yet |
+| `3/22 · 18 blocked` | How many open rows of the plan are marked `BLOCKED:` or `IMPOSSIBLE:`. It is there only when there are some and the terminal has room for it |
 
 LitHermes builds the row from the plan, the run and the litgoal criteria saved in your project, so it keeps up without the model reporting each step. A stage with nothing saved is left out, and file names and commands never appear.
 
@@ -209,6 +210,7 @@ LitHermes builds the row from the plan, the run and the litgoal criteria saved i
 - **Bell.** If you step away during long work, add `--bell` to the install and Hermes rings the terminal bell when a turn ends; it stays off otherwise, and a `display.bell_on_complete` value you chose is kept.
 - **The LIT mark.** `lithermes install`, `doctor` and `--help` open with a large synthwave LIT mark sized to your terminal, with the version under it. A pipe, a CI log, an agent's tool call or a terminal without UTF-8 gets one plain line, `LIT · hermes agent`, and the version. In the classic CLI on a terminal that announces truecolor or 256 colours, on a dark or unknown background (not Apple Terminal's default light profile, unless you opt in), the HUD card is one framed card (Hermes 0.23, which runs commands in its gateway, keeps plain bar rows) that starts with a small `🔥 LIT` pill, with a still sunset beside its words when there is room.
 - **The goal card in `hermes --tui`.** While your session has a lit goal, a framed card sits under the prompt: the stage, the goal, how much is proven and what comes next, and, when Hermes reports them, the running tool, the helpers working in parallel, the skills in use and how full the context is. A sun sets over a small sea in the empty part of the card. It moves only while a turn runs, stands still when it is your turn, and takes no rows at all when there is no goal. `lithermes hud card still` stops the motion, and `lithermes hud card off` removes the card. While the model works and no stage is active, the card says a fire word such as `KINDLING ●`; `lithermes config cardWords off` makes that `WORK ●`. Pills and gauges have round ends where the terminal can draw them.
+- **The list in Tern's sidebar.** In the Tern terminal, `lithermes tern on` shows your `hermes --tui` chats in the sidebar, those that wait for you first. `lithermes tern off` takes the list out. [What it shows and what it keeps](./guide.md#the-list-in-terns-sidebar).
 - **Gateways.** Gateway messages never show the CLI skin. [The skin, the marks and the film](./tour.md).
 
 ## In Hermes Desktop

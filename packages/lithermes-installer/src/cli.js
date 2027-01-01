@@ -8,7 +8,8 @@ const { checkLitHermes, doctorLitHermes } = require("./lib/check");
 const { cardTerminal, cardWidth, createCards } = require("./lib/cards");
 const { INSTALL_STEPS, createSpinner, receiptSections, renderInstallReceipt, shouldUseSpinner, stepTarget } = require("./lib/spinner");
 const { listHud, applyHud, clearHud, previewClearHud, previewHud, hudCard, pickAccent, promptAccent, resolveHome } = require("./lib/hud");
-const { widgetSource } = require("./lib/tuiCard");
+const { readSettings: readCardSettings, widgetPath, widgetSource } = require("./lib/tuiCard");
+const { declineList, listSettings, look: lookAtList, putList, renewList, takeList } = require("./lib/ternList");
 const { HELP_LINE, POINTER, agentGuide } = require("./lib/agentGuide");
 const { addIconFont, planIconFont } = require("./lib/iconFont");
 const { roundEndsLine, rules } = require("./lib/roundEnds");
@@ -101,6 +102,12 @@ const COMMAND_SPECS = {
     positionals: [0, 2],
     flags: { list: "", "dry-run": "", ...HOME },
     note: "(Hermes HUD skin accents and the TUI goal card)",
+  },
+  tern: {
+    usage: "tern [on|off]",
+    positionals: [0, 1],
+    flags: { "dry-run": "", ...HOME },
+    note: "(the list of `hermes --tui` chats in the sidebar of the Tern terminal)",
   },
   extensions: {
     usage: "extensions list|check|install|update|remove|prune-backups|prune-versions [<id>...]",
@@ -538,6 +545,65 @@ async function maybeOfferExtensions(flags, runtime = {}, { prompt = false, cards
   }
 }
 
+// Whether this run may ask about the list in Tern's sidebar; that a Tern is here is looked up only then.
+function mayAskTernList(flags, runtime, prompt) {
+  return prompt && !flags["dry-run"] && !flags.json && !flags.offline && terminalOf(runtime).interactive && !listSettings(resolveHome(flags)).list;
+}
+
+// One y/N for the list in Tern's sidebar, only where Tern is found. No or Enter writes nothing into Tern and is
+// remembered. Where the answer is known already, an older own list is renewed instead and nothing is asked. A list of
+// that name that is not ours stays, and that is said. Returns "installed", "declined", "failed" or null (not asked).
+async function maybeOfferTernList(flags, runtime = {}, { prompt = false, cards = null, report = logLine, put = putList } = {}) {
+  if (flags["dry-run"]) return null;
+  const { env, input, output } = terminalOf(runtime);
+  const home = resolveHome(flags);
+  const say = (text) => report("List in Tern", cards ? text : `list in Tern: ${text}`);
+  if (!mayAskTernList(flags, runtime, prompt)) {
+    const line = renewList(home, env);
+    if (line && !flags.json) say(line);
+    return null;
+  }
+  const { state, why } = lookAtList(home, env);
+  if (state === "kept") say(why);
+  if (state === "none" || state === "kept") return null;
+  const question = "Show the chats of `hermes --tui` as a list in Tern's sidebar? It adds a small plugin to Tern on this computer, and each chat keeps a small private file about itself while it runs.";
+  const wanted = cards ? await cards.confirm({ title: "List in Tern", note: question }) : await askYesNo(`${question} [y/N] `, input, output);
+  if (!wanted) {
+    declineList(home);
+    say("not added. Add it later with `lithermes tern on`.");
+    return "declined";
+  }
+  const { ok, text } = put(home, env);
+  if (text) say(`${text}. ${ok ? "Take it out with `lithermes tern off`." : "Try again with `lithermes tern on`."}`);
+  return ok ? "installed" : "failed";
+}
+
+// `lithermes tern [on|off]`: how the list stands, put it in, take it out.
+function runTern(word, flags, env) {
+  if (word !== undefined && word !== "on" && word !== "off") throw new UsageError(`lithermes tern: unexpected argument '${word}' (expected on or off).`);
+  const home = resolveHome(flags);
+  const { state, why } = lookAtList(home, env);
+  const cardOff = readCardSettings(home).mode === "off" || !fs.existsSync(widgetPath(home))
+    ? "\nThe goal card is off or missing here, so the list stays empty: `lithermes hud card on`." : "";
+  if (word === undefined) {
+    return { ok: true, text: {
+      none: "Tern was not found on this computer.",
+      kept: `list in Tern: ${why}.`,
+      out: "The list is not in Tern. `lithermes tern on` puts it in.",
+      in: `The list is in Tern's sidebar.${listSettings(home).list === "on" ? cardOff : " This Hermes home does not write to it: `lithermes tern on`."}`,
+      old: "The list is in Tern's sidebar in another version. `lithermes tern on` renews it.",
+    }[state] };
+  }
+  if (flags["dry-run"]) {
+    const would = state === "kept" ? why : word === "on"
+      ? { none: "Tern was not found on this computer", out: "would add it to the sidebar", old: "would renew it", in: "is in the sidebar" }[state]
+      : state === "in" || state === "old" ? "would take it out" : "is not in Tern";
+    return { ok: true, text: `list in Tern: ${would}. Nothing was changed.` };
+  }
+  const { ok, text } = word === "on" ? putList(home, env) : takeList(home, env);
+  return { ok, text: `list in Tern: ${text}.${word === "on" && ok ? cardOff : ""}` };
+}
+
 // Hermes rings the terminal bell (plus a desktop notice) at the end of a turn
 // when display.bell_on_complete is true; its default is off. The installer sets
 // it only on --bell or a "y" to the interactive question, never changes a value
@@ -758,6 +824,7 @@ async function installCards(flags, runtime = {}) {
     !named("permission-mode") && !flags.yolo,
     !named("auto-handoff"),
     Boolean(extensionOfferPlan(flags, runtime, true)),
+    mayAskTernList(flags, runtime, true) && !["none", "kept"].includes(lookAtList(resolveHome(flags), env).state),
   ];
   // Round or square is the TUI card's own answer, so every surface agrees; asked once for the run.
   const { hasRoundCaps, isRich } = await import(pathToFileURL(widgetSource).href);
@@ -806,6 +873,7 @@ async function installWithCards(flags, runtime, cards) {
     await maybePickPermissionMode(flags, runtime, { prompt: true, cards, report });
     await maybePickAutoHandoff(flags, runtime, { prompt: true, cards, report });
     await maybeOfferExtensions(flags, runtime, { prompt: true, cards, report });
+    await maybeOfferTernList(flags, runtime, { prompt: true, cards, report });
   } finally {
     close();
   }
@@ -853,6 +921,14 @@ async function runUpdate(flags, runtime = {}) {
     return;
   }
   await maybeOfferExtensions(flags, runtime, { prompt: !flags.yes });
+  // The newer copy puts its own list in; it renewed one that was there. Without a question there is nothing to do here.
+  if (flags.yes || listSettings(home).list) return;
+  await maybeOfferTernList(flags, runtime, { prompt: true, put: () => {
+    const added = (runtime.spawnSync || spawnSync)(npx, [...argv.slice(0, 5), "tern", "on", "--hermes-home", home], {
+      stdio: "inherit", shell: process.platform === "win32", env: runtime.env || process.env,
+    });
+    return added?.status === 0 ? { ok: true } : { ok: false, text: "not added" };
+  } });
 }
 
 async function main(argv, runtime = {}) {
@@ -930,6 +1006,12 @@ async function main(argv, runtime = {}) {
       console.error(error.message);
       process.exitCode = error.exitCode || 1;
     }
+    return;
+  }
+  if (command === "tern") {
+    const { ok, text } = runTern(positionals[1], flags, runtime.env || process.env);
+    console.log(text);
+    if (!ok) process.exitCode = 1;
     return;
   }
   if (command === "extensions") {
@@ -1044,6 +1126,7 @@ async function main(argv, runtime = {}) {
     await maybePickPermissionMode(flags, runtime, { prompt: prompted === "chosen" });
     await maybePickAutoHandoff(flags, runtime, { prompt: prompted === "chosen" });
     await maybeOfferExtensions(flags, runtime, { prompt: offerPrompt });
+    await maybeOfferTernList(flags, runtime, { prompt: offerPrompt });
     const ends = await settleRoundEnds(flags, runtime);
     if (ends) console.log(ends);
     scheduleUpdateSafely(command, flags, runtime);
@@ -1103,4 +1186,4 @@ async function main(argv, runtime = {}) {
   console.log(helpText());
 }
 
-module.exports = { COMMAND_SPECS, STYLE_MENU, handoffFacts, helpText, main, maybeOfferBell, maybeOfferExtensions, parseArgs, validateArgs };
+module.exports = { COMMAND_SPECS, STYLE_MENU, handoffFacts, helpText, main, maybeOfferBell, maybeOfferExtensions, maybeOfferTernList, parseArgs, validateArgs };
