@@ -273,6 +273,25 @@ class Question(RecordsCase):
         self.card.turn_ended("s-1")
         self.assertNotIn("question", self.record())
 
+    def test_what_hermes_own_prompt_asks_stands_until_it_is_answered(self):
+        self.goal()
+        self.card.turn_started(self.ws, "s-1", "tui")
+        asks = {"questions": [{"question": "Which photo\ncomes first? password=hunter2secret", "choices": ["a", "b"]}, {"question": "And then?"}]}
+        self.card.tool_started("s-1", "clarify", asks)
+        self.assertRegex(self.record()["asks"], r"^Which photo comes first\? password=")
+        self.assertNotIn("hunter2secret", self.path().read_text(encoding="utf-8"))
+        self.card.observe("s-1", "terminal")
+        self.assertIn("asks", self.record(), "another call that ends does not answer it")
+        self.card.observe("s-1", "clarify")
+        self.assertNotIn("asks", self.record())
+        self.card.tool_started("s-1", "clarify", asks)
+        self.card.turn_ended("s-1")
+        self.assertNotIn("asks", self.record(), "an interrupted question does not stand on")
+        self.card.turn_started(self.ws, "s-1", "tui")
+        for bad in (None, {}, {"questions": "x"}, {"questions": []}, {"questions": ["x"]}, {"questions": [{"question": ""}]}):
+            self.card.tool_started("s-1", "clarify", bad)
+            self.assertNotIn("asks", self.record(), bad)
+
 
 class LiveFacts(RecordsCase):
     """What the host reports while the turn runs stands beside the goal in the record."""

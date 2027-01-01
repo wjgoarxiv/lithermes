@@ -4,6 +4,10 @@ All notable changes to LitHermes are documented here. Older entries are kept as
 neutral summaries so release history remains useful without carrying retired
 identity or source-provenance tokens in tracked files.
 
+## [Unreleased]
+
+- When Hermes asks you something with its own question prompt, the list in Tern's sidebar now shows that question. Before, it only said `waits for your answer`. This needs a chat with a lit goal, like the other questions in the list; an approval still reads `waits for your answer`.
+
 ## [1.1.26] - 2027-01-01
 
 - The map row under a reply now says how many open rows of the plan are marked `BLOCKED:` or `IMPOSSIBLE:`, beside the count: `WORK ▱▱▱▱▱▱▱ 3/22 · 18 blocked`. Before, such a run looked as if it had hardly begun. Where the terminal is too narrow for the longer row, it reads as before.

@@ -752,13 +752,14 @@ export const paneOf = (env) => {
 const paneFacts = (record) => {
   const seen = Number(record?.at) * 1000;
   const model = toModel(record, seen, () => true); // As it stood when it was written: the list keeps a chat the card has left.
-  if (!model) return { state: null, since: null, turn: null, route: "", stage: "", done: 0, total: 0, question: "", helpers: [], percent: null };
+  if (!model) return { state: null, since: null, turn: null, route: "", stage: "", done: 0, total: 0, question: "", asks: "", helpers: [], percent: null };
   const asks = clip(plainText(record.question), 80) || (model.wait.startsWith("paused") ? model.wait : "");
   const state = model.working ? (alive(model.pid) ? "working" : "failed") : asks ? "waiting" : "idle";
   return {
     state, since: state === "working" ? model.since : seen, turn: model.since, route: model.route,
     stage: model.stages.find((stage) => stage.state === "active")?.key ?? "", done: model.passed, total: model.total,
     question: state === "waiting" ? asks : "",
+    asks: state === "working" ? clip(plainText(record.asks), 80) : "", // In Hermes' own prompt; the pane's title says when it is open.
     helpers: model.lanes.filter((lane) => lane.state === "running").slice(0, 8).map(({ name, since }) => ({ name, since })),
     percent: model.context,
   };

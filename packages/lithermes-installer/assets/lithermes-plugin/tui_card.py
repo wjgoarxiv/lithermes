@@ -308,6 +308,7 @@ def _live(session_id: str, turn: dict[str, Any]) -> dict[str, Any]:
         "branch": turn["branch"],
         "context": _CONTEXT.get(session_id),
         "tool": turn["tool"] if turn["working"] else None,
+        "asks": turn.get("asks") if turn["working"] else None,
         "skills": turn["skills"],
         "lanes": turn["lanes"],
         "lane_count": turn.get("lane_count", 0) if turn["lanes"] else None,
@@ -368,6 +369,14 @@ def turn_started(workspace: Path | None, session_id: Any, platform: Any) -> None
         return
 
 
+def _asked_by_prompt(args: Any) -> str:
+    """The first question of a ``clarify`` call, redacted, for the list in Tern's sidebar."""
+    questions = args.get("questions") if isinstance(args, dict) else None
+    first = questions[0] if isinstance(questions, list) and questions else None
+    text = first.get("question") if isinstance(first, dict) else None
+    return screen_facts.clip_prompt(redaction.redact_text(str(text or "")), 80)
+
+
 def tool_started(session_id: Any, tool_name: Any, args: Any = None) -> None:
     """Before a tool call: its name, the skill it loads, or one more call of a child."""
     try:
@@ -387,6 +396,8 @@ def tool_started(session_id: Any, tool_name: Any, args: Any = None) -> None:
         if not turn["working"]:
             return
         turn["tool"] = [name, time.time()]
+        if name == "clarify":
+            turn["asks"] = _asked_by_prompt(args)
         skill = str(args.get("name") or "") if name == "skill_view" and isinstance(args, dict) else ""
         skill = skill.rpartition(":")[2]
         if _NAME.fullmatch(skill) and skill not in turn["skills"]:
@@ -579,6 +590,8 @@ def observe(session_id: Any, tool_name: Any = None, args: Any = None) -> None:
         if turn is None or not turn["working"]:
             return
         turn["tool"] = None
+        if str(tool_name or "") == "clarify":
+            turn.pop("asks", None)
         if turn["mark"] == _mark(turn["workspace"], session) and time.monotonic() - turn["wrote"] < HEARTBEAT_SECONDS:
             _publish_live(session, turn)
             return

@@ -105,6 +105,16 @@ test("an old question never stands while the chat works, and parked steps wait f
   assert.deepEqual([parked.state, parked.question], ["waiting", "paused · approval needed"]);
 });
 
+test("what Hermes asks with its own question prompt goes along while the turn works", async (t) => {
+  const one = chat(t);
+  const asked = await one.start(record({ asks: `Which photo\n\u001b[31mcomes first? ${"x".repeat(200)}`, question: "The old one?" }));
+  assert.deepEqual([asked.state, asked.question], ["working", ""], "only the pane's title knows that the prompt is open");
+  assert.match(asked.asks, /^Which photo \[31mcomes first\? x+…$/u);
+  assert.ok([...asked.asks].length <= 80);
+  assert.equal((await one.start(record())).asks, "");
+  assert.equal((await one.start(record({ working: false, asks: "A turn that broke off?" }))).asks, "");
+});
+
 test("a turn whose Hermes process is gone has failed, a chat at rest for hours still stands", async (t) => {
   const one = chat(t);
   const gone = spawnSync(process.execPath, ["-e", ""]).pid;

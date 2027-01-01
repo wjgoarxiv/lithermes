@@ -93,9 +93,12 @@ test("what Hermes asks now stands before an old question, and a chat without a g
 ${NEW_TAB}CHAT(approval, 4)
 ${NEW_TAB}CHAT(answered, 6)
 ${NEW_TAB}CHAT(plain, 8)
+${NEW_TAB}CHAT(choice, 10)
 key Meta+1
 wait 2500
+shot now
 expect-node ".chat.waiting[title='shop, waits for you, now: waits for your answer']"
+expect-node ".chat.waiting[title='travel, waits for you, now: Which photo comes first?']"
 expect-node ".chat.working[title='shop, works: review, 2/3 proven']"
 expect-node ".chat.working[title='blog, works: works']"
 `, {
@@ -103,6 +106,7 @@ expect-node ".chat.working[title='blog, works: works']"
     approval: { ...asks(), title: "⚠ gpt-x · ~/shop" },
     answered: { ...asks(), title: "⏳ gpt-x · ~/shop" },
     plain: { title: "⏳ gpt-x · ~/blog", folder: "/work/blog" },
+    choice: { title: "⚠ gpt-x · ~/travel", folder: "/work/travel", record: goal(1, { working: true, asks: "Which photo comes first?", question: "The old one?" }) },
   });
 });
 

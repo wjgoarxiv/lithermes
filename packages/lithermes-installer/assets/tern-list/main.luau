@@ -150,11 +150,12 @@ local function present(info, facts): boolean
 end
 
 --- The state, and the question that belongs to it. The title knows best what goes on now: it also covers approvals and
---- chats without a goal. So a question from the file stands only while the chat rests on it.
+--- chats without a goal. So a question from the file stands only while the chat rests on it, and what Hermes' own prompt
+--- asks only while the title says that one is open.
 local function standing(facts, sign: string?): (string, string?)
 	local told = if STATES[facts.state] then facts.state else nil
 	if sign == "waiting" then
-		return "waiting", nil
+		return "waiting", words(facts.asks)
 	elseif sign == "working" then
 		return "working", nil
 	elseif sign == "idle" and told == "working" then
