@@ -39,8 +39,10 @@ function play(t, name, scene, chats, { before, edit, env: more } = {}) {
   fs.cpSync(PLUGIN, plugin, { recursive: true });
   edit?.(plugin);
   let text = scene;
-  for (const [id, { profile, ...about }] of Object.entries(chats)) {
-    const file = path.join(root, id);
+  for (const [id, { profile, program = "hermes", ...about }] of Object.entries(chats)) {
+    // Named as the real program: on a busy computer Tern's clock for a command falls behind, and the list knows a `hermes` without it.
+    const file = path.join(root, id, program);
+    fs.mkdirSync(path.dirname(file));
     const at = profile ? path.join(home, "profiles", profile) : home;
     if (profile) {
       fs.mkdirSync(path.join(at, "lithermes"), { recursive: true });
@@ -86,6 +88,34 @@ expect-node ".chat.working[title='Sign-up page, works: review, 2/3 proven']"
 expect-node ".chat.working .crew[title='code, tests']"
 expect-node ".chat.resting[title='notes, rests']"
 `, { rests: rests(), works: works(), ready: { ...ready(), until: 8 }, broke: { ...broke(), until: 10, behind: 6 }, asks: { ...asks(), behind: 8 } });
+});
+
+test("in Tern for Windows the list reads the homes in WSL, and a WSL shell learns the number of its pane", { skip }, (t) => {
+  const inWindows = (plugin) => fs.writeFileSync(path.join(plugin, "config.json"), JSON.stringify({ homes: [path.join(plugin, "..", ".hermes")], wsl: true }));
+  play(t, "wsl", `CHAT(ready, 2)
+${NEW_TAB}CHAT(other, 4)
+wait 2500
+expect-node ".chat.finished + .chat.resting"
+`, { ready: ready(), other: { ...rests(), profile: "work" } }, { edit: inWindows, env: (root) => ({ HOME: path.join(root, "nobody") }) });
+  // The first WSL tab may come long after the window; its chat must not wait for the look that comes once a minute.
+  const later = (plugin) => {
+    inWindows(plugin);
+    change(plugin, "wsl.luau", "function wsl.awake(panes: { any }): boolean\n", "local looks = 0\nfunction wsl.awake(panes: { any }): boolean\n\tlooks += 1\n\tif looks < 8 then\n\t\treturn false\n\tend\n");
+  };
+  play(t, "wsl-later", `CHAT(ready, 2)\nwait 9000\nexpect-node ".chat"\n`, { ready: ready() }, { edit: later });
+  // Without a window Tern takes the shell of SHELL; this one notes what it was given. One shell stands ready before Tern has
+  // read the plugin, so only some of them can know.
+  const given = (shell, edit) => {
+    let note;
+    play(t, "given", NEW_TAB, {}, { edit, env: (root) => {
+      note = path.join(root, "given");
+      fs.writeFileSync(path.join(root, shell), `#!/bin/sh\necho "$WSLENV" >> '${note}'\nexec /bin/sh "$@"\n`, { mode: 0o755 });
+      return { SHELL: path.join(root, shell), WSLENV: "COLORTERM/u" };
+    } });
+    return fs.readFileSync(note, "utf8");
+  };
+  assert.match(given("wsl.exe", inWindows), /^TERN_PANE\/u:COLORTERM\/u\b/mu);
+  for (const plain of [given("other.exe", inWindows), given("wsl.exe")]) assert.doesNotMatch(plain, /TERN_PANE/u);
 });
 
 test("what Hermes asks now stands before an old question, and a chat without a goal is told by its title", { skip }, (t) => {
@@ -238,7 +268,7 @@ test("where Tern's clock for a command falls behind, a running hermes stays, and
 ${NEW_TAB}CHAT(other, 4)
 wait 2500
 expect-node ".chats > .chat[title='notes, rests']:only-child"
-`, { hermes: rests(), other: { ...rests(), folder: "/work/other" } }, { edit: late });
+`, { hermes: rests(), other: { ...rests(), folder: "/work/other", program: "other" } }, { edit: late });
   play(t, "other-hermes", `type "./hermes doctor"
 key Enter
 ${NEW_TAB}CHAT(rests, 4)

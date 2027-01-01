@@ -4,6 +4,10 @@ All notable changes to LitHermes are documented here. Older entries are kept as
 neutral summaries so release history remains useful without carrying retired
 identity or source-provenance tokens in tracked files.
 
+## [Unreleased]
+
+- In WSL the list of chats now also goes into Tern for Windows. That program draws the WSL tabs but loads only the plugins of Windows, so the list never showed there, and a chat in WSL did not learn which pane it is in. Now one yes puts it into both, and an update brings it to those who already have the list. Open a new WSL tab to see it. `lithermes tern`, `lithermes tern off` and an uninstall cover both places.
+
 ## [1.1.29] - 2027-01-01
 
 - Steps you approve with `lit approve` or `lit approve x` now run through Hermes' own terminal. Hermes' blocked commands, your deny rules, its approval prompt and your terminal backend hold for them, so Hermes may ask once more before a dangerous one. The model starts them with one new tool, `lithermes_run_approved`; a step Hermes refuses stays in the list with its reason. The check that ends a plan, and a goal's check, run the same way.

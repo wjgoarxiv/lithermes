@@ -199,7 +199,7 @@ test("the command puts the list in, takes it out and tells how it stands", async
   const on = one.cli(["tern", "on"]);
   assert.equal(on.status, 0, on.text);
   assert.ok(current(one));
-  assert.match(one.cli(["tern"]).text, /is in Tern's sidebar/);
+  assert.match(one.cli(["tern"]).text, /is in the sidebar of Tern\./);
   assert.match(one.cli(["doctor", "--offline"]).text, /^list in Tern: PASS$/m);
   fs.mkdirSync(one.panes, { recursive: true });
   fs.writeFileSync(path.join(one.panes, "4.json"), "{}");
@@ -274,4 +274,101 @@ test("an update to a newer LitHermes asks once and lets the newer copy put its o
   assert.equal(spawned.length, 2, spawned.join("\n"));
   assert.match(spawned[1], /@litfamily\/lithermes@999\.0\.0 -- lithermes tern on --hermes-home /);
   assert.equal(one.saved(), null, "the newer copy records it");
+});
+
+// In WSL the window that shows the chats is Tern for Windows, which reads only the plugins of Windows. The stand-ins for
+// `tern.exe` and `wslpath` take and give Windows paths as the real ones do.
+const posix = process.platform === "win32" ? "the stand-ins are shell scripts" : false;
+function wsl(t, { own = true } = {}) {
+  const one = box(t);
+  const folder = path.join(one.root, "bin");
+  const config = path.join(one.root, "windows");
+  const log = path.join(one.root, "windows-log");
+  fs.mkdirSync(folder);
+  const script = (name, text) => fs.writeFileSync(path.join(folder, name), `#!/bin/sh\n${text}\n`, { mode: 0o755 });
+  script("wslpath", `case "$1" in
+  -w) [ -e "$2" ] || exit 1; printf '%s\\n' "//wsl.localhost/Test$2" | tr / '\\\\' ;;
+  -u) printf '%s\\n' "$2" | sed 's/^C://' ;;
+esac`);
+  script("tern.exe", `export TERN_CONFIG_DIR='${config}' STAND_IN_LOG='${log}' STAND_IN_BROKEN="$WINDOWS_BROKEN"
+if [ "$2" = dir ]; then printf '{"dir":"C:${config}/plugins"}'; exit 0; fi
+if [ "$2" = install ]; then
+  case "$3" in //wsl.localhost/Test/*) ;; *) echo 'no such folder in Windows' >&2; exit 1 ;; esac
+  from="\${3#//wsl.localhost/Test}"; shift 3; set -- plugin install "$from" "$@"
+fi
+exec '${process.execPath}' '${path.join(one.root, "stand-in.cjs")}' "$@"`);
+  Object.assign(one.env, { PATH: `${folder}:${one.env.PATH}:/usr/bin:/bin`, WSL_DISTRO_NAME: "Test", ...(own ? {} : { TERN_EXE: path.join(one.root, "nowhere", "tern") }) });
+  const there = path.join(config, "plugins", ID);
+  return Object.assign(one, {
+    there,
+    windowsTold: () => (fs.existsSync(log) ? fs.readFileSync(log, "utf8").trim().split("\n") : []),
+    isThere() {
+      assert.deepEqual(JSON.parse(fs.readFileSync(path.join(there, "config.json"), "utf8")), { homes: [`//wsl.localhost/Test${one.home}`], wsl: true });
+      for (const name of fs.readdirSync(SOURCE)) assert.equal(fs.readFileSync(path.join(there, name), "utf8"), fs.readFileSync(path.join(SOURCE, name), "utf8"), name);
+    },
+  });
+}
+
+test("in WSL one yes puts the list into Tern for Windows too, and off and uninstall take it out of both", { skip: posix }, async (t) => {
+  for (const own of [true, false]) {
+    const one = wsl(t, { own });
+    const yes = await one.ask("y");
+    assert.equal(yes.result, "installed", yes.text);
+    assert.match(yes.text, /Tern for Windows: added to the sidebar.*WSL tabs you open from now on/s);
+    one.isThere();
+    assert.equal(current(one), own);
+    assert.equal(one.cli(INSTALL).status, 0);
+    assert.deepEqual([one.told(), one.windowsTold()], [own ? ["install"] : [], ["install"]]);
+    assert.match(one.cli(["tern"]).text, /Tern for Windows/);
+    one.pane();
+    const off = one.cli(["tern", "off"]);
+    assert.equal(off.status, 0, off.text);
+    assert.deepEqual([fs.existsSync(one.plugin), fs.existsSync(one.there), fs.existsSync(one.panes), one.saved()], [false, false, false, { list: "off" }]);
+    assert.equal(one.cli(["tern", "on"]).status, 0);
+    one.isThere();
+    assert.equal(one.cli(["uninstall", "--yes"]).status, 0);
+    assert.deepEqual([fs.existsSync(one.plugin), fs.existsSync(one.there), one.saved()], [false, false, null]);
+  }
+});
+
+test("an update brings the list to Tern for Windows, renews it there, and leaves it out once it was taken out", { skip: posix }, (t) => {
+  const one = wsl(t);
+  assert.equal(one.cli(["tern", "on"], { WSL_DISTRO_NAME: "" }).status, 0); // as a release that did not look for Windows left it
+  assert.equal(fs.existsSync(one.there), false);
+  assert.match(one.cli(INSTALL).text, /Tern for Windows: added/);
+  one.isThere();
+  fs.writeFileSync(path.join(one.there, "plugin.toml"), 'id = "lithermes"\nversion = "0"\n');
+  one.save({ ...one.saved(), windows: treeHash(one.there) });
+  assert.match(one.cli(INSTALL).text, /Tern for Windows: renewed/);
+  one.isThere();
+  fs.rmSync(one.there, { recursive: true });
+  assert.equal(one.cli(INSTALL).status, 0);
+  assert.deepEqual([fs.existsSync(one.there), current(one), one.saved().list], [false, true, "on"]);
+});
+
+test("a plugin of someone else in Tern for Windows stays, and what Tern for Windows refuses is told", { skip: posix }, (t) => {
+  const foreign = wsl(t);
+  fs.mkdirSync(foreign.there, { recursive: true });
+  fs.writeFileSync(path.join(foreign.there, "plugin.toml"), 'id = "lithermes"\n');
+  assert.match(foreign.cli(["tern", "on"]).text, /lithermes in Tern for Windows .*stays as it is/);
+  assert.deepEqual([fs.readdirSync(foreign.there), current(foreign)], [["plugin.toml"], true]);
+  const broken = wsl(t);
+  const run = broken.cli(["tern", "on"], { WINDOWS_BROKEN: "1" });
+  assert.equal(run.status, 1);
+  assert.match(run.text, /Tern for Windows: not added: tern: no room/);
+  assert.ok(current(broken));
+  assert.equal(broken.saved().list, "on");
+});
+
+test("a Hermes home elsewhere and a profile are named for Tern for Windows by their homes", { skip: posix }, (t) => {
+  const one = wsl(t);
+  const profile = path.join(one.home, "profiles", "coder");
+  fs.mkdirSync(profile, { recursive: true });
+  const run = spawnSync(process.execPath, [bin, "tern", "on", "--hermes-home", profile], { encoding: "utf8", env: one.env });
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+  one.isThere();
+  const other = path.join(one.root, "elsewhere");
+  fs.mkdirSync(other);
+  spawnSync(process.execPath, [bin, "tern", "on", "--hermes-home", other], { encoding: "utf8", env: one.env });
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(one.there, "config.json"), "utf8")).homes, [one.home, other].map((home) => `//wsl.localhost/Test${home}`));
 });

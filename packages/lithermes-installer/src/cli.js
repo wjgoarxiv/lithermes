@@ -582,7 +582,8 @@ async function maybeOfferTernList(flags, runtime = {}, { prompt = false, cards =
 function runTern(word, flags, env) {
   if (word !== undefined && word !== "on" && word !== "off") throw new UsageError(`lithermes tern: unexpected argument '${word}' (expected on or off).`);
   const home = resolveHome(flags);
-  const { state, why } = lookAtList(home, env);
+  const { state, why, terns } = lookAtList(home, env);
+  const places = terns.filter((one) => one.state === "in" || one.state === "old").map(({ name }) => name).join(" and ");
   const cardOff = readCardSettings(home).mode === "off" || !fs.existsSync(widgetPath(home))
     ? "\nThe goal card is off or missing here, so the list stays empty: `lithermes hud card on`." : "";
   if (word === undefined) {
@@ -590,8 +591,8 @@ function runTern(word, flags, env) {
       none: "Tern was not found on this computer.",
       kept: `list in Tern: ${why}.`,
       out: "The list is not in Tern. `lithermes tern on` puts it in.",
-      in: `The list is in Tern's sidebar.${listSettings(home).list === "on" ? cardOff : " This Hermes home does not write to it: `lithermes tern on`."}`,
-      old: "The list is in Tern's sidebar in another version. `lithermes tern on` renews it.",
+      in: `The list is in the sidebar of ${places}.${why ? ` And ${why}.` : ""}${listSettings(home).list === "on" ? cardOff : " This Hermes home does not write to it: `lithermes tern on`."}`,
+      old: `The list is in the sidebar of ${places}, but not everywhere in this version. \`lithermes tern on\` renews it.`,
     }[state] };
   }
   if (flags["dry-run"]) {

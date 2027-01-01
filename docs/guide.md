@@ -459,9 +459,16 @@ lithermes tern off   # take it out; upgrades respect this
 
 The list is only for `hermes --tui` in a pane of Tern on this computer. The classic
 CLI, the desktop app and the web dashboard are not in it, and neither is a chat
-over SSH, in WSL or inside tmux, screen, Zellij or herdr. Tern on a phone does not
+over SSH or inside tmux, screen, Zellij or herdr. Tern on a phone does not
 show the list. A Hermes home at a place of its own is found when Tern was started
 with the same `HERMES_HOME`; the usual home and the profiles in it always are.
+
+In WSL the list also goes into Tern for Windows, because that program draws the WSL
+tabs and loads only the plugins of Windows. One yes counts for both, and an update
+brings it to those who already have the list. Chats in the WSL tabs you open from
+then on are in it. `lithermes tern`, `lithermes tern off` and an uninstall cover both
+places. If you take the list out in Tern for Windows, updates leave it out until you
+run `lithermes tern on` again.
 
 For the list the goal card writes one small file per pane, readable only by you, in
 Hermes home `lithermes/tern-panes/`: the chat's id and program number, the name of

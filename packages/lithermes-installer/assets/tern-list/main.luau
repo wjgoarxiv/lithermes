@@ -2,6 +2,7 @@
 -- <Hermes home>/lithermes/tern-panes/<pane>.json (lit-card.mjs), and Hermes itself writes a mark into the pane's title:
 -- it waits, it works or it is ready. Once a second this half puts the two together; rows.luau draws what comes out.
 local tern = require("tern")
+local wsl = require("./wsl")
 
 local MINUTE = 60 * 1000
 local DAY = 24 * 60 * MINUTE
@@ -52,8 +53,8 @@ local function marks(): { [string]: any }
 	return if type(all) == "table" then all else {}
 end
 
--- The data folders of Hermes: the home as the card itself finds it, and the profiles in it.
-local function homes(): { string }
+--- The usual homes of Hermes on this computer, as the card itself finds them.
+local function usual(): { string }
 	local windows = tern.runtime.os == "windows"
 	local found = {}
 	local function add(path: string)
@@ -73,10 +74,22 @@ local function homes(): { string }
 	if data then
 		add(data .. "/hermes")
 	end
+	return found
+end
+
+--- The data folders of Hermes: the homes, and the profiles in them.
+local function homes(): { string }
+	local found = {}
+	for _, home in wsl.homes or usual() do
+		table.insert(found, home)
+	end
 	for _, home in table.clone(found) do
 		local ok, names = pcall(tern.fs.list, home .. "/profiles")
 		for _, name in if ok then names else {} do
-			add(home .. "/profiles/" .. name)
+			local profile = home .. "/profiles/" .. name
+			if not table.find(found, profile) then
+				table.insert(found, profile)
+			end
 		end
 	end
 	return found
@@ -215,12 +228,16 @@ local function before(a, b): boolean
 end
 
 local function rows(cx): { any }
+	local panes = cx.session:panes()
+	if not wsl.awake(panes) then
+		return {}
+	end
 	local by = files()
 	local known, changed = marks(), false
 	local focused = cx.session:focused()
 	local front = focused and cx.session:tab_of(focused)
 	local list = {}
-	for _, info in cx.session:panes() do
+	for _, info in panes do
 		local facts = by[info.pane]
 		if not facts or not present(info, facts) then
 			continue
@@ -363,7 +380,7 @@ local warned = false
 
 local function tick(cx)
 	tern.timer(1000, tick)
-	if ticks % 60 == 0 then
+	if (ticks % 60 == 0 or #folders == 0) and wsl.awake(cx.session:panes()) then
 		folders = homes()
 		tidy(cx)
 	end
@@ -376,8 +393,8 @@ local function tick(cx)
 end
 tern.timer(200, tick)
 
-tern.on("pane_closed", function(ev)
-	for _, home in folders do
+tern.on("pane_closed", function(ev, cx)
+	for _, home in if wsl.awake(cx.session:panes()) then folders else {} do
 		local path = `{home}/lithermes/tern-panes/{ev.pane}.json`
 		if read(path) then
 			pcall(tern.fs.remove, path)

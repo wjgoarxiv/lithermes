@@ -5,6 +5,7 @@ version = "1.0.0"
 description = "Your hermes --tui chats in the sidebar, with the ones that wait for you first."
 icon = "sparkle"
 window = "main.luau"
+host = "host.luau"
 
 [ui.rows]
 entry = "rows.luau"

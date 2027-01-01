@@ -496,9 +496,16 @@ lithermes tern off   # 빼기(업데이트해도 유지)
 ```
 
 이 목록에는 이 컴퓨터의 Tern 창에서 연 `hermes --tui` 대화만 나옵니다. 클래식 CLI, 데스크톱
-앱, 웹 대시보드의 대화는 빠지고, SSH나 WSL, tmux, screen, Zellij, herdr 안에서 연 대화도
+앱, 웹 대시보드의 대화는 빠지고, SSH나 tmux, screen, Zellij, herdr 안에서 연 대화도
 빠집니다. 휴대폰의 Tern에는 목록이 없습니다. Hermes 홈을 다른 곳에 두었다면 Tern도 같은
 `HERMES_HOME`으로 시작해야 찾습니다. 기본 위치의 홈과 그 안의 프로필은 늘 찾습니다.
+
+WSL에서는 Windows용 Tern에도 목록을 넣습니다. WSL 탭을 그리는 것은 Windows용 Tern이고,
+이 프로그램은 Windows에 있는 플러그인만 읽기 때문입니다. 한 번 네라고 답하면 두 곳에 모두
+들어가고, 이미 목록을 쓰던 사람에게는 업데이트가 넣어 줍니다. 그 뒤에 여는 WSL 탭의
+대화부터 목록에 나옵니다. `lithermes tern`, `lithermes tern off`, 제거 명령은 두 곳을 함께
+다룹니다. Windows용 Tern에서 직접 뺐다면 `lithermes tern on`을 다시 실행할 때까지
+업데이트가 넣지 않습니다.
 
 목록을 위해 목표 카드는 창마다 작은 파일 하나를 Hermes 홈 `lithermes/tern-panes/`에
 씁니다. 파일은 본인만 읽을 수 있고, 대화 ID와 프로그램 번호, 폴더 이름, 일하는지
