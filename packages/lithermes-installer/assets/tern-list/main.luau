@@ -125,12 +125,22 @@ local function title(text: string): (string?, string?)
 	return nil, nil
 end
 
---- Whether the chat that wrote the file is the program that runs in the pane now.
+--- Whether the chat that wrote the file is the program that runs in the pane now. `at_prompt` alone does not tell: Tern
+--- reads it off the screen, and Hermes' own input line counts as a prompt, while the screen of a killed chat does not.
 local function present(info, facts): boolean
-	if info.exited or (info.at_prompt and info.kind ~= "agent") then
+	if info.exited then
 		return false
 	end
 	local running = info.running
+	local marked = title(info.title or "") ~= nil
+	if not running and info.kind ~= "agent" then
+		-- With a `last` command the shell tells Tern what it runs: now nothing. Any other shell tells nothing.
+		return not info.last and (marked or not info.at_prompt)
+	end
+	-- Tern's clock for a command can fall behind, so a `hermes` that writes its mark is taken as the chat without it.
+	if info.program == "hermes" and marked then
+		return true
+	end
 	local line = running and string.match(running.line or "", "^%s*(%S+)") or ""
 	-- A chat brought back with `fg` is older than that command.
 	if running and running.ms and line ~= "fg" and string.sub(line, 1, 1) ~= "%" then

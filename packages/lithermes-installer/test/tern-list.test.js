@@ -190,6 +190,64 @@ wait 60000
   assert.deepEqual(left, ["2.json", "901.json", "902.json", "notes.json"], "a fresh file may belong to another window, and other files are not ours");
 });
 
+const plainShell = () => ({ SHELL: "/bin/sh" }); // tells Tern nothing about its commands
+const stale = ({ panes }) => fs.writeFileSync(path.join(panes, "2.json"), JSON.stringify({
+  v: 1, pane: 2, pid: 1, began: Date.now() - 3600_000, session: "old", folder: "old", state: "waiting", since: 1, question: "Old?", helpers: [], at: Date.now(),
+}));
+
+test("a chat that rests at its input line stays, though Tern takes that line for a prompt", { skip }, (t) => {
+  const scene = `CHAT(input, 2)
+wait 2500
+expect-node ".chats > .chat.resting[title='notes, rests']:only-child"
+key Enter
+ready
+wait 2500
+shot gone
+expect-gone ".chat"
+`;
+  const chats = { input: { ...rests(), input: true } };
+  play(t, "input-marks", scene, chats);
+  play(t, "input-plain", scene, chats, { env: plainShell });
+});
+
+test("a chat that was killed is not shown, though its file and its screen are still there", { skip }, (t) => {
+  const left = play(t, "killed", `CHAT(dies, 2)
+expect "killed"
+${NEW_TAB}CHAT(rests, 4)
+wait 2500
+expect-node ".chats > .chat[title='notes, rests']:only-child"
+`, { dies: { ...rests(), folder: "/work/dead", dies: true }, rests: rests() });
+  assert.ok(left.includes("2.json"), "the killed chat could not take its file along");
+});
+
+test("an old file does not make a chat of a plain shell's prompt", { skip }, (t) => {
+  play(t, "plain-prompt", `${NEW_TAB}CHAT(rests, 4)
+wait 2500
+expect-node ".chats > .chat[title='notes, rests']:only-child"
+`, { rests: rests() }, { env: plainShell, before: stale });
+});
+
+test("where Tern's clock for a command falls behind, a running hermes stays, and an old file stays away", { skip }, (t) => {
+  // A scene cannot hold that clock back, so the plugin copy takes a minute off it.
+  const late = (plugin) => change(plugin, "main.luau", "running.ms <=", "(running.ms - 60000) <=");
+  play(t, "late", `CHAT(hermes, 2)
+${NEW_TAB}CHAT(other, 4)
+wait 2500
+expect-node ".chats > .chat[title='notes, rests']:only-child"
+`, { hermes: rests(), other: { ...rests(), folder: "/work/other" } }, { edit: late });
+  play(t, "other-hermes", `type "./hermes doctor"
+key Enter
+${NEW_TAB}CHAT(rests, 4)
+wait 2500
+expect-node ".chats > .chat[title='notes, rests']:only-child"
+`, { rests: rests() }, {
+    before(paths) {
+      stale(paths);
+      fs.writeFileSync(path.join(paths.root, "hermes"), "#!/bin/sh\nsleep 60\n", { mode: 0o755 });
+    },
+  });
+});
+
 test("a helper whose end was never heard leaves the list after two hours", { skip }, (t) => {
   play(t, "helpers", `CHAT(early, 2)
 ${NEW_TAB}CHAT(late, 4)
