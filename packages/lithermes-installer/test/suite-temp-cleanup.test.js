@@ -70,3 +70,12 @@ test("a test-file process uses the runner's suite folder and leaves its removal 
   assert.equal(fs.existsSync(shared), true, "the runner, not the test file, removes the shared folder");
   assert.deepEqual(fs.readdirSync(shared).filter((name) => name.startsWith("lhs-")), []);
 });
+
+// -I makes Python ignore PYTHONDONTWRITEBYTECODE, so such a child needs -B: the __pycache__ it would leave in the
+// payload folder fails source-cleanliness.test.js when that one is checking the folder at the same moment.
+test("a Python started with -I by a test also gets -B", () => {
+  const folder = path.join(packageRoot, "test", "python");
+  const bare = fs.readdirSync(folder).filter((name) => name.endsWith(".py"))
+    .filter((name) => /"-I",(?! "-B")/.test(fs.readFileSync(path.join(folder, name), "utf8").replaceAll('"-B", "-I",', "")));
+  assert.deepEqual(bare, []);
+});

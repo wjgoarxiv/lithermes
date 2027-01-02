@@ -331,7 +331,7 @@ class X32PackageRows(unittest.TestCase):
                 (sessions / name / "goals.json").write_text(json.dumps(data), encoding="utf-8")
             home.mkdir()
             result = subprocess.run(
-                [sys.executable, "-I", "-c", _PACKAGE_PROBE, str(_ASSET), str(workspace), str(home)],
+                [sys.executable, "-I", "-B", "-c", _PACKAGE_PROBE, str(_ASSET), str(workspace), str(home)],
                 capture_output=True, text=True, cwd=base, timeout=60,
             )
             self.assertEqual(result.returncode, 0, result.stderr)

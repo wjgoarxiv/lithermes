@@ -178,7 +178,7 @@ class GoalRoute(unittest.TestCase):
         )
         api = os.path.join(_ASSET_DIR, "dashboard", "plugin_api.py")
         result = subprocess.run(
-            [sys.executable, "-I", "-c", script, api, str(self.ws)],
+            [sys.executable, "-I", "-B", "-c", script, api, str(self.ws)],
             capture_output=True, text=True, timeout=60,
             env={**os.environ, "HOME": str(self.home), "PYTHONDONTWRITEBYTECODE": "1"},
         )
